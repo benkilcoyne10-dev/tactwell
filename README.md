@@ -96,7 +96,7 @@
 
 - **Tactwell is free.** Chat replies are billed to your own Anthropic account, at Anthropic's prices.
 - **Paid background jobs are off by default.** These are things like a morning summary that call Claude without you typing. With them off, nothing calls Claude unless you send a message.
-- **A daily cap on paid calls is planned for the beta, set to $2 a day by default.**
+- **A daily budget ($2 by default) pauses background work** once Tactwell's own estimate reaches it. It does not stop chats you send, so set a spending limit in your Anthropic account too.
 - **No key, no cost.** Without a key, nothing is billed.
 
 ### What leaves your PC
