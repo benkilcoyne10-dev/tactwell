@@ -50,6 +50,9 @@
     <td valign="top"><b>🏠 Smart home</b><br>Works through Home Assistant. No smart home yet? Explore the demo house.</td>
     <td valign="top"><b>❤️ Health data</b><br>Import from Apple Health and WHOOP and see it next to your day.</td>
   </tr>
+  <tr>
+    <td valign="top" colspan="2"><b>🎵 Music streaming (optional)</b><br>Control Spotify by voice or chat. Playback control needs Spotify Premium and your own Spotify app Client ID. Off until you turn it on.</td>
+  </tr>
 </table>
 
 ### How it works
@@ -118,6 +121,7 @@ Plans, not promises.
 - [ ] One-click Windows installer
 - [ ] Give your assistant its own name and look
 - [ ] A phone-friendly view
+- [ ] Music services besides Spotify
 - [ ] Option to run chat on a model on your own PC
 
 ## FAQ
