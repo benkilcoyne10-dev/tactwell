@@ -42,6 +42,12 @@
 > **Pre-release.** The first public beta isn't published yet, so there's nothing to install today.
 > To hear the moment it lands, click **Watch → Custom → Releases** at the top of this page. A ⭐ helps others find it too.
 
+> [!WARNING]
+> **Your Claude.ai plan won't work in Tactwell.** Claude Free, Pro or Max is for the Claude website and app only.
+> To chat with Claude in Tactwell you need a separate **Anthropic API key** from the [Anthropic Console](https://console.anthropic.com/), and Anthropic charges for it per use, on top of any plan you already have.
+> Set a monthly spending limit in the Console before you add the key.
+> **No key?** Free chat with a model on your own PC, through Ollama, is coming in the beta.
+
 ## Why Tactwell
 
 - **One place for your day.** Reminders, tasks, your smart home, your music and your health numbers sit side by side, so you can ask about all of them in one chat.
@@ -59,7 +65,7 @@ Some of these are already in the app. Others are built and tested on their own a
 <table>
   <tr>
     <td width="50%" valign="top"><b>☀️ Today screen</b><br>Your day at a glance in the browser: what's next, your tasks and your home.</td>
-    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words. Without a key the app still opens, and chat tells you it needs one.</td>
+    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered by Claude on your own API key. No key? Chat with a free model on your own PC through Ollama instead (being added now).</td>
   </tr>
   <tr>
     <td valign="top"><b>🪪 Your name, your look</b><br>Name your assistant and it wakes when a sentence starts with that name, not when you just mention it. Voice is off by default and hasn't been tried with real voices yet.</td>
@@ -72,6 +78,10 @@ Some of these are already in the app. Others are built and tested on their own a
   <tr>
     <td valign="top"><b>⏰ Reminders and tasks</b><br>Say "remind me tomorrow at 6pm" or "in 20 minutes" and it understands, or add a task in plain words.</td>
     <td valign="top"><b>🖱️ Double-click install</b><br>An installer you start with a double-click, no admin rights needed. Being built for the beta now.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>🛋️ A briefing that knows the room</b><br>It keeps personal things private when others are around, doesn't wake anyone, and always says alarms first.</td>
+    <td valign="top"><b>🧹 Double-click uninstall</b><br>It lists every file it will remove first. Your settings and data stay unless you ask.</td>
   </tr>
 </table>
 
@@ -92,7 +102,6 @@ These fixes are tested on Linux with made-up data and are being added to the app
 - **One copy runs at a time.** Start it twice and the second tells you the address to open. A busy port gets a plain message, not a crash.
 - **Logs keep your keys out.** And you get a warning if your data folder sits inside OneDrive, Dropbox, Google Drive or iCloud Drive.
 - **Odd folder names work.** Accented, non-Latin and emoji user names start cleanly.
-- **Clean uninstall.** It lists every file it will remove first, and you choose whether to keep your data.
 - **Backups are checked by restoring them.** A backup only counts once it's been restored to an empty folder and compared.
 
 ## How it works
@@ -112,7 +121,7 @@ These fixes are tested on Linux with made-up data and are being added to the app
    - **Windows 10 or 11, 64-bit.**
    - **[Python](https://www.python.org/downloads/) 3.11 or newer** from python.org. In its installer, tick **Add python.exe to PATH**. If typing `python` in PowerShell opens the Microsoft Store, Python isn't set up yet.
    - **[Node.js](https://nodejs.org/) 22 LTS.**
-   - **An [Anthropic API key](https://console.anthropic.com/)**, only if you want chat. A Claude.ai Pro or Max subscription is not an API key; API use is billed separately.
+   - **An [Anthropic API key](https://console.anthropic.com/)**, only if you want Claude chat. A Claude.ai Free, Pro or Max plan is not an API key; API use is billed separately, per use.
 
 <details>
 <summary><b>Quick start, for when the beta is on the Releases page</b></summary>
@@ -139,6 +148,7 @@ To stop it, press **Ctrl+C** in the PowerShell window or close it.
 
 ### What can cost you money
 
+- **A Claude.ai plan doesn't cover Tactwell.** Free, Pro and Max are for Claude's own website and app. Tactwell uses an Anthropic API key, which is a separate account that Anthropic bills per use.
 - **Tactwell is free.** Chat replies are billed to your own Anthropic account, at Anthropic's prices.
 - **Paid background jobs are off by default.** These are things like a morning summary that call Claude without you typing. With them off, nothing calls Claude unless you send a message.
 - **A daily budget ($2 by default) pauses background work** once Tactwell's own estimate reaches it. It does not stop chats you send, so set a spending limit in your Anthropic account too.
@@ -165,7 +175,6 @@ To stop it, press **Ctrl+C** in the PowerShell window or close it.
 
 Plans, not promises.
 
-- [ ] Option to run chat on a model on your own PC, through Ollama
 - [ ] Repeating reminders, like "every weekday at 7", that keep their time when the clocks change
 - [ ] A name checker that warns about names easy to trigger by accident
 - [ ] A cheaper background model, off by default, with its own small spending cap
@@ -174,20 +183,25 @@ Plans, not promises.
 - [ ] An offline mode for lights, timers and lists when the internet drops
 - [ ] Music services besides Spotify
 - [ ] A phone-friendly view
-- [ ] A morning briefing that knows which room you're in
 
 ## FAQ
 
 <details>
 <summary><b>Is Tactwell fully local?</b></summary>
 
-No. The app runs on your PC and keeps your data in files there, but chat replies come from Claude over the internet, using your API key.
+No. The app runs on your PC and keeps your data in files there, but Claude chat replies come over the internet, using your API key. Local chat through Ollama, coming in the beta, will answer on your PC instead.
+</details>
+
+<details>
+<summary><b>I have Claude Free (or Pro). Can I use that?</b></summary>
+
+No. A Claude.ai plan only works on Claude's own website and app. Tactwell needs an Anthropic API key from the [Anthropic Console](https://console.anthropic.com/), which Anthropic bills separately, per use, even if you already pay for Pro or Max. Set a monthly spending limit in the Console before you add the key.
 </details>
 
 <details>
 <summary><b>Does it work without an API key?</b></summary>
 
-It opens and you can look around, but chat needs a key.
+It opens and you can look around. Claude chat needs a key. Free local chat through Ollama, which runs a model on your own PC with no key, is coming in the beta.
 </details>
 
 <details>
