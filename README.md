@@ -8,7 +8,7 @@
 
 <p align="center">
   <b>One assistant for your home, your health and your day, running on your own Windows PC.</b><br>
-  Chat, reminders, tasks, smart home, music and health data in one place. Give it a name and a look of your own.<br>
+  A JARVIS-style personal assistant: chat, reminders, tasks, smart home, music and health data in one place. Give it a name and a look of your own.<br>
   Replies come from Claude, on your own API key.
 </p>
 
