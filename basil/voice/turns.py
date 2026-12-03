@@ -1,0 +1,249 @@
+"""Hands-free listening helpers, both optional and off until their model files exist.
+
+* ``SmartTurn``: end-of-turn detection with Pipecat's Smart Turn model
+  (github.com/pipecat-ai/smart-turn, ONNX). At a short pause it asks "did they finish the
+  thought?" so Basil stops cutting people off mid-sentence, then waits longer if not.
+  Set ``BASIL_SMART_TURN_MODEL`` to the downloaded ``.onnx`` file.
+* ``WakeGate``: a custom openWakeWord model for "basil" (trained with openwakeword-trainer or
+  the openWakeWord Colab toolkit). Speech is transcribed only after the model fires, instead of
+  transcribing everything and looking for the word. Set ``BASIL_WAKE_MODEL`` to the ``.onnx``.
+
+Both run on onnxruntime, the same signed runtime Piper and onnx-whisper use.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import time
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from ..brand import heard, spoken_forms
+
+log = logging.getLogger(__name__)
+
+RATE = 16000
+
+
+# ------------------------------------------------------------------ Whisper log-mel features
+@lru_cache(maxsize=1)
+def _mel_filters(n_mels: int = 80, n_fft: int = 400, rate: int = RATE) -> np.ndarray:
+    """Slaney-style mel filterbank, matching Whisper's feature extractor."""
+    def hz_to_mel(f: np.ndarray) -> np.ndarray:
+        f = np.asarray(f, dtype=np.float64)
+        mel = f / (200.0 / 3)
+        log_region = f >= 1000.0
+        mel[log_region] = 15.0 + np.log(f[log_region] / 1000.0) / (np.log(6.4) / 27.0)
+        return mel
+
+    def mel_to_hz(m: np.ndarray) -> np.ndarray:
+        m = np.asarray(m, dtype=np.float64)
+        f = m * (200.0 / 3)
+        log_region = m >= 15.0
+        f[log_region] = 1000.0 * np.exp((np.log(6.4) / 27.0) * (m[log_region] - 15.0))
+        return f
+
+    fft_freqs = np.linspace(0, rate / 2, n_fft // 2 + 1)
+    mel_pts = mel_to_hz(np.linspace(hz_to_mel(np.array([0.0]))[0], hz_to_mel(np.array([rate / 2]))[0], n_mels + 2))
+    fdiff = np.diff(mel_pts)
+    ramps = mel_pts[:, None] - fft_freqs[None, :]
+    lower = -ramps[:-2] / fdiff[:-1, None]
+    upper = ramps[2:] / fdiff[1:, None]
+    weights = np.maximum(0, np.minimum(lower, upper))
+    weights *= (2.0 / (mel_pts[2:n_mels + 2] - mel_pts[:n_mels]))[:, None]
+    return weights.astype(np.float32)
+
+
+def log_mel(audio: np.ndarray, seconds: float = 8.0, n_mels: int = 80) -> np.ndarray:
+    """Whisper-style normalised log-mel spectrogram of the last ``seconds`` of audio, (n_mels, frames)."""
+    n = int(seconds * RATE)
+    audio = np.asarray(audio, dtype=np.float32).reshape(-1)[-n:]
+    if audio.size < n:  # pad at the start so the end of speech lines up with the end of the window
+        audio = np.concatenate([np.zeros(n - audio.size, dtype=np.float32), audio])
+    n_fft, hop = 400, 160
+    padded = np.pad(audio, n_fft // 2, mode="reflect")
+    window = np.hanning(n_fft + 1)[:-1].astype(np.float32)
+    frames = np.lib.stride_tricks.sliding_window_view(padded, n_fft)[::hop]
+    power = np.abs(np.fft.rfft(frames * window, axis=1)) ** 2
+    mel = _mel_filters(n_mels) @ power[:-1].T
+    spec = np.log10(np.maximum(mel, 1e-10))
+    spec = np.maximum(spec, spec.max() - 8.0)
+    return ((spec + 4.0) / 4.0).astype(np.float32)
+
+
+def _session(path: Path) -> Any:
+    import onnxruntime as ort  # type: ignore[import-not-found]
+
+    return ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+
+
+# ------------------------------------------------------------------ Smart Turn
+class SmartTurn:
+    def __init__(self, model_path: str | Path, threshold: float = 0.5, session: Any = None) -> None:
+        self.path = Path(model_path)
+        self.threshold = threshold
+        self._session = session
+
+    @property
+    def session(self) -> Any:
+        if self._session is None:
+            self._session = _session(self.path)
+        return self._session
+
+    def probability(self, audio: np.ndarray) -> float:
+        feats = log_mel(audio)[None, ...]
+        name = self.session.get_inputs()[0].name
+        out = float(np.asarray(self.session.run(None, {name: feats})[0]).reshape(-1)[0])
+        return out if 0.0 <= out <= 1.0 else float(1 / (1 + np.exp(-out)))
+
+    def __call__(self, audio: np.ndarray) -> bool:
+        """True when the speaker sounds finished."""
+        try:
+            return self.probability(audio) >= self.threshold
+        except Exception:  # noqa: BLE001  (a broken model must never stop the mic)
+            log.exception("Smart Turn failed; treating the pause as the end of the turn")
+            return True
+
+
+# ------------------------------------------------------------------ wake word gate
+class WakeGate:
+    """Feed 16 kHz float audio; ``armed()`` is True for ``window_s`` after the wake model fires."""
+
+    FRAME = 1280  # 80 ms, what openWakeWord expects
+
+    def __init__(self, model_path: str | Path, threshold: float = 0.5, window_s: float = 6.0,
+                 model: Any = None, clock: Any = time.monotonic) -> None:
+        self.path = Path(model_path)
+        self.threshold = threshold
+        self.window_s = window_s
+        self._model = model
+        self._clock = clock
+        self._pending = np.zeros(0, dtype=np.float32)
+        self._armed_until = 0.0
+
+    @property
+    def model(self) -> Any:
+        if self._model is None:
+            try:
+                from openwakeword.model import Model  # type: ignore[import-not-found]
+            except ImportError as exc:
+                raise RuntimeError("openwakeword is not installed (pip install openwakeword)") from exc
+            self._model = Model(wakeword_models=[str(self.path)], inference_framework="onnx")
+        return self._model
+
+    def feed(self, chunk: np.ndarray) -> bool:
+        """Returns True if the wake word fired in this chunk."""
+        fired = False
+        self._pending = np.concatenate([self._pending, np.asarray(chunk, dtype=np.float32).reshape(-1)])
+        while self._pending.size >= self.FRAME:
+            frame, self._pending = self._pending[:self.FRAME], self._pending[self.FRAME:]
+            scores = self.model.predict((np.clip(frame, -1, 1) * 32767).astype(np.int16))
+            if max(scores.values(), default=0.0) >= self.threshold:
+                fired = True
+                self._armed_until = self._clock() + self.window_s
+        return fired
+
+    def armed(self) -> bool:
+        return self._clock() < self._armed_until
+
+    def disarm(self) -> None:
+        self._armed_until = 0.0
+
+
+def build_smart_turn(path: str) -> SmartTurn | None:
+    if path and Path(path).is_file():
+        return SmartTurn(path)
+    if path:
+        log.warning("Smart Turn model %s not found; using plain silence detection", path)
+    return None
+
+
+def wake_phrase(text: str) -> bool:
+    """Both wake words ("hey basil", "okay basil"), never "basil" on its own: the same rule as the Basil app's
+    Wake.java, which stopped the tablet waking at room noise (Nov 28)."""
+    t = " " + " ".join("".join(c if c.isalpha() or c == " " else " " for c in (text or "").lower()).split()) + " "
+    return any(f" {w} basil " in t for w in ("hey", "okay", "ok"))
+
+
+class VoskWakeGate:
+    """The tablet's wake word on the PC (BASIL_WAKE_MODEL pointing at a Vosk model folder): the small English model
+    the Basil app ships, listening only for "hey basil" / "okay basil", so Whisper transcribes what follows a wake
+    instead of every conversation and song in the room. ``confirm``: the transcript must still carry the wake word,
+    so the gate only saves the PC its work and Whisper has the last say."""
+
+    FRAME = 1600  # 100 ms at 16 kHz
+    confirm = True
+
+    def __init__(self, model_dir: str | Path, window_s: float = 6.0, recognizer: Any = None,
+                 clock: Any = time.monotonic) -> None:
+        self.path = Path(model_dir)
+        self.window_s = window_s
+        self._rec = recognizer
+        self._clock = clock
+        self._pending = np.zeros(0, dtype=np.float32)
+        self._armed_until = 0.0
+        self._confirmed_until = 0.0
+        self._grammar = "" if recognizer is None else self.grammar()
+
+    @staticmethod
+    def grammar() -> str:
+        """"hey <name>" / "okay <name>" for the assistant's current name."""
+        return json.dumps([f"{hi} {form}" for form in spoken_forms() for hi in ("hey", "okay")] + ["[unk]"])
+
+    @property
+    def recognizer(self) -> Any:
+        if self._rec is None or self._grammar != self.grammar():  # first use, or the assistant was renamed
+            try:
+                from vosk import KaldiRecognizer, Model, SetLogLevel  # type: ignore[import-not-found]
+            except ImportError as exc:
+                raise RuntimeError("vosk is not installed (pip install vosk)") from exc
+            SetLogLevel(-1)
+            self._grammar = self.grammar()
+            self._rec = KaldiRecognizer(Model(str(self.path)), 16000, self._grammar)
+        return self._rec
+
+    def feed(self, chunk: np.ndarray) -> bool:
+        """Returns True if "hey <name>" was heard in this chunk."""
+        fired = False
+        self._pending = np.concatenate([self._pending, np.asarray(chunk, dtype=np.float32).reshape(-1)])
+        while self._pending.size >= self.FRAME:
+            frame, self._pending = self._pending[:self.FRAME], self._pending[self.FRAME:]
+            data = (np.clip(frame, -1, 1) * 32767).astype(np.int16).tobytes()
+            rec = self.recognizer
+            final = rec.AcceptWaveform(data)
+            try:
+                said = json.loads(rec.Result() if final else rec.PartialResult())
+            except (TypeError, ValueError):
+                said = {}
+            if wake_phrase(heard(str(said.get("text") or said.get("partial") or ""))):
+                fired = True
+                self._armed_until = self._clock() + self.window_s
+                if final:  # the whole phrase, then a pause: as sure as this model gets (it never finished "hey
+                    self._confirmed_until = self._armed_until  # basil" on room talk with "basil" in it, Nov 28)
+        return fired
+
+    def armed(self) -> bool:
+        return self._clock() < self._armed_until
+
+    def confirmed(self) -> bool:
+        """Vosk finished "hey basil" (not just guessed it mid-word): the transcript needn't repeat it. Whisper's
+        small model drops a short first phrase from a short clip now and then ("What time is it?", Nov 28)."""
+        return self._clock() < self._confirmed_until
+
+    def disarm(self) -> None:
+        self._armed_until = 0.0
+        self._confirmed_until = 0.0
+
+
+def build_wake_gate(path: str, threshold: float = 0.5) -> WakeGate | VoskWakeGate | None:
+    """An openWakeWord .onnx file, or a Vosk model folder (the one the Basil app ships)."""
+    if path and Path(path).is_file():
+        return WakeGate(path, threshold)
+    if path and Path(path).is_dir() and (Path(path) / "am").is_dir():
+        return VoskWakeGate(path)
+    if path:
+        log.warning("wake word model %s not found; matching the wake word in transcripts instead", path)
+    return None

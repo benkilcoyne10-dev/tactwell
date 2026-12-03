@@ -1,0 +1,16 @@
+Terms for the Microsoft files in this download
+
+This download includes code from Microsoft: the Visual C++ runtime files, and Microsoft code built into the programs
+and libraries in the runtime folder. These terms cover only that Microsoft code. Tactwell, Python and the other
+libraries keep their own licenses (see the LICENSE file and the LICENSES folder).
+
+To install, you agree to:
+1. use the Microsoft code only as part of this program, on a Microsoft operating system;
+2. not change or remove any copyright, trademark or patent notice in it;
+3. not use Microsoft's trademarks in a program's name, or in a way that suggests Microsoft made or endorses it;
+4. not reverse engineer, decompile or disassemble it, except where the law allows this anyway;
+5. not include it in a harmful, deceptive or unlawful program;
+6. pass it on only as part of this whole download, unchanged, with these terms, so the next person agrees too.
+
+The Microsoft code is provided "as is". As far as the law allows, it comes with no warranty, and Microsoft is not
+liable for damage from its use.

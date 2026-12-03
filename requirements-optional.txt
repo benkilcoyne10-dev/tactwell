@@ -1,0 +1,18 @@
+# Install only what you use (or: pip install -e ".[all]").
+# Voice
+faster-whisper>=1.0
+sounddevice>=0.4
+# Cameras (RTSP and the laptop webcam)
+opencv-python>=4.8
+# Live house: Frigate over MQTT, Google Cast speakers
+paho-mqtt>=2.0
+pychromecast>=14.0
+# Google Calendar and Gmail (read-only)
+google-api-python-client>=2.100
+google-auth-oauthlib>=1.2
+google-auth>=2.23
+# Garmin sync and .fit import
+garminconnect>=0.2.19
+fitparse>=1.2
+# CPU, memory and disk in the system tool
+psutil>=5.9

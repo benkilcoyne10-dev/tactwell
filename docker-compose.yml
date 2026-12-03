@@ -1,0 +1,18 @@
+# docker compose up --build
+# The container listens on all its interfaces, so Basil needs BASIL_API_TOKEN set in .env.
+# The port is published on 127.0.0.1 only; open the HUD at http://127.0.0.1:8765/?token=YOUR_TOKEN
+services:
+  basil:
+    build: .
+    image: basil:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BASIL_HOST: 0.0.0.0
+      BASIL_API_TOKEN: ${BASIL_API_TOKEN:?Set BASIL_API_TOKEN in .env before using Docker}
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+      - ./voices:/app/voices

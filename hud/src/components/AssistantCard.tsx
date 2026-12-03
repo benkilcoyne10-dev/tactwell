@@ -1,0 +1,92 @@
+import { useEffect, useState } from "react";
+import { api, post } from "../api";
+import { PUBLIC_NAME, rememberAssistant } from "../brand";
+import Avatar from "./Avatar";
+import { HouseFirstRun } from "./HouseSetup";
+import KeyCard from "./KeyCard";
+import { toast } from "./Toasts";
+
+export type Assistant = {
+  name: string; product: string; avatar: string; avatars: string[]; asked: boolean;
+  wake_phrase: string; wake_note: string; max_length: number;
+};
+
+const AVATAR_LABELS: Record<string, string> = { mark: "Mark", leaf: "Leaf", orbit: "Orbit", house: "House", wave: "Wave" };
+
+export const loadAssistant = () => api<Assistant>("/api/assistant");
+
+/** Name and look. Used by the first-run card and by Settings; a refused name shows why and changes nothing. */
+export function AssistantForm({ now, firstRun, done }: { now: Assistant; firstRun?: boolean; done: (a: Assistant) => void }) {
+  const [name, setName] = useState(now.name);
+  const [avatar, setAvatar] = useState(now.avatar);
+  const [busy, setBusy] = useState(false);
+  const [why, setWhy] = useState("");
+  const send = async (body: object) => {
+    setBusy(true); setWhy("");
+    try { done((await post("/api/assistant", body)) as Assistant); }
+    catch (e) { setWhy(e instanceof Error ? e.message : "Couldn't save that"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void send({ name, avatar }); }}>
+      <label className="flex flex-col gap-1 text-[13px] text-text">
+        Name your assistant
+        <input value={name} maxLength={now.max_length} onChange={(e) => setName(e.target.value)} autoComplete="off"
+          className="input px-3 py-2 text-[15px]" />
+      </label>
+      <p className="text-[11.5px] text-faint">
+        This is also the wake word: say “Hey {name.trim() || PUBLIC_NAME}”. Pick an unusual name of four letters or more.
+      </p>
+      {now.wake_note && <p className="text-[12px] text-warn">{now.wake_note}</p>}
+      <div role="radiogroup" aria-label="Avatar" className="flex flex-wrap gap-2">
+        {now.avatars.map((id) => (
+          <button key={id} type="button" role="radio" aria-checked={id === avatar} aria-label={AVATAR_LABELS[id] ?? id}
+            title={AVATAR_LABELS[id] ?? id} onClick={() => setAvatar(id)}
+            className={`grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.04] ring-1 ${id === avatar ? "ring-2 ring-glow" : "ring-edge"}`}>
+            <Avatar id={id} size={28} />
+          </button>
+        ))}
+      </div>
+      {why && <p role="alert" className="text-[12px] text-bad">{why}</p>}
+      <div className="flex gap-2">
+        <button type="submit" className="btn-primary px-4 py-2 text-[13px]" disabled={busy}>Save</button>
+        {firstRun && <button type="button" className="btn py-2" disabled={busy} onClick={() => void send({ skip: true })}>Skip</button>}
+      </div>
+    </form>
+  );
+}
+
+/** A change shows everywhere after one reload; the wake word changes on the PC at once. */
+function applied(a: Assistant): boolean {
+  if (!rememberAssistant(a.name, a.avatar)) return false;
+  location.reload();
+  return true;
+}
+
+export default function AssistantCard() {
+  const [now, setNow] = useState<Assistant | null>(null);
+  useEffect(() => { loadAssistant().then(setNow).catch(() => {}); }, []);
+  if (!now) return null;
+  return <AssistantForm key={`${now.name}/${now.avatar}`} now={now}
+    done={(a) => { if (!applied(a)) { setNow(a); toast("Saved", { tone: "done" }); } }} />;
+}
+
+/** The first run asks once, then about the house; it also brings this screen up to date with a name chosen on another one. */
+export function FirstRun() {
+  const [ask, setAsk] = useState<Assistant | null>(null);
+  const [next, setNext] = useState(false);
+  useEffect(() => {
+    loadAssistant().then((a) => { if (applied(a)) return; if (a.asked) setNext(true); else setAsk(a); }).catch(() => {});
+  }, []);
+  if (!ask) return next ? <HouseFirstRun /> : null;
+  return (
+    <div className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/70 p-4">
+      <div role="dialog" aria-modal="true" aria-label="Name your assistant" className="panel w-full max-w-sm p-5">
+        <h2 className="title mb-3">Welcome to {PUBLIC_NAME}</h2>
+        <AssistantForm now={ask} firstRun done={(a) => { if (!applied(a)) { setAsk(null); setNext(true); } }} />
+        <div className="mt-4 border-t border-white/[0.06] pt-3"><KeyCard firstRun /></div>
+        <p className="mt-3 text-[11.5px] text-faint">You can change these later in Assistant, Settings.</p>
+      </div>
+    </div>
+  );
+}

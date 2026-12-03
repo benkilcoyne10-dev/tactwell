@@ -1,0 +1,7 @@
+#!/bin/sh
+# Stops a commit that would put a secret, personal data or a huge file into the repository (scripts/check_commit.py).
+root=$(git rev-parse --show-toplevel) || exit 1
+py="$root/.venv/Scripts/python.exe"
+[ -x "$py" ] || py="$root/.venv/bin/python"
+[ -x "$py" ] || py=python
+exec "$py" -I "$root/scripts/check_commit.py"

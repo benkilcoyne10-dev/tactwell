@@ -1,0 +1,440 @@
+@import "tailwindcss" source("./");
+/* Geist is self-hosted (SIL Open Font License): the page makes no Google Fonts request. */
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url(/fonts/geist-300-700-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url(/fonts/geist-300-700-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/geist-mono-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/geist-mono-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/fonts/geist-mono-500-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/fonts/geist-mono-500-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Scan only src/ for class names: without a git repo Tailwind's automatic detection also read dist/ (every kept
+   build's JS) and research/, so classes no current component uses were shipped to the phone (Nov 28 bundle budget). */
+/* words that appear in src/ only as prose, event names or style values ("resize" listener, "outline" in a comment),
+   never as a class: Tailwind would otherwise ship a utility for each (Nov 28 bundle budget, the Scan panel run) */
+@source not inline("resize outline static grayscale lowercase grow isolate sticky table");
+
+/* Basil design tokens (see hud/DESIGN.md, "HUD 2.0"). Component code uses these names, so retune here.
+   Near-black canvas under a sky that follows the sun, solid tiles, one accent (basil) for what's live or yours to
+   act on, identity hues only inside icon tiles and data marks, status colors only for status. */
+@theme {
+  --color-ink: #101d1b;        /* page: deep pine canvas (Tactwell, Dec 2) */
+  --color-panel: #191e27;      /* tile: granite slate panel */
+  --color-raised: #222936;     /* tile on tile, inputs, the tab bar: raised slate card */
+  --color-edge: #2a3140;       /* hairlines */
+  --color-edge-strong: #364052;
+  --color-text: #eef1f2;        /* ivory */
+  --color-dim: #a8b2b8;         /* muted */
+  --color-faint: #8e989f;      /* 4.5:1+ on ink, panel and raised (WCAG AA for small text) */
+  --color-glow: #7e9fd9;       /* cobalt: focus, live, selected, yours to act on (was basil green) */
+  --color-glow-deep: #2f576b;   /* deepOf(cobalt), the same proportion ambience.ts uses */
+  --color-warn: #e8bd6a;
+  --color-bad: #ef7d70;
+  --color-good: #86d6b0;
+  --color-warm: #f0d39a;       /* lamplight, rare */
+  /* data colors: only for a data series or a reading (rain, a flight, sleep), never for chrome or labels */
+  --color-sky: #96c8ff;        /* rain, flights, cool readings; identity: the calendar and travel */
+  --color-sleep: #b9a6ff;      /* the sleep series; identity: sleep, Basil's mind, ideas */
+  --color-rose: #f59bb0;       /* identity: the body and training (icon tiles and data marks only, never text) */
+  /* the sky at the top of the page: one soft wash tinted by where the real sun is (useDaylight sets html[data-sky]) */
+  --color-sky-dawn: #e9a47c;
+  --color-sky-day: #6fa8e0;
+  --color-sky-dusk: #b27ac0;
+  --color-sky-night: #3a4aa0;
+  /* control surfaces: the states a raised control moves through */
+  --color-hover: #29313f;      /* a raised control under the pointer; a switch that's off */
+  --color-well: #161b23;       /* an input's well */
+  --color-selected: #3d557f;   /* the chosen segment, the open page: slate-cobalt */
+  --color-on-accent: #0b1220;  /* text on a cobalt fill */
+  --color-warm-deep: #6e5626;  /* a lamplight switch that's on */
+  /* Tactwell (Dec 2): the chat column's pine, the ring's sparse amber, and the vine in the mark */
+  --color-chat: #152522;
+  --color-amber: #d7a769;
+  --color-sage: #9db59a;       /* a guess: the handoff names sage but gives no value */
+  --color-night: #ff6a4d;      /* the wall after 11 PM: red so it doesn't light the room */
+  --color-arc: #62e2ff;
+  --color-arc-ink: #03080b; --color-arc-panel: #0a141a; --color-arc-edge: #173441;
+  --font-sans: "Geist", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Geist", "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  /* the corner-radius scale (DESIGN.md "Radius"); components use only these: rounded-xs … rounded-3xl, rounded-full.
+     2.0: actions and chips are pills (rounded-full), tiles 22, things inside a tile 16, rows 12 */
+  --radius-xs: 4px;            /* tiny data cells (heatmap squares) */
+  --radius-md: 8px;            /* tags, marks, inline code */
+  --radius-lg: 12px;           /* menu rows, small icon tiles, list rows */
+  --radius-xl: 16px;           /* inputs, icon tiles, tiles inside a tile */
+  --radius-2xl: 22px;          /* tiles (deck-card, panel) */
+  --radius-3xl: 30px;          /* hero tiles, sheets */
+  --radius-card: 22px;
+  /* motion (DESIGN.md "Motion"): UI moves under 300 ms on a strong ease-out; exits are faster than entrances */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --dur-respond: 150ms;        /* hover, press, toggles */
+  --dur-move: 220ms;           /* a thing changing place or size */
+  --dur-arrive: 280ms;         /* something new on screen */
+  --dur-exit: 160ms;           /* leaving: always quicker than arriving */
+  /* the primitives' hover/press transition, written once (Tailwind's @apply expanded it ~330 B per primitive) */
+  --tx: .15s cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-rise: rise var(--dur-arrive) var(--ease-out) both;
+  --animate-spin-slow: spin 9s linear infinite;
+}
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(24px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.sheet-in { animation: sheet-in var(--dur-arrive) var(--ease-out) both; }
+@keyframes drawer-in {
+  from { opacity: 0; transform: translateY(-28px); }
+  to { opacity: 1; transform: none; }
+}
+.drawer-in { animation: drawer-in var(--dur-arrive) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .drawer-in { animation: none; } }
+@keyframes ambient-drift {
+  0% { transform: scale(1.04) translate(0, 0); }
+  50% { transform: scale(1.12) translate(-2.5%, -1.5%); }
+  100% { transform: scale(1.04) translate(0, 0); }
+}
+.ambient-drift { animation: ambient-drift 90s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ambient-drift { animation: none; } }
+/* ---- native View Transitions: only the page content moves; the sidebar and header stay still */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(page) { animation: vt-out var(--dur-exit) var(--ease-in) both; }
+::view-transition-new(page) { animation: vt-in var(--dur-arrive) var(--ease-out) both; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---- mind map */
+@keyframes mm-pop { from { opacity: 0.35; } } /* fade only, so a stalled animation still leaves it readable */
+.mm-pop { animation: mm-pop var(--dur-arrive) var(--ease-out) backwards; }
+/* DESIGN.md: nothing loops unless it's alive. Only a link that's due soon moves, because that carries information. */
+@keyframes mm-flow { to { stroke-dashoffset: -24; } }
+.mm-flow { animation: mm-flow 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .mm-pop, .mm-flow { animation: none; } }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes boot-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes boot-out { to { opacity: 0; } }
+
+html, body, #root { height: 100%; }
+/* Nothing may make the page wider than the screen: on a phone a wider page grows the layout viewport past what's
+   visible, and the fixed tab bar slides out of sight while scrolling (the Plan page's hidden chart table did this). */
+html, body { overflow-x: clip; }
+/* Screen-reader-only content is absolutely positioned. Left where it falls, the Plan page's hidden table hung far
+   below the app and the whole window scrolled down into nothing (the user, 2026-11-29). Pinned top left, it can't. */
+.sr-only { top: 0; left: 0; }
+#root { height: 100dvh; padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+html { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+html { color-scheme: dark; }
+/* The sky: one soft wash at the top of the page in the color of the real sky right now (dawn, day, dusk, night),
+   like a weather app's. It's the only color behind content, and it's a reading: useDaylight sets data-sky from
+   today's sunrise and sunset. Without it (the daylight switch off) the wash is a neutral grey. */
+html { --sky: var(--color-edge-strong); }
+html[data-sky="dawn"] { --sky: var(--color-sky-dawn); }
+html[data-sky="day"] { --sky: var(--color-sky-day); }
+html[data-sky="dusk"] { --sky: var(--color-sky-dusk); }
+html[data-sky="night"] { --sky: var(--color-sky-night); }
+body {
+  background:
+    radial-gradient(140% 52% at 50% -14%, color-mix(in srgb, var(--sky) 26%, transparent), transparent 72%),
+    var(--color-ink);
+  background-attachment: fixed;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1, "cv11" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.008em;
+}
+
+::selection { background: color-mix(in srgb, var(--color-glow) 24%, transparent); }
+
+/* Quiet scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--color-edge-strong) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--color-edge-strong); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+:focus-visible { outline: 2px solid var(--color-glow); outline-offset: 2px; border-radius: 8px; }
+/* cobalt on the slate-cobalt selected fill is only 2.8:1 (WCAG 1.4.11 wants 3:1): ivory there instead */
+.bg-selected:focus-visible, [aria-current="page"]:focus-visible { outline-color: var(--color-text); }
+
+/* ---- installed as an app on the laptop (Window Controls Overlay): no browser bars and no title bar. The header
+   is the title bar: drag it (or the sidebar's logo) to move the window, and it keeps clear of the window
+   buttons Windows draws at the top right. In a browser tab or on the phone none of this applies. */
+@media (display-mode: window-controls-overlay) {
+  .app-titlebar, .app-dragstrip { -webkit-app-region: drag; app-region: drag; }
+  .app-titlebar { padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px) !important; }
+  .app-titlebar :is(button, a, input, select, textarea, [role="button"]),
+  .app-dragstrip :is(button, a) { -webkit-app-region: no-drag; app-region: no-drag; }
+}
+
+input[type="checkbox"] { accent-color: var(--color-glow); }
+input[type="file"] { @apply text-xs text-dim; }
+input[type="file"]::file-selector-button {
+  @apply mr-3 cursor-pointer rounded-lg border border-edge bg-raised px-3 py-1.5 text-sm text-text;
+  font-family: inherit;
+  transition: var(--tx); transition-property: color, background-color, border-color;
+}
+input[type="file"]::file-selector-button:hover { border-color: var(--color-edge-strong); background: var(--color-hover); }
+/* the big curved monitor (src/wide.ts WIDE_MIN): everything sized in rem reads from across the desk */
+@media (min-width: 2200px) { html { font-size: 18px; } }
+
+/* ------------------------------------------------------------ primitives
+   In the components layer so utilities on the same element (hidden, p-0, py-1…) win. */
+@layer components {
+/* ---- HUD 2.0 tiles (Appllama study, hud/research/today/patterns.md): one solid surface, 22 px continuous corners,
+   a faint top highlight and a hairline ring for edges, a soft drop shadow for elevation. No glass, no corner ticks. */
+.deck-card {
+  @apply relative rounded-2xl;
+  background: var(--color-panel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 14px 34px -20px rgba(0, 0, 0, 0.95);
+}
+/* the one tile that matters now: a basil wash at its top and a basil hairline */
+.deck-card-glow {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-glow) 11%, var(--color-panel)), var(--color-panel) 72%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-glow) 24%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--color-glow) 22%, transparent), 0 18px 40px -22px rgba(0, 0, 0, 0.95);
+}
+/* section labels: small, semibold, sentence case (the old mono readouts read as a template) */
+.deck-eyebrow { @apply text-[12.5px] font-semibold tracking-[-0.005em] text-dim; }
+.deck-display { font-family: var(--font-display); @apply font-semibold tracking-[-0.035em] text-text; }
+/* numbers that are the point: display face, tabular, tight */
+.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; @apply font-semibold tracking-[-0.04em] text-text; }
+.page-title { font-family: var(--font-display); @apply text-[28px] font-semibold leading-[1.08] tracking-[-0.035em] text-text; }
+.section-title { font-family: var(--font-display); @apply text-[17px] font-semibold tracking-[-0.02em] text-text; }
+/* an icon in a tinted squircle: the identity hue of what it stands for (set with a hue-* class) */
+.icon-tile {
+  @apply inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl;
+  color: var(--hue, var(--color-dim));
+  background: color-mix(in srgb, var(--hue, var(--color-dim)) 15%, transparent);
+}
+.icon-tile-sm { @apply h-7 w-7 rounded-lg; }
+.hue-basil { --hue: var(--color-glow); }
+.hue-sky { --hue: var(--color-sky); }
+.hue-violet { --hue: var(--color-sleep); }
+.hue-amber { --hue: var(--color-warm); }
+.hue-rose { --hue: var(--color-rose); }
+.hue-warn { --hue: var(--color-warn); }
+.hue-bad { --hue: var(--color-bad); }
+.hue-gray { --hue: var(--color-dim); }
+/* a tappable tile: press feedback on press-in */
+.press { @apply active:scale-[0.97]; transition: transform var(--tx); }
+/* the start-up (Boot): the page's own sky behind Basil's mark; the mark and the words arrive, nothing loops */
+.boot-canvas {
+  background:
+    radial-gradient(140% 52% at 50% -14%, color-mix(in srgb, var(--sky) 26%, transparent), transparent 72%),
+    var(--color-ink);
+}
+.boot-in { animation: boot-in var(--dur-arrive) var(--ease-out) both; }
+.boot-out { animation: boot-out var(--dur-exit) var(--ease-in) both; }
+/* a horizontal row that swipes, snapping to each card */
+.scroller { @apply -mx-3 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:px-4; scrollbar-width: none; }
+.scroller::-webkit-scrollbar { display: none; }
+.scroller > * { @apply shrink-0 snap-start; }
+.deck-pill {
+  @apply inline-flex items-center gap-2 rounded-full bg-white/[0.05] px-3.5 py-1.5 text-[13px] text-dim
+    hover:bg-white/[0.09] hover:text-text active:scale-[0.97];
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transition: var(--tx); transition-property: color, background-color, transform;
+}
+.panel {
+  @apply rounded-2xl p-5;
+  background: var(--color-panel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 14px 34px -20px rgba(0, 0, 0, 0.95);
+}
+.panel-flat { @apply rounded-xl bg-raised p-3; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04); }
+
+.label { @apply text-[12.5px] font-semibold tracking-[-0.005em] text-dim; }
+.title { font-family: var(--font-display); @apply text-[16px] font-semibold tracking-[-0.02em] text-text; }
+
+/* actions are pills */
+.btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-full bg-raised px-3.5 py-1.5 text-sm font-medium text-text
+    hover:bg-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  transition: var(--tx); transition-property: color, background-color, transform;
+}
+.btn-primary {
+  /* a flat, confident fill; depth from a top highlight, never a colored glow */
+  @apply inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold text-on-accent
+    hover:brightness-[1.06] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40;
+  background: var(--color-glow);
+  transition: var(--tx); transition-property: filter, transform;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.btn-danger {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm text-bad hover:bg-bad hover:text-ink;
+  transition: var(--tx); transition-property: color, background-color;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-bad) 40%, transparent);
+  background: color-mix(in srgb, var(--color-bad) 9%, transparent);
+}
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm text-dim hover:bg-raised hover:text-text;
+  transition: var(--tx); transition-property: color, background-color;
+}
+.input {
+  @apply w-full rounded-xl border border-edge bg-well px-3.5 py-2.5 text-sm text-text outline-none
+    placeholder:text-faint focus:border-glow/50;
+  transition: var(--tx); transition-property: border-color, box-shadow;
+}
+.input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-glow) 10%, transparent); }
+textarea.input { @apply leading-relaxed; }
+select.input { @apply pr-8; }
+
+/* chips are pills with a tint, no outline */
+.chip {
+  @apply inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-[3px] text-[12px] font-medium text-dim;
+}
+.chip-glow { @apply text-glow; background: color-mix(in srgb, var(--color-glow) 13%, transparent); }
+.chip-warn { @apply text-warn; background: color-mix(in srgb, var(--color-warn) 13%, transparent); }
+.chip-warm { color: var(--color-warm); background: color-mix(in srgb, var(--color-warm) 10%, transparent); }
+
+.dot { @apply inline-block h-2 w-2 rounded-full; }
+
+/* Toggle switch: <button class="switch" data-on="true"> */
+.switch {
+  @apply relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full border border-edge-strong transition-colors duration-200;
+  background: var(--color-hover);
+}
+.switch::after {
+  content: "";
+  @apply absolute left-[3px] h-4 w-4 rounded-full bg-dim transition-all duration-200;
+}
+.switch[data-on="true"] { background: var(--color-glow-deep); border-color: color-mix(in srgb, var(--color-glow) 45%, transparent); }
+.switch[data-on="true"]::after { @apply left-[17px] bg-white; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.switch-warm[data-on="true"] { background: var(--color-warm-deep); border-color: color-mix(in srgb, var(--color-warm) 50%, transparent); }
+.switch-warm[data-on="true"]::after { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+
+/* Segmented control: a pill track, the chosen segment a raised pill */
+.seg { @apply inline-flex rounded-full bg-raised p-1; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.seg > button { @apply rounded-full px-3 py-1 text-xs font-medium capitalize text-dim transition-colors duration-150 hover:text-text; }
+.seg > button[data-active="true"] { @apply bg-selected text-text; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset; }
+
+}
+
+/* Border beam: a light that runs around a card while Basil is working on it. */
+@property --beam-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes beam-spin { to { --beam-angle: 360deg; } }
+.beam { position: relative; }
+.beam::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from var(--beam-angle), transparent 0 72%, rgba(150, 200, 255, 0.0) 74%,
+    rgba(150, 200, 255, 0.9) 86%, var(--color-glow) 92%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: beam-spin 2.6s linear infinite;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Hologram: a slow sway around the house, paused while you aim at a room */
+@keyframes holo-sway {
+  0%, 100% { transform: rotateX(58deg) rotateZ(-34deg); }
+  50% { transform: rotateX(54deg) rotateZ(-50deg); }
+}
+.holo-spin { animation: holo-sway 14s ease-in-out infinite; }
+.holo-spin:hover { animation-play-state: paused; }
+
+/* Ambient HUD rings */
+@keyframes ring-cw { to { transform: rotate(360deg); } }
+@keyframes ring-ccw { to { transform: rotate(-360deg); } }
+.ring-cw { animation: ring-cw 40s linear infinite; transform-origin: center; transform-box: fill-box; }
+.ring-ccw { animation: ring-ccw 26s linear infinite; transform-origin: center; transform-box: fill-box; }
+.ring-fast { animation-duration: 6s; }
+.hud-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 50% 40%, #000 20%, transparent 70%);
+}
+
+/* Markdown-ish message text */
+.prose-basil p + p { margin-top: 0.6em; }
+
+/* Generic content in the older tabs: give their tables and pre blocks the new look */
+section table { @apply w-full text-sm; }
+section th { @apply pb-2 text-left text-[11px] font-semibold uppercase tracking-wider text-dim; }
+section td { @apply border-t border-edge py-2; }
+pre { font-family: var(--font-mono); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-iteration-count: 1 !important; } /* or endless loops strobe at 0.01ms */
+}
+
+/* the highlights reel: the current story bar fills over its three seconds */
+@keyframes reel-fill { from { transform: scaleX(0); } }
+.reel-fill { animation: reel-fill 3s linear; transform-origin: left; }
+
+/* a short station screen with music playing has no room for the mission row: it gives way rather than overlap */
+@media (min-width: 1024px) and (max-height: 779px) {
+  div:has([aria-label="Music"]:not(:empty)) + ul[aria-label="Missions"] { display: none; }
+}
+
+/* Arc reactor (Settings, This screen): cyan glow over blue-black, with still scanlines. */
+html[data-theme="arc"] {
+  --color-ink: var(--color-arc-ink); --color-on-accent: var(--color-arc-ink); --color-glow: var(--color-arc);
+  --color-panel: var(--color-arc-panel); --color-edge: var(--color-arc-edge);
+}
+html[data-theme="arc"] .deck-card { box-shadow: 0 0 28px -14px var(--color-glow); }
+html[data-theme="arc"] body::after {
+  content: ""; position: fixed; inset: 0; z-index: 200; pointer-events: none;
+  background: repeating-linear-gradient(transparent 0 3px, color-mix(in srgb, var(--color-arc) 3%, transparent) 3px 4px);
+}

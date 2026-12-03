@@ -1,0 +1,419 @@
+"""Speech to text, all on this PC: NVIDIA's Parakeet on onnxruntime (BASIL_STT=parakeet, since Nov 29), with
+faster-whisper as its backup and the default elsewhere."""
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import io
+import logging
+import re
+import threading
+from typing import Any
+
+from ..brand import INTERNAL, assistant, heard, not_internal
+
+log = logging.getLogger(__name__)
+
+PARAKEET_MODEL = "nemo-parakeet-tdt-0.6b-v2"  # onnx-asr's name for it
+PARAKEET_REPO = "istupakov/parakeet-tdt-0.6b-v2-onnx"  # its ONNX export on Hugging Face (int8 files: ~630 MB)
+PARAKEET_FILES = ["config.json", "vocab.txt", "encoder-model.int8.onnx", "decoder_joint-model.int8.onnx"]
+PARAKEET_THREADS = 8
+
+
+class STTUnavailable(RuntimeError):
+    pass
+
+
+class WhisperSTT:
+    def __init__(self, model: str = "base.en", device: str = "cpu", compute_type: str | None = None,
+                 model_obj: Any = None) -> None:
+        self.model_name = model
+        self.device = device
+        self.compute_type = compute_type or ("float16" if device == "cuda" else "int8")
+        self._model = model_obj
+
+    @property
+    def model(self) -> Any:
+        if self._model is None:
+            try:
+                from faster_whisper import WhisperModel  # type: ignore[import-not-found]
+            except ImportError as exc:
+                raise STTUnavailable("faster-whisper is not installed (pip install basil[voice])") from exc
+            log.info("loading Whisper model %s on %s", self.model_name, self.device)
+            kwargs = {"device": self.device, "compute_type": self.compute_type}
+            try:  # already downloaded: load it without asking huggingface.co anything
+                self._model = WhisperModel(self.model_name, local_files_only=True, **kwargs)
+            except Exception:  # noqa: BLE001 - not in the local cache yet: the one-time download (see PRIVACY.md)
+                self._model = WhisperModel(self.model_name, **kwargs)
+        return self._model
+
+    def warm(self) -> None:
+        """Load the model at startup (called in the background) so the first voice turn doesn't wait."""
+        _ = self.model
+
+    def _transcribe(self, audio: bytes) -> str:
+        # WAV (what the HUD sends) is decoded here, straight to 16 kHz float samples: faster-whisper's own
+        # decoder goes through PyAV, whose API changed under it (open() lost metadata_errors) and broke every
+        # voice turn. Other formats (a browser's webm/opus) still take the PyAV path.
+        source: Any = io.BytesIO(audio)
+        if audio[:4] == b"RIFF":
+            try:
+                samples, rate = _wav_to_float(audio)
+            except STTUnavailable:
+                samples, rate = None, 0  # not a WAV we can read: let faster-whisper try its own decoder
+            if samples is not None:
+                source = _to_16k(samples, rate)
+        segments, _info = self.model.transcribe(
+            source, language="en", beam_size=1, vad_filter=True,
+            initial_prompt=f"{assistant()} is the home assistant.")
+        return not_internal(" ".join(seg.text.strip() for seg in segments).strip())
+
+    async def transcribe(self, audio: bytes) -> str:
+        """``audio`` is WAV (or any format PyAV can decode, such as webm/opus from a browser)."""
+        return unlooped(await asyncio.to_thread(self._transcribe, audio))
+
+
+def _wav_to_float(audio: bytes) -> tuple[Any, int]:
+    """Decode 8/16/32-bit PCM WAV bytes to mono float32 samples and the sample rate."""
+    import wave
+
+    import numpy as np
+
+    try:
+        with wave.open(io.BytesIO(audio)) as w:
+            rate, width, channels = w.getframerate(), w.getsampwidth(), w.getnchannels()
+            raw = w.readframes(w.getnframes())
+    except (wave.Error, EOFError) as exc:
+        raise STTUnavailable(f"expected WAV audio for the ONNX Whisper backend ({exc})") from exc
+    dtype = {1: np.uint8, 2: np.int16, 4: np.int32}.get(width)
+    if dtype is None:
+        raise STTUnavailable(f"unsupported WAV sample width: {width} bytes")
+    samples = np.frombuffer(raw, dtype=dtype).astype(np.float32)
+    if width == 1:
+        samples = (samples - 128.0) / 128.0
+    else:
+        samples /= float(2 ** (8 * width - 1))
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    return samples, rate
+
+
+def _to_16k(samples: Any, rate: int) -> Any:
+    """What both models listen at. The PC mic and the tablet already send 16 kHz; anything else is interpolated."""
+    import numpy as np
+
+    if rate == 16000 or not len(samples):
+        return samples
+    pos = np.arange(0, len(samples), rate / 16000)
+    return np.interp(pos, np.arange(len(samples)), samples).astype(np.float32)
+
+
+_WAKE_PREFIX = re.compile(r"\b(hey|hay|hei|he|hee|heh|eh|ey|ay|hi|okay|ok|yo|hello)\b([,.!?]?\s+)([A-Za-z']+)",
+                          re.IGNORECASE)
+# Parakeet's "He Basil" (one Kokoro voice in four, Nov 29) and "Eh Basil" (the user at the desk, 14:12, over Basil's voice)
+_HEY_SOUNDS = ("hay", "hei", "he", "hee", "heh", "eh", "ey", "ay")
+
+# The user's names as Parakeet hears them (scripts/bench_stt.py --owner, Nov 29): EMEET as "E-Me", "eme", "emi"; Claude as
+# "Quaid", "Card"; Edifier as "edifying". Each fix is tied to the words around it, so ordinary speech stays as said
+# ("the car is busy", "to edify").
+_EMEET = r"(?:e-?me|eme|emi|emy|emit|e-?meet|emeet|hemeek|emeek)"
+_CLAUDE = r"(?:cloud|clod|clawed|claud|clawd|quaid|klaud)"
+_NAMES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(rf"\b{_EMEET}\b(?=[\s,]+(?:device|speaker|speakerphone|mic|microphone|luna|connected|plugged)\b)",
+                re.IGNORECASE), "EMEET"),
+    (re.compile(rf"\b(the|my|this|that|your|both)\s+{_EMEET}s?\b", re.IGNORECASE), r"\1 EMEET"),
+    (re.compile(r"\be-?mail\s+(device|speaker|speakerphone)\b", re.IGNORECASE), r"EMEET \1"),  # Whisper's, 10:2x
+    (re.compile(r"\b(the|my|this|that)\s+(?:edifying|edify|edify\s+her|edifire|edifyer|edifer|edifier)\b",
+                re.IGNORECASE), r"\1 Edifier"),
+    (re.compile(rf"\b(tell|ask|asked|told|ping|message)\s+{_CLAUDE}\b", re.IGNORECASE), r"\1 Claude"),
+    (re.compile(rf"\b{_CLAUDE}\s+code\b", re.IGNORECASE), "Claude Code"),
+    (re.compile(rf"\bkeep\s+(?:card|car|calling|club|quad|quaid|{_CLAUDE})\s+busy\b", re.IGNORECASE),
+     "keep Claude busy"),  # Whisper heard "Just keep club busy"
+    (re.compile(r"\bclaude\b"), "Claude"),
+    (re.compile(r"\b(?:harry|harri|hairier|maple)(?:'s)?\s+(ave|avenue|street|st|drive|dr|road|rd|lane|ln|court|ct|"
+                r"way|place|pl)\b", re.IGNORECASE), r"Maple \1"),
+    (re.compile(r"\bharrier\b"), "Maple"),
+]
+
+
+LOOP_MIN = 4  # the same word or short phrase this many times in a row is the model stuck, not the user
+
+
+def unlooped(text: str) -> str:
+    """A transcript stuck on one word or short phrase, said once. Whisper did it to the tablet twice (Nov 28 10:22 PM
+    "Yeah." about 100 times; Nov 29 10:34 AM "Yes." dozens of times, after "Yes, send it" hadn't been taken as a
+    yes): on a clip that's mostly room noise it repeats its last word to the end of its 30 s window. Three in a row
+    stays as said ("no, no, no")."""
+    words = text.split()
+    keys = [re.sub(r"[^\w']+", "", w).lower() for w in words]
+    for n in (1, 2, 3, 4):
+        out_w: list[str] = []
+        out_k: list[str] = []
+        i = 0
+        while i < len(words):
+            phrase = keys[i:i + n]
+            times = 1
+            while len(phrase) == n and all(phrase) and keys[i + times * n:i + (times + 1) * n] == phrase:
+                times += 1
+            step = n * times if times >= LOOP_MIN else 1
+            keep = n if times >= LOOP_MIN else 1
+            out_w += words[i:i + keep]
+            out_k += keys[i:i + keep]
+            i += step
+        words, keys = out_w, out_k
+    fixed = " ".join(words)
+    if fixed != text.strip():
+        log.info("stt: a stuck transcript (%d words) taken as %r", len(text.split()), fixed[:60])
+    return heard(fixed)
+
+
+def names_spelled(text: str) -> str:
+    """The user's names spelled the way he means them: EMEET, Edifier, Claude, Maple (Basil: basil_spelled)."""
+    for pattern, fixed in _NAMES:
+        text = pattern.sub(fixed, text)
+    return heard(text)
+_FIRST_WORD = re.compile(r"^(\W*)([A-Za-z']+)")
+
+
+def _sounds_like_basil(word: str) -> bool:
+    """B, then S or Z, then L, whatever the vowels: Basel, Bazzle, Bassel, Biazole (Parakeet's "Hay Biazole")."""
+    w = word.lower().strip("'")
+    from .wakeword import NOT_NAMES
+
+    if w in NOT_NAMES:
+        return False  # "Hey, bezel thickness…" is the word itself (Dec 1)
+    skeleton = re.sub(r"(.)\1+", r"\1", re.sub(r"[aeiouyhw']", "", w))
+    # ...and B-G-L: under a song Parakeet hears the user's "Basil" as "Baggle", "Bogle", "Boggle" (Nov 29, 15:16)
+    return len(w) >= 4 and skeleton in ("bsl", "bzl", "bgl")
+
+
+def basil_spelled(text: str) -> str:
+    """Whisper had "Basil" in its prompt; Parakeet takes no prompt, so "Hey Basel", "Okay, Bazil" or "Hay Biazole" come
+    back now and then, and the wake checks want "hey basil" spelled right (WakeWordMatcher, turns.wake_phrase). A
+    Basil-sounding word right after a wake word becomes Basil ("hay" becomes "Hey"); a known misspelling as the very
+    first word does too. Anywhere else words stay as heard ("my basal rate")."""
+    from .wakeword import DEFAULT_VARIANTS, WakeWordMatcher
+
+    matcher = WakeWordMatcher()
+
+    def after_wake(m: re.Match[str]) -> str:
+        prefix, gap, word = m.groups()
+        if not (word.lower() == "basil" or _sounds_like_basil(word) or matcher.is_wake(word.lower())):
+            return m.group(0)  # "hey, man": not him
+        return ("Hey" if prefix.lower() in _HEY_SOUNDS else prefix) + gap + "Basil"
+
+    def first(m: re.Match[str]) -> str:
+        word = m.group(2)
+        return m.group(1) + ("Basil" if word.lower() in DEFAULT_VARIANTS and word.lower() != "basil" else word)
+
+    return _FIRST_WORD.sub(first, _WAKE_PREFIX.sub(after_wake, text), count=1)
+
+
+def spelled(raw: str) -> str:
+    """What Parakeet wrote, with the names put right. Basil's spellings are mended only when that is the name."""
+    return names_spelled(basil_spelled(raw) if assistant() == INTERNAL else not_internal(raw))
+
+
+def _load_parakeet() -> Any:
+    """From the Hugging Face cache only: Basil never downloads a model by himself (the user OK'd this one on Nov 29)."""
+    try:
+        import onnx_asr  # type: ignore[import-not-found]
+        from huggingface_hub import snapshot_download  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise STTUnavailable("onnx-asr isn't installed") from exc
+    try:  # only the int8 files: the cache holds no others, and asking for the whole repo fails as "incomplete"
+        path = snapshot_download(PARAKEET_REPO, local_files_only=True, allow_patterns=PARAKEET_FILES)
+    except Exception as exc:  # noqa: BLE001 - not in the cache (LocalEntryNotFoundError), or the cache is unreadable
+        raise STTUnavailable(f"Parakeet isn't downloaded ({PARAKEET_REPO})") from exc
+    import onnxruntime as rt  # type: ignore[import-not-found]
+
+    # DUMMY's Core Ultra has 6 fast cores, 8 efficient ones and 2 slow ones. onnxruntime's default (a thread per core,
+    # each spinning while it waits) was six times slower: 0.25 s per second of speech against 0.04 with 8 threads
+    # that sleep when idle, and it fought Kokoro (Basil's voice, same process) for the CPU (Nov 29, measured).
+    options = rt.SessionOptions()
+    options.intra_op_num_threads = PARAKEET_THREADS
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    log.info("loading Parakeet TDT 0.6B v2 (int8) on onnxruntime, %d threads", PARAKEET_THREADS)
+    return onnx_asr.load_model(PARAKEET_MODEL, path, quantization="int8", sess_options=options)
+
+
+def _silero() -> Any:
+    """The Silero VAD faster-whisper ships (its vad_filter): samples -> the stretches with a voice in them. None when
+    faster-whisper won't load here; Parakeet then hears the whole clip."""
+    try:
+        from faster_whisper.vad import VadOptions, get_speech_timestamps  # type: ignore[import-not-found]
+    except Exception:  # noqa: BLE001 - ImportError, or a DLL Windows refused
+        return None
+    options = VadOptions(min_silence_duration_ms=2000, speech_pad_ms=400)  # Whisper's own vad_filter defaults
+    return lambda samples: get_speech_timestamps(samples, options)
+
+
+class ParakeetSTT:
+    """NVIDIA Parakeet TDT 0.6B v2 (int8) on onnxruntime, through onnx-asr: Basil's ears since Nov 29, 2026.
+
+    Whisper base garbled the user through the EMEET ("you silly goose" came out "yesterday goose"). Through a pretend
+    office (scripts/bench_stt.py) Parakeet got 1.7% of words wrong where Whisper got 5.1%, and 7.6% against 15% with
+    music 10 dB under the voice, in a quarter of the time: it hears the clip as long as it is, where Whisper pads every
+    clip to 30 s. Silence and room noise are cut first with faster-whisper's Silero VAD, like Whisper's vad_filter, so
+    a clip with no voice in it still comes back empty. Whisper stays as the backup, for audio that isn't WAV (a
+    browser's webm) and in case Parakeet won't load."""
+
+    name = "parakeet"
+
+    def __init__(self, fallback: Any = None, model_obj: Any = None, speech: Any = None) -> None:
+        self.fallback = fallback
+        self._model = model_obj
+        self._speech = speech  # samples -> [{"start", "end"}, ...]; None: Silero, looked up on first use
+        self._speech_looked = speech is not None
+        self._lock = threading.Lock()
+        self.broken = ""  # why Parakeet didn't load; Whisper listens from then on
+
+    @property
+    def model(self) -> Any:
+        with self._lock:
+            if self._model is None:
+                self._model = _load_parakeet()
+            return self._model
+
+    def _usable(self) -> bool:
+        if self.broken:
+            return False
+        try:
+            _ = self.model
+        except Exception as exc:  # noqa: BLE001 - STTUnavailable, or onnxruntime refusing the file
+            self.broken = str(exc) or type(exc).__name__
+            log.warning("Parakeet didn't load (%s): Whisper is listening instead", self.broken)
+            return False
+        return True
+
+    def warm(self) -> None:
+        """Load the model and the VAD at startup and run them once, so the user's first sentence isn't the slow one."""
+        import numpy as np
+
+        if not self._usable():
+            warm = getattr(self.fallback, "warm", None)
+            if callable(warm):
+                warm()
+            return
+        # the first run is the slow one (5 s, measured): spend it now, on a clip as long as a long sentence
+        self.model.recognize(np.zeros(16000 * 8, np.float32), sample_rate=16000)
+        self._voiced(np.zeros(16000, np.float32))
+
+    def _voiced(self, samples: Any) -> Any:
+        import numpy as np
+
+        if not self._speech_looked:
+            self._speech, self._speech_looked = _silero(), True
+        if self._speech is None:
+            return samples
+        stamps = self._speech(samples)
+        if not stamps:
+            return np.zeros(0, np.float32)
+        return np.concatenate([samples[s["start"]:s["end"]] for s in stamps]).astype(np.float32)
+
+    def _transcribe(self, audio: bytes) -> str:
+        if audio[:4] != b"RIFF" or not self._usable():
+            if self.fallback is None:
+                raise STTUnavailable(self.broken or "Parakeet needs WAV audio")
+            return str(self.fallback._transcribe(audio))
+        samples, rate = _wav_to_float(audio)
+        samples = _to_16k(samples, rate)
+        if samples.size < 16000 * 0.25:
+            return ""
+        voiced = self._voiced(samples)
+        if voiced.size < 16000 * 0.1:
+            return ""  # no voice in it: room noise, a door, a cough
+        return spelled(str(self.model.recognize(voiced, sample_rate=16000)).strip())
+
+    async def transcribe(self, audio: bytes) -> str:
+        return unlooped(await asyncio.to_thread(self._transcribe, audio))  # the Whisper backup's loops too
+
+    def _transcribe_unfiltered(self, audio: bytes) -> str:
+        if audio[:4] != b"RIFF" or not self._usable():
+            return self._transcribe(audio)
+        samples, rate = _wav_to_float(audio)
+        samples = _to_16k(samples, rate)
+        if samples.size < 16000 * 0.25:
+            return ""
+        return spelled(str(self.model.recognize(samples, sample_rate=16000)).strip())
+
+    async def transcribe_unfiltered(self, audio: bytes) -> str:
+        """The whole clip, without Silero's cut: a second look at a clip the mic woke for, where a voice under a loud
+        song may not read as speech to Silero (Nov 29, 15:01: three of the user's tries came back with no words)."""
+        return unlooped(await asyncio.to_thread(self._transcribe_unfiltered, audio))
+
+
+class OnnxWhisperSTT:
+    """Whisper on onnxruntime (via onnx-asr). Same signed runtime Piper uses, so it loads on
+    Windows machines where Smart App Control blocks faster-whisper's ctranslate2 library."""
+
+    name = "onnx-whisper"
+    SUPPORTED_RATES = (8000, 16000, 22050, 24000, 32000, 44100, 48000)
+
+    def __init__(self, model: str = "whisper-base", model_obj: Any = None) -> None:
+        self.model_name = model if not model.startswith(("base", "tiny", "small")) else "whisper-base"
+        self._model = model_obj
+        self._lock = __import__("threading").Lock()
+
+    @property
+    def model(self) -> Any:
+        with self._lock:
+            if self._model is None:
+                try:
+                    import onnx_asr  # type: ignore[import-not-found]
+                except ImportError as exc:
+                    raise STTUnavailable("onnx-asr is not installed (pip install 'onnx-asr[hub]')") from exc
+                log.info("loading %s on onnxruntime", self.model_name)
+                self._model = onnx_asr.load_model(self.model_name)
+            return self._model
+
+    def warm(self) -> None:
+        _ = self.model
+
+    def _transcribe(self, audio: bytes) -> str:
+        samples, rate = _wav_to_float(audio)
+        if rate not in self.SUPPORTED_RATES:
+            raise STTUnavailable(f"unsupported sample rate {rate} Hz")
+        if samples.size < rate * 0.25:
+            return ""
+        return str(self.model.recognize(samples, sample_rate=rate, language="en")).strip()
+
+    async def transcribe(self, audio: bytes) -> str:
+        return unlooped(await asyncio.to_thread(self._transcribe, audio))
+
+
+def _faster_whisper_loads() -> bool:
+    try:
+        import faster_whisper  # type: ignore[import-not-found]  # noqa: F401
+    except Exception as exc:  # noqa: BLE001  (ImportError, or a DLL the OS refused to load)
+        log.info("faster-whisper unavailable (%s)", exc)
+        return False
+    return True
+
+
+class NullSTT:
+    """Used when no STT backend is configured; voice input then needs typed text."""
+
+    async def transcribe(self, audio: bytes) -> str:
+        raise STTUnavailable("speech-to-text is off (install basil[voice], with BASIL_STT=faster-whisper)")
+
+
+def build_stt(backend: str, model: str, device: str) -> Any:
+    """Parakeet (with Whisper as its backup) for BASIL_STT=parakeet; faster-whisper when it loads; otherwise Whisper on
+    onnxruntime when onnx-asr is installed."""
+    if backend == "parakeet":
+        backup = build_stt("faster-whisper", model, device)
+        if importlib.util.find_spec("onnx_asr") is None:
+            log.warning("onnx-asr isn't installed: Whisper is listening instead of Parakeet")
+            return backup
+        return ParakeetSTT(fallback=backup)
+    if backend in ("onnx-whisper", "onnx"):
+        return OnnxWhisperSTT(model)
+    if backend in ("faster-whisper", "whisper"):
+        if _faster_whisper_loads():
+            return WhisperSTT(model, device)
+        if importlib.util.find_spec("onnx_asr") is not None:
+            log.warning("faster-whisper can't load here; using Whisper on onnxruntime instead")
+            return OnnxWhisperSTT(model)
+        return NullSTT()  # an optional package that isn't installed reads as off, not as a failure
+    return NullSTT()

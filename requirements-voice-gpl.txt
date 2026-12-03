@@ -1,0 +1,9 @@
+# Optional GPL-licensed voices. NOT installed by default and NOT in requirements.lock, on purpose.
+#   piper-tts          GPL-3.0-or-later
+#   kokoro-onnx        MIT itself, but it needs espeakng-loader (bundles the GPL-3.0 espeak-ng) and
+#                      phonemizer-fork (GPL)
+# Installing these makes your copy of Basil a combination with GPL code. Read NOTICE.md first.
+# Without them the default voice is the browser's built-in speech (no download, no GPL).
+#   python -m pip install -r requirements-voice-gpl.txt      (or: pip install -e ".[voice-gpl]")
+piper-tts>=1.2
+kokoro-onnx>=0.4

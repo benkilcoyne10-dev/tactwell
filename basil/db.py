@@ -1,0 +1,200 @@
+"""SQLite database shared by memory, reminders, health and gym sessions."""
+from __future__ import annotations
+
+import sqlite3
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterable, Iterator
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS memories(
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,              -- fact | preference | routine | episode_summary | note
+    content TEXT NOT NULL,
+    tags TEXT NOT NULL DEFAULT '',
+    importance REAL NOT NULL DEFAULT 0.5,
+    source TEXT NOT NULL DEFAULT 'user',
+    key TEXT UNIQUE,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    embedding BLOB,
+    provenance TEXT NOT NULL DEFAULT 'stated',  -- stated | inferred
+    status TEXT NOT NULL DEFAULT 'active',      -- active | proposed | rejected
+    evidence TEXT NOT NULL DEFAULT '',
+    uses INTEGER NOT NULL DEFAULT 0     -- times recalled into a conversation
+);
+CREATE INDEX IF NOT EXISTS idx_memories_kind ON memories(kind);
+CREATE TABLE IF NOT EXISTS episodes(
+    id INTEGER PRIMARY KEY,
+    ts REAL NOT NULL,
+    session TEXT NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    meta TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_episodes_ts ON episodes(ts);
+CREATE TABLE IF NOT EXISTS actions(
+    id INTEGER PRIMARY KEY,
+    ts REAL NOT NULL,
+    device TEXT NOT NULL,
+    action TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'user',
+    chain TEXT NOT NULL DEFAULT ''           -- hash chain (basil/chainlog.py)
+);
+CREATE TABLE IF NOT EXISTS reminders(
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL DEFAULT 'reminder', -- reminder | timer
+    text TEXT NOT NULL,
+    due_at REAL NOT NULL,
+    repeat TEXT NOT NULL DEFAULT '',      -- '' | daily | weekdays | weekly
+    room TEXT,
+    status TEXT NOT NULL DEFAULT 'pending', -- pending | fired | cancelled
+    created_at REAL NOT NULL,
+    fired_at REAL
+);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS health_daily(
+    date TEXT PRIMARY KEY,
+    sleep_hours REAL, sleep_score REAL, resting_hr REAL, hrv REAL,
+    steps INTEGER, body_battery REAL, stress REAL,
+    source TEXT, updated_at REAL
+);
+CREATE TABLE IF NOT EXISTS body_log(
+    date TEXT PRIMARY KEY,
+    weight_lb REAL NOT NULL, fat_pct REAL, muscle_lb REAL,
+    source TEXT, updated_at REAL
+);
+CREATE TABLE IF NOT EXISTS workouts(
+    id INTEGER PRIMARY KEY,
+    date TEXT NOT NULL, start TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL,
+    duration_min REAL, avg_hr REAL, calories REAL, source TEXT,
+    UNIQUE(date, start, kind)
+);
+CREATE TABLE IF NOT EXISTS food_log(
+    id INTEGER PRIMARY KEY,
+    date TEXT NOT NULL, time TEXT NOT NULL DEFAULT '', item TEXT NOT NULL,
+    calories REAL, protein_g REAL, carbs_g REAL, fat_g REAL,
+    UNIQUE(date, time, item)
+);
+CREATE TABLE IF NOT EXISTS gym_sessions(
+    id INTEGER PRIMARY KEY,
+    client TEXT NOT NULL,
+    event_id TEXT,
+    event_title TEXT,
+    scheduled_start REAL,
+    scheduled_end REAL,
+    started_at REAL NOT NULL,
+    ended_at REAL,
+    last_motion REAL,
+    status TEXT NOT NULL DEFAULT 'active',   -- active | completed
+    end_reason TEXT,
+    notes TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS tasks(
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'working',   -- working | waiting_on_you | blocked | done
+    note TEXT NOT NULL DEFAULT '',
+    question TEXT NOT NULL DEFAULT '',
+    default_answer TEXT NOT NULL DEFAULT '',
+    blocked_reason TEXT NOT NULL DEFAULT '',
+    next_action TEXT NOT NULL DEFAULT '',
+    due TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    done_at REAL
+);
+CREATE TABLE IF NOT EXISTS open_loops(
+    id INTEGER PRIMARY KEY,
+    what TEXT NOT NULL,
+    who TEXT NOT NULL DEFAULT '',
+    direction TEXT NOT NULL DEFAULT 'i_owe',  -- i_owe | owed_to_me
+    due TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',      -- open | closed | dropped
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    closed_at REAL
+);
+CREATE TABLE IF NOT EXISTS notifications(
+    id INTEGER PRIMARY KEY,
+    ts REAL NOT NULL,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    spoken INTEGER NOT NULL DEFAULT 0,
+    held_for_quiet INTEGER NOT NULL DEFAULT 0,
+    seen INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+MIGRATIONS = [
+    ("actions", "chain", "TEXT NOT NULL DEFAULT ''"),
+    ("gate_log", "chain", "TEXT NOT NULL DEFAULT ''"),
+    ("memories", "provenance", "TEXT NOT NULL DEFAULT 'stated'"),
+    ("memories", "status", "TEXT NOT NULL DEFAULT 'active'"),
+    ("memories", "evidence", "TEXT NOT NULL DEFAULT ''"),
+    ("memories", "uses", "INTEGER NOT NULL DEFAULT 0"),
+]
+
+
+class Database:
+    def __init__(self, path: str | Path) -> None:
+        self.path = str(path)
+        if self.path != ":memory:":
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+        self.conn = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA journal_mode=WAL" if self.path != ":memory:" else "PRAGMA journal_mode=MEMORY")
+        self.conn.execute("PRAGMA foreign_keys=ON")
+        self._migrate()
+        self.conn.executescript(SCHEMA)
+
+    def _migrate(self) -> None:
+        """Add columns that older databases don't have yet."""
+        for table, column, decl in MIGRATIONS:
+            cols = [r[1] for r in self.conn.execute(f"PRAGMA table_info({table})").fetchall()]
+            if cols and column not in cols:
+                self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+
+    def execute(self, sql: str, params: Iterable[Any] = ()) -> sqlite3.Cursor:
+        with self._lock:
+            return self.conn.execute(sql, tuple(params))
+
+    def query(self, sql: str, params: Iterable[Any] = ()) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(r) for r in self.conn.execute(sql, tuple(params)).fetchall()]
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """Writes that land together or not at all. Other threads wait until it ends, so keep it short and
+        never await inside it."""
+        with self._lock:
+            if self.conn.in_transaction:  # nested: the outer one commits
+                yield
+                return
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                yield
+                self.conn.execute("COMMIT")
+            except BaseException:
+                self.conn.execute("ROLLBACK")
+                raise
+
+    def one(self, sql: str, params: Iterable[Any] = ()) -> dict[str, Any] | None:
+        rows = self.query(sql, params)
+        return rows[0] if rows else None
+
+    def get_setting(self, key: str, default: str | None = None) -> str | None:
+        row = self.one("SELECT value FROM settings WHERE key=?", (key,))
+        return row["value"] if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        self.execute(
+            "INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, value),
+        )
+
+    def close(self) -> None:
+        with self._lock:
+            self.conn.close()

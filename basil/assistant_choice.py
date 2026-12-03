@@ -1,0 +1,39 @@
+"""The assistant's chosen name and look: asked on the first run, changeable in Settings."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from . import brand
+from .voice.wakeword import WakeWordMatcher
+
+# drawn by the HUD (hud/src/components/Avatar.tsx); "mark" is the product's own
+AVATARS = ("mark", "leaf", "orbit", "house", "wave")
+
+
+def read(app: Any) -> dict[str, Any]:
+    name = brand.assistant()
+    avatar = app.db.get_setting("assistant.avatar", "mark")
+    own_model = Path(app.settings.wake_model).suffix.lower() == ".onnx" if app.settings.wake_model else False
+    note = ("The wake-word model set in BASIL_WAKE_MODEL only knows the word it was trained on. A new name does not "
+            "change that.") if own_model else ""
+    return {"name": name, "product": brand.NAME, "avatar": avatar if avatar in AVATARS else "mark",
+            "avatars": list(AVATARS), "asked": bool(app.db.get_setting("assistant.asked")),
+            "wake_phrase": f"Hey {name}", "wake_note": note, "max_length": brand.NAME_MAX}
+
+
+def save(app: Any, data: dict[str, Any]) -> dict[str, Any]:
+    """Everything is checked before anything is written, so a refused request changes nothing."""
+    name = brand.check_name(data["name"]) if "name" in data else None
+    avatar = data.get("avatar")
+    if "avatar" in data and avatar not in AVATARS:
+        raise ValueError("Pick one of the built-in avatars.")
+    if name is None and avatar is None and data.get("skip") is not True:
+        raise ValueError("Send a name, an avatar, or skip.")
+    if name is not None:
+        app.db.set_setting("assistant.name", brand.set_assistant(name))
+        app.voice.wake = WakeWordMatcher(brand.assistant())
+    if avatar is not None:
+        app.db.set_setting("assistant.avatar", avatar)
+    app.db.set_setting("assistant.asked", "1")
+    return read(app)

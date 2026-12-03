@@ -1,0 +1,459 @@
+"""Live smart-home provider backed by Home Assistant (REST for commands, WebSocket for state).
+
+Basil's room/door names map onto your Home Assistant entity ids through a small
+JSON file (``config/ha_entities.json``, see ``config/ha_entities.example.json``)::
+
+    {
+      "rooms": {"living_room": {"light": "light.living_room", "motion": "binary_sensor.living_room_motion"}},
+      "locks": {"front": "lock.front_door", "back": "lock.back_door"},
+      "garage": "cover.garage_door",
+      "thermostat": "climate.thermostat",
+      "house_mode": "input_select.house_mode"
+    }
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import socket
+from collections import deque
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+import aiohttp
+
+from ..events import EventBus
+from ..security import PERSON_SOURCES
+from .base import DOOR_NAMES, ROOM_NAMES, SmartHomeProvider, normalize_key
+from .offline import HouseOffline, offline_state, unreachable_note
+
+log = logging.getLogger(__name__)
+
+KELVIN = {"warm": 2700, "white": 4000, "daylight": 6500}
+START_TIMEOUT_S = 5.0  # the most Basil's startup waits for Home Assistant
+# an address that isn't answering fails fast; a slow command (a Z-Wave lock) still gets its time
+READ_TIMEOUT = aiohttp.ClientTimeout(total=10, sock_connect=4)
+COMMAND_TIMEOUT = aiohttp.ClientTimeout(total=30, sock_connect=4)
+
+
+def _why(exc: BaseException) -> str:
+    if isinstance(exc, PermissionError):
+        return "Home Assistant rejected Basil's token (check HA_TOKEN)"
+    return "Home Assistant isn't answering"
+
+
+def _person_only(source: str, what: str) -> None:
+    """Last line of defense on the real house: unlocking and opening only ever run for a person.
+
+    The tools already gate these behind the user's confirmation; this stops any other code path (an
+    automation, a schedule, a scenario) from reaching the real lock or garage directly.
+    """
+    if source not in PERSON_SOURCES:
+        raise PermissionError(f"Only the user can {what}; '{source}' can't.")
+
+
+def load_entity_map(path: str | Path) -> dict[str, Any]:
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Home Assistant entity map not found at {path}. Copy config/ha_entities.example.json "
+            "to config/ha_entities.json and fill in your entity ids."
+        )
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.setdefault("rooms", {})
+    data.setdefault("locks", {})
+    return data
+
+
+def ha_connector(url: str) -> aiohttp.TCPConnector | None:
+    """For a ".local" address, IPv4 only. mDNS also hands out the Green's IPv6 global address, and over that it sees a
+    visitor from outside: a local-only user's token was refused as "cannot authenticate remotely" (Nov 30, live
+    connection down after a restart). Call it from inside the event loop."""
+    if (urlsplit(url).hostname or "").endswith(".local"):
+        return aiohttp.TCPConnector(family=socket.AF_INET)
+    return None
+
+
+class HomeAssistantHome(SmartHomeProvider):
+    mode = "live"
+
+    def __init__(self, bus: EventBus, url: str, token: str, entity_map: dict[str, Any],
+                 session: aiohttp.ClientSession | None = None) -> None:
+        super().__init__(bus)
+        if not url or not token:
+            raise ValueError("HA_URL and HA_TOKEN are required in live mode")
+        self.url = url.rstrip("/")
+        self.token = token
+        self.map = entity_map
+        self._session = session
+        self._own_session = session is None
+        self.enabled: Any = lambda: True  # the app ties this to the optional-integration switch
+        self.states: dict[str, dict[str, Any]] = {}
+        self._ws_task: asyncio.Task[Any] | None = None
+        self._msg_id = 0
+        self._reverse = self._build_reverse()
+        self.problem = "Home Assistant isn't answering"  # why there are no states, while there are none
+        self.stale = False  # the connection dropped: the states are old until a fresh read
+        self._linked: bool | None = None  # what the screens were last told
+        # what was asked of the house, for the undo journal: a slow device reports after the command returns
+        self._asks: deque[tuple[int, str, str, dict[str, Any]]] = deque(maxlen=200)
+        self._ask_seq = 0
+
+    #------------------------------------------------------------------ plumbing
+    def _build_reverse(self) -> dict[str, tuple[str, str]]:
+        reverse: dict[str, tuple[str, str]] = {}
+        for room, entities in self.map.get("rooms", {}).items():
+            if entities.get("light"):
+                reverse[entities["light"]] = ("light", room)
+            if entities.get("motion"):
+                reverse[entities["motion"]] = ("motion", room)
+        for door, entity in self.map.get("locks", {}).items():
+            reverse[entity] = ("lock", door)
+        if self.map.get("garage"):
+            reverse[self.map["garage"]] = ("garage", "garage")
+        if self.map.get("thermostat"):
+            reverse[self.map["thermostat"]] = ("thermostat", "thermostat")
+        if self.map.get("house_mode"):
+            reverse[self.map["house_mode"]] = ("house_mode", "house")
+        return reverse
+
+    @property
+    def session(self) -> aiohttp.ClientSession:
+        if self._session is None or self._session.closed:
+            self._session = aiohttp.ClientSession(connector=ha_connector(self.url))
+            self._own_session = True
+        return self._session
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"}
+
+    async def _get(self, path: str) -> Any:
+        if not self.enabled():
+            raise HouseOffline("House automations are switched off (Settings, optional integrations).")
+        async with self.session.get(f"{self.url}{path}", headers=self.headers, timeout=READ_TIMEOUT) as resp:
+            if resp.status == 401:
+                raise PermissionError("Home Assistant rejected the token (401). Check HA_TOKEN.")
+            resp.raise_for_status()
+            return await resp.json()
+
+    async def call_service(self, domain: str, service: str, data: dict[str, Any]) -> Any:
+        if not self.enabled():
+            raise HouseOffline("House automations are switched off (Settings, optional integrations).")
+        try:
+            async with self.session.post(f"{self.url}/api/services/{domain}/{service}",
+                                         headers=self.headers, json=data, timeout=COMMAND_TIMEOUT) as resp:
+                if resp.status == 401:
+                    raise PermissionError("Home Assistant rejected the token (401). Check HA_TOKEN.")
+                if resp.status >= 400:
+                    raise RuntimeError(
+                        f"Home Assistant {domain}.{service} failed: {resp.status} {await resp.text()}")
+                return await resp.json()
+        except aiohttp.ClientConnectorError as exc:  # never connected, so nothing was sent
+            raise HouseOffline("I can't reach Home Assistant, so that didn't go through.") from exc
+        except (aiohttp.ClientConnectionError, asyncio.TimeoutError) as exc:  # sent or not: unknown
+            raise HouseOffline("Home Assistant didn't confirm that, so check the device before counting on it.") from exc
+
+    async def refresh(self) -> None:
+        # a new dict: a device missing from this read must not keep its old reading (a lock still "locked")
+        self.states = {item["entity_id"]: item for item in await self._get("/api/states")}
+
+    async def start(self) -> None:
+        """Read the house and follow its changes. An unreachable Home Assistant doesn't stop Basil: the house
+        reads as not connected while the background task keeps trying."""
+        try:
+            await asyncio.wait_for(self.refresh(), START_TIMEOUT_S)
+        except Exception as exc:  # noqa: BLE001
+            self.problem = _why(exc)
+            log.warning("%s (%s); Basil starts without the house and keeps trying", self.problem,
+                        type(exc).__name__)
+        self._ws_task = asyncio.get_running_loop().create_task(self._ws_loop(), name="ha-websocket")
+
+    async def stop(self) -> None:
+        if self._ws_task:
+            self._ws_task.cancel()
+            await asyncio.gather(self._ws_task, return_exceptions=True)
+        if self._own_session and self._session is not None:
+            await self._session.close()
+
+    async def _ws_loop(self) -> None:
+        ws_url = self.url.replace("http://", "ws://").replace("https://", "wss://") + "/api/websocket"
+        backoff = 1.0
+        while True:
+            if not self.enabled():  # off: no connection until it is switched on
+                await asyncio.sleep(5)
+                continue
+            try:
+                async with self.session.ws_connect(ws_url, heartbeat=30) as ws:
+                    await self._ws_handshake(ws)
+                    await self.refresh()  # whatever changed while we weren't listening (or never read at start)
+                    self.stale = False
+                    backoff = 1.0
+                    await self._link(True)
+                    async for msg in ws:
+                        if msg.type == aiohttp.WSMsgType.TEXT:
+                            await self.handle_ws_message(json.loads(msg.data))
+                        elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                            break
+            except asyncio.CancelledError:
+                raise
+            except PermissionError as exc:
+                self.problem, self.stale = _why(exc), True
+                log.error("Home Assistant WebSocket auth failed; not retrying")
+                await self._link(False)
+                return
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Home Assistant WebSocket dropped (%s); reconnecting in %.0fs", exc, backoff)
+            self.problem, self.stale = "Home Assistant isn't answering", True
+            await self._link(False)
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 60)
+
+    async def _link(self, up: bool) -> None:
+        """Tell the screens once when the house goes out of reach or comes back, so none keeps old lock states."""
+        if up != self._linked:
+            self._linked = up
+            await self.bus.publish("device.link", {"connected": up, **({} if up else {"note": self.problem})})
+
+    async def _ws_handshake(self, ws: aiohttp.ClientWebSocketResponse) -> None:
+        hello = await ws.receive_json()
+        if hello.get("type") != "auth_required":
+            raise RuntimeError(f"unexpected HA greeting: {hello}")
+        await ws.send_json({"type": "auth", "access_token": self.token})
+        reply = await ws.receive_json()
+        if reply.get("type") != "auth_ok":
+            raise PermissionError("Home Assistant WebSocket auth failed")
+        self._msg_id += 1
+        await ws.send_json({"id": self._msg_id, "type": "subscribe_events", "event_type": "state_changed"})
+
+    async def ws_command(self, payload: dict[str, Any], timeout: float = 15.0) -> Any:
+        """One read-only WebSocket command (e.g. ``zwave_js/node_status``) on its own short connection.
+
+        Returns the command's ``result``. Used for lookups the REST API doesn't offer; never for services.
+        """
+        if str(payload.get("type", "")).startswith("call_service"):
+            raise ValueError("ws_command is for lookups; services go through call_service")
+        ws_url = self.url.replace("http://", "ws://").replace("https://", "wss://") + "/api/websocket"
+
+        async def run() -> Any:
+            async with self.session.ws_connect(ws_url) as ws:
+                hello = await ws.receive_json()
+                if hello.get("type") != "auth_required":
+                    raise RuntimeError(f"unexpected HA greeting: {hello}")
+                await ws.send_json({"type": "auth", "access_token": self.token})
+                if (await ws.receive_json()).get("type") != "auth_ok":
+                    raise PermissionError("Home Assistant WebSocket auth failed")
+                await ws.send_json({"id": 1, **payload})
+                while True:
+                    reply = await ws.receive_json()
+                    if reply.get("id") == 1 and reply.get("type") == "result":
+                        if not reply.get("success"):
+                            err = reply.get("error") or {}
+                            raise RuntimeError(f"{payload.get('type')} failed: {err.get('message', err)}")
+                        return reply.get("result")
+
+        return await asyncio.wait_for(run(), timeout)
+
+    async def handle_ws_message(self, message: dict[str, Any]) -> None:
+        if message.get("type") != "event":
+            return
+        data = message.get("event", {}).get("data", {})
+        entity_id = data.get("entity_id")
+        if not entity_id or "new_state" not in data:
+            return
+        old = self.states.get(entity_id, {}).get("state")
+        new_state = data["new_state"] or {}  # null: the entity was removed
+        if new_state:
+            self.states[entity_id] = new_state
+        elif self.states.pop(entity_id, None) is None:
+            return
+        mapped = self._reverse.get(entity_id)
+        if not mapped:
+            return
+        kind, key = mapped
+        source = "home_assistant"
+        if kind == "motion":
+            active = new_state.get("state") == "on"
+            if active != (old == "on"):
+                await self.bus.publish("sensor.motion", {"room": key, "active": active, "source": source})
+        await self._changed(kind, key, self._describe(kind, key), source)
+
+    # ------------------------------------------------------------------ mapping
+    def _state(self, entity_id: str | None) -> dict[str, Any]:
+        return self.states.get(entity_id or "", {}) if entity_id else {}
+
+    def _describe(self, kind: str, key: str) -> dict[str, Any]:
+        if kind == "light":
+            return self._light(self.map["rooms"][key].get("light"))
+        if kind == "motion":
+            st = self._state(self.map["rooms"][key].get("motion"))
+            return {"motion": st.get("state") == "on", "last_motion": st.get("last_changed")}
+        if kind == "lock":
+            state = self._state(self.map["locks"][key]).get("state")  # None: unavailable, unknown, locking or missing
+            locked = True if state == "locked" else \
+                False if state in ("unlocked", "unlocking", "open", "opening", "jammed") else None
+            return {"name": DOOR_NAMES.get(key, key), "locked": locked}
+        if kind == "garage":
+            st = self._state(self.map.get("garage"))
+            since = st.get("last_changed")  # the open-too-long rule times the door from here
+            return {"open": {"open": True, "opening": True, "closing": True, "closed": False}.get(st.get("state")), **({"changed_at": since} if since else {})}
+        if kind == "thermostat":
+            return self._thermostat()
+        if kind == "house_mode":
+            return {"mode": self._state(self.map.get("house_mode")).get("state", "home")}
+        return {}
+
+    def _light(self, entity_id: str | None) -> dict[str, Any]:
+        st = self._state(entity_id)
+        attrs = st.get("attributes", {})
+        brightness = attrs.get("brightness")
+        return {
+            "on": st.get("state") == "on",
+            "brightness": round(brightness / 255 * 100) if isinstance(brightness, (int, float)) else 0,
+            "color": attrs.get("color_name") or "white",
+        }
+
+    def _temp_f(self, entity_id: str | None) -> float | None:
+        """A room temperature sensor's reading in °F (converted from °C when HA reports Celsius)."""
+        st = self._state(entity_id)
+        try:
+            value = float(st.get("state"))
+        except (TypeError, ValueError):
+            return None  # unavailable / unknown / not mapped
+        unit = str(st.get("attributes", {}).get("unit_of_measurement") or "°F")
+        return round(value * 9 / 5 + 32, 1) if "C" in unit else round(value, 1)
+
+    def _thermostat(self) -> dict[str, Any]:
+        st = self._state(self.map.get("thermostat"))
+        attrs = st.get("attributes", {})
+        return {
+            "current_f": attrs.get("current_temperature"),
+            "target_f": attrs.get("temperature"),
+            "mode": st.get("state", "off"),
+            "humidity": attrs.get("current_humidity"),
+        }
+
+    async def room_ids(self) -> list[str]:
+        return list(self.map["rooms"])  # from the map, so a command still names its rooms while HA is away
+
+    async def light_ids(self) -> list[str]:
+        return [room for room, entities in self.map["rooms"].items() if entities.get("light")]
+
+    async def door_ids(self) -> list[str]:
+        return list(self.map["locks"])
+
+    async def get_state(self) -> dict[str, Any]:
+        if self.stale or not self.states:
+            if self._ws_task is not None:  # the background task is retrying: a turn never waits on it
+                return offline_state(unreachable_note(self.problem))
+            try:
+                await self.refresh()
+            except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as exc:
+                return offline_state(unreachable_note(_why(exc)))
+        rooms = {}
+        for room, entities in self.map["rooms"].items():
+            motion = self._state(entities.get("motion"))
+            rooms[room] = {
+                "name": ROOM_NAMES.get(room, room.replace("_", " ").title()),
+                "light": self._light(entities.get("light")),
+                "motion": motion.get("state") == "on",
+                "last_motion": motion.get("last_changed"),
+            }
+            temp = self._temp_f(entities.get("temperature"))
+            if temp is not None:  # only rooms with a real sensor mapped ("temperature": "sensor.x") get one
+                rooms[room]["temp_f"] = temp
+        return {
+            "mode": self._describe("house_mode", "house")["mode"],
+            "rooms": rooms,
+            "locks": {door: self._describe("lock", door) for door in self.map["locks"]},
+            "garage": self._describe("garage", "garage") if self.map.get("garage") else {"open": None, "available": False},
+            "thermostat": self._thermostat() if self.map.get("thermostat") else {},
+            "scene": {},
+            "hardware": "home_assistant",
+            "asked_seq": self._ask_seq,
+        }
+
+    def _entity(self, section: str, key: str, field: str | None = None) -> str:
+        normalized = normalize_key(key).replace("_door", "") if section == "locks" else normalize_key(key)
+        entry = self.map.get(section, {}).get(normalized)
+        if field and isinstance(entry, dict):
+            entry = entry.get(field)
+        if not entry:
+            raise ValueError(f"'{key}' is not mapped in the Home Assistant entity map")
+        return entry
+
+    # ------------------------------------------------------------------ actuators
+    def _asked(self, kind: str, key: str, **want: Any) -> None:
+        self._ask_seq += 1
+        self._asks.append((self._ask_seq, kind, key, {k: v for k, v in want.items() if v is not None}))
+
+    def asked_since(self, seq: int) -> list[tuple[str, str, dict[str, Any]]]:
+        """Commands sent after the state that carried ``asked_seq == seq`` was read."""
+        return [(kind, key, want) for n, kind, key, want in self._asks if n > seq]
+
+    def _answering(self, entity: str, what: str) -> None:
+        """Home Assistant answers 200 and does nothing for an unavailable device: never report that as done."""
+        if self.states and self._state(entity).get("state") in (None, "unavailable"):
+            raise HouseOffline(f"The {what} isn't responding, so nothing was sent.")
+
+    async def set_light(self, room: str, on: bool | None = None, brightness: int | None = None,
+                        color: str | None = None, source: str = "user") -> dict[str, Any]:
+        entity = self._entity("rooms", room, "light")
+        if on is False or brightness == 0:
+            await self.call_service("light", "turn_off", {"entity_id": entity})
+            self._asked("light", normalize_key(room), on=False)
+        else:
+            data: dict[str, Any] = {"entity_id": entity}
+            if brightness is not None:
+                data["brightness_pct"] = int(brightness)
+            if color:
+                if color in KELVIN:
+                    data["color_temp_kelvin"] = KELVIN[color]
+                else:
+                    data["color_name"] = color
+            await self.call_service("light", "turn_on", data)
+            self._asked("light", normalize_key(room), on=True, brightness=brightness, color=color)
+        return {"room": normalize_key(room), "requested": {"on": on, "brightness": brightness, "color": color}}
+
+    async def set_lock(self, door: str, locked: bool, source: str = "user") -> dict[str, Any]:
+        entity = self._entity("locks", door)
+        if not locked:
+            _person_only(source, "unlock a door")
+        self._answering(entity, f"{normalize_key(door).replace('_', ' ')} lock")
+        await self.call_service("lock", "lock" if locked else "unlock", {"entity_id": entity})
+        self._asked("lock", normalize_key(door).replace("_door", ""), locked=bool(locked))
+        return {"door": normalize_key(door), "requested_locked": locked}
+
+    async def set_garage(self, open: bool, source: str = "user") -> dict[str, Any]:
+        entity = self.map.get("garage")
+        if not entity:
+            raise ValueError("no garage cover in the Home Assistant entity map")
+        if open:
+            _person_only(source, "open the garage")
+        self._answering(entity, "garage opener")
+        await self.call_service("cover", "open_cover" if open else "close_cover", {"entity_id": entity})
+        self._asked("garage", "garage", open=bool(open))
+        return {"requested_open": open}
+
+    async def set_thermostat(self, target_f: float | None = None, mode: str | None = None,
+                             source: str = "user") -> dict[str, Any]:
+        entity = self.map.get("thermostat")
+        if not entity:
+            raise ValueError("no thermostat in the Home Assistant entity map")
+        if mode is not None:
+            await self.call_service("climate", "set_hvac_mode", {"entity_id": entity, "hvac_mode": mode})
+            self._asked("thermostat", "thermostat", mode=mode)
+        if target_f is not None:
+            await self.call_service("climate", "set_temperature", {"entity_id": entity, "temperature": target_f})
+            self._asked("thermostat", "thermostat", target_f=target_f)
+        return {"requested": {"target_f": target_f, "mode": mode}}
+
+    async def set_house_mode(self, mode: str, source: str = "user") -> dict[str, Any]:
+        entity = self.map.get("house_mode")
+        if not entity:
+            raise ValueError("no input_select for the house mode in the Home Assistant entity map")
+        await self.call_service("input_select", "select_option", {"entity_id": entity, "option": mode})
+        self._asked("mode", "house", mode=mode)
+        return {"mode": mode}

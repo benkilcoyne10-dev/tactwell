@@ -1,0 +1,37 @@
+import { NAME } from "../brand";
+import { phoneAppPairLink } from "../api";
+import { isAndroidDevice } from "../lib";
+
+/** On an Android phone or tablet: get the Basil app ("Hey Basil" with the screen locked) and connect it with one tap. */
+export default function PhoneApp() {
+  if (typeof navigator === "undefined") return null;
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? "";
+  if (!isAndroidDevice(navigator.userAgent, navigator.maxTouchPoints ?? 0, platform)) return null;
+  const pair = phoneAppPairLink();
+  // "Connect it" came back here: the app isn't installed yet (downloading it doesn't install it)
+  const missing = typeof location !== "undefined" && new URLSearchParams(location.search).get("basil_app") === "missing";
+  return (
+    <div className={`mt-3 rounded-xl border p-3 text-[12.5px] ${missing ? "border-warn/50 bg-warn/[0.06]" : "border-white/[0.08]"}`}>
+      <p className="font-medium text-text">"Hey {NAME}" with your phone locked</p>
+      {missing && (
+        <p className="mt-1 text-[12px] leading-snug text-warn">
+          The {NAME} app isn't installed yet. Downloading it doesn't install it: do steps 2 and 3, then tap Connect again.
+        </p>
+      )}
+      <ol className="mt-1.5 list-decimal space-y-0.5 pl-4 text-[11.5px] leading-snug text-faint">
+        <li>Get the app (54 MB, from {NAME} over Tailscale).</li>
+        <li>Open it from Files → Downloads → basil-android.apk. If Android says Chrome can't install apps, tap Settings, allow it, go back.</li>
+        <li>Install (if Play Protect warns about an unknown developer, choose Install anyway), then open {NAME} once and allow the mic and notifications.</li>
+        <li>Tap Connect it, then confirm in the app and tap Start listening.</li>
+      </ol>
+      <p className="mt-1.5 text-[11.5px] leading-snug text-faint">
+        On the tablet: after step 4, tap <span className="text-dim">Make this tablet a {NAME} station</span> and pick {NAME}
+        as the home screen. It runs Ambient full screen, always listens, and comes back by itself after a restart.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <a className="chip py-1 text-[12px]" href="/download/basil-android.apk" download>Get the app</a>
+        {pair && <a className="chip chip-glow py-1 text-[12px]" href={pair}>Connect it</a>}
+      </div>
+    </div>
+  );
+}

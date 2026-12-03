@@ -1,0 +1,13 @@
+{
+  "rooms": {
+    "living_room": {"light": "light.living_room", "motion": "binary_sensor.living_room_motion"},
+    "kitchen": {"light": "light.kitchen", "motion": "binary_sensor.kitchen_motion"},
+    "bedroom": {"light": "light.bedroom"},
+    "gym": {"light": "light.garage_gym", "motion": "binary_sensor.garage_gym_motion"},
+    "porch": {"light": "light.porch", "motion": "binary_sensor.porch_motion"}
+  },
+  "locks": {"front": "lock.front_door", "back": "lock.back_door"},
+  "garage": "cover.garage_door",
+  "thermostat": "climate.thermostat",
+  "house_mode": "input_select.house_mode"
+}

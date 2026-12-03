@@ -1,0 +1,72 @@
+# Personal: these hold details about you and stay on this computer.
+data/*
+!data/.gitkeep
+.env
+config/mcp.json
+config/ha_entities.json
+config/google_credentials.json
+# Home Assistant's backup key: a secret, never committed
+home_assistant_backup_emergency_kit*
+# copies of secret files, stray databases and logs, wherever they land
+.env*
+!.env.example
+env.bak
+*emergency_kit*
+*emergency kit*
+client_secret*.json
+secrets.yaml
+secrets.yml
+push_vapid*
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+data-*/
+data.*/
+
+# Downloaded voices and models, and the user's recorded lines
+voices/*
+!voices/.gitkeep
+models/
+
+# Built installers, keys and tokens
+dist/
+*.apk
+*.jks
+*.keystore
+*.pem
+*.p12
+*.pfx
+.env.*
+!.env.example
+*token*.json
+*credentials*.json
+local.properties
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# HUD
+hud/node_modules/
+hud/dist/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+# Local secrets written by `elevenlabs onboard`
+/.env
+
+# written by the installer
+installer/last-run.txt
+installer/terms-accepted.txt

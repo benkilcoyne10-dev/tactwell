@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; form-action 'none'">
+<title>First-day feedback</title>
+<style>
+  :root { --bg: #f7f6f2; --fg: #1d2420; --muted: #55605a; --line: #c9ccc4; --accent: #3e6b55; --panel: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151a17; --fg: #e8ebe6; --muted: #a7b0aa; --line: #3a423d; --accent: #8fc2a6; --panel: #1d2420; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+  p.lead { color: var(--muted); margin-top: 0; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin: 0 0 1rem; background: var(--panel); }
+  legend { font-weight: 600; padding: 0 .25rem; }
+  label { display: block; margin: .75rem 0 .25rem; font-weight: 500; }
+  .opt label { display: inline-block; font-weight: 400; margin: .25rem 1rem .25rem 0; }
+  textarea, input[type=text], select { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit;
+    color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  textarea { min-height: 4.5rem; }
+  button { font: inherit; padding: .6rem 1rem; border-radius: 6px; border: 1px solid var(--accent);
+    background: var(--accent); color: var(--bg); cursor: pointer; margin: .25rem .5rem .25rem 0; }
+  button.secondary { background: transparent; color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  pre { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; }
+  .note { color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>First-day feedback</h1>
+<p class="lead">About five minutes. This page sends nothing and stores nothing. At the end it gives you a text
+to copy or save, and you decide whether to send it. Please don't include names, addresses or health numbers.</p>
+
+<fieldset>
+  <legend>Getting it running</legend>
+  <label for="install_minutes">How long did install take, roughly?</label>
+  <select id="install_minutes">
+    <option value="">Choose one</option><option>Under 10 minutes</option><option>10 to 30 minutes</option>
+    <option>Over 30 minutes</option><option>I didn't get it running</option>
+  </select>
+  <label for="stuck">Where did you get stuck, if anywhere? What did the message say?</label>
+  <textarea id="stuck"></textarea>
+</fieldset>
+
+<fieldset>
+  <legend>Using it</legend>
+  <label for="tried">What did you try?</label>
+  <textarea id="tried"></textarea>
+  <label for="broke">What didn't work or surprised you?</label>
+  <textarea id="broke"></textarea>
+  <label for="expected">What did you expect instead?</label>
+  <textarea id="expected"></textarea>
+  <div class="opt" role="radiogroup" aria-labelledby="again_q">
+    <p id="again_q"><strong>Would you open it again tomorrow?</strong></p>
+    <label><input type="radio" name="again" value="Yes"> Yes</label>
+    <label><input type="radio" name="again" value="Maybe"> Maybe</label>
+    <label><input type="radio" name="again" value="No"> No</label>
+  </div>
+  <label for="cost">Did anything cost more than you expected, or worry you about cost?</label>
+  <textarea id="cost"></textarea>
+</fieldset>
+
+<fieldset>
+  <legend>Your setup</legend>
+  <label for="windows">Windows version (for example Windows 11 23H2)</label>
+  <input type="text" id="windows" autocomplete="off">
+  <label for="build">Build or version shown in the app</label>
+  <input type="text" id="build" autocomplete="off">
+  <label for="other">Anything else?</label>
+  <textarea id="other"></textarea>
+</fieldset>
+
+<button type="button" id="make">Make my feedback text</button>
+<div id="out" hidden>
+  <p class="note">Read it over before you send it. Remove anything personal.</p>
+  <pre id="text" tabindex="0" aria-label="Your feedback text"></pre>
+  <button type="button" id="copy">Copy text</button>
+  <button type="button" id="save" class="secondary">Save as a file</button>
+  <span id="said" class="note" role="status"></span>
+</div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var fields = [["install_minutes", "Install time"], ["stuck", "Where I got stuck"], ["tried", "What I tried"],
+    ["broke", "What didn't work"], ["expected", "What I expected"], ["cost", "Cost"],
+    ["windows", "Windows"], ["build", "Build"], ["other", "Other"]];
+  function value(id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; }
+  function build() {
+    var lines = ["First-day feedback"], again = document.querySelector("input[name=again]:checked");
+    fields.forEach(function (f) { lines.push(f[1] + ": " + (value(f[0]) || "-")); });
+    lines.splice(6, 0, "Open again tomorrow: " + (again ? again.value : "-"));
+    return lines.join("\n");
+  }
+  function say(msg) { document.getElementById("said").textContent = msg; }
+  document.getElementById("make").addEventListener("click", function () {
+    document.getElementById("text").textContent = build();
+    document.getElementById("out").hidden = false;
+    document.getElementById("text").focus();
+  });
+  document.getElementById("copy").addEventListener("click", function () {
+    var t = document.getElementById("text").textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function () { say("Copied."); },
+        function () { say("Couldn't copy. Select the text and press Ctrl+C."); });
+    } else { say("Select the text and press Ctrl+C."); }
+  });
+  document.getElementById("save").addEventListener("click", function () {
+    var blob = new Blob([document.getElementById("text").textContent + "\n"], {type: "text/plain"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "first-day-feedback.txt";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    say("Saved to your downloads.");
+  });
+}());
+</script>
+</body>
+</html>

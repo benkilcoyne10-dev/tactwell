@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "notes": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:/Users/YOU/Documents/Notes"]
+    },
+    "github": {
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {"Authorization": "Bearer ${GITHUB_MCP_TOKEN}"},
+      "deny": ["delete_file"]
+    },
+    "home-assistant-plus": {
+      "_about": "ha-mcp (github.com/homeassistant-ai/ha-mcp): history, logs, automation traces and editing automations, beyond Home Assistant's built-in MCP. Found by Basil's GitHub scout. Use a dedicated local-only HA user's long-lived token, kept in .env. Every write tool needs your confirmation in Basil; deny the generic service-call tools so locks and the garage only go through Basil's own confirm-and-PIN path. Check the ha-mcp README for the current env var names before enabling.",
+      "command": "uvx",
+      "args": ["ha-mcp"],
+      "env": {"HOMEASSISTANT_URL": "${HA_URL}", "HOMEASSISTANT_TOKEN": "${HA_TOKEN}"},
+      "writes": "approval",
+      "deny": ["ha_call_service"],
+      "disabled": true
+    },
+    "example-with-writes": {
+      "command": "python",
+      "args": ["my_server.py"],
+      "writes": "approval",
+      "disabled": true
+    }
+  }
+}

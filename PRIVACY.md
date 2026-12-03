@@ -1,0 +1,47 @@
+# Privacy
+
+Tactwell runs on your own machine. Your data (the database, workspace files, backups, logs) stays in the data
+directory you choose. Nothing is sent anywhere unless you switch on a service that needs it.
+
+## What can leave your machine
+
+Each of these is off, or inert, until you set it up. The in-app Privacy page shows the real outbound log.
+Setup also downloads Python and npm packages from their registries.
+
+| Host | What goes there | When |
+|---|---|---|
+| anthropic.com (Claude) | What you ask, with the context needed to answer it | Only with an API key. Background jobs stop at your daily spend cap; what you ask for does not |
+| Your browser's online voices (Microsoft, Google) | The words spoken aloud | Only if you pick a voice marked online |
+| elevenlabs.io | The words Tactwell speaks aloud | Only if you pick that voice |
+| googleapis.com, gmail.googleapis.com | Calendar, mail, sign-in | Only after you sign in to Google |
+| garmin.com | Sign-in and health downloads | Only after you sign in |
+| spotify.com | Playback control | Only after you connect it |
+| open-meteo.com | A location, to get its forecast | Only after you set home coordinates |
+| api.osv.dev | Names and versions of installed Python and npm packages | Weekly, only if you turn on the package vulnerability check |
+| meetings.boardbook.org | A request for one school district's public agendas | Only if you turn on the agenda radar and name your district: no district ships with the app |
+| homeassistant.local (your own network) | One request, to see whether Home Assistant is there | Only when you press the button that looks for it |
+| huggingface.co | Speech-model downloads and update checks (see below) | Speech to text |
+| Your browser's push service (Google, Mozilla or Apple) | Encrypted notifications | Only after you turn on phone notifications |
+| gstatic.com, cloudflare.com | An empty request, to see whether the internet is up | Only if you turn on the connectivity check |
+| flightstats.com | A flight number and date | On the day of a flight found on your calendar |
+| grants.gov, sba.gov, and pages you watch | Page and search requests | Only if you turn on the program radar or price watch |
+
+## Speech model (Hugging Face)
+
+Speech to text uses the Whisper `base.en` model (Systran/faster-whisper-base.en, about 145 MB).
+
+- **First run:** the model is downloaded from huggingface.co (served through a CDN). Only the request for the
+  model files is sent. No audio, transcripts or personal data are sent.
+- **Later runs:** the model library checks huggingface.co for a newer revision each time the model loads, even
+  though the model is already on disk. Once the model is downloaded you can stop that check:
+  - set the environment variable `HF_HUB_OFFLINE=1`, or
+  - leave it to Tactwell: when the model is already in the local cache, Tactwell loads it with `local_files_only=True`
+    and makes no request at all.
+- **Fully offline install:** copy the model folder into the Hugging Face cache (`~/.cache/huggingface/hub`)
+  before the first run, and set `HF_HUB_OFFLINE=1`.
+
+## Your controls
+
+- Run with no API key and Tactwell makes no Claude calls.
+- The Privacy page shows what is stored and lets you forget it.
+- `config/` and the data directory are yours; delete them to remove everything.

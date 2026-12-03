@@ -1,0 +1,70 @@
+"""The local mind asks Ollama to keep the model loaded after a turn, through Ollama's native API (the OpenAI
+endpoint ignores keep_alive), and a failure never breaks the turn. No network: a fake session."""
+from __future__ import annotations
+
+import asyncio
+
+from basil.brain import local_engine
+from basil.brain.local_engine import KEEP_ALIVE, LocalEngine
+
+
+class _Resp:
+    def __init__(self, status: int) -> None:
+        self.status = status
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+
+class _Session:
+    def __init__(self, calls: list, status: int = 200, boom: bool = False) -> None:
+        self.calls, self.status, self.boom = calls, status, boom
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    def post(self, url, json=None, timeout=None):
+        if self.boom:
+            raise OSError("connection refused")
+        self.calls.append((url, json))
+        return _Resp(self.status)
+
+
+def _engine(calls: list, **kw) -> LocalEngine:
+    return LocalEngine(None, None, "http://127.0.0.1:11434/v1", "basil", lambda: "",
+                       session_factory=lambda: _Session(calls, **kw))
+
+
+def test_keep_warm_uses_the_native_api_with_no_prompt():
+    calls: list = []
+    eng = _engine(calls)
+    assert asyncio.run(eng.keep_warm()) is True
+    assert calls == [("http://127.0.0.1:11434/api/generate", {"model": "basil", "keep_alive": KEEP_ALIVE})]
+    assert "prompt" not in calls[0][1]  # loads and sets the timer only; never generates
+    assert eng.status()["warm_at"] > 0 and eng.status()["keep_alive"] == "30m"
+
+
+def test_keep_warm_failure_is_quiet():
+    eng = _engine([], boom=True)
+    assert asyncio.run(eng.keep_warm()) is False
+    assert eng.error.startswith("keep-alive:")
+    assert asyncio.run(_engine([], status=404).keep_warm()) is False
+
+
+def test_unconfigured_engine_never_calls_out():
+    calls: list = []
+    eng = LocalEngine(None, None, "", "", lambda: "", session_factory=lambda: _Session(calls))
+    assert asyncio.run(eng.keep_warm()) is False and calls == []
+
+
+def test_native_url_strips_only_the_openai_suffix():
+    assert _engine([]).native_url() == "http://127.0.0.1:11434"
+    eng = LocalEngine(None, None, "http://box:11434", "basil", lambda: "")
+    assert eng.native_url() == "http://box:11434"
+    assert local_engine.KEEP_ALIVE.endswith("m")
