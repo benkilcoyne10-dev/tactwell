@@ -139,8 +139,7 @@ These fixes are tested on Linux with made-up data and are being added to the app
 
 To stop it, press **Ctrl+C** in the PowerShell window or close it.
 
-> [!WARNING]
-> If Windows Defender or SmartScreen warns about a file, don't turn it off and don't add an exclusion. Stop and [open an issue](../../issues/new) with what it said.
+**⚠️ If Windows Defender or SmartScreen warns about a file**, don't turn it off and don't add an exclusion. Stop and [open an issue](../../issues/new) with what it said.
 
 </details>
 
