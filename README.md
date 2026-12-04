@@ -15,12 +15,12 @@
 <p align="center">
   <img alt="Status: early beta" src="https://img.shields.io/badge/status-early%20beta-d7a769?style=flat-square&labelColor=101d1b">
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-9db59a?style=flat-square&labelColor=101d1b">
-  <img alt="Version: 0.1.0 beta" src="https://img.shields.io/badge/version-0.1.0%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
+  <img alt="Version: 0.1.1 beta" src="https://img.shields.io/badge/version-0.1.1%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/benkilcoyne10-dev/tactwell?style=flat-square&labelColor=101d1b&color=9db59a"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1">
+  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/cta-dark.svg">
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/cta-light.svg">
@@ -40,7 +40,7 @@
 </p>
 
 > [!IMPORTANT]
-> **The Tactwell 0.1.0 early beta is out.** [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1), then follow [Install](#install).
+> **The Tactwell 0.1.1 early beta is out**, now with Garmin sign-in and twelve looks. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1), then follow [Install](#install).
 > It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**. A ⭐ helps others find it too.
 
 > [!WARNING]
@@ -53,7 +53,7 @@
 
 - **One place for your day.** Reminders, tasks, your smart home, your music and your health numbers sit side by side, so you can ask about all of them in one chat.
 - **It runs on your PC.** The app only listens on this computer (`127.0.0.1`). Other devices on your network can't open it.
-- **Make it yours.** Pick a name it answers to and one of five looks.
+- **Make it yours.** Pick a name it answers to and one of twelve looks.
 - **Your key, your bill, no surprises.** Chat uses your own Anthropic API key. Paid background jobs stay off until you turn them on.
 - **Try it without a smart home.** A built-in demo house lets you see the home features before you connect anything.
 - **Open source.** Apache-2.0. Read every line, change what you like.
@@ -74,7 +74,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
   </tr>
   <tr>
     <td valign="top"><b>🏠 Smart home</b><br>Works through Home Assistant, with a demo house to try first. Not yet tried with a real Home Assistant.</td>
-    <td valign="top"><b>❤️ Health import (early)</b><br>Bring in an Apple Health export or WHOOP files. You see what it found before anything is saved, importing the same file twice adds nothing, and damaged files are refused. Tested on made-up files only.</td>
+    <td valign="top"><b>❤️ Health import (early)</b><br>Bring in an Apple Health export, WHOOP files, or Garmin CSV and `.fit` files, or sign in to Garmin in Settings. You see what it found before anything is saved, importing the same file twice adds nothing, and damaged files are refused. Tested on made-up files only; Garmin sign-in was tested with a stand-in, not a real account.</td>
   </tr>
   <tr>
     <td valign="top"><b>⏰ Reminders and tasks</b><br>Say "remind me tomorrow at 6pm" or "in 20 minutes" and it understands, or add a task in plain words.</td>
@@ -89,7 +89,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/avatars-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/avatars-light.svg">
-    <img alt="The five built-in looks: Tact, Leaf, Orbit, House and Wave" src=".github/assets/avatars-light.svg" width="100%">
+    <img alt="Five of the twelve built-in looks: Tact, Leaf, Orbit, House and Wave" src=".github/assets/avatars-light.svg" width="100%">
   </picture>
 </p>
 
@@ -106,7 +106,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 ## Install
 
 > [!NOTE]
-> Get both zips from the [v0.1.0-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
+> Get both zips from the [v0.1.1-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
 
 **You'll need**
 
@@ -116,7 +116,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 
 **The one-click way**
 
-1. Download **tactwell-beta-oneclick-9dd406f6.zip** (about 48 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1).
+1. Download **tactwell-beta-oneclick-3fa217f1.zip** (about 49 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1).
 2. Right-click the zip, choose **Extract All**, and pick a folder inside your user folder.
 3. Open the extracted folder and double-click **Install Tactwell.cmd**.
 4. If Windows shows "Windows protected your PC", click **More info**, check the file name, then **Run anyway**. Do this only for the zip from this repo's Releases page.
@@ -124,10 +124,12 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 
 No Python or Node.js needed for this zip. With no API key, the app shows **Claude** selected: choose **Local** for free chat.
 
+**Already on 0.1.0?** Close Tactwell, extract the new zip over the same folder (replace files), then run **Install Tactwell.cmd** again. Your name, look, tasks, reminders and health data stay. Extracting into a new folder gives an empty install. This upgrade was tested by script in a clean Windows Sandbox.
+
 <details>
 <summary><b>The PowerShell way</b></summary>
 
-Download **tactwell-beta-test-9dd406f6.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
+Download **tactwell-beta-test-3fa217f1.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
 
 1. Right-click the zip, choose **Properties**, tick **Unblock** if it's there, then unzip it into a new folder of your own.
 2. Open PowerShell in that folder and run:
@@ -164,6 +166,7 @@ Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.
 - **Real devices are untested:** microphone, speakers, cameras, a live Home Assistant and Garmin. Expect small fixes the first time you connect one.
 - **The wake word hasn't been tried with real voices.** Voice is off by default.
 - **Health import:** WHOOP has been tested on made-up data only, and Apple Health on one public sample export.
+- **Garmin is unofficial.** Sync uses garminconnect, a community library, not a Garmin API. Garmin can change or block it at any time. No real Garmin sign-in, sync or export file has been tested on this build.
 - **No phone app yet.** Use the browser on the PC that runs Tactwell.
 - **Nothing runs while the PC is asleep or off**, reminders included.
 - **Keep your own backup** of anything you care about.
@@ -354,7 +357,7 @@ Tactwell itself is free. Anthropic bills you for chat on your own account, and y
 <details>
 <summary><b>Where's the download?</b></summary>
 
-On the [v0.1.0-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1). Most people want the one-click zip; see [Install](#install).
+On the [v0.1.1-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1). Most people want the one-click zip; see [Install](#install).
 </details>
 
 ## Contributing
