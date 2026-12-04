@@ -1,12 +1,12 @@
-"""Calls and texts from the user's own number, through Windows Phone Link on DUMMY, each one after the user's yes.
+"""Calls and texts from the user's own number, through Windows Phone Link on this PC, each one after the user's yes.
 
-Phone Link (Microsoft's, already linked to the user's Pixel on DUMMY) places a call through the phone over Bluetooth. The
-sound plays on Windows' communications speaker and mic: the EMEET at the desk when it's plugged in. The readback says
-where the call will play, and warns when the EMEET isn't there (on Nov 29, with it unplugged, Windows chose the
-Edifier). A text goes out from his own number. Basil drives it:
+Phone Link (Microsoft's, already linked to the user's Pixel on this PC) places a call through the phone over Bluetooth. The
+sound plays on Windows' communications speaker and mic: the speakerphone at the desk when it's plugged in. The readback says
+where the call will play, and warns when the speakerphone isn't there (with it unplugged, Windows may choose another
+speaker). A text goes out from his own number. Basil drives it:
 
 * ``phone_call`` and ``phone_text`` work out who the user means: a number, a name, or a relation from the people Basil
-  knows ("mom" is Pat, whom his phone may file as "Mother"). Numbers the user gave Basil (``phone_contact_save``) come
+  knows ("mom" may be someone his phone may file as "Mother"). Numbers the user gave Basil (``phone_contact_save``) come
   first. After them comes Phone Link's own contact search, over the contacts synced from his phone. Phone Link
   encrypts its databases, so Basil asks Phone Link instead of reading them.
 * Basil reads back exactly what will happen and waits for the user's yes: confirm_action, Confirm in the HUD, or his PIN.
@@ -15,8 +15,8 @@ Edifier). A text goes out from his own number. Basil drives it:
   outside content (mail, a web page, a file), both tools are held whatever the user said (``brain/taint.py``), so an email
   can't get Basil to call or text anyone.
 * After the yes, ``scripts/phonelink_ui.ps1`` works Phone Link's own window through Windows UI Automation.
-  - Calls and texts type with real key presses, so DUMMY has to be unlocked and Phone Link comes to the front for a
-    moment. (Nov 30: pressing the dialpad buttons through UI Automation dropped digits.) Call is pressed only when
+  - Calls and texts type with real key presses, so this PC has to be unlocked and Phone Link comes to the front for a
+    moment. (Pressing the dialpad buttons through UI Automation drops digits.) Call is pressed only when
     the dialer shows exactly the number.
   - Send is pressed only when the one recipient is the number typed and the box holds exactly the approved text.
   - US numbers only: the dialpad has no + key.
@@ -24,7 +24,7 @@ Edifier). A text goes out from his own number. Basil drives it:
 * While a call is on, Basil publishes ``phone.call`` on the bus (``{"state": "started" | "ended"}``), so the PC mic
   can stop listening for "hey basil" and the music can stay down.
 
-Not here yet: calls at the tablet station (Phone Link only puts the call on DUMMY), texts while DUMMY is locked,
+Not here yet: calls at the tablet station (Phone Link only puts the call on this PC), texts while this PC is locked,
 answering incoming calls, and reading incoming texts.
 """
 from __future__ import annotations
@@ -460,7 +460,7 @@ class Telephony:
         async def go() -> dict[str, Any]:
             return await self._within(self.execute_call(name, number, source, where))
 
-        # short on purpose (the user, Nov 30: "his whole spiel"), and no "yes" for the mic to hear Basil say
+        # short on purpose ("his whole spiel"), and no "yes" for the mic to hear Basil say
         heads_up = f" {where}" if where.startswith("Heads up") else ""
         return self._ask(KIND_CALL, f"Call {name} at {pretty(number)} from the user's phone. {where}",
                          {"name": name, "number": number, "speaker": audio.get("speaker", "")}, go, ctx,

@@ -1,4 +1,4 @@
-"""Audit of Nov 30: removing by name takes only what was named (a key date, a line in the operating manual)."""
+"""Removing by name takes only what was named (a key date, a line in the operating manual)."""
 from __future__ import annotations
 
 from basil.clock import Clock

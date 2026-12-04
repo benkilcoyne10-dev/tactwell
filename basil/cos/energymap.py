@@ -1,4 +1,4 @@
-"""Energy map (BACKLOG §23): the hours the user actually does each kind of work best, read from his own history.
+"""Energy map: the hours the user actually does each kind of work best, read from his own history.
 
 Deep work: when plan steps and focus blocks get finished (the focus window's weights). Training: when his real
 workouts start (Garmin; demo and simulator rows never count). Each needs five readings before it names a stretch.

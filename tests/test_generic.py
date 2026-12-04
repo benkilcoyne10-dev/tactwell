@@ -88,3 +88,13 @@ async def test_an_install_that_already_has_data_is_unchanged(tmp_path: Path) -> 
 def test_hidden_routes_do_not_swallow_neighbours() -> None:
     assert generic.hidden_route("/api/client/prep")
     assert not generic.hidden_route("/api/clientele")
+
+
+async def test_a_fresh_install_still_gets_heads_ups(tmp_path: Path) -> None:
+    """A quieted feature hands the heads-up round an empty list, not nothing."""
+    app, web = await started(tmp_path)
+    try:
+        assert app.generic and isinstance(await app.headsup.items(), list)
+    finally:
+        await web.close()
+        await app.stop()

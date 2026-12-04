@@ -1,4 +1,4 @@
-"""Screen check, Nov 30: Today read "Only 1 min between DUE: ENGL ... and DUE: IPC ...": deadlines aren't meetings."""
+"""Today read "Only 1 min between DUE: ENGL ... and DUE: IPC ...": deadlines aren't meetings."""
 from __future__ import annotations
 
 from datetime import datetime

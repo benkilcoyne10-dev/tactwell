@@ -91,8 +91,7 @@ def _code(cmd: str) -> str | None:
     """The line as PowerShell runs it: single-quoted text dropped (it's literal), double-quoted text cut down to its
     $( ) subexpressions (the only part of a string that runs). None when a quote never closes.
 
-    Nov 28: a check of the sound devices ("... -match 'emeet|officecore' ...") was held for the user's yes because the |
-    inside the quoted pattern was taken for a pipe."""
+    A | inside a quoted pattern ("... -match 'a|b' ...") is not a pipe."""
     out: list[str] = []
     i, n = 0, len(cmd)
     while i < n:
@@ -159,7 +158,7 @@ def _known_hosts(cmd: str) -> bool:
 def classify(command: str) -> str:
     """'never', 'read' (runs at once) or 'change' (needs the user's yes).
 
-    An allow list (audit of Nov 29, S1): a line is a read only when every piece of it starts with a named read command
+    An allow list: a line is a read only when every piece of it starts with a named read command
     and nothing in it can call, assign, expand or reach further. The old refuse list let aliases, .NET calls and
     ( ) through, including a POST to Basil's own Confirm route."""
     cmd = command.strip()
@@ -332,7 +331,7 @@ class PC:
 
     async def execute(self, command: str) -> dict[str, Any]:
         # while a command runs, Basil's own Confirm and approval routes refuse calls from this PC (server.py): a
-        # command must never press the button that approves the next one (audit of Nov 29, S1)
+        # command must never press the button that approves the next one
         self.running += 1
         try:
             proc = await asyncio.create_subprocess_exec(

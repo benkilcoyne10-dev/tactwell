@@ -8,7 +8,7 @@ from . import brand
 from .voice.wakeword import WakeWordMatcher
 
 # drawn by the HUD (hud/src/components/Avatar.tsx); "mark" is the product's own
-AVATARS = ("mark", "leaf", "orbit", "house", "wave")
+AVATARS = ("mark", "leaf", "orbit", "house", "wave", "sprout", "lantern", "owl", "moon", "kite", "pebble", "acorn")
 
 
 def read(app: Any) -> dict[str, Any]:

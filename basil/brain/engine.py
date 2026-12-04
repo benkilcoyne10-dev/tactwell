@@ -210,7 +210,7 @@ class Brain:
         self.claude_fallback_fn: Any = None  # () -> bool: The user allows a paid Claude call when the local mind can't answer
 
     def background_mode(self) -> str:
-        """Which mind goes first for jobs nobody is waiting on (scheduler, autonomous, staff). On this laptop the
+        """Which mind goes first for jobs nobody is waiting on (scheduler, autonomous, staff). On this PC the
         local model reads ~21 tokens/s, too slow for a conversation but fine for a job in the background."""
         try:
             value = str(self.background_fn() if self.background_fn is not None else "claude")

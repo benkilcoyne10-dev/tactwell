@@ -1,4 +1,4 @@
-"""Read-only questions Basil answers in code, with no model call (BACKLOG §23 "Try phrases stay true").
+"""Read-only questions Basil answers in code, with no model call.
 
 Each one was a morning-demo "Try:" phrase that needed the model although the answer was already computed in plain
 code. Nothing here changes anything, and everything is private to the user's own words (``person``).

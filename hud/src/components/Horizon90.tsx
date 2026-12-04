@@ -19,7 +19,7 @@ const LOOK: Record<string, { icon: string; hue: string; dot: string }> = {
 const fmt = (iso: string) => wmd(`${iso}T12:00`);
 const keyOf = (i: Item) => `${i.lane}:${i.date}:${i.title}`;
 
-/** The next 90 days on one timeline (BACKLOG "Ninety-day horizon"): mission milestones, key dates and trips as
+/** The next 90 days on one timeline: mission milestones, key dates and trips as
  *  lanes, month lines, today glowing at the left edge; tap a dot for the details. Scrolls sideways on a phone. */
 export default function Horizon90({ version }: { version: number }) {
   const { data, error, reload } = useData<H>("/api/horizon?days=90", version, 30 * 60000);

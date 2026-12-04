@@ -204,7 +204,7 @@ function appOrb(status: string): OrbMode | null {
   return null;
 }
 
-/** A wall tablet's home (the user, Nov 28: "crowded home screen", "it can only listen or speak"): the time, the
+/** A wall tablet's home ("crowded home screen", "it can only listen or speak"): the time, the
  *  weather and the one thing up next, readable across the room; Basil's words in their own band, never over
  *  anything; and a dock of big touch targets: Today, Music, Basil's orb (talk, or stop him talking), Ask (type),
  *  and the whole of Basil. Everything else lives one tap away in a panel that closes itself when left alone. */

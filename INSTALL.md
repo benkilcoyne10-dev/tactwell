@@ -163,7 +163,6 @@ Install only what you'll use, inside the venv:
 | vision   | RTSP cameras and your laptop webcam       | `pip install -e ".[vision]"`           |
 | live     | Frigate over MQTT, Google Cast speakers   | `pip install -e ".[live]"`             |
 | google   | Google Calendar and Gmail (read-only)     | `pip install -e ".[google]"`           |
-| health   | Garmin Connect sync and `.fit` files      | `pip install -e ".[health]"`           |
 | system   | CPU, memory and disk in the system tool   | `pip install -e ".[system]"`           |
 | voice-gpl| Piper and Kokoro voices (GPL, see NOTICE) | `pip install -r requirements-voice-gpl.txt` |
 | all      | everything above except voice-gpl         | `pip install -e ".[all]"`              |
@@ -183,15 +182,18 @@ a test user, and create an OAuth client of type "Desktop app". Save its JSON as
 Tactwell asks only for read-only access: it can't send, delete or change anything. Until
 then the simulator uses sample calendar and mail.
 
-**Health.** Import a Garmin Connect CSV, a `.fit` file or a food log:
+**Garmin.** Settings, Garmin, on the PC that runs the app: sign in once, and enter the code if Garmin asks for one.
+Your password goes to Garmin and is not saved; a sign-in token stays in `data\garmin_tokens`, and Disconnect deletes
+it. Sync uses [garminconnect](https://github.com/cyberjunky/python-garminconnect), an unofficial library, not a Garmin
+API: Garmin can change or block it at any time. Sign-in has only been tested with a stand-in, not a real account.
+
+**Health files.** Health screen, Import: a Garmin Connect CSV, a `.fit` file, a food log, an Apple Health export or
+WHOOP CSV files. You see what was found before anything is saved. From a terminal:
 
 ```powershell
 python -m basil import-health samples\garmin_daily.csv
 python -m basil import-health samples\food_log.csv
 ```
-
-Or set `GARMIN_EMAIL` and `GARMIN_PASSWORD` once for sync; after the first sign-in the
-token in `data\garmin_tokens` is used and you can delete the password from `.env`.
 
 **Other MCP servers.** Copy `config\mcp.example.json` to `config\mcp.json` and list the
 servers you want, in the same format Claude Desktop uses. Every server is read-only
@@ -243,7 +245,7 @@ stay in Tactwell.
 
 ## Name and avatar
 
-The first run asks you to name your assistant (default Tactwell, you can skip) and pick one of five drawn
+The first run asks you to name your assistant (default Tactwell, you can skip) and pick one of twelve built-in
 avatars. Change both later in Assistant, then Settings. The product stays Tactwell.
 
 - The name is the wake word. A name is one or two words, letters A to Z, at least four letters. Everyday
@@ -339,7 +341,7 @@ stands in for Claude, the clock is frozen, and the house is simulated.
 
 ## Known limitations
 
-This is an early beta (0.1.0). What to expect:
+This is an early beta (0.1.1). What to expect:
 
 - **Setup needs developer tools.** Python 3.11 or newer and Node.js 22 LTS, and an internet connection for the
   first start. The latest clean install was tried on Windows 11 with Python 3.14 and Node 26 only.
@@ -357,6 +359,8 @@ This is an early beta (0.1.0). What to expect:
 - **Old name inside the code.** The Python package, settings and source still use `basil`.
 - **If the first install fails partway** (a dropped connection, say), delete the `.venv` folder and run `start.ps1`
   again.
+- **Garmin is unofficial and untested for real.** Sign-in, the emailed code, rate limits, and CSV and `.fit` import
+  have only been tried with stand-ins and made-up files.
 - **Apple Health and WHOOP import.** Health screen, Import: pick the export, read the summary and notes, then
   confirm. It works only in a browser on the PC that runs the app, on files up to 1 GB. Know this before you use it:
   - Not tested with Windows Smart App Control, which may block parts of the Python packages.
@@ -376,14 +380,12 @@ This is an early beta (0.1.0). What to expect:
 
 ## What's been checked, and what hasn't
 
-The code was written with AI help (Claude, by Anthropic).
-
 Wake words for chosen names are tested on text only. Nobody has spoken them to it yet.
 
 Checked here: the whole Python suite and the HUD tests pass, the HUD builds, and Tactwell
 runs end to end in simulator mode with a fake Claude.
 
 Not checked yet, because there was no hardware or account to test with: a real
-microphone, speaker and webcam; a live Home Assistant; Frigate; Google Cast; Garmin sync;
+microphone, speaker and webcam; a live Home Assistant; Frigate; Google Cast; Garmin sign-in and sync;
 the real Google sign-in; and real MCP servers. Each is written against its documented API
 and tested with fakes, so expect to fix small things the first time you connect one.

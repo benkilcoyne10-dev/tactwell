@@ -1,4 +1,4 @@
-"""VBOC call follow-through (BACKLOG §1): one paragraph for Dana, led by what the user wants (leads and funding).
+"""VBOC call follow-through: one paragraph for Dana, led by what the user wants (leads and funding).
 
 Plain code from the user's own offer page: his edited words go in as written, and nothing is invented. Basil only
 drafts; booking the call and sending anything stay the user's.

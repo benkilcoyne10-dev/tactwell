@@ -1,4 +1,4 @@
-"""Audit of Nov 29, test gap 5 (research/audit-2026-11-29.md): /api/lifegraph and /api/outbound over HTTP.
+"""/api/lifegraph and /api/outbound over HTTP.
 
 A fake Claude client, a temporary data folder and a loopback test server.
 """

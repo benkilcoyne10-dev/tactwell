@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { api, failedTap } from "../src/api.ts";
 
-// Audit of Nov 30, R17: many buttons post and move on, so a failed tap said nothing.
+// Many buttons post and move on, so a failed tap said nothing.
 test("a tap that fails says why; a failed background read stays quiet", async () => {
   Object.assign(globalThis, { location: { search: "", hostname: "localhost" } }); // the sign-in reads the address bar
   const real = globalThis.fetch;

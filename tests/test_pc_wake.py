@@ -1,5 +1,5 @@
-"""The PC's ears (Nov 28: the EMEET on DUMMY): a Vosk gate wakes on "hey basil" so Whisper only hears what follows,
-the transcript still has to carry the wake word, and Basil never answers his own voice from the Edifier."""
+"""The PC's ears (the speakerphone on this PC): a Vosk gate wakes on "hey basil" so Whisper only hears what follows,
+the transcript still has to carry the wake word, and Basil never answers his own voice from the main speaker."""
 from __future__ import annotations
 
 import asyncio
@@ -77,7 +77,7 @@ async def test_a_phrase_vosk_finished_doesnt_need_whisper_to_repeat_it() -> None
     mic = LocalMicListener(p, vad=EveryChunkIsAnUtterance(), wake_gate=SureGate())  # type: ignore[arg-type]
     await mic.feed(np.zeros(1600, dtype=np.float32))
     # the words needn't repeat a finished "hey basil", but without the name they're checked first (a song's "hey
-    # baby" is heard whole too, Nov 29)
+    # baby" is heard whole too)
     assert p.calls == [False] and p.checks == [True]
 
 
@@ -164,7 +164,7 @@ async def test_basil_never_answers_his_own_voice() -> None:
     p = Pipeline()
     p._awake_until["living_room"] = time.time() + 5  # the follow-up window is exactly when an echo would get in
     mic = LocalMicListener(p, vad=EveryChunkIsAnUtterance(), wake_gate=ArmedGate())  # type: ignore[arg-type]
-    p.speakers.busy_until = time.monotonic() + 2  # the Edifier is still saying the reply
+    p.speakers.busy_until = time.monotonic() + 2  # the main speaker is still saying the reply
     await mic.feed(np.zeros(1600, dtype=np.float32))
     assert p.calls == []
     p.speakers.busy_until = time.monotonic() - 1  # finished a second ago: past the tail
@@ -227,7 +227,7 @@ class Once:
 
 @pytest.mark.asyncio
 async def test_hey_basil_a_breath_then_the_question_is_one_sentence() -> None:
-    """Nov 28 on DUMMY: "Hey Basil," a breath, and the recording was cut there; Basil said "Yes?" over the rest of
+    """"Hey Basil," a breath, and the recording was cut there; Basil said "Yes?" over the rest of
     the sentence, which was then dropped as his own voice. When Whisper hears a bare "Hey Basil." the PC mic now
     waits a moment for the question, and says "Yes?" only if none starts."""
     sent: list[dict[str, Any]] = []
@@ -264,8 +264,8 @@ async def test_hey_basil_a_breath_then_the_question_is_one_sentence() -> None:
 
 
 def test_basils_sentences_flow_into_one_standing_stream() -> None:
-    """Nov 28: "some words like the first one are cut off". A fresh stream per sentence lost each sentence's start
-    while the EMEET woke up; one stream stays open, starts with a moment of silence, and plays silence in between."""
+    """"some words like the first one are cut off". A fresh stream per sentence lost each sentence's start
+    while the speakerphone woke up; one stream stays open, starts with a moment of silence, and plays silence in between."""
     from basil.hal.simulator import StandingStream
 
     s = StandingStream()  # no device: just the queue
@@ -319,13 +319,13 @@ async def test_a_tone_says_hey_basil_was_heard() -> None:
 
 @pytest.mark.asyncio
 async def test_stopping_when_nothing_plays_never_hides_owners_question() -> None:
-    """Nov 28, 11:25 PM: every "Hey Basil" stops Basil (barge-in), and the stop set "talking until now" even when
+    """Every "Hey Basil" stops Basil (barge-in), and the stop set "talking until now" even when
     nothing was playing, so the question the user was already asking was dropped as Basil's own voice three times."""
     from basil.events import EventBus
     from basil.hal.simulator import SimulatedSpeakers
 
     spk = SimulatedSpeakers(EventBus())
-    spk.local_fn = lambda: {"name": "EDIFIER D12"}  # the Edifier on Bluetooth, as on DUMMY
+    spk.local_fn = lambda: {"name": "EDIFIER D12"}  # the main speaker on Bluetooth, as on this PC
     spk._stop_play = lambda: None  # type: ignore[assignment]
     spk.conversation_device = "EMEET"
     spk._play_on = lambda clip, name, *a: None  # type: ignore[assignment]
@@ -337,22 +337,22 @@ async def test_stopping_when_nothing_plays_never_hides_owners_question() -> None
     mic = LocalMicListener(p, vad=EveryChunkIsAnUtterance(), wake_gate=ArmedGate())  # type: ignore[arg-type]
     await mic.feed(np.zeros(25600, dtype=np.float32))  # his 1.6 s question, begun just before the stop
     assert len(p.calls) == 1
-    spk.busy_until = time.monotonic() + 5  # really saying something on the Edifier: a stop cuts it to now
+    spk.busy_until = time.monotonic() + 5  # really saying something on the main speaker: a stop cuts it to now
     await spk.stop(None)
     assert spk.busy_until <= time.monotonic()
 
 
 @pytest.mark.asyncio
 async def test_owner_can_start_talking_over_basils_yes() -> None:
-    """Basil's answers to the PC mic play on the EMEET, which cancels its own sound: only a sound that ended while he
-    was still talking is dropped. Anything that started during the Edifier (which it can't cancel) still is."""
+    """Basil's answers to the PC mic play on the speakerphone, which cancels its own sound: only a sound that ended while he
+    was still talking is dropped. Anything that started during the main speaker (which it can't cancel) still is."""
     p = Pipeline()
     p._awake_until["living_room"] = time.time() + 10
     mic = LocalMicListener(p, vad=EveryChunkIsAnUtterance(), wake_gate=ArmedGate())  # type: ignore[arg-type]
-    p.speakers.conv_until = time.monotonic() - 0.2  # "Yes?" on the EMEET ended a moment ago
+    p.speakers.conv_until = time.monotonic() - 0.2  # "Yes?" on the speakerphone ended a moment ago
     await mic.feed(np.zeros(32000, dtype=np.float32))  # a 2 s question that began during it
     assert len(p.calls) == 1
-    p.speakers.conv_until = time.monotonic() + 1  # still talking on the EMEET: a sound ending now is his
+    p.speakers.conv_until = time.monotonic() + 1  # still talking on the speakerphone: a sound ending now is his
     await mic.feed(np.zeros(8000, dtype=np.float32))
     assert len(p.calls) == 1
 
@@ -368,7 +368,7 @@ def test_basil_knows_his_own_words_coming_back() -> None:
     assert not vp.own_echo("What about tomorrow morning?", "living_room")  # a real follow-up
     assert not vp.own_echo("It's 8:47 PM.", "kitchen")  # another room's mic heard nothing of it
     assert not vp.own_echo("Yes.", "living_room")  # too short to judge
-    # Nov 29, 15:00: a long story is full of little words; the user's next request shares them, not their order
+    # A long story is full of little words; the user's next request shares them, not their order
     from basil.voice.wakeword import WakeWordMatcher
 
     vp.wake = WakeWordMatcher()
@@ -390,7 +390,7 @@ def _wav(seconds: float, rate: int = 16000) -> bytes:
 
 @pytest.mark.asyncio
 async def test_answers_to_the_pc_mic_play_on_its_own_speakerphone() -> None:
-    """The user, Nov 28: the PC's EMEET is two-way (its mic and its speaker); the Edifier is music and announcements."""
+    """The PC's EMEET is two-way (its mic and its speaker); the main speaker is music and announcements."""
     from basil.events import EventBus
     from basil.hal.simulator import PC_MIC_CLIENT, SimulatedSpeakers
 
@@ -401,13 +401,13 @@ async def test_answers_to_the_pc_mic_play_on_its_own_speakerphone() -> None:
     spk._play = lambda clip: played.append((len(clip), "default"))  # type: ignore[assignment]
     spk.local_fn = lambda: {"name": "EDIFIER D12"}
     await spk.speak("living_room", "It's 8:47.", audio=_wav(1.0), client=PC_MIC_CLIENT)
-    await spk.speak(None, "Dinner's ready.", audio=_wav(1.0))  # an announcement: the EMEET too (Dec 2)
+    await spk.speak(None, "Dinner's ready.", audio=_wav(1.0))  # an announcement: the speakerphone too
     for _ in range(50):
         if len(played) == 2:
             break
         await asyncio.sleep(0.02)
     assert sorted(name for _, name in played) == ["EMEET", "EMEET"]
-    assert spk.conv_until > time.monotonic()  # the PC mic knows he's talking (the EMEET cancels its echo)
+    assert spk.conv_until > time.monotonic()  # the PC mic knows he's talking (the speakerphone cancels its echo)
 
 
 @pytest.mark.asyncio
@@ -428,7 +428,7 @@ async def test_the_pc_mic_marks_its_turns_so_the_answer_comes_back_to_it() -> No
 
 
 def test_music_lifts_the_speech_lines_so_a_question_still_ends() -> None:
-    """Nov 28: Spotify on the Edifier sat at about 0.03 on the EMEET, over the fixed end-of-speech line (0.012), so
+    """Spotify on the main speaker sat at about 0.03 on the speakerphone, over the fixed end-of-speech line (0.012), so
     a recording never ended until its cap. The lines follow the room's own level now."""
     from basil.voice.audio import EnergyVAD
 
@@ -452,8 +452,7 @@ def test_music_lifts_the_speech_lines_so_a_question_still_ends() -> None:
 
 @pytest.mark.asyncio
 async def test_hey_basil_turns_the_music_down_once_parakeet_hears_it() -> None:
-    """Like a smart speaker: a real "hey basil" turns Spotify on the Edifier down for the question. Nov 29, 11:08 (the user:
-    "basil keeps turning my music down ... and I'm not talking to it"): a song set off Vosk six times in seven
+    """Like a smart speaker: a real "hey basil" turns Spotify on the main speaker down for the question.: a song set off Vosk six times in seven
     minutes, so the last couple of seconds go through Parakeet first, and only "hey basil" in them moves the music."""
     from basil.voice.wakeword import WakeWordMatcher
 
@@ -492,7 +491,7 @@ async def test_hey_basil_turns_the_music_down_once_parakeet_hears_it() -> None:
 
 @pytest.mark.asyncio
 async def test_with_a_song_on_the_tone_waits_for_parakeet() -> None:
-    """Nov 29, 13:59: a line of the song set off Vosk and the "I heard you" tone played on the EMEET before the check
+    """A line of the song set off Vosk and the "I heard you" tone played on the speakerphone before the check
     found no "hey basil" in it. With a song on, the tone plays only once Parakeet hears the phrase; with none, a phrase
     Vosk finished still gets it at once."""
     from basil.voice.wakeword import WakeWordMatcher
@@ -512,7 +511,7 @@ async def test_with_a_song_on_the_tone_waits_for_parakeet() -> None:
         p = Pipeline()
         p.stt, p.wake = Ears(), WakeWordMatcher()  # type: ignore[attr-defined]
         p.song_playing = lambda: song  # type: ignore[attr-defined]
-        p.music_near_station = lambda station: False  # type: ignore[attr-defined]  # the Edifier in another room
+        p.music_near_station = lambda station: False  # type: ignore[attr-defined]  # the main speaker in another room
         p.speakers.chime = lambda: tones.append("tone")  # type: ignore[attr-defined]
         mic = LocalMicListener(p, vad=EveryChunkIsAnUtterance(), wake_gate=Fired())  # type: ignore[arg-type]
         mic.CHECK_AFTER_S = 0.0
@@ -529,7 +528,7 @@ async def test_with_a_song_on_the_tone_waits_for_parakeet() -> None:
 
 @pytest.mark.asyncio
 async def test_the_pc_mic_leaves_a_wake_to_the_station_that_heard_it_louder() -> None:
-    """Nov 28: The user at the tablet, and the PC's EMEET in the office answered him. The PC's own wakes go to the
+    """The user at the tablet, and the PC's EMEET in the office answered him. The PC's own wakes go to the
     station arbiter with how loud they were, and a wake the tablet heard louder is left to the tablet."""
     from basil.voice.stations import StationArbiter
 
@@ -599,7 +598,7 @@ async def test_a_huds_follow_up_clip_is_checked_for_who_it_was_meant_for(setting
 
 
 async def test_a_hud_on_this_pc_stays_off_the_mic_while_the_pc_listens(settings, clock) -> None:  # type: ignore[no-untyped-def]
-    """Nov 28: the HUD in Chrome on DUMMY was always listening too; Chrome's auto-gain turned the quiet office (and
+    """The HUD in Chrome on this PC was always listening too; Chrome's auto-gain turned the quiet office (and
     what was left of Spotify) into 20 s clips back to back, each one transcribed. While the PC's own listener runs,
     an always-listening clip from a HUD on this PC is turned away untouched; Talk pressed there still works."""
     from tests.test_phone_app import make

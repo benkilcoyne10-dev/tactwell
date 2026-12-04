@@ -1,4 +1,4 @@
-"""Local events radar (BACKLOG §23): local events where coaching clients or voters gather, matched to a
+"""Local events radar: local events where coaching clients or voters gather, matched to a
 mission, at most one line a week.
 
 Public iCal feeds (a city or chamber calendar's ".ics" export) and RunSignup's public race search are read
@@ -9,7 +9,7 @@ already have on his calendar: something he can't easily see himself.
 
 Plain code, no model call. The feeds live in the "events_radar:feeds" setting (a JSON list of https URLs; "[]" turns
 the radar off, and Basil says so plainly). Unset, Basil reads DEFAULT_FEEDS: the public sources checked to answer
-a plain client (Nov 29 and 30). A "{month}" in a URL reads this month and next (YYYY-MM), for calendars whose feed
+a plain client. A "{month}" in a URL reads this month and next (YYYY-MM), for calendars whose feed
 is one month at a time. The City of Springfield's, the library's and the Springfield chamber's calendars answer automated
 clients with 403, and no school-district iCal feed was found, so they aren't read.
 """

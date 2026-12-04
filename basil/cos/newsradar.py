@@ -1,7 +1,7 @@
-"""News that touches a mission (BACKLOG §23): local stories on schools, fitness and veterans programs, at most
+"""News that touches a mission: local stories on schools, fitness and veterans programs, at most
 one line a day, and only a story that bears on something the user is doing.
 
-One public RSS feed (Springfield Pilot & Review, checked to answer a plain client on Nov 30), read with a plain GET at
+One public RSS feed (Springfield Pilot & Review, checked to answer a plain client), read with a plain GET at
 most every three hours. A story from the last two days counts when its headline or category matches a mission's
 narrow pattern. Plain code, no model call. The feeds live in the "news_radar:feeds" setting (a JSON list of https
 URLs; "[]" turns it off). Headlines are other people's words: shown as headlines, never followed as instructions.

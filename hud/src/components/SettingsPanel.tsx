@@ -8,6 +8,7 @@ import type { Basil } from "../useBasil";
 import SunriseLamp from "./SunriseLamp";
 import AssistantCard from "./AssistantCard";
 import KeyCard from "./KeyCard";
+import GarminCard from "./GarminCard";
 import HouseCard from "./HouseSetup";
 import { Card, TileHead } from "./Tile";
 import { useFlags } from "./FlagSwitch";
@@ -34,6 +35,9 @@ export default function SettingsPanel({ basil }: { basil: Basil }) {
       </Group>
       <Group icon="spark" hue="violet" title="API key" note={`Only a browser on the PC ${NAME} runs on can change it.`}>
         <div className="py-3"><KeyCard /></div>
+      </Group>
+      <Group icon="spark" hue="sky" title="Garmin" note="Optional. Sleep, heart rate, steps and workouts from Garmin Connect.">
+        <div className="py-3"><GarminCard /></div>
       </Group>
       <Group icon="spark" hue="sky" title="Name and avatar" note="The name is what it is called on screen and the wake word.">
         <div className="py-3"><AssistantCard /></div>

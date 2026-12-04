@@ -49,13 +49,13 @@ def said_yes(text: str | None) -> bool:
         return False
     words = re.findall(r"[a-z']+", text.lower())
     # a yes naming the gated action is only the action's own words: "yes, open the garage" counts, "ok open spotify"
-    # doesn't (audit, Nov 29, S2: any yes word plus "open" counted, whatever was being opened)
+    # doesn't (any yes word plus "open" must not count, whatever is being opened)
     return all(w in _AFFIRM_WORDS or w in _ACTION_WORDS for w in words)
 
 
 def yes_for_something_else(words: str, kind: str) -> bool:
     """A plain yes that names a different thing than the pending ``kind``: "yes, open the garage" never unlocks a
-    door, and "yes, unlock the front door" never opens the garage (security review, Nov 30, SR28)."""
+    door, and "yes, unlock the front door" never opens the garage."""
     if not said_yes(words):
         return False
     named = set(re.findall(r"[a-z]+", words.lower()))

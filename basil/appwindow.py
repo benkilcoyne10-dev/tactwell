@@ -1,6 +1,6 @@
 """Put the Basil app window on the PC in full screen, with no Windows taskbar under it.
 
-The user, 2026-11-29: "I dont want to see the start toolbar at the bottom of the screen I want BASIL full screen". Chrome
+Chrome
 has no way to open an installed app already full screen while Chrome is running, so this presses F11 in Basil's
 window, and only there: F11 goes out only when that window is in front and doesn't already cover the screen
 (F11 toggles, so pressing it twice would undo it). F11 again leaves full screen.

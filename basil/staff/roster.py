@@ -357,7 +357,7 @@ STARTERS: list[dict[str, Any]] = [
 # ---------------------------------------------------------------------- hired later, each once
 ADDED: list[dict[str, Any]] = [
     {
-        # The user (2026-11-28): "Add a cyber security staff member for basil have him work (cheaply) to keep basil secure."
+        # The user: "Add a cyber security staff member for basil have him work (cheaply) to keep basil secure."
         "name": "Garlic", "emoji": "\U0001F9C4", "title": "Security chief", "effort": "low", "hired_by": "owner",
         "voice": "Calm, dry, a little paranoid on the user's behalf and never alarmist. You sign off as Garlic.",
         "brief": (

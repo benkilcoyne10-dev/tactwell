@@ -1,4 +1,4 @@
-"""Mission teams (BACKLOG §23): each mission gets a staff lead, a weekly deliverable and a hard monthly budget.
+"""Mission teams: each mission gets a staff lead, a weekly deliverable and a hard monthly budget.
 
 A team is {lead, deliverable, budget_usd} per mission, kept in the "missionteams" setting. The lead's mission work is
 tagged in its task ("[School board] ...") so its spend is read straight from the staff work ledger (staff_work.cost_usd)

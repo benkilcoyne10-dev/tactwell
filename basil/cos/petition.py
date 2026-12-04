@@ -1,9 +1,9 @@
 """Petition page check: photograph a filled nomination page before filing and learn which lines need work.
 
 Claude reads the page once (vision, on the user's tap); the rules below are plain code. They follow Franklin's
-nomination-paper rules as checked Nov 29 (Fr. Admin. Code EL 2.05: each signature carries the signer's printed
+nomination-paper rules (Fr. Admin. Code EL 2.05: each signature carries the signer's printed
 name, address and date, ditto marks count when they repeat the line above, one signature per signer, nothing dated
-after the circulator signed) and the Dec 1 start of circulation. A proposed rewrite of EL 2.05 was showing in the
+after the circulator signed) and the start date of circulation. A proposed rewrite of EL 2.05 was showing in the
 state register, so anything doubtful says "ask the clerk" and Basil never calls a page legally valid.
 
 Signers are other people: the photo is never saved, and their names and addresses are used in memory only to spot

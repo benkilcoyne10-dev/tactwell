@@ -1,7 +1,7 @@
-"""Last night's overnight runs on one screen, for the nightly review (BACKLOG.md §22) that opens every night.
+"""Last night's overnight runs on one screen, for the nightly review that opens every night.
 
     .venv\\Scripts\\python.exe scripts\\night_review.py                  the last finished night
-    .venv\\Scripts\\python.exe scripts\\night_review.py --night 2026-11-27
+    .venv\\Scripts\\python.exe scripts\\night_review.py --night YYYY-MM-DD
 
 It reads CHANGELOG_AUTO.md, BACKLOG.md and the user's stars (read-only; nothing is written) and prints what the
 review acts on: how the night went, quiet stretches where nothing was logged, items that stalled or failed,
@@ -41,8 +41,7 @@ NEEDS = re.compile(r"\(needs [^:)]{2,20}:\s*(?P<what>[^)]*)\)", re.I)  # "(needs
 
 
 def last_night(now: datetime) -> date:
-    """The last night that has finished: at 9 PM Nov 29 or 2 AM Nov 30 that's the night of Nov 28; from 7 AM
-    on Nov 30 it's the night of Nov 29."""
+    """The last night that has finished: an evening run belongs to the day before until morning."""
     return now.date() - timedelta(days=2 if now.hour < 7 else 1)
 
 

@@ -1,4 +1,4 @@
-"""Inbox into missions (BACKLOG §23): mail, events and people linked to the mission they serve.
+"""Inbox into missions: mail, events and people linked to the mission they serve.
 
 Each email Basil has read (the inbox store, grouped by thread) and each event on the real calendar in the next two
 weeks is filed under the mission whose words it carries: the same words as "where did my hours go?"

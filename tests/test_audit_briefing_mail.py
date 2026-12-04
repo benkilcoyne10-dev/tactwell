@@ -1,4 +1,4 @@
-"""Second audit pass, Nov 30: the briefing's prompt carries mail and invites, so nothing in it can make Basil act."""
+"""The briefing's prompt carries mail and invites, so nothing in it can make Basil act."""
 from __future__ import annotations
 
 from basil.brain import Brain

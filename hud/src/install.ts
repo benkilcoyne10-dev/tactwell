@@ -26,8 +26,7 @@ export function isInstalled(): boolean {
     Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
 }
 
-/** The PC app fills the screen, no Windows taskbar under it, from the first click after it opens (the user, 2026-11-29;
- *  at sign-in basil/appwindow.py does it without a click). Once per load, so leaving with Esc sticks. Never in a
+/** The PC app fills the screen, no Windows taskbar under it, from the first click after it opens (at sign-in basil/appwindow.py does it without a click). Once per load, so leaving with Esc sticks. Never in a
  *  browser tab, on the phone or on the tablet. */
 export function fillScreenOnFirstClick(): void {
   if (typeof window === "undefined") return;

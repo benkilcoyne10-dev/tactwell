@@ -25,6 +25,6 @@ def test_inbox_status_lines_are_one_line_each() -> None:
 
 def test_reply_send_still_needs_a_tap_and_a_confirm() -> None:
     """The restyle didn't touch the send gate: a reply sends only after window.confirm on the user's tap."""
-    # it names the exact address the reply goes to, and sends that one (security review follow-up, Nov 30)
+    # it names the exact address the reply goes to, and sends that one (security review follow-up)
     assert "window.confirm(`Send this reply to ${to}?" in SRC
     assert SRC.index("window.confirm(`Send this reply") < SRC.index("/send`, { draft, to }")

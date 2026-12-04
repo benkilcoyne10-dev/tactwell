@@ -1,4 +1,4 @@
-"""Capability map (BACKLOG §23): everything Basil can do, grouped by mission, with the words to ask for each.
+"""Capability map: everything Basil can do, grouped by mission, with the words to ask for each.
 
 Built from Basil's own record of what shipped (CHANGELOG_AUTO.md): every shipped entry with a "Try:" phrase is a
 capability, named by its heading and explained by the entry's first sentence. Each is filed under the mission its

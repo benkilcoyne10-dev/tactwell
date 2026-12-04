@@ -12,10 +12,9 @@ A ticket is signed, not stored: its expiry, a random part, and an HMAC over both
 token. So a ticket survives a restart.
 
 A screen that types to Basil over the WebSocket asks for a socket ticket instead: it lives ``SOCKET_TTL_S``, opens
-/ws once and nothing else, and only that socket may send chat. A link's ticket can listen there but never speak
-(security review, Nov 30, SR6). Used socket tickets are remembered until they expire. Nov 28: the overnight builder restarted Basil, every open HUD kept the
-ticket it had for its links, each link came back 401 and counted as a wrong token, and the tablet station was
-locked out for 15 minutes, its "Hey Basil" included. A new API token voids every ticket made with the old one.
+/ws once and nothing else, and only that socket may send chat. A link's ticket can listen there but never speak. Used
+socket tickets are remembered until they expire. Otherwise a restart would leave open HUDs with dead tickets, counted
+as wrong tokens until they are locked out. A new API token voids every ticket made with the old one.
 """
 from __future__ import annotations
 

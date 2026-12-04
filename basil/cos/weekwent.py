@@ -1,4 +1,4 @@
-"""Where the week went (BACKLOG §23): The user's hours this week by area, against what he intended.
+"""Where the week went: The user's hours this week by area, against what he intended.
 
 The areas: each mission (campaign, coaching, home, training) from "where did my hours go?" (cos/missionhours,
 against the hours "plan my week" set aside), work and family from the rest of this week's real calendar events,

@@ -1,4 +1,4 @@
-"""Hardening of the Apple Health and WHOOP import (Duet package 105), against the app's own store. Made-up data."""
+"""Hardening of the Apple Health and WHOOP import, against the app's own store. Made-up data."""
 import io
 import os
 import shutil

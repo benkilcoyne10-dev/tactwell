@@ -12,6 +12,7 @@ The readiness score is a simple heuristic from sleep, resting HR and HRV against
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import csv
 import io
 import logging
@@ -19,6 +20,7 @@ import re
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Iterable
 
 from ..db import Database
@@ -268,10 +270,41 @@ class HealthStore:
             return self._import_daily(reader, source)
 
     def import_export(self, result: dict[str, Any]) -> dict[str, Any]:
-        """A parsed Apple Health or WHOOP export (see health_import): all of it lands, or none of it."""
+        """A previewed file (Apple Health, WHOOP, Garmin CSV or .fit): all of it lands, or none of it."""
         with self.db.transaction():
             self.clear_demo()
-            return health_import.apply(self, result)
+            if "writes" not in result:
+                return health_import.apply(self, result)
+            for method, args, kwargs in result["writes"]:
+                getattr(self, method)(*args, **kwargs)
+        return {"days": len(result["days"]), "workouts": len(result["workouts"]), "meals": result["meals"],
+                "not_stored": []}
+
+    def read_file_for_preview(self, path: str, name: str) -> dict[str, Any]:
+        """What a chosen file holds, without writing. ``path`` is a copy with ``name``'s extension."""
+        suffix = Path(path).suffix.lower()
+        if suffix == ".fit":
+            peek = _Peek()
+            peek.import_fit(Path(path), label=name)
+            return peek.result("fit")
+        if suffix != ".csv":
+            return health_import.read_export(path, name)
+        refused = None
+        try:
+            found = health_import.read_export(path, name)  # WHOOP first
+            if found["days"] or found["workouts"]:
+                return found
+        except health_import.ImportRefused as exc:
+            refused = exc
+        with open(path, "rb") as f:
+            text = f.read().decode("utf-8-sig", errors="replace")
+        peek = _Peek()
+        try:
+            peek.import_csv_text(text, source=f"file:{name}")
+        except (ValueError, csv.Error) as exc:
+            raise refused or health_import.ImportRefused(
+                "that CSV isn't a Garmin, activities, food-log or WHOOP file") from exc
+        return peek.result("csv")
 
     def import_file(self, path: str | Path) -> dict[str, Any]:
         path = Path(path)
@@ -327,14 +360,23 @@ class HealthStore:
             count += 1
         return {"type": "food", "rows": count}
 
-    def import_fit(self, path: Path, fitfile: Any = None) -> dict[str, Any]:
+    def import_fit(self, path: Path, fitfile: Any = None, label: str = "") -> dict[str, Any]:
         self.clear_demo()
+        handle = None
         if fitfile is None:
             try:
                 from fitparse import FitFile  # type: ignore[import-not-found]
             except ImportError as exc:
                 raise RuntimeError("fitparse is needed for .fit files (pip install basil[health])") from exc
-            fitfile = FitFile(str(path))
+            handle = open(path, "rb")  # closed below: Windows can't delete a file that is still open
+            fitfile = FitFile(handle)
+        try:
+            return self._import_sessions(fitfile, label or path.name)
+        finally:
+            if handle is not None:
+                handle.close()
+
+    def _import_sessions(self, fitfile: Any, name: str) -> dict[str, Any]:
         count = 0
         for message in fitfile.get_messages("session"):
             values = {d.name: d.value for d in message}
@@ -347,7 +389,7 @@ class HealthStore:
             elapsed = values.get("total_elapsed_time") or values.get("total_timer_time")
             self.add_workout(start.date().isoformat(), str(values.get("sport") or "workout").title(),
                              start.strftime("%H:%M"), round(float(elapsed) / 60, 1) if elapsed else None,
-                             values.get("avg_heart_rate"), values.get("total_calories"), f"fit:{path.name}")
+                             values.get("avg_heart_rate"), values.get("total_calories"), f"fit:{name}")
             count += 1
         return {"type": "fit", "rows": count}
 
@@ -567,6 +609,34 @@ def _food(row: dict[str, Any] | None) -> dict[str, Any]:
     if not row or not row.get("items"):
         return {"items": 0}
     return {k: (round(v) if isinstance(v, float) else v) for k, v in row.items()}
+
+
+class _Peek(HealthStore):
+    """The same importers, writing to a list instead of the database: the preview before the user confirms."""
+
+    def __init__(self) -> None:
+        super().__init__(SimpleNamespace(transaction=contextlib.nullcontext))  # type: ignore[arg-type]
+        self.writes: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
+
+    def clear_demo(self) -> int:
+        return 0
+
+    def upsert_daily(self, day: str, source: str = "manual", **values: Any) -> None:
+        if any(values.get(k) is not None for k in DAILY_FIELDS):
+            self.writes.append(("upsert_daily", (day,), {"source": source, **values}))
+
+    def add_workout(self, *args: Any) -> None:
+        self.writes.append(("add_workout", args, {}))
+
+    def add_food(self, *args: Any) -> None:
+        self.writes.append(("add_food", args, {}))
+
+    def result(self, kind: str) -> dict[str, Any]:
+        days = {a[0]: {} for m, a, _ in self.writes if m == "upsert_daily"}
+        workouts = [a for m, a, _ in self.writes if m == "add_workout"]
+        meals = sum(1 for m, _, _ in self.writes if m == "add_food")
+        return {"source": kind, "writes": self.writes, "days": days, "workouts": workouts, "meals": meals,
+                "notes": []}
 
 
 def seed_demo_health(store: HealthStore, today: date | None = None) -> None:

@@ -1,4 +1,4 @@
-"""Big files over Tailscale (Nov 28: the tablet's 54 MB app download stopped at 1.1 MB): on Windows every file goes
+"""Big files over Tailscale (the tablet's 54 MB app download stopped at 1.1 MB): on Windows every file goes
 out in plain chunks, because Tailscale's proxy aborted TransmitFile sends partway."""
 from __future__ import annotations
 

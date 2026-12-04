@@ -1,6 +1,6 @@
-"""Basil's backup brain: a small model on this laptop that keeps him talking when Claude can't be reached.
+"""Basil's backup brain: a small model on this PC that keeps him talking when Claude can't be reached.
 
-Claude is Basil's mind. The user asked (Nov 27) that Basil not stop working if Claude ever can't be used, so a turn
+Claude is Basil's mind. The user asked that Basil not stop working if Claude ever can't be used, so a turn
 that can't reach Claude (no API key, the key refused, the API account out of credit, no internet, Anthropic down
 after its retries) is answered by Phi-3.5-mini running here through onnxruntime-genai instead of failing.
 

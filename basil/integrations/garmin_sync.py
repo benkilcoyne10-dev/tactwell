@@ -119,6 +119,17 @@ class GarminSync:
             morning += timedelta(days=1)
         return max(60.0, min(NIGHT_EVERY_S, morning.timestamp() - now))
 
+    async def reset(self, then: Any = None) -> None:
+        """A new sign-in or a disconnect: drop the signed-in client, the backoff and the last result. ``then`` runs
+        while no round can, so a running round can't write the old tokens back after they are deleted."""
+        async with self._lock:
+            if then is not None:
+                then()
+            self._client, self._backoff, self._plain_fails = None, {}, 0
+            self._last_full = self._last_stats = 0.0
+            self.db.set_setting(BACKOFF_KEY, "")
+            self.db.set_setting(LAST_KEY, "")
+
     # ------------------------------------------------------------------ one round
     async def run_round(self, *, full: bool | None = None, days: int | None = None) -> dict[str, Any]:
         """Sign in if needed (saved tokens), pull, import, announce; or record why not. Never raises."""
@@ -251,7 +262,7 @@ class GarminSync:
             wait = min(RATE_BASE_S * 2 ** (n - 1), RATE_CAP_S)
         elif kind == "auth":
             wait = min(AUTH_BASE_S * 2 ** (n - 1), AUTH_CAP_S)
-            self._client = None  # a fresh sign-in (`basil garmin-login`) is picked up on the next try
+            self._client = None  # a fresh sign-in is picked up on the next try
         else:
             self._plain_fails += 1
             if self._plain_fails >= OTHER_AFTER:
@@ -273,8 +284,8 @@ class GarminSync:
         if kind == "auth" and n == 1 and self.notifier is not None:
             try:  # once per outage: only the user can sign in again, and nothing syncs until he does
                 await self.notifier.notify("health", "Garmin stopped accepting Basil's saved sign-in, so sleep, "
-                                           "workouts and lift sets aren't syncing. `python -m basil garmin-login` "
-                                           "on DUMMY fixes it.", speak=False)
+                                           "workouts and lift sets aren't syncing. Sign in again under "
+                                           "Settings, Garmin.", speak=False)
             except Exception:  # noqa: BLE001
                 log.exception("the Garmin sign-in notice failed")
         return {"ok": False, "error": err, "kind": kind, "retry_at": until or None, "say": say}

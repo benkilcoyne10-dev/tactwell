@@ -1,7 +1,7 @@
 import { T } from "../tokens";
 import { PUBLIC_NAME } from "../brand";
 
-/** The Tactwell mark (handoff, Dec 2 2026): a flat ivory T with a thin sage vine climbing its stem. Used in the
+/** The Tactwell mark: a flat ivory T with a thin sage vine climbing its stem. Used in the
  *  sidebar and inside the Today status ring. Flat on purpose: no gradient, no glow. */
 export default function TactwellMark({ size = 32, className = "", label = PUBLIC_NAME }: { size?: number; className?: string; label?: string }) {
   return (

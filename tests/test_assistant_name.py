@@ -64,7 +64,7 @@ def test_the_chosen_name_wakes(name: str) -> None:
     "Hey Maypole, what time is it?", "Hey Maples, what time is it?", "Maple syrup is great",
     "I planted a maple by the porch", "She said hey to Maple's owner", "Hey Tactwell, what time is it?",
     "Hey Cedar, what time is it?", "Could you, Maple, turn it off", "Hey Mapel, lights", "Maple is a nice name",
-    # mid-sentence never wakes, nor does anything but "hey" or "ok" in front (Dec 3)
+    # mid-sentence never wakes, nor does anything but "hey" or "ok" in front
     "I said hey Maple to the dog", "Can you check that, hey Maple?", "and hey Maple, lights", "turn it off hey Maple",
     "Um, hey Maple, lights", "hi Maple, lights", "I told her, Maple, that we are late", "lights off, Maple"])
 def test_other_words_do_not_wake(words: str) -> None:
@@ -216,3 +216,4 @@ def test_the_sparkle_avatar_is_gone_and_a_saved_one_falls_back() -> None:
                           settings=SimpleNamespace(wake_model=""))
     now = assistant_choice.read(app)
     assert now["avatar"] == "mark" and "spark" not in now["avatars"] and "house" in now["avatars"]
+    assert len(set(now["avatars"])) == len(now["avatars"]) == 12

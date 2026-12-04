@@ -2,7 +2,7 @@
 
 Claude's 5.x models think before they answer, by default (Opus 5.5 can't turn it off), and that thinking counts toward
 ``max_tokens``. The reply's first block is then a thinking block, whose text is empty unless a summary was asked for.
-Nov 29: the voice follow-up check asked Haiku 5.5 for one word under a cap of 4 tokens and got a lone thinking block
+The voice follow-up check asked Haiku 5.5 for one word under a cap of 4 tokens and got a lone thinking block
 back, and "no text" was read as "yes, that was for Basil". The same trap sat under every small call here: a weekly
 summary capped at 350 tokens, a diary entry at 400, a JSON draft at 700. So, for every call that isn't the main chat:
 

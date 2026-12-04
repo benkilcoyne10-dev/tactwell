@@ -1,4 +1,4 @@
-"""Per-device keys (BACKLOG 24 "Per-device tokens", SECURITY.md T6): the phone, the tablet and anything else that
+"""Per-device keys: the phone, the tablet and anything else that
 reaches Basil over the network each get their own revocable key, so a lost phone means revoking one device, not
 rotating everything.
 

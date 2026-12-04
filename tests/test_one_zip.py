@@ -79,7 +79,7 @@ def test_one_zip_notices_cover_what_it_redistributes():
                  "llhttp", "LibYAML", "Microsoft"):
         assert part in notices, part
     for name in ("Python-3.14-incorporated-software.txt", "Rust-crates.md", "Dashboard-build-tools.txt", "Geist-OFL.txt",
-                 "Other-licence-texts.md"):
+                 "Other-licence-texts.md", "curl-cffi-native.md"):
         assert name in notices and (ROOT / "LICENSES" / name).is_file(), name
     other = text("LICENSES/Other-licence-texts.md")
     for part in ("dedicated to the public", "XZ Utils", "Permission to use, copy, modify", "LibTom license", "LLVM Exceptions",

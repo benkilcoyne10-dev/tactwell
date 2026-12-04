@@ -1,4 +1,4 @@
-"""The ninety-day horizon (BACKLOG "Ninety-day horizon"): missions and their milestones, key dates and trips across
+"""The ninety-day horizon: missions and their milestones, key dates and trips across
 the next 90 days, as lanes for one timeline on the Plan page.
 
 * Missions: each live mission's deadline and the dated milestones it carries ("move-in day", "nomination papers

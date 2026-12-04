@@ -1,4 +1,4 @@
-"""The overnight builder's protocol (2026-11-28 review of two nights): half-built items are finished before new
+"""The overnight builder's protocol: half-built items are finished before new
 work, live fixes don't read as "waiting on you", the review and vision round don't count as upgrades, the morning
 brief says what shipped, a rollback touches only the failed change's files, and scripts/night_review.py finds a
 stall, a carried test failure and a missing tool."""
@@ -58,7 +58,7 @@ def test_a_live_fix_logged_without_a_snapshot_still_built_something() -> None:
 
 
 def test_a_files_list_written_as_sub_bullets_still_counts() -> None:
-    """Nov 29: "Talking to Basil" listed its files one per indented line under "- Files:" and logged "Snapshot: none",
+    """"Talking to Basil" listed its files one per indented line under "- Files:" and logged "Snapshot: none",
     so it read as nothing built (and a half-built item written that way would never be finished first)."""
     log = _log("### 2026-11-29 13:55 · BUILD · Talking to Basil (practical-basil) · shipped\nBasil answers and stops.\n"
                "- Files:\n  - basil/brain/persona.py (the user, 13:40: \"Focus on practical use\")\n"
@@ -71,7 +71,7 @@ def test_a_files_list_written_as_sub_bullets_still_counts() -> None:
 
 
 def test_the_design_study_comes_after_the_review_and_the_vision_round() -> None:
-    """Nov 29: a third every-night item (the Appllama design study) is picked after the review and the vision round,
+    """A third every-night item (the Appllama design study) is picked after the review and the vision round,
     and says what it is."""
     sections = parse(BACKLOG.replace(
         "tonight's batch. {M, NOW} ★★★★★\n",
@@ -284,7 +284,7 @@ def test_the_review_finds_stalls_carried_failures_and_missing_tools() -> None:
 
 
 def test_the_appllama_budget_front_loads_whats_left() -> None:
-    """Nov 29, the user: "use up applama now": tonight may use everything that's left, up to the daily limit."""
+    """"use up applama now": tonight may use everything that's left, up to the daily limit."""
     now = datetime(2026, 11, 28, 22, 50)
     reset = datetime(2026, 12, 27, 18, 0)  # Dec 28 00:00 UTC, in Chicago
     log = _log(

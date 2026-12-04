@@ -1,4 +1,4 @@
-"""The user's operating manual (BACKLOG §23): a living page on how the user works best, in two kinds of lines.
+"""The user's operating manual: a living page on how the user works best, in two kinds of lines.
 
 * What the user said, in his own words, filed under five sections: energy ("I'm sharpest before noon"), when he's stuck
   ("a walk gets me unstuck"), what drains him ("back-to-back calls"), what helps ("music on for admin work") and

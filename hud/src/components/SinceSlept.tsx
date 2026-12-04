@@ -4,7 +4,7 @@ import { bandRows, type SinceSleptBand } from "../sinceslept";
 import { useData } from "./useData";
 import { useFlags } from "./FlagSwitch";
 
-/** "Since you slept" (BACKLOG §23): from 5 AM to noon, what moved since the 10 PM baseline. Deltas only, and
+/** "Since you slept": from 5 AM to noon, what moved since the 10 PM baseline. Deltas only, and
  *  nothing at all when nothing moved. */
 export default function SinceSlept({ version }: { version: number }) {
   const flags = useFlags(version);

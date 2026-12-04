@@ -17,7 +17,7 @@ type Sp = {
 const DEV_ICON: Record<string, string> = { Smartphone: "phone", Computer: "expand", Tablet: "phone", Speaker: "speaker", CastAudio: "speaker" };
 
 /** The user's Spotify (HUD 2.0 tile): the one-time setup, then a mini player: the album art, what's playing and where,
- *  back / play-pause / next, and his devices to move the music to (the Pixel also plays through the Edifier). */
+ *  back / play-pause / next, and his devices to move the music to (the Pixel also plays through the main speaker). */
 export default function SpotifyCard({ version }: { version: number }) {
   const { data, reload } = useData<Sp>("/api/spotify", version, 15000);
   const [cid, setCid] = useState("");

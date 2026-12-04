@@ -1,5 +1,5 @@
-"""The big curved monitor: notice it connecting to DUMMY and put Basil's window on it, full screen; move it back when
-it's unplugged (the user, Nov 28: "adjust to its size when connected to it through HDMI").
+"""The big curved monitor: notice it connecting to this PC and put Basil's window on it, full screen; move it back when
+it's unplugged ("adjust to its size when connected to it through HDMI").
 
 ``monitors()`` lists the screens Windows knows (user32 through ctypes, nothing installed); ``plan`` decides, from the
 screens before and after a change, where Basil's window should go; ``move_window`` puts a window on a screen and
@@ -97,7 +97,7 @@ def _says(target: dict[str, Any]) -> str:
 
 
 class ScreenWatch:
-    """Watches DUMMY's screens and moves Basil's window when the set changes (connect → onto it, unplug → back)."""
+    """Watches this PC's screens and moves Basil's window when the set changes (connect → onto it, unplug → back)."""
 
     def __init__(self, notifier: Any = None, read: Callable[[], list[dict[str, Any]]] | None = None,
                  list_windows: Callable[[], list[dict[str, Any]]] | None = None,

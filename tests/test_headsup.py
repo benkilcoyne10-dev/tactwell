@@ -248,7 +248,7 @@ async def test_a_broken_source_doesnt_hide_the_others(db):
 
 
 class HungWeather:
-    """The weather service on a dead line (Nov 28, 9 PM: the internet was down for 7 minutes)."""
+    """The weather service on a dead line."""
     enabled = True
 
     async def get(self):

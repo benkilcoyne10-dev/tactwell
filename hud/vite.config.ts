@@ -22,8 +22,10 @@ export default defineConfig({
     },
   },
   // keep the previous build's files: a phone still running the last version loads its lazy pieces from them
-  // instead of hanging on the leaf (Nov 27). index.html is replaced every build and served no-cache.
+  // instead of hanging on the leaf. index.html is replaced every build and served no-cache.
   // Basil runs on current Chrome-family browsers (Android phone, the Tab's WebView, the PC), so the build skips the
-  // module-preload polyfill they never use (bundle budget, Nov 28).
-  build: { outDir: "dist", emptyOutDir: false, modulePreload: false },
+  // module-preload polyfill they never use (bundle budget).
+  build: { outDir: "dist", emptyOutDir: false, modulePreload: false,
+    // the avatar badges stay files of their own, however small
+    assetsInlineLimit: (file: string) => (file.includes("avatars") ? false : undefined) },
 });

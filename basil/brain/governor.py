@@ -37,7 +37,7 @@ def month_costs(db: Any, today: date) -> dict[str, float]:
 
 def month_total(db: Any, today: date) -> float:
     """This month's whole estimated spend, priced from every ledger row (including days before per-feature costs
-    were recorded, 2026-11-28)."""
+    were recorded)."""
     from ..usage import cost
 
     total, d = 0.0, today.replace(day=1)

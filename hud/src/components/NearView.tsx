@@ -2,7 +2,7 @@ import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { NEAR_MARGIN, shouldMountNow } from "../nearview";
 
 /** Mounts its card only once the card's spot scrolls within a screen or so of view, then keeps it mounted.
- *  Today's first screen paints without fetching or rendering the cards below it (the user's phone, Nov 28).
+ *  Today's first screen paints without fetching or rendering the cards below it (the user's phone).
  *  A placeholder holds the spot so the page doesn't jump; no IntersectionObserver means mount right away. */
 export default function NearView({ children, minHeight = 96, eager = false }:
   { children: ReactNode; minHeight?: number; eager?: boolean }) {

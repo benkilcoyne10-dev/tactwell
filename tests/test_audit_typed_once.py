@@ -1,4 +1,4 @@
-"""Audit of Nov 30, R11: a typed message a screen sends twice runs once; a failed one can be sent again."""
+"""A typed message a screen sends twice runs once; a failed one can be sent again."""
 from __future__ import annotations
 
 from aiohttp.test_utils import TestClient, TestServer

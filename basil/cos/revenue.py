@@ -1,4 +1,4 @@
-"""Coaching revenue math (BACKLOG §23): Acme Coaching's numbers, worked out from the user's own inputs.
+"""Coaching revenue math: Acme Coaching's numbers, worked out from the user's own inputs.
 
 Clients times price minus costs, the months to a target income at the pace he says new clients come in, and the
 client count each price needs to reach that target, plus the coaching hours a week each one takes. Plain

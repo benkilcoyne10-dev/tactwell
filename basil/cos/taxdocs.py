@@ -45,10 +45,7 @@ FORMS: dict[str, tuple[str, tuple[int, int]]] = {
     "1098-E": ("1098-E student loan interest", (1, 31)),
     "1095-A": ("1095-A marketplace health coverage", (1, 31)),
 }
-DEFAULT_EXPECTED = [
-    {"form": "1098", "from": "your mortgage lender", "why": "you bought Maple Ave this year"},
-    {"form": "1098-T", "from": "your college", "why": "your online coursework"},
-]
+DEFAULT_EXPECTED: list[dict[str, str]] = []  # no form is expected until the user names one
 FORM_RE = re.compile(r"\b(?:form\s+)?(W-?2|1099-?(?:NEC|K|MISC|INT|DIV|B|R|G)|1098-?[TE]?|1095-?A)\b", re.I)
 READY = re.compile(r"\b(available|ready|now online|attached|enclosed|has been (posted|issued|sent)|view|download|"
                    r"access your|tax (form|document|statement)s?)\b", re.I)

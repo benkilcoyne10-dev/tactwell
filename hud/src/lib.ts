@@ -189,7 +189,7 @@ export function toolPhrase(name: string): string {
 
 // ------------------------------------------------------------------ the HUD's own ears
 /** A HUD on Basil's own PC while the PC's listener runs (BASIL_LOCAL_MIC): that listener owns the mic, so this HUD
- *  never listens by itself (Nov 28: Chrome's auto-gain turned the quiet office into 20 s clips back to back).
+ *  never listens by itself (Chrome's auto-gain turned the quiet office into 20 s clips back to back).
  *  Talk pressed on it still works. */
 export function pcListens(onPc: boolean, state: { pc_mic?: boolean } | null | undefined): boolean {
   return onPc && !!state?.pc_mic;

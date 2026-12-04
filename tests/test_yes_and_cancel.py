@@ -1,4 +1,4 @@
-"""A yes and a cancel mean the thing that is waiting (security review, Nov 30, SR28)."""
+"""A yes and a cancel mean the thing that is waiting."""
 from __future__ import annotations
 
 from typing import Any

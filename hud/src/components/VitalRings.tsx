@@ -44,7 +44,7 @@ export default function VitalRings({ state, vitals, size = 160, children }: {
               <circle cx="150" cy="150" r={r} fill="none" stroke={v.color} strokeWidth={stroke} strokeLinecap="round"
                 strokeDasharray={len} strokeDashoffset={drawn ? len * (1 - pct) : len}
                 style={{ transition: `stroke-dashoffset 1.1s var(--ease-out) ${i * 120}ms` }} />
-              {/* Tactwell (Dec 2): one amber dot where the outer ring's real number ends; none without a reading */}
+              {/* Tactwell: one amber dot where the outer ring's real number ends; none without a reading */}
               {i === 0 && pct > 0 && (
                 <circle cx={150 + r * Math.cos(pct * 2 * Math.PI)} cy={150 + r * Math.sin(pct * 2 * Math.PI)} r={stroke * 0.42}
                   fill={T.amber} opacity={drawn ? 1 : 0} style={{ transition: "opacity 200ms ease-out 1.1s" }} />

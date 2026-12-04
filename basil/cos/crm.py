@@ -132,7 +132,7 @@ class ClientCRM:
         return self.get(cid)  # type: ignore[return-value]
 
     def remove(self, cid: int) -> bool:
-        """The client and everything kept under them (security review, Nov 30, SR25)."""
+        """The client and everything kept under them."""
         gone = self.db.execute("DELETE FROM clients WHERE id=?", (int(cid),)).rowcount > 0
         for table in ("client_forms", "client_report_words", "testimonials", "referral_asks"):
             if gone and self.db.one("SELECT 1 AS x FROM sqlite_master WHERE type='table' AND name=?", (table,)):

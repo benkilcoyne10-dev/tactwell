@@ -1,4 +1,4 @@
-"""Audit of Nov 29, S5: tools that bring in other people's words mark the turn, without losing their own hold."""
+"""Tools that bring in other people's words mark the turn, without losing their own hold."""
 from __future__ import annotations
 
 import pytest

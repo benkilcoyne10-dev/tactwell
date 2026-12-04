@@ -1,8 +1,8 @@
-// The big curved monitor (the user, Nov 28): a window this wide gets a third column, so the page sits in the middle of the
+// The big curved monitor: a window this wide gets a third column, so the page sits in the middle of the
 // curve (the edges are the hardest to read) with the conversation on one side and the rest of the day on the other.
 
 /** The width (CSS px) where the HUD switches to the wide layout: wider than any laptop, narrower than a 3440 ultrawide.
- *  Tactwell (Dec 2): 1900, so a 1920 x 800 desktop gets chat | Today | Home as in the handoff mockup (was 2200). */
+ *  Tactwell: 1900, so a 1920 x 800 desktop gets chat | Today | Home as in the handoff mockup (was 2200). */
 export const WIDE_MIN = 1900;
 export const WIDE_QUERY = `(min-width: ${WIDE_MIN}px)`;
 

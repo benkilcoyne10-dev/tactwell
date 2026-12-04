@@ -1,7 +1,7 @@
-"""Quarterly reset (BACKLOG §23): at each quarter's end, the retrospective drafted from real data and next quarter's
+"""Quarterly reset: at each quarter's end, the retrospective drafted from real data and next quarter's
 missions proposed with targets.
 
-Slice 1 (2026-11-29): ``draft()`` builds both, plain code with no model call, from the missions board (each mission's
+Slice 1: ``draft()`` builds both, plain code with no model call, from the missions board (each mission's
 reading, target, status and pace), the decision log and the user's lessons filed in the quarter. A proposed target comes
 only from a measured pace (the mission's own readings carried to the end of next quarter, rounded); with no pace,
 or a target already reached, the proposal says so and leaves the number for the user instead of inventing one. Nothing

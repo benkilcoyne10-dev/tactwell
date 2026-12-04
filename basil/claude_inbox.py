@@ -1,7 +1,6 @@
 """The user's requests for Claude Code, handed over by Basil.
 
-The user, Nov 28: "I tell Basil what I want entered in Claude and he can enter it and fix himself that way and I have to
-type less and not talk to two AI's."
+
 
 1. The user says "Basil, tell Claude to <change>" (voice or chat). The ``claude_code_request`` tool
    (``tools/claude_code.py``) makes it a pending action, and Basil reads it back in one sentence.
@@ -13,7 +12,7 @@ type less and not talk to two AI's."
 4. Basil's watcher (``tools/claude_code.py``) sees the closed request and tells the user what changed and where it's
    logged.
 
-Why a queue and not a headless ``claude -p`` started by Basil (checked Nov 28 on DUMMY, Claude Code 2.1.330): outside
+Why a queue and not a headless ``claude -p`` started by Basil: outside
 the desktop app the CLI isn't signed in (its credentials file holds only MCP tokens), and a headless run would need a
 permission mode the user never chose for it. The scheduled task is already signed in, runs in the permission mode the user set
 on it, and already follows the overnight protocol (run lock, snapshot, full suite, changelog). The trade-off:

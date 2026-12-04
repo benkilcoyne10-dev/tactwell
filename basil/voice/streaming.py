@@ -2,7 +2,7 @@
 
 The brain streams text deltas on the bus; this cuts them into clips, renders each with the TTS backend and
 hands them to the HUD, which plays them back to back. Why the sizes matter: Kokoro on the user's PC renders at
-about 0.6 s of work per second of speech plus ~0.6 s per clip (measured Nov 27), so a one-line first clip
+about 0.6 s of work per second of speech plus ~0.6 s per clip, so a one-line first clip
 ("It's quiet.", 0.8 s of audio) was over before a long second clip finished rendering, and the user heard the
 first sentence, a long pause, then the rest. Now:
 
@@ -39,7 +39,7 @@ CHARS_PER_S = 14.8  # speech rate at 1.2x, for clips whose length can't be read 
 THINK_DUCK_S = 6.0  # music down this long while the first words are written and rendered (each clip extends it)
 
 # How long a render takes: OVERHEAD + PER_CHAR x characters. Learned as clips render, shared across replies.
-# Starts at the int8 model's measured speed on the user's laptop (Nov 27); the full-size model is learned within a reply.
+# Starts at the int8 model's measured speed on the user's laptop; the full-size model is learned within a reply.
 SPEED = {"overhead": 0.5, "per_char": 0.022}
 
 
@@ -93,7 +93,7 @@ class SentenceSpeaker:
         self._unsub: Any = None
         self._unsub_stop: Any = None
         self._unsub_turn: Any = None
-        # Take no text until this turn's own brain.turn_start (the pipeline sets it). Audit, Nov 29: an answer that was
+        # Take no text until this turn's own brain.turn_start (the pipeline sets it). An answer that was
         # stopped kept writing in the same session, holding the brain's lock, and the next turn's streamer, already
         # listening, spoke the stopped story before the new answer.
         self.await_turn = False
@@ -105,9 +105,9 @@ class SentenceSpeaker:
         self.played = 0
         self.cancelled = False
         self.volume = 1.0  # night voice: the pipeline lowers it after 10 PM
-        # music on this PC (Spotify, out of the Edifier): prepare() and duck(seconds), handed in by the pipeline. It
-        # goes down while Basil answers and back up once he's done; streamed answers never lowered it, so on Nov 29 his
-        # replies on the EMEET and the user's answers both competed with a song at full volume
+        # music on this PC (Spotify, out of the main speaker): prepare() and duck(seconds), handed in by the pipeline. It
+        # goes down while Basil answers and back up once he's done; streamed answers never lowered it, so
+# replies competed with a song at full volume
         self.duck: Any = None
         self._duck_task: asyncio.Task[Any] | None = None
 

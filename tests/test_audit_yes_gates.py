@@ -1,4 +1,4 @@
-"""Audit of Nov 29, S2 and S3 (research/audit-2026-11-29.md): what counts as the user's yes.
+"""What counts as the user's yes.
 
 Fake speakers and executors; nothing is sent, run or played. The xfail tests describe what a fix has to do.
 """
@@ -33,7 +33,7 @@ async def spoken(words: str, pin_hash: str = "") -> bool:
 
 
 async def test_a_confirmed_action_that_failed_says_so_not_done() -> None:
-    """Nov 30: with DUMMY locked a text fails and returns its summary instead of raising; Basil said "Done." anyway."""
+    """With this PC locked a text fails and returns its summary instead of raising; Basil said "Done." anyway."""
     async def send() -> dict:
         return {"status": "failed", "summary": "I couldn't send it: DUMMY is locked."}
 
@@ -105,7 +105,7 @@ async def test_owner_is_shown_everything_that_would_be_queued(tmp_path: Path) ->
     assert out["say"].startswith("Send Claude Code this: make the Today card")  # no second "have Claude" inside
 
 
-# ---------------------------------------------------------------- a plain yes/no to a waiting call or text (Nov 30)
+# ---------------------------------------------------------------- a plain yes/no to a waiting call or text
 from types import SimpleNamespace  # noqa: E402
 
 from basil.voice.pipeline import bare_answer  # noqa: E402
@@ -180,7 +180,7 @@ async def test_a_plain_yes_to_a_call_that_fails_says_why() -> None:
 
 
 async def test_a_stop_heard_as_yeah_never_sends_or_calls() -> None:
-    """"Hey Basil, stop" came back "Yeah." (Nov 29, 14:12): after a wake cut him off, that is not a yes."""
+    """"Hey Basil, stop" came back "Yeah.": after a wake cut him off, that is not a yes."""
     pipe, ran = waiting("phone_text")
     pipe.wake_cut("living_room")
     for heard in ("Yeah.", "Okay.", "Sure."):

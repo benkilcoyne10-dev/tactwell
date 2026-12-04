@@ -43,7 +43,7 @@ import ReceiptAsk from "./ReceiptAsk";
 
 const SUGGESTIONS = ["What's on today?", "Lock up for the night", "How did I sleep?", "Plan my week"];
 /** Inside the Basil Android app the tablet's mic belongs to "Hey Basil" (the app): the page never asks for it
- *  (it would be refused: "Microphone permission is blocked", Nov 28) and asks the app to listen instead. */
+ *  (it would be refused: "Microphone permission is blocked") and asks the app to listen instead. */
 const IN_APP = typeof navigator !== "undefined" && inAppStation(navigator.userAgent);
 
 type SharedItem = { title: string; text: string; url: string; images?: string[]; note?: string };
@@ -254,7 +254,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
   }
 
   // follow: a clip from the mic this HUD opened by itself after a spoken answer; Basil answers it only if it was meant
-  // for him, not for someone else in the room (the user, Nov 28: "mics still cant tell the difference between who im
+  // for him, not for someone else in the room ("mics still cant tell the difference between who im
   // talking to")
   async function sendWav(samples: Float32Array, wake = false, follow = false) {
     const wav = encodeWav(samples, 16000);
@@ -567,7 +567,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
             <span className="text-xs">Steps</span>
             {basil.trace.length > 0 && <span className="rounded-full bg-raised px-1.5 text-[10px] text-dim">{basil.trace.length}</span>}
           </button>
-          {/* the chat column folds away from right here (the user, Nov 28: "needs to be collapsible"); the leaf brings it back */}
+          {/* the chat column folds away from right here ("needs to be collapsible"); the leaf brings it back */}
           {onCollapse && (
             <button className="btn-ghost hidden px-2 lg:inline-flex" onClick={onCollapse} title="Hide the chat (the leaf brings it back)"
               aria-label="Hide the chat">

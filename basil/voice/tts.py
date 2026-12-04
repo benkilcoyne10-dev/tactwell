@@ -151,7 +151,7 @@ def pcm_to_wav_bytes(pcm: bytes, rate: int) -> bytes:
 
 
 class ElevenLabsTTS:
-    """A voice that can act (the user, Nov 29: "Its still SO robotic I need something that can envelope emotion if
+    """A voice that can act ("Its still SO robotic I need something that can envelope emotion if
     needed. JARVIS baby come on now"). Kokoro reads every line in one even tone and nothing local kept pace on this
     laptop (Chatterbox Turbo: 12 s for a 4.5 s reply), so this is the cloud voice; Kokoro stays as the fallback
     whenever the internet or the account doesn't answer (build_tts).
@@ -244,7 +244,7 @@ class KokoroLocalTTS:
             self._engine = None
             if hasattr(Kokoro, "from_session"):
                 try:
-                    # 8 threads beat onnxruntime's default (every core) on the user's Core Ultra 7: measured Nov 27, a
+                    # 8 threads beat onnxruntime's default (every core) on the user's Core Ultra 7: a
                     # sentence rendered 12% faster and a short clip 23% faster (the low-power cores slow the rest)
                     import os
 
@@ -330,8 +330,8 @@ class BrowserTTS:
 
 
 class LineBank:
-    """Lines the user recorded once in Basil's voice and stored on this PC (voices/lines, Nov 29: "they are voice lines
-    for local storage"): "Yes, sir. I'm listening.", "Done. Is there anything else you need?", the confirmation
+    """Lines the user recorded once in Basil's voice and stored on this PC (voices/lines): "Yes, sir. I'm listening.",
+    "Done. Is there anything else you need?", the confirmation
     gate, quiet hours, each in English and Spanish. When Basil is about to say exactly one of them, the recording
     plays: no cloud call, no wait, the same take every time. Only while he speaks in the voice they were recorded
     in (``voice_id`` in lines.json); in any other voice a stored line would be a different man answering."""
@@ -426,7 +426,7 @@ class SpeechEngine:
 
 def fast_model(model: Path, enabled: bool = True) -> Path:
     """kokoro-v1.0.int8.onnx beside the configured model, when it's there: the same voice from the same release,
-    rendered about 30% faster on the user's laptop (measured Nov 27: a first clip 2.46 s -> 1.65 s). KOKORO_FAST=false
+    rendered about 30% faster on the user's laptop (a first clip 2.46 s -> 1.65 s). KOKORO_FAST=false
     keeps the full-size model."""
     if not enabled or ".int8" in model.name:
         return model

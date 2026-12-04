@@ -1,4 +1,4 @@
-"""Missions compete for hours (BACKLOG §23): when two missions want the same hours this week, the trade-off.
+"""Missions compete for hours: when two missions want the same hours this week, the trade-off.
 
 Demand is what "plan my week" set aside per mission that hasn't been done yet (planned minus the hours "where did
 my hours go?" already credited). Supply is the free waking time left this week on the real calendar, plus the

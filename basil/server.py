@@ -33,10 +33,10 @@ import aiohttp.web_fileresponse as _fileresponse
 from . import generic
 from .app import BasilApp
 from .brand import NAME, said
-from . import assistant_choice, house_choice, keybox
+from . import assistant_choice, garmin_link, house_choice, keybox
 
 # Big files (the 54 MB Android app, briefing audio) went out with Windows' TransmitFile, and Tailscale's proxy on this
-# PC aborted them partway (Nov 28: the tablet's download stopped at 1.1 MB, WinError 10053). Plain chunked sends
+# PC aborted them partway (the tablet's download stopped at 1.1 MB, WinError 10053). Plain chunked sends
 # get through, so on Windows every file goes out that way.
 if sys.platform == "win32":
     _fileresponse.NOSENDFILE = True  # type: ignore[misc]
@@ -109,7 +109,7 @@ def is_local_request(request: web.Request) -> bool:
     proxy (Tailscale serve, a reverse proxy) or over the network is not local, even though a proxy
     on this machine connects from 127.0.0.1. Neither is a page from another website open in a browser
     here: without this, any site the user visits could post to Basil's API or read his event stream with no
-    token (Garlic, 2026-11-28)."""
+    token (Garlic)."""
     if request.remote not in ("127.0.0.1", "::1"):
         return False
     if any(h in request.headers for h in PROXY_HEADERS):
@@ -231,7 +231,7 @@ async def auth_middleware(request: web.Request, handler: Any) -> web.StreamRespo
                 else:
                     request[DEVICE_KEY] = owner
             # a ticket is never the token: an old or made-up one says nothing about the token, so it's refused
-            # without counting (Nov 28: open HUDs after a restart locked the tablet station out, voice included)
+            # without counting (open HUDs after a restart locked the tablet station out, voice included)
             harmless = not ok
         else:  # the old ?token= on URLs: accepted until the grace date, so tablets and phones can update
             given = request.query.get("token", "")
@@ -269,7 +269,7 @@ DIST_APK = Path(__file__).resolve().parent.parent / "dist" / "android" / "basil-
 
 def phone_room(request: web.Request) -> str:
     """Whose voice turn this is on the app's path: a wall station names itself (``?station=tablet``, the living
-    room tablet, Nov 28), so its turns are its own conversation and Basil never calls it "your phone"; without a
+    room tablet), so its turns are its own conversation and Basil never calls it "your phone"; without a
     name it's the phone in the user's pocket."""
     from .voice.stations import clean_name
 
@@ -278,8 +278,8 @@ def phone_room(request: web.Request) -> str:
 
 def wake_heard(request: web.Request, voice: Any, heard: str, room: str) -> bool:
     """A station that woke on a guessed "hey basil" (``?wake=heard``: mid-phrase) needs the wake word in what was
-    heard, the PC mic's rule: the tablet's tiny wake grammar forces room talk and songs onto "hey basil" (Nov 28,
-    "Oh, princess. How are you?" got an answer, and so did the talk after it). A finished phrase (``wake=finished``),
+    heard, the PC mic's rule: the tablet's tiny wake grammar forces room talk and songs onto "hey basil". A finished
+    phrase (``wake=finished``),
     a follow-up, a tap on Talk and the phone in the user's pocket need none."""
     if request.query.get("wake") != "heard":
         return True
@@ -291,7 +291,7 @@ def wake_heard(request: web.Request, voice: Any, heard: str, room: str) -> bool:
 
 async def finished_wake_meant(request: web.Request, voice: Any, heard: str, room: str) -> bool:
     """A station sure of its "hey basil" (``?wake=finished``) whose words don't have the name in them: meant for Basil,
-    or a song, a TV, people talking? Nov 29, 11:13: the tablet took the user's mom's "It's really good. You can model that
+    or a song, a TV, people talking? The tablet took the user's mom's "It's really good. You can model that
     past certain" for a whole "hey basil" and Basil answered it. The app keeps 1.5 s from before the wake, so the user's own
     "hey basil" is in the words almost always; that costs nothing, and only words without it are asked about."""
     if request.query.get("wake") != "finished":
@@ -711,7 +711,7 @@ def create_app(basil: BasilApp) -> web.Application:
                  " on this PC" if here else "", ", always listening" if wake else "")
         # This PC's own listener (BASIL_LOCAL_MIC) owns this PC's mic. An always-listening clip from a HUD on this
         # same PC is a second, worse copy: Chrome's auto-gain lifts a quiet room (and whatever's left of Spotify)
-        # into endless "speech", so it sent 20 s clips back to back (Nov 28). Turned away before transcribing;
+        # into endless "speech", so it sent 20 s clips back to back. Turned away before transcribing;
         # Talk pressed on that HUD (no wake) still works.
         if wake and not station and here and getattr(basil, "mic", None) is not None:
             return _json({"heard": "", "reply": "", "handled_by": "pc_mic", "spoken": {}})
@@ -784,15 +784,14 @@ def create_app(basil: BasilApp) -> web.Application:
             peak = 0.0
         if station:
             basil.stations.woke(station, peak / 32768.0)
-        # The music isn't touched here: a station's wake is only a guess until its words are heard (the user, Nov 29, 11:08:
-        # "basil keeps turning my music down with whatever it's doing and I'm not talking to it"). Once the words have
-        # "hey basil" in them, Basil's answer turns it down, if the Edifier is in that station's room.
+        # The music isn't touched here: a station's wake is only a guess until its words are heard ("basil keeps turning my music down with whatever it's doing and I'm not talking to it"). Once the words have
+        # "hey basil" in them, Basil's answer turns it down, if the main speaker is in that station's room.
         return _json({"ok": True})
 
     def louder_station(request: web.Request, room: str) -> str:
         """For a station's wake turn (``wake=heard|finished``): another station that heard the same "hey basil"
-        louder, which answers instead, or "". Nov 28: the PC's EMEET heard the user at the tablet and answered him in
-        the office ("mics still cant tell the difference between who im talking to")."""
+        louder, which answers instead, or "". For example, a PC mic can hear someone talking to the tablet in another
+        room."""
         if room == "phone" or request.query.get("wake") not in ("heard", "finished"):
             return ""
         try:
@@ -991,7 +990,7 @@ def create_app(basil: BasilApp) -> web.Application:
         from .hal.simulator import ASKED_AT_PC
 
         data = await _body(request)
-        # "Read it to me" on the HUD here: The user is at this PC, so it comes out of the EMEET, not the Edifier (Nov 29)
+        # "Read it to me" on the HUD here: The user is at this PC, so it comes out of the speakerphone, not the main speaker
         token = ASKED_AT_PC.set(is_local_request(request))
         try:
             return _json(await basil.voice.say(str(data.get("text", "")), data.get("room")))
@@ -1624,7 +1623,7 @@ def create_app(basil: BasilApp) -> web.Application:
                       "options": await basil.headsup.snooze_options()})
 
     async def overnight_get(request: web.Request) -> web.Response:
-        # off the event loop: parsing BACKLOG.md and the changelog held it up ~100 ms (loop watchdog, Nov 29-30)
+        # off the event loop: parsing BACKLOG.md and the changelog held it up ~100 ms
         return _json(await asyncio.to_thread(basil.roadmap.overnight, basil.clock.now().replace(tzinfo=None)))
 
     async def overnight_dismiss(request: web.Request) -> web.Response:
@@ -1716,6 +1715,42 @@ def create_app(basil: BasilApp) -> web.Application:
         out = keybox.status(basil.settings.env_file)
         await basil.bus.publish("aikey.changed", {"set": out["set"]})  # so every screen's "No API key" chip updates
         return _json(out)
+
+    # The Garmin box: sign in once in a browser on this PC; the password isn't kept, only Garmin's token
+    garmin = garmin_link.GarminLink(basil.settings)
+    garmin_here = "Garmin can only be connected or disconnected in a browser on this PC."
+    garmin_rounds: set[asyncio.Task[Any]] = set()
+
+    async def garmin_get(request: web.Request) -> web.Response:
+        out = garmin.status()
+        out["editable"] = is_local_request(request)
+        out["last"] = None
+        with contextlib.suppress(ValueError):
+            out["last"] = json.loads(basil.db.get_setting("garmin.last_sync", "") or "null")
+        return _json(out)
+
+    async def garmin_set(request: web.Request) -> web.Response:
+        """POST {email, password}, then POST /code {code} if asked; DELETE disconnects. Nothing sent is echoed."""
+        if not is_local_request(request):
+            return _error(garmin_here, 403)
+        try:
+            if request.method == "DELETE":
+                await basil.garmin_sync.reset(garmin.disconnect)
+            else:
+                data = await _body(request)
+                if request.path.endswith("/code"):
+                    await asyncio.to_thread(garmin.code, str(data.get("code") or "").strip())
+                else:
+                    await asyncio.to_thread(garmin.sign_in, str(data.get("email") or "").strip(),
+                                            str(data.get("password") or ""))
+                if garmin.status()["connected"] and not garmin.status()["waiting_for_code"]:
+                    await basil.garmin_sync.reset()
+                    task = asyncio.create_task(basil.garmin_sync.run_round(full=True))  # first numbers now
+                    garmin_rounds.add(task)
+                    task.add_done_callback(garmin_rounds.discard)
+        except garmin_link.GarminLinkError as exc:
+            return _error(str(exc))
+        return await garmin_get(request)
 
     async def settings_set(request: web.Request) -> web.Response:
         """Change one server switch: {"key": "quiet_hours", "value": {"start": "22:30", "end": "07:00"}}."""
@@ -1971,6 +2006,10 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_get("/api/ai-key", ai_key_get)
     r.add_post("/api/ai-key", ai_key_set)
     r.add_delete("/api/ai-key", ai_key_set)
+    r.add_get("/api/garmin", garmin_get)
+    r.add_post("/api/garmin", garmin_set)
+    r.add_post("/api/garmin/code", garmin_set)
+    r.add_delete("/api/garmin", garmin_set)
     r.add_get("/api/assistant", assistant_get)
     r.add_post("/api/assistant", assistant_set)
     r.add_get("/api/house-setup", house_setup_get)
@@ -2379,7 +2418,7 @@ def create_app(basil: BasilApp) -> web.Application:
     # ------------------------------------------------------------------ confirmations
     def own_code_running(request: web.Request) -> bool:
         """A call from this PC while a PC command or a skill Basil started is running could be that code pressing
-        The user's button (audit of Nov 29, S1): Confirm, approving a skill and answering the builder refuse it."""
+        The user's button: Confirm, approving a skill and answering the builder refuse it."""
         busy = getattr(getattr(basil, "pc", None), "running", 0) or getattr(getattr(basil, "skills", None), "running", 0)
         return bool(busy) and request.remote in ("127.0.0.1", "::1")
 
@@ -2862,12 +2901,13 @@ def create_app(basil: BasilApp) -> web.Application:
         """Basil's minds: which goes first, whether the local model is there, and the backup brain."""
         local = basil.local_mind
         b = basil.backup_brain
+        ready = local is not None and await local.ready()  # first, so status() names the model that was checked
         return _json({
             "mode": basil.brain.mode(),
             "background": basil.brain.background_mode(),
             "claude_fallback": basil.brain.claude_fallback(),
             "claude": basil.brain.available,
-            "local": ({**local.status(), "ready": await local.ready()} if local is not None
+            "local": ({**local.status(), "ready": ready} if local is not None
                       else {"configured": False, "ready": False}),
             "backup": b.status() if b is not None else {"ready": False},
             "jobs": job_costs(basil.db, basil.clock.now().date()),
@@ -3476,7 +3516,7 @@ def create_app(basil: BasilApp) -> web.Application:
         return _json(basil.candidacy.kit())
 
     async def candidacy_away(request: web.Request) -> web.Response:
-        """Days the real calendar says the user is away between Dec 1 and Jan 4 (for the signature what-if)."""
+        """Days the real calendar says the user is away in the filing window (for the signature what-if)."""
         return _json(await basil.candidacy.away(basil.google))
 
     async def candidacy_log(request: web.Request) -> web.Response:
@@ -4568,8 +4608,8 @@ def create_app(basil: BasilApp) -> web.Application:
             return _error(this_pc_only, 403)
         name = Path(request.query.get("name", "")).name
         ext = Path(name).suffix.lower()
-        if ext not in (".zip", ".xml", ".csv"):
-            return _error("choose the export .zip, export.xml, or a WHOOP .csv")
+        if ext not in (".zip", ".xml", ".csv", ".fit"):
+            return _error("choose a .csv, a .fit, an export .zip or export.xml")
         too_big = f"that file is over {MAX_HEALTH_UPLOAD // 1024 ** 2} MB"
         if (request.content_length or 0) > MAX_HEALTH_UPLOAD:
             return _error(too_big, 413)
@@ -4583,7 +4623,7 @@ def create_app(basil: BasilApp) -> web.Application:
                     if size > MAX_HEALTH_UPLOAD:
                         return _error(too_big, 413)
                     out.write(chunk)
-            result = await asyncio.to_thread(health_import.read_export, tmp, name)
+            result = await asyncio.to_thread(basil.health.read_file_for_preview, tmp, name)
         except health_import.ImportRefused as exc:
             return _error(str(exc))
         except Exception as exc:  # noqa: BLE001 - a damaged file is an answer, not a crash
@@ -4593,18 +4633,20 @@ def create_app(basil: BasilApp) -> web.Application:
             with contextlib.suppress(OSError):
                 os.unlink(tmp)
         days, workouts = result["days"], result["workouts"]
-        if not days and not workouts:
+        meals = result.get("meals", 0)
+        if not days and not workouts and not meals:
             return _error("there's nothing to import in that file")
         notes = list(result["notes"])
         unread = [f["name"] for f in result.get("files", []) if f["kind"] == "not recognised"]
         if unread:
             notes.append("not recognised, so left out: " + ", ".join(unread))
-        if result["counts"].get("skipped_bad_date"):
+        if result.get("counts", {}).get("skipped_bad_date"):
             notes.append(f"{result['counts']['skipped_bad_date']} entries with an unreadable date were left out")
         if any(k in rec for rec in days.values() for k in health_import.STAGE_FIELDS):
             notes.append("sleep stages are in the file but aren't stored yet")
         waiting.update(id=secrets.token_urlsafe(12), result=result)
         return _json({"id": waiting["id"], "source": result["source"], "days": len(days), "workouts": len(workouts),
+                      "meals": meals,
                       "first": min(days) if days else None, "last": max(days) if days else None, "notes": notes})
 
     async def health_export_apply(request: web.Request) -> web.Response:
@@ -4626,7 +4668,7 @@ def create_app(basil: BasilApp) -> web.Application:
         from .hal.simulator import ASKED_AT_PC
 
         data = await _body(request)
-        token = ASKED_AT_PC.set(is_local_request(request))  # asked for at this PC: out of its EMEET, not the Edifier
+        token = ASKED_AT_PC.set(is_local_request(request))  # asked for at this PC: out of its speakerphone, not the main speaker
         try:
             return _json(await basil.briefing.run(speak=bool(data.get("speak", True)), room=data.get("room")))
         finally:

@@ -65,7 +65,7 @@ async def test_the_server_locks_one_device_out(settings, fake_client) -> None:  
 
 
 async def test_old_tickets_and_a_device_key_in_a_link_never_lock_a_device_out(settings, fake_client) -> None:  # type: ignore[no-untyped-def]
-    """Nov 28: Basil restarted, the tablet's open HUDs kept using their tickets (and built links with the
+    """Basil restarted, the tablet's open HUDs kept using their tickets (and built links with the
     station's own key before the first ticket came), and the tablet was locked out, "Hey Basil" included.
     Those are refused, not counted; a real wrong token still counts."""
     from basil.app import BasilApp

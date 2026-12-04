@@ -1,4 +1,4 @@
-"""The changelog and backlog are parsed once until they change (research/audit-2026-11-30.md, P1)."""
+"""The changelog and backlog are parsed once until they change."""
 
 from __future__ import annotations
 

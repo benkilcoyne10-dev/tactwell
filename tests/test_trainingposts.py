@@ -1,4 +1,4 @@
-"""Content from real training (BACKLOG §23): post drafts from the user's logged sets, never posted, never invented."""
+"""Content from real training: post drafts from the user's logged sets, never posted, never invented."""
 from __future__ import annotations
 
 import asyncio

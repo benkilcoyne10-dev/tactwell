@@ -7,7 +7,7 @@ import { contrast } from "../src/a11y.ts";
 import { CHAT_LABEL, CHAT_PLACEHOLDER, CHAT_TAGLINE, PUBLIC_NAME } from "../src/brand.ts";
 import { DEMO_PLAN, arcPath, checkPlan, planShapes, type Plan, type Shape } from "../src/demoPlan.ts";
 
-// The Tactwell restyle of Today (handoff, Dec 2 2026): exact palette, contrast, the naming boundary, the mark,
+// The Tactwell restyle of Today: exact palette, contrast, the naming boundary, the mark,
 // and the sample floor plan's geometry.
 const SRC = join(import.meta.dirname, "..", "src");
 const read = (f: string) => readFileSync(join(SRC, f), "utf8");
@@ -103,7 +103,7 @@ test("tactwell: amber is sparse: one dot on the ring, bound to its arc or its re
   assert.match(vital, /i === 0 && pct > 0 &&/);
 });
 
-// ---- the sample floor plan: a small made-up house (the user, Dec 2: "more of an actual house")
+// ---- the sample floor plan: a small made-up house ("more of an actual house")
 
 type Arc = Extract<Shape, { kind: "door-arc" }>;
 const arcsOf = (shapes: Shape[]) => shapes.filter((s): s is Arc => s.kind === "door-arc");
@@ -183,4 +183,25 @@ test("sample plan: synthetic only: no state, no API, not the real renderer", () 
   assert.match(demo, /export default function DemoFloorPlan\(\)/); // no props: nothing of the house can be passed in
   for (const f of ["components/Floorplan.tsx", "components/HomeMap.tsx"]) assert.doesNotMatch(read(f), /demoPlan|DemoFloorPlan/);
   assert.match(read("components/HomePage.tsx"), /basil\.state\?\.hardware === "off" && <CardBoundary name="DemoFloorPlan"><DemoFloorPlan \/>/);
+});
+
+test("the product avatar is shown as Tact and stored as mark", () => {
+  assert.match(read("components/AssistantCard.tsx"), /AVATAR_LABELS[^;]*mark: "Tact"/);
+});
+
+test("every avatar has a label and a drawing, and the badge files only draw", () => {
+  assert.match(readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8"), /assetsInlineLimit.*avatars/);
+  const py = readFileSync(new URL("../../basil/assistant_choice.py", import.meta.url), "utf8");
+  const ids = [.../AVATARS = \(([^)]*)\)/.exec(py)![1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+  assert.equal(ids.length, 12);
+  const labels = /AVATAR_LABELS[^{]*=\s*\{([^}]*)\}/.exec(read("components/AssistantCard.tsx"))![1];
+  const art = read("components/avatarArt.tsx");
+  for (const id of ids) {
+    assert.match(labels, new RegExp(`\\b${id}: "`));
+    if (id === "mark" || art.includes(`  ${id}: `)) continue;
+    assert.match(art, new RegExp(`import ${id} from "../assets/avatars/${id}.svg"`));
+    const svg = read(`assets/avatars/${id}.svg`);
+    assert.doesNotMatch(svg, /<metadata|xmlns:/i);
+    assert.doesNotMatch(svg, /<script|<foreignObject|href=|url\(|@import|\son\w+=/i);
+  }
 });

@@ -1,4 +1,4 @@
-"""Mission momentum (BACKLOG §23): is each mission speeding up or slowing down?
+"""Mission momentum: is each mission speeding up or slowing down?
 
 Three things are compared, the last 7 days against the 7 before: the metric's movement (from the daily readings),
 the inputs logged (cos/leading) and the focus hours credited to the mission. Each votes up or down; the sum is the

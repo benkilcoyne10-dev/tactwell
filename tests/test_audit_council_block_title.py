@@ -1,4 +1,4 @@
-"""Screen check, Nov 30: a war council block for 8 AM was titled "Train at 5:12 PM; you're free until 9 PM"."""
+"""A war council block for 8 AM was titled "Train at 5:12 PM; you're free until 9 PM"."""
 from __future__ import annotations
 
 from basil.cos.warcouncil import TODAYS_TIME

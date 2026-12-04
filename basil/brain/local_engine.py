@@ -1,6 +1,6 @@
 """A second mind for Basil: any OpenAI-compatible model server (Ollama, llama.cpp's server, LM Studio, vLLM).
 
-The user's goal (Nov 27): Basil keeps working without Claude. One turn here runs on a local model (gpt-oss-20b on
+The user's goal: Basil keeps working without Claude. One turn here runs on a local model (gpt-oss-20b on
 the laptop today, gpt-oss-120b on a home box later) with the same tools and the same gates as Claude's turns,
 and it reads and writes Basil's one conversation history (in Claude's message format), so Claude and the local
 model can take turns in the same conversation without either losing the thread.
@@ -41,7 +41,7 @@ CORE_TOOLS = (
 # The context the local model runs with: Ollama's OpenAI endpoint defaults to 4,096 tokens, smaller than Basil's
 # prompt, so the "basil" model variant is made with 16k (PARAMETER num_ctx 16384) and every request is fitted to it.
 NUM_CTX = 16384
-# This laptop reads a cold prompt for minutes before the first word, so a turn is cut on silence, not on length.
+# This PC reads a cold prompt for minutes before the first word, so a turn is cut on silence, not on length.
 STALL_S = 420.0        # longest silence in a streamed turn (also the model test run's limit)
 TURN_TOTAL_S = 900.0   # a streamed turn, however steadily it writes
 JOB_TOTAL_S = 1200.0   # a background complete(): long drafts at a few tokens a second

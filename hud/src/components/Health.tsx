@@ -228,19 +228,23 @@ function SleepDebt({ debt }: { debt: NonNullable<Summary["sleep_debt"]> }) {
   );
 }
 
+const SOURCE: Record<string, string> =
+  { whoop: "WHOOP", "apple-health": "Apple Health", fit: ".fit file", csv: "CSV" };
+
 type ExportPreview = {
-  id: string; source: string; days: number; workouts: number; first: string | null; last: string | null; notes: string[];
+  id: string; source: string; days: number; workouts: number; meals?: number; first: string | null; last: string | null; notes: string[];
 };
 
-/** Apple Health or WHOOP: pick the file, read what is in it, and only then write it. */
+/** A health file (Garmin, Apple Health, WHOOP, food log): pick it, read what is in it, and only then write it. */
 function ExportImport({ onDone }: { onDone: () => unknown }) {
   const act = useAction();
   const [found, setFound] = useState<ExportPreview | null>(null);
   const [saved, setSaved] = useState("");
   return (
     <div className="mt-4">
-      <p className="mb-2">An Apple Health export (export.zip) or a WHOOP export (.zip or .csv). Read on this PC only.</p>
-      <input aria-label="Import an Apple Health or WHOOP export" type="file" accept=".zip,.xml,.csv" className="text-sm"
+      <p className="mb-2">A Garmin CSV or .fit file, a food log CSV, an Apple Health export (export.zip) or a WHOOP
+        export (.zip or .csv). Read on this PC only; nothing is saved until you confirm.</p>
+      <input aria-label="Import a health file" type="file" accept=".zip,.xml,.csv,.fit" className="text-sm"
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = ""; // the same file can be chosen again
@@ -253,7 +257,8 @@ function ExportImport({ onDone }: { onDone: () => unknown }) {
       {found && (
         <div className="mt-2 text-sm text-dim">
           <p>
-            {found.source === "whoop" ? "WHOOP" : "Apple Health"}: days: {found.days}, workouts: {found.workouts}
+            {SOURCE[found.source] ?? found.source}: days: {found.days}, workouts: {found.workouts}
+            {!!found.meals && `, meals: ${found.meals}`}
             {found.first && ` (${found.first} to ${found.last})`}
           </p>
           <ul className="mt-1 list-disc pl-4 text-xs text-faint">{found.notes.map((n) => <li key={n}>{n}</li>)}</ul>
@@ -297,7 +302,7 @@ export default function Health({ basil }: { basil: Basil }) {
       {h?.demo && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-warn/[0.07] px-4 py-3 text-sm">
           <span className="chip chip-warn">Sample data</span>
-          <span className="text-dim">Not yours: sign in to Garmin or import a file.</span>
+          <span className="text-dim">Not yours: connect Garmin in Settings, or import a file.</span>
         </div>
       )}
 
@@ -439,13 +444,6 @@ export default function Health({ basil }: { basil: Basil }) {
         {sync.detail && <p className="w-full truncate text-xs text-warn">{sync.detail}</p>}
         {importing && (
           <div className="w-full rounded-2xl bg-raised p-4 text-xs text-faint">
-            <p className="mb-2">A Garmin Connect CSV, an activities CSV, or a food log CSV.</p>
-            <input aria-label="Import a health CSV" type="file" accept=".csv,text/csv" className="text-sm"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void act.run(() => api("/api/health/import", { method: "POST", body: file }).then(() => health.reload()));
-              }} />
-            {act.error && <p className="mt-2 text-bad">{act.error}</p>}
             <ExportImport onDone={() => health.reload()} />
           </div>
         )}

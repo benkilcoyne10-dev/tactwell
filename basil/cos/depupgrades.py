@@ -1,4 +1,4 @@
-"""Package upgrades from Garlic (BACKLOG §24): a package the OSV check flags becomes a queued overnight upgrade.
+"""Package upgrades from Garlic: a package the OSV check flags becomes a queued overnight upgrade.
 
 Garlic's weekly dependency sweep (securitywatch.check_deps) asks the OSV database which of Basil's Python packages
 and the HUD's browser packages have published vulnerabilities. For each one flagged, this works out the smallest

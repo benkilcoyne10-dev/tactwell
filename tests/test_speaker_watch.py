@@ -1,4 +1,4 @@
-"""The Edifier dropping off DUMMY's Bluetooth (Nov 29: it moved to the kitchen). Basil says once where sound goes now,
+"""The main speaker dropping off this PC's Bluetooth (it moved to the kitchen). Basil says once where sound goes now,
 and notes quietly when it's back."""
 from __future__ import annotations
 

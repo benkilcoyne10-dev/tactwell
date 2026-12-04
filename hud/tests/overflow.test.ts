@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fillScreenOnFirstClick } from "../src/install.ts";
 
-// The user (2026-11-28): "when I scroll on the plan page I often lose the menu buttons on the bottom". The Burndown's
+// The user: "when I scroll on the plan page I often lose the menu buttons on the bottom". The Burndown's
 // hidden data table carried sr-only itself; a table ignores width: 1px and overflow, so it kept its full width,
 // pushed the page 32 px past a phone's screen and 450 px below it, and the fixed tab bar sat under the visible area.
 const SRC = join(import.meta.dirname, "..", "src");

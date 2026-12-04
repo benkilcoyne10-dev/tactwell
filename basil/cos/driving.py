@@ -1,5 +1,5 @@
-"""Driving mode: Basil in the truck. The user (2026-11-28) picked "Basil in the truck": "Hey Basil" over the truck's
-Bluetooth through his phone, with a driving mode of short answers and no lists.
+"""Driving mode: Basil in the truck. "Hey Basil" over the truck's
+Bluetooth through the phone, with a driving mode of short answers and no lists.
 
 On with "Basil, I'm driving", "driving mode" or "I'm in the truck" (or the chip on the HUD); off with "I'm parked",
 "driving mode off", on getting home (presence), or by itself after three hours. While it's on, every turn tells the

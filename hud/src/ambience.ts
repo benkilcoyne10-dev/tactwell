@@ -19,7 +19,7 @@ export function hexRgb(hex?: string): RGB | null {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export const ACCENT: RGB = [126, 159, 217]; // cobalt, the HUD's own accent (Tactwell, Dec 2; was basil green)
+export const ACCENT: RGB = [126, 159, 217]; // cobalt, the HUD's own accent (Tactwell)
 export const COOL: RGB = [118, 212, 216]; // morning
 export const WARM: RGB = [200, 212, 138]; // evening lamplight
 export const NIGHT_RED: RGB = [232, 104, 88]; // after 11 PM: easy on eyes that have adjusted to the dark

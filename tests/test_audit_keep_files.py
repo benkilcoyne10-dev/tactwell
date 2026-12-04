@@ -1,4 +1,4 @@
-"""Audit of Nov 30, X3: What I keep lists the recordings, photos and files too."""
+"""What I keep lists the recordings, photos and files too."""
 from __future__ import annotations
 
 import pytest

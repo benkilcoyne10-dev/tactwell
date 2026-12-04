@@ -1,10 +1,10 @@
-"""Ask the archive (BACKLOG §23): one question across mail, notes, conversations, documents and decisions, answered
+"""Ask the archive: one question across mail, notes, conversations, documents and decisions, answered
 with a numbered citation to each source.
 
 Plain code, no model call: each source is searched with what it already has (the inbox table for mail, the memory
 store for notes and facts, conversation search for what was said, the reading shelf for saved documents, the
 decision log), the best hits from each are interleaved so one noisy source can't crowd out the rest, and every hit
-carries its citation: [1] Decision · Nov 27 … The brain can call the same search as a tool and quote the citations.
+carries its citation: [1] Decision · date … The brain can call the same search as a tool and quote the citations.
 
 "search everything for the ZWA-2", "what do I have on Dana?", "ask the archive about the nomination papers"
 are answered instantly.

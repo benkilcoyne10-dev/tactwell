@@ -4,13 +4,8 @@ A small editable list in data/key_dates.yaml (personal, git-ignored): each entry
 a title, how many days ahead it starts showing (`warn_days`) and where the date came from. Basil adds
 dates when the user mentions a deadline (`key_date_add`), and heads-up turns them into countdown chips; the
 last day before a timed deadline is said out loud once.
-
-The first entries are the Franklin 2027 spring election dates for school board candidates, from the
-Franklin Elections Commission timeline, because nomination papers start circulating on the user's move-in day.
 """
 from __future__ import annotations
-
-from ..localpack import L
 
 import json
 import logging
@@ -23,24 +18,12 @@ import yaml
 
 log = logging.getLogger(__name__)
 
-STEC = L("https://elections.example/timeline")  # STEC 2027 spring election timeline (reported)
-SEED = [
-    {"date": "2026-12-01", "title": "School board nomination papers can start circulating", "warn_days": 7,
-     "tag": "school board", "source": STEC},
-    {"date": "2027-01-05", "time": "17:00", "title": "School board nomination papers due", "warn_days": 21,
-     "tag": "school board", "source": STEC},
-    {"date": "2027-01-08", "time": "17:00", "title": "Last day to challenge nomination papers", "warn_days": 3,
-     "tag": "school board", "source": STEC},
-    {"date": "2027-02-16", "title": "Spring primary", "warn_days": 7, "tag": "school board",
-     "source": L("https://elections.example/school-board")},
-    {"date": "2027-04-06", "title": "Spring election", "warn_days": 14, "tag": "school board",
-     "source": L("https://elections.example/school-board")},
-]
+SEED: list[dict[str, Any]] = []  # a store starts with no dates; the user adds their own
 
 
 class KeyDates:
     def __init__(self, path: Path, clock: Any, seed: list[dict[str, Any]] | None = None) -> None:
-        self.seed = SEED if seed is None else seed  # sample dates for a demo store; [] = start empty
+        self.seed = SEED if seed is None else seed
         self.path = Path(path)
         self.clock = clock
         self._said_broken = False

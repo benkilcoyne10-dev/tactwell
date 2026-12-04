@@ -1,4 +1,4 @@
-"""Family rhythm (BACKLOG §23): Sam, Pat and Nia at a glance, private to the user.
+"""Family rhythm: Sam, Pat and Nia at a glance, private to the user.
 
 For each of them, from what the user has told Basil (the People records), never invented:
 * their important dates: the birthday plus any date in the user's own notes about them ("anniversary June 14",

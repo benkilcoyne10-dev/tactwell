@@ -1,4 +1,4 @@
-"""The internet connection (the user, 2026-11-28: "If internet goes down again recheck every 7 min").
+"""The internet connection ("If internet goes down again recheck every 7 min").
 
 The new house's fiber went in today and dropped once that afternoon: Google, the weather and Garmin all failed
 at once and nothing said why. So Basil watches the line himself:
@@ -25,7 +25,7 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
-# both by name, never a bare IP: the outage on Nov 28 was DNS ("getaddrinfo failed"), and Basil's services all
+# both by name, never a bare IP: an outage can be DNS only ("getaddrinfo failed"), and Basil's services all
 # need names to work, so a check that skips DNS would say "up" while everything else failed
 PROBES = ("https://www.gstatic.com/generate_204", "https://www.cloudflare.com/cdn-cgi/trace")
 UP_EVERY_S = 300        # while it's up

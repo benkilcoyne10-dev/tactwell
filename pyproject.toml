@@ -20,6 +20,8 @@ dependencies = [
     "pypdf>=6.0",  # the document vault reads PDFs
     "qrcode>=7.4",
     "cryptography>=42",  # phone notifications (Web Push)
+    "garminconnect>=0.3.20,<0.4",  # Garmin sync (unofficial library, not a Garmin API)
+    "fitparse>=1.2",  # .fit file import
 ]
 
 [project.optional-dependencies]
@@ -43,14 +45,14 @@ google = [
     "google-auth-oauthlib>=1.2",
     "google-auth>=2.23",
 ]
-health = ["garminconnect>=0.2.19", "fitparse>=1.2"]
+health = ["garminconnect>=0.3.20,<0.4", "fitparse>=1.2"]
 system = ["psutil>=5.9"]
 dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff>=0.5"]
 all = [
     "faster-whisper>=1.0", "sounddevice>=0.4",
     "opencv-python>=4.8", "paho-mqtt>=2.0", "pychromecast>=14.0",
     "google-api-python-client>=2.100", "google-auth-oauthlib>=1.2", "google-auth>=2.23",
-    "garminconnect>=0.2.19", "fitparse>=1.2", "psutil>=5.9",
+    "garminconnect>=0.3.20,<0.4", "fitparse>=1.2", "psutil>=5.9",
 ]
 
 [project.scripts]

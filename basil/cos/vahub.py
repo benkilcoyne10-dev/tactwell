@@ -3,7 +3,7 @@
 Three sources, one card:
 - appointments: read live from the user's calendar (anything VA-shaped: VA clinic, VAMC, CBOC, C&P exam, VR&E
   meeting), plus appointment notices in VA mail, so a reminder email he never put on the calendar still shows;
-- VR&E tasks: what his counselor asked for ("send the transcript by Dec 15"), added by the user, ticked off by the user;
+- VR&E tasks: what his counselor asked for ("send the transcript by <date>"), added by the user, ticked off by the user;
 - claim and appeal notes: a dated timeline per claim or appeal, from the user's words and from VA status mail.
 
 VA mail is matched by rules (sender on va.gov plus subject words), and only the parsed line is kept (kind,

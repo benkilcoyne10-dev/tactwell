@@ -1,12 +1,12 @@
-"""Basil's ears, measured: Whisper base.en (his ears until Nov 29) against Parakeet TDT 0.6B v2 (his ears since),
-both exactly as Basil runs them, on sentences in Kokoro voices through a pretend office: a short reverb, the EMEET's
+"""Basil's ears, measured: Whisper base.en (the older ears) against Parakeet TDT 0.6B v2 (the current ones),
+both exactly as Basil runs them, on sentences in Kokoro voices through a pretend office: a short reverb, the speakerphone's
 quiet level for the user's voice, and music with a voice in it (Spotify with lyrics).
 
     .venv\\Scripts\\python.exe scripts\\bench_stt.py          everyday sentences (~2 min, nothing plays)
-    .venv\\Scripts\\python.exe scripts\\bench_stt.py --owner    what Whisper got wrong from the user on Nov 29, and his names
+    .venv\\Scripts\\python.exe scripts\\bench_stt.py --owner    phrases Whisper got wrong in use, and the names
     -v prints every sentence
 
-Nov 29, 2026 on DUMMY (Parakeet with 8 threads), everyday sentences, share of words wrong:
+Measured (Parakeet with 8 threads), everyday sentences, share of words wrong:
     quiet office        whisper base.en   5.1%      parakeet   1.7%
     music 10 dB under   whisper base.en  15.2%      parakeet   7.6%
     music  5 dB under   whisper base.en  32.5%      parakeet  27.8%   (why the music dips to a tenth while he listens)
@@ -42,7 +42,7 @@ EVERYDAY = [
     "Hey Basil.",
     "What's my readiness this morning, and should I go for a run?",
 ]
-# What the user meant on Nov 29 where Whisper base heard something else ("skid claw", "keep club busy", "the e-mail device",
+# What was meant where Whisper base heard something else ("skid claw", "keep club busy", "the e-mail device",
 # "time for my packages coming to that", "yesterday goose"), and the names Basil has to get right. Second item: how
 # Kokoro is told to say it, when the spelling would make it say it wrong.
 OWNER = [
@@ -106,7 +106,7 @@ def music(n: int) -> np.ndarray:
 def scene(speech: np.ndarray, snr_db: float | None) -> np.ndarray:
     pad = np.zeros(int(0.4 * RATE), np.float32)
     x = room(np.concatenate([pad, speech, pad]))
-    x = x / rms(x) * 0.03  # the EMEET's level for the user's voice (0.026-0.036 in basil.log)
+    x = x / rms(x) * 0.03  # the speakerphone's level for the user's voice (0.026-0.036 in basil.log)
     if snr_db is not None:
         x = x + music(len(x)) * (0.03 / 10 ** (snr_db / 20))
     return np.clip(x, -1, 1).astype(np.float32)

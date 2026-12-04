@@ -798,7 +798,7 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
         <Glance feed={data} version={basil.version} onTab={(t) => (t === "Activity" ? onTab("Activity") : go(t))} />
       </CardBoundary>
       <CardBoundary name="PinnedStrip"><PinnedStrip version={basil.version} onTab={go} /></CardBoundary>
-      {/* while music plays: what, where (the Edifier), play/pause and next */}
+      {/* while music plays: what, where (the main speaker), play/pause and next */}
       {own("NowPlaying", NowPlaying, basil.version)}
       {/* mornings only, and only when something moved since 10 PM */}
       {!narrowed && own("SinceSlept", SinceSlept, basil.version)}

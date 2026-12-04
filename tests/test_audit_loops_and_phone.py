@@ -1,4 +1,4 @@
-"""Audit of Nov 30, R6 and R12: the watchdog covers Basil's loops, and Phone Link is driven one action at a time."""
+"""The watchdog covers Basil's loops, and Phone Link is driven one action at a time."""
 from __future__ import annotations
 
 import asyncio

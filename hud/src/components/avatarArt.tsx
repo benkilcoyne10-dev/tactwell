@@ -1,5 +1,13 @@
 import type { ReactNode } from "react";
 import { T } from "../tokens";
+import wave from "../assets/avatars/wave.svg";
+import sprout from "../assets/avatars/sprout.svg";
+import lantern from "../assets/avatars/lantern.svg";
+import owl from "../assets/avatars/owl.svg";
+import moon from "../assets/avatars/moon.svg";
+import kite from "../assets/avatars/kite.svg";
+import pebble from "../assets/avatars/pebble.svg";
+import acorn from "../assets/avatars/acorn.svg";
 
 /** The drawn avatars other than the product's mark (a chunk of their own: most screens never need it). */
 const DRAWN: Record<string, ReactNode> = {
@@ -17,14 +25,13 @@ const DRAWN: Record<string, ReactNode> = {
     </>
   ),
   house: <path d="M4 15 16 5l12 10M8 13v14h16V13M13 27v-8h6v8" fill="none" stroke={T.glow} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />,
-  wave: (
-    <g fill="none" stroke={T.glow} strokeWidth={2.6} strokeLinecap="round">
-      <path d="M5 13v6" /><path d="M10.5 9v14" /><path d="M16 5v22" /><path d="M21.5 9v14" /><path d="M27 13v6" />
-    </g>
-  ),
 };
 
+/** Whole badge files, shown as images so each keeps its own colours and embedded record byte for byte. */
+const FILES: Record<string, string> = { wave, sprout, lantern, owl, moon, kite, pebble, acorn };
+
 export default function AvatarArt({ id, size, className, label }: { id: string; size: number; className: string; label: string }) {
+  if (FILES[id]) return <img src={FILES[id]} width={size} height={size} className={className} alt={label} />;
   return (
     <svg viewBox="0 0 32 32" width={size} height={size} className={className} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
       {DRAWN[id]}

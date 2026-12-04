@@ -53,6 +53,6 @@ def test_the_build_writes_compressed_copies_and_the_app_keeps_built_files() -> N
     assert "node scripts/precompress.mjs" in (ROOT / "hud" / "package.json").read_text(encoding="utf-8")
     script = (ROOT / "hud" / "scripts" / "precompress.mjs").read_text(encoding="utf-8")
     assert "brotliCompressSync" in script and "gzipSync" in script
-    # a copy older than its file is redone: a build can keep a hashed name while the bytes change (Nov 28)
+    # a copy older than its file is redone: a build can keep a hashed name while the bytes change
     assert "statSync(copy).mtimeMs < statSync(file).mtimeMs" in script and "if (stale(`${file}.br`, file))" in script
     assert "app.on_response_prepare.append(_asset_cache)" in (ROOT / "basil" / "server.py").read_text(encoding="utf-8")

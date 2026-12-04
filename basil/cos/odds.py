@@ -1,4 +1,4 @@
-"""Milestone confidence (BACKLOG §23): the odds each mission reaches its target by its deadline at the pace so far.
+"""Milestone confidence: the odds each mission reaches its target by its deadline at the pace so far.
 
 "About 70% to reach 30 list items by Dec 31 at this pace": plain code over the mission's own daily history. The last
 four weeks of readings become per-day progress (a jump between two readings a week apart counts as a seventh of it

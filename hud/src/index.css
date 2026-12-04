@@ -50,16 +50,16 @@
 }
 
 /* Scan only src/ for class names: without a git repo Tailwind's automatic detection also read dist/ (every kept
-   build's JS) and research/, so classes no current component uses were shipped to the phone (Nov 28 bundle budget). */
+   build's JS) and research/, so classes no current component uses were shipped to the phone (bundle budget). */
 /* words that appear in src/ only as prose, event names or style values ("resize" listener, "outline" in a comment),
-   never as a class: Tailwind would otherwise ship a utility for each (Nov 28 bundle budget, the Scan panel run) */
+   never as a class: Tailwind would otherwise ship a utility for each (bundle budget) */
 @source not inline("resize outline static grayscale lowercase grow isolate sticky table");
 
 /* Basil design tokens (see hud/DESIGN.md, "HUD 2.0"). Component code uses these names, so retune here.
    Near-black canvas under a sky that follows the sun, solid tiles, one accent (basil) for what's live or yours to
    act on, identity hues only inside icon tiles and data marks, status colors only for status. */
 @theme {
-  --color-ink: #101d1b;        /* page: deep pine canvas (Tactwell, Dec 2) */
+  --color-ink: #101d1b;        /* page: deep pine canvas (Tactwell) */
   --color-panel: #191e27;      /* tile: granite slate panel */
   --color-raised: #222936;     /* tile on tile, inputs, the tab bar: raised slate card */
   --color-edge: #2a3140;       /* hairlines */
@@ -88,7 +88,7 @@
   --color-selected: #3d557f;   /* the chosen segment, the open page: slate-cobalt */
   --color-on-accent: #0b1220;  /* text on a cobalt fill */
   --color-warm-deep: #6e5626;  /* a lamplight switch that's on */
-  /* Tactwell (Dec 2): the chat column's pine, the ring's sparse amber, and the vine in the mark */
+  /* Tactwell: the chat column's pine, the ring's sparse amber, and the vine in the mark */
   --color-chat: #152522;
   --color-amber: #d7a769;
   --color-sage: #9db59a;       /* a guess: the handoff names sage but gives no value */
@@ -168,7 +168,7 @@ html, body, #root { height: 100%; }
    visible, and the fixed tab bar slides out of sight while scrolling (the Plan page's hidden chart table did this). */
 html, body { overflow-x: clip; }
 /* Screen-reader-only content is absolutely positioned. Left where it falls, the Plan page's hidden table hung far
-   below the app and the whole window scrolled down into nothing (the user, 2026-11-29). Pinned top left, it can't. */
+   below the app and the whole window scrolled down into nothing. Pinned top left, it can't. */
 .sr-only { top: 0; left: 0; }
 #root { height: 100dvh; padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 html { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }

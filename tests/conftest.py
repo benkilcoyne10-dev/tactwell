@@ -34,6 +34,18 @@ def _no_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _sample_seeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The shipped seed lists are empty; tests that expect a filled store get made-up contents."""
+    from basil.cos import keydates, missions, people, taxdocs
+    import sample_seeds
+
+    monkeypatch.setattr(keydates, "SEED", sample_seeds.KEY_DATES)
+    monkeypatch.setattr(people, "SEED", sample_seeds.PEOPLE)
+    monkeypatch.setattr(missions, "SEEDS", sample_seeds.MISSIONS)
+    monkeypatch.setattr(taxdocs, "DEFAULT_EXPECTED", sample_seeds.TAX_FORMS)
+
+
+@pytest.fixture(autouse=True)
 def _default_assistant_name() -> Any:
     """The chosen name is process-wide: every test starts, and leaves, with the product's."""
     from basil.brand import set_assistant
@@ -275,7 +287,7 @@ def settings(tmp_path: Path) -> Settings:
         google_provider="fixture",
         timezone="America/Chicago",
         web_search=True,
-        sample_data=True,  # the seeded sample missions, people and dates many tests lean on
+        sample_data=True,  # every feature on; the sample rows come from sample_seeds.py
     )
     s.ensure_dirs()
     return s

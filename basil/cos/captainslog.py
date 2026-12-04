@@ -1,4 +1,4 @@
-"""Captain's log (BACKLOG §23, vision 2026-11-28): five lines a day, written at 10 PM from real data.
+"""Captain's log: five lines a day, written at 10 PM from real data.
 
 Each line comes from one of Basil's own stores, and a line whose store has nothing for the day is left out rather
 than padded: missions (each metric's reading against the day before, from the missions history), training and

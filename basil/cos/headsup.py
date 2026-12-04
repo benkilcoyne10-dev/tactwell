@@ -872,8 +872,8 @@ class HeadsUp:
     async def _all_items(self) -> list[dict[str, Any]]:
         now = self.clock.now()
         found: list[dict[str, Any]] = []
-        # The sources that may wait on the network run side by side, each under its own limit. On Nov 28 at 9 PM the
-        # internet was down. One at a time, a hung weather or calendar call used up the caller's whole budget, and
+        # The sources that may wait on the network run side by side, each under its own limit. One at a time, with the
+        # internet down, a hung weather or calendar call used up the caller's whole budget, and
         # every source after it (training, coursework, freeze, snow, fit) was dropped unawaited. Now a stuck source
         # sits that one refresh out by itself, and a cancel stops them all cleanly.
         sources = (("weather", self._weather), ("calendar", self._calendar), ("route weather", self._route_weather),

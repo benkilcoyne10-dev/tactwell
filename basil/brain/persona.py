@@ -155,8 +155,7 @@ def wit_line(level: str) -> str:
     return WIT_LINES.get(level, WIT_LINES["light"])
 
 
-# Added only while Basil's voice can act (the cloud voice on a model that takes cues: voice.tts.voice_acts). The user,
-# Nov 29: "Its still SO robotic I need something that can envelope emotion if needed. JARVIS baby come on now".
+# Added only while Basil's voice can act (the cloud voice on a model that takes cues: voice.tts.voice_acts).
 ACTING_RULE = """
 How you sound out loud
 - Your voice can act. When the request came by voice and a sentence clearly calls for a tone, start that sentence \

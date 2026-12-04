@@ -1,4 +1,4 @@
-"""Campaign money log (BACKLOG §23): what came in, went out and is owed for the school board race, said in a sentence
+"""Campaign money log: what came in, went out and is owed for the school board race, said in a sentence
 ("log a $50 campaign donation from Pat", "I spent $120 on yard signs for the campaign") or taken from a receipt he
 just scanned ("log that receipt for the campaign"), and the year's total against
 Franklin's filing-exemption threshold.

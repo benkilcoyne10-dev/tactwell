@@ -1,4 +1,4 @@
-"""Bug review, Nov 30: everyday words matched too much or too little (gym, packages, trips, pain, training,
+"""Everyday words matched too much or too little (gym, packages, trips, pain, training,
 "since", next move, weekly scout)."""
 from __future__ import annotations
 

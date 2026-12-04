@@ -1,4 +1,4 @@
-"""Basil's own voice plays on the EMEET only (the user, Dec 2): never Windows' default (the Edifier), never another speaker."""
+"""Basil's own voice plays on the speakerphone only: never Windows' default (the main speaker), never another speaker."""
 import asyncio
 
 from basil.events import EventBus

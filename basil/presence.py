@@ -64,7 +64,7 @@ async def communicate(proc: asyncio.subprocess.Process, timeout: float) -> bytes
 
 async def output_of(argv: list[str], timeout: float) -> bytes:
     """A short helper program's output, started on a worker thread: Windows takes up to a second to start one
-    (Nov 30: the loop watchdog named this for 988 ms), and on the loop that stalled the voice and the surround stream."""
+    (the loop watchdog named this for 988 ms), and on the loop that stalled the voice and the surround stream."""
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     done = await asyncio.to_thread(subprocess.run, argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL, timeout=timeout, creationflags=flags)

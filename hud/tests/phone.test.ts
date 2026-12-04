@@ -6,7 +6,7 @@ import { NAV_KEY, navStep, sameView, viewIn, withView, type View } from "../src/
 import { isTextEntry, nearBottom } from "../src/phoneInput.ts";
 import { notInFlight } from "../src/outbox.ts";
 
-// The Tactwell phone round (Dec 2 2026): Android Back, the keyboard, sending once, the offline page and the routine
+// The Tactwell phone round: Android Back, the keyboard, sending once, the offline page and the routine
 // tiles. These run without a phone; the Pixel smoke sheet in package 31 is where each is checked for real.
 const ROOT = join(import.meta.dirname, "..");
 const read = (f: string) => readFileSync(join(ROOT, f), "utf8");

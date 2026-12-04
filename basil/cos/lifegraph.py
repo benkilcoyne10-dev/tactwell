@@ -1,7 +1,7 @@
-"""Life graph (BACKLOG §23): The user's people, coaching clients, missions, open loops and decisions linked to each other,
+"""Life graph: The user's people, coaching clients, missions, open loops and decisions linked to each other,
 so "how is Dana connected?" opens one connected view instead of five separate lists.
 
-Slice 1 (2026-11-29): the graph itself, built fresh from Basil's own stores on every ask (plain code, no model call,
+Slice 1: the graph itself, built fresh from Basil's own stores on every ask (plain code, no model call,
 read-only, nothing leaves the PC). Links and why each exists:
 * a person or client named in an open loop or a decision (the loop's "who", or the name in its words)
 * a person a mission names among its people

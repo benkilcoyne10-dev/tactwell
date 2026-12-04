@@ -1,6 +1,6 @@
-"""Coaching job radar (BACKLOG §23): part-time coaching and training roles near Springfield, one web search a week.
+"""Coaching job radar: part-time coaching and training roles near Springfield, one web search a week.
 
-The user said yes (Nov 30) to one paid search a week. The run is one model call with exactly one web search and no Basil
+At most one paid search a week. The run is one model call with exactly one web search and no Basil
 tools, so nothing a job page says can act. A listing counts only when its link is one the search itself returned,
 so none is invented. The user hears about it only when a listing is new; the cost goes in the usage ledger.
 """

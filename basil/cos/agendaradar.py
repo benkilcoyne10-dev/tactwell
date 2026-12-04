@@ -1,4 +1,4 @@
-"""Board agenda radar (BACKLOG §23): which items on the school district agenda touch the user's campaign issues.
+"""Board agenda radar: which items on the school district agenda touch the user's campaign issues.
 
 The district posts agendas on BoardBook (meetings.boardbook.org, organization 0000). Given an agenda's text
 (pasted, or a saved agenda digest), Basil splits it into its numbered items, drops the routine ones (call to

@@ -90,8 +90,7 @@ def _live_home(settings: Settings, bus: EventBus) -> SmartHomeProvider:
 
 
 def _live_speakers(settings: Settings, bus: EventBus) -> SpeakerProvider:
-    """Cast speakers when some are configured; otherwise the PC / HUD speaker, exactly as in ``off`` mode (the
-    EMEET, the Edifier and the PC mic's echo handling all live there)."""
+    """Cast speakers when some are configured; otherwise the PC / HUD speaker, exactly as in ``off`` mode (the speakerphone, the main speaker and the PC mic's echo handling all live there)."""
     from .simulator import SimulatedSpeakers
 
     if settings.cast_speakers:

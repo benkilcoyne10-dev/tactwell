@@ -3,7 +3,7 @@
     .venv\\Scripts\\python.exe scripts\\add_voice_line.py <slot> <en|es> "The sentence."
 
 The bank's voice (lines.json voice_id) is used, so the new line matches the user's recorded ones. A line already in that
-slot and language moves to "<slot>_ask" (the user, Nov 29: only "Done." after a task, not "Done. Is there anything else
+slot and language moves to "<slot>_ask" (only "Done." after a task, not "Done. Is there anything else
 you need?"), so nothing he recorded is lost.
 """
 from __future__ import annotations

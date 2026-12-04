@@ -71,7 +71,7 @@ async def test_chat_runs_tools_and_gates_unlocking(app) -> None:  # type: ignore
 
 
 async def test_a_voice_turn_says_where_owner_is_in_his_words(app) -> None:  # type: ignore[no-untyped-def]
-    """Nov 29: at his desk upstairs, Basil said he was "coming through clearly on the living room speaker"."""
+    """At his desk upstairs, Basil said he was "coming through clearly on the living room speaker"."""
     from basil.hal.simulator import PC_MIC_CLIENT
     from basil.voice.pipeline import CURRENT_CLIENT
 
@@ -160,7 +160,7 @@ async def test_background_services_start_and_stop(settings, clock, monkeypatch) 
     import sys
 
     settings.local_mic = True
-    # no sound device: tests never open a real mic, even on the PC whose EMEET Basil listens through (Nov 28)
+    # no sound device: tests never open a real mic, even on the PC whose EMEET Basil listens through
     monkeypatch.setitem(sys.modules, "sounddevice", None)
     basil = BasilApp(settings, FakeAnthropic(), clock=clock, background=True, mcp_config={})
     await basil.start()

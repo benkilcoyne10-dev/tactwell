@@ -1,7 +1,7 @@
-"""Basil at DUMMY (Nov 29, 7:30 AM: "Sound coming from DUMMY to edifer right now not EMEET").
+"""Basil at this PC ("Sound coming from this PC to edifer right now not EMEET").
 
-What the user starts at the PC itself (the HUD here: Talk, "Read it to me", the briefing) comes out of its EMEET like an
-answer to the PC mic; the Edifier keeps Spotify and the announcements nobody asked for. And Spotify on the Edifier
+What the user starts at the PC itself (the HUD here: Talk, "Read it to me", the briefing) comes out of its speakerphone like an
+answer to the PC mic; the main speaker keeps Spotify and the announcements nobody asked for. And Spotify on the main speaker
 goes down while Basil answers and while the user answers him, so neither talks over a song.
 """
 from __future__ import annotations
@@ -96,7 +96,7 @@ class StreamingBrain:
 def _desk_speakers(bus: EventBus) -> tuple[SimulatedSpeakers, list[str]]:
     spk = SimulatedSpeakers(bus)
     spk.conversation_device = "EMEET"
-    spk.local_fn = lambda: {"name": "EDIFIER D12"}  # the Edifier on Bluetooth, as on DUMMY
+    spk.local_fn = lambda: {"name": "EDIFIER D12"}  # the main speaker on Bluetooth, as on this PC
     played: list[str] = []
     spk._play_on = lambda clip, name, *a: played.append(name)  # type: ignore[assignment]
     spk._play = lambda clip: played.append("edifier")  # type: ignore[assignment]
@@ -117,7 +117,7 @@ async def test_what_owner_starts_at_this_pc_plays_on_its_emeet() -> None:
     await _settle(lambda: played)
     assert played == ["EMEET"] and spk.conv_until > time.monotonic()  # the PC mic knows he's talking there
     assert events[0]["local"] is True and events[0]["audio_b64"] is None  # no HUD plays it a second time
-    await spk.speak(None, "Dinner's ready.", audio=_wav(1.0))  # an announcement nobody asked for: also the EMEET (Dec 2)
+    await spk.speak(None, "Dinner's ready.", audio=_wav(1.0))  # an announcement nobody asked for: also the speakerphone
     await _settle(lambda: len(played) == 2)
     assert played == ["EMEET", "EMEET"]
 
@@ -148,7 +148,7 @@ async def test_read_it_to_me_at_this_pc_comes_out_of_the_emeet(settings, clock) 
 
 @pytest.mark.asyncio
 async def test_a_streamed_answer_turns_the_music_down_while_basil_talks() -> None:
-    """Nov 29, 7:24 AM: only "hey basil" and "Yes?" lowered Spotify; every streamed answer played on the EMEET over the
+    """Only "hey basil" and "Yes?" lowered Spotify; every streamed answer played on the speakerphone over the
     song at full volume."""
     bus, duck, speakers = EventBus(), Duck(), QueueSpeakers()
     s = SentenceSpeaker(bus, WavTTS(), speakers, "living_room", "voice:living_room")
@@ -187,12 +187,12 @@ async def test_a_question_keeps_the_music_down_and_the_window_open_for_owners_an
 
 
 def test_the_follow_up_window_starts_when_basils_voice_stops() -> None:
-    """Nov 29: the 8 s window began when the last sentence was handed over, so after a long answer the user had about two
-    seconds left to start talking. It runs from the end of what the EMEET still has to play."""
+    """The 8 s window began when the last sentence was handed over, so after a long answer the user had about two
+    seconds left to start talking. It runs from the end of what the speakerphone still has to play."""
     pipe = VoicePipeline.__new__(VoicePipeline)
     pipe.follow_up_s, pipe._awake_until, pipe.duck = 8.0, {}, None
     pipe._time = lambda: 1000.0
-    out = SimpleNamespace(conv_until=time.monotonic() + 6.0)  # six more seconds of his voice queued on the EMEET
+    out = SimpleNamespace(conv_until=time.monotonic() + 6.0)  # six more seconds of his voice queued on the speakerphone
     pipe._listen_after("living_room", "Your next class is at nine.", out)
     assert 1000.0 + 8.0 + 5.5 < pipe._awake_until["living_room"] <= 1000.0 + 8.0 + 6.0
     assert pipe._speaking_left(SimpleNamespace(conv_until=time.monotonic() - 3)) == 0.0  # long done
@@ -225,7 +225,7 @@ async def test_owners_answer_keeps_the_music_down_while_he_talks() -> None:
     await _settle(lambda: len(duck.calls) >= 2)
     assert duck.calls == ["prepare", LocalMicListener.DUCK_FOR_S]  # once, when he started
 
-    # after an answer that asked nothing, talk in the room leaves the song alone (Nov 29, 11:08)
+    # after an answer that asked nothing, talk in the room leaves the song alone
     told = Duck()
     r = SimpleNamespace(duck=told, _awake_until={"living_room": time.time() + 5}, _time=time.time,
                         _last_reply={"living_room": "It's 7:24."}, speakers=SimpleNamespace(busy_until=0.0, conv_until=0.0))

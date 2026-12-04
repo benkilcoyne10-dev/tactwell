@@ -1,4 +1,4 @@
-"""The Basil roadmap (BACKLOG.md) as data for the HUD, plus the user's stars and the overnight run log.
+"""The Basil roadmap as data for the HUD, plus the user's stars and the overnight run log.
 
 BACKLOG.md stays the source of truth: Claude edits it, the user reads it in Basil → Roadmap and stars what he
 wants next. Stars live in the settings table (never in the file), so editing the list never loses them;
@@ -141,7 +141,7 @@ EVERY_NIGHT = "(every night)"  # a recurring item: open again each night, whatev
 
 
 def night_of(moment: datetime) -> date:
-    """The night a moment belongs to: 9 PM Nov 27, 3 AM Nov 28 and 2 PM Nov 28 are all the night of Nov 27.
+    """The night a moment belongs to: 9 PM one day and 3 AM or 2 PM the next are all the first day's night.
     A night turns over at 9 PM, so daytime runs don't use up the coming night's review and vision round."""
     return (moment - timedelta(hours=OVERNIGHT_START_HOUR)).date()
 
@@ -271,7 +271,7 @@ def made_something(files_line: str) -> bool:
 # a summary that describes a slice of the work, not the thing itself
 SLICE_TALK = re.compile(r"\s*((first|second|third|final|last|next)\s+slice|the\s+\w+\s+half\b|(this\s+)?finishes\b"
                         r"|the\s+rest\b|rest\s+of\b)", re.I)
-OVERNIGHT_START_HOUR = 21  # the overnight builder starts at 9 PM (BACKLOG.md protocol)
+OVERNIGHT_START_HOUR = 21  # the overnight builder starts at 9 PM
 # where "try it" goes, by words in the item's name or id (first match wins); the HUD's tab names
 TRY_TABS = [
     (re.compile(r"notic|memor|learn", re.I), "Memory"),

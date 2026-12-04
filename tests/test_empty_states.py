@@ -24,7 +24,7 @@ BANNED = [
     ': "Nothing yet"',
     "Put one at <code>",
 ]
-# the wall's agenda (and its empty line) moved from Ambient into StationHome on Nov 28
+# the wall's agenda (and its empty line) moved from Ambient into StationHome
 USERS = ["Health", "StationHome", "Today", "Systems", "Skills", "Streaks", "Upkeep", "FreshStart", "HomeMap"]
 
 

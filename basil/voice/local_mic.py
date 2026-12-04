@@ -20,9 +20,8 @@ log = logging.getLogger(__name__)
 
 
 def session_on_screen() -> bool:
-    """Is this Windows session on DUMMY's own screen? One that's been moved off it (another sign-in, a Remote Desktop
-    session that ended) has no sound devices, and one in use over Remote Desktop has only the remote client's (Nov 29,
-    10:27: The user on his phone, and three reopens failed with "Error querying device -1"), so reopening the mic would only
+    """Is this Windows session on this PC's own screen? One that's been moved off it (another sign-in, a Remote Desktop
+    session that ended) has no sound devices, and one in use over Remote Desktop has only the remote client's (The user on his phone, and three reopens failed with "Error querying device -1"), so reopening the mic would only
     fail. Windows calls a Remote Desktop session "active" too, so it's asked whether the session is remote as well.
     Anywhere else, or if Windows won't say: yes."""
     try:
@@ -98,8 +97,7 @@ def windows_outputs() -> list[str] | None:
 
 def outputs_shifted(sd: Any) -> list[str] | None:
     """Windows' speaker list when it's no longer the one PortAudio read at its start, else None. PortAudio opens an
-    MME speaker by its place in that list, so once a speaker comes or goes a name plays on its neighbour (Nov 29,
-    1:26 PM: "Speakers (EMEET" opened the EMEET's Bluetooth "Headphones", which had connected after the list was
+    MME speaker by its place in that list, so once a speaker comes or goes a name plays on its neighbour ("Speakers (EMEET" opened the speakerphone's Bluetooth "Headphones", which had connected after the list was
     read; the LG's sound comes and goes with every display sleep)."""
     if getattr(sd, "__name__", "") != "sounddevice":
         return None  # a test's fake
@@ -163,17 +161,16 @@ class LocalMicListener:
             self._loop.call_soon_threadsafe(self._queue.put_nowait, chunk)
 
     def _basil_talking(self, seconds: float = 0.0) -> bool:
-        """This stretch of audio (the last ``seconds``) overlaps Basil's own voice from this PC's speaker (the
-        Edifier): the mic (the EMEET, which can't cancel a speaker it isn't driving) hears it, and in the follow-up
-        window it would pass for the user talking. Nov 28: checked only at the end of a clip, it let his reply through
+        """This stretch of audio (the last ``seconds``) overlaps Basil's own voice from this PC's speaker (the main speaker): the mic (the speakerphone, which can't cancel a speaker it isn't driving) hears it, and in the follow-up
+        window it would pass for the user talking. Checked only at the end of a clip, it let his reply through
         (a clip ends 0.7 s after the talking does) and he answered himself three times."""
         speakers = getattr(self.pipeline, "speakers", None)
         now = time.monotonic()
         until = getattr(speakers, "busy_until", 0.0)
         if isinstance(until, (int, float)) and now - seconds < until + self.ECHO_TAIL_S:
             return True
-        # Basil on the EMEET itself, whose echo cancelling keeps him out of its own mic: only a sound that ended while
-        # he was still talking is his. Nov 28: everything that overlapped his "Yes?" was dropped, so a question
+        # Basil on the speakerphone itself, whose echo cancelling keeps him out of its own mic: only a sound that ended while
+        # he was still talking is his. Everything that overlapped his "Yes?" was dropped, so a question
         # started a beat early never reached him.
         conv = getattr(speakers, "conv_until", 0.0)
         since = getattr(speakers, "conv_since", 0.0)
@@ -183,32 +180,32 @@ class LocalMicListener:
         # (or ran past him) is the user's
         return isinstance(conv, (int, float)) and now < conv and now - seconds >= since - 0.2
 
-    # Barge-in (Nov 29, the user: a "hey basil" while Basil is talking should stop him and listen). At 10:24 six stretches
-    # of the user talking over Basil, 26 s in all, and two "hey basil"s were dropped as "his own voice". The EMEET's echo
-    # cancelling keeps Basil out of its own mic (nothing was picked up during his answers when the user was quiet), so a
-    # voice heard while he talks there is someone else's: The user.
-    BARGE_IN_S = 0.6  # The user talking this long over Basil on the EMEET stops him...
+    # Barge-in: a "hey basil" while Basil is talking should stop him and listen. The speakerphone's echo
+    # cancelling keeps Basil out of its own mic, so a
+# voice heard while he talks there is someone else's.
+    BARGE_IN_S = 0.6  # The user talking this long over Basil on the speakerphone stops him...
     SETTLE_S = 0.5    # ...if he started at least this long after Basil did (the echo canceller settles meanwhile)
     _speech_began = 0.0  # when the VAD's current stretch of speech began; 0 when nobody is talking
 
     def _over_basil(self) -> bool:
-        """Basil is saying something on the EMEET right now (words, not the wake tone: Vosk reports one "hey basil" on
-        several chunks, and each would cut the tone short), and on no speaker the EMEET can't cancel (the Edifier)."""
+        """Basil is saying something on the speakerphone right now (words, not the wake tone: Vosk reports one "hey basil" on
+        several chunks, and each would cut the tone short), and on no speaker the speakerphone can't cancel (the main speaker)."""
         speakers = getattr(self.pipeline, "speakers", None)
         now = time.monotonic()
         conv, busy = getattr(speakers, "conv_until", 0.0), getattr(speakers, "busy_until", 0.0)
         if not isinstance(conv, (int, float)) or now >= conv or not (getattr(speakers, "conv_texts", None) or []):
             return False
         if not self._on_preferred():
-            return False  # the EMEET is unplugged: no echo cancelling between Basil's voice and this mic
+            return False  # the speakerphone is unplugged: no echo cancelling between Basil's voice and this mic
         return not (isinstance(busy, (int, float)) and now < busy + self.ECHO_TAIL_S)
 
     def _talked_over(self, seconds: float) -> str:
-        """This utterance (the last ``seconds``) was someone talking over Basil on the EMEET, whose echo cancelling
+        """This utterance (the last ``seconds``) was someone talking over Basil on the speakerphone, whose echo cancelling
         keeps his own voice out: "hey basil" when Vosk heard the wake in it, "talk" for a long enough stretch without
-        one, "" otherwise. Not as he starts (the canceller settling), not while the Edifier plays (no cancelling for
-        it), and with music near this mic only a "hey basil": sung vocals get through the EMEET's noise filter (the
-        review of Nov 29: a song could cut him off mid-answer)."""
+        one, "" otherwise. Not as he starts (the canceller settling), not while the main speaker plays (no cancelling for
+        it), and with music near this mic only a "hey basil": sung vocals get through the speakerphone's noise filter
+        (a song
+must not cut him off mid-answer)."""
         if not self._over_basil():
             return ""
         since = getattr(getattr(self.pipeline, "speakers", None), "conv_since", 0.0)
@@ -222,7 +219,7 @@ class LocalMicListener:
         return ""
 
     def _talking_since(self) -> float:
-        """When Basil's current stretch of talking on the EMEET began (0 if unknown)."""
+        """When Basil's current stretch of talking on the speakerphone began (0 if unknown)."""
         since = getattr(getattr(self.pipeline, "speakers", None), "conv_since", 0.0)
         return float(since) if isinstance(since, (int, float)) and not isinstance(since, bool) else 0.0
 
@@ -255,7 +252,7 @@ class LocalMicListener:
     WAKE_AGAIN_S = 3.0  # Vosk reports one "hey basil" on several chunks: a fire this soon after the last is the same one
     WAKE_LEAD_S = 1.8   # the phrase began at most this long before Vosk's first chunk on it (it speaks up at "hey ba-")
     # ...and the question is over this long after it: with a loud song by the desk the clip never ends on its own (the VAD
-    # hears no gap) and ran 10-13 s, the user's words buried in lyrics (Nov 29, 14:57-15:01)
+    # hears no gap) and ran 10-13 s, the user's words buried in lyrics
     WAKE_TAIL_S = 8.0
     _woke_at = 0.0      # Vosk's first chunk on the latest "hey basil"
     _woke_sure = False  # ...and whether Vosk finished that one at a speaking voice
@@ -271,7 +268,7 @@ class LocalMicListener:
             return
         if self._talking_since() >= self._woke_at:
             # he began after this "hey basil" did: it's his answer to it ("Yes?"), and Vosk's finished word on the
-            # phrase came late, after the turn had already been sent (the replay of the user's test, Nov 29)
+            # phrase came late, after the turn had already been sent (the replay of the user's test)
             return
         self._stopped_at = now
 
@@ -288,8 +285,8 @@ class LocalMicListener:
 
     async def _gate_feed(self, chunk: np.ndarray) -> bool:
         """Vosk hears the chunk on its own thread, one chunk at a time and in order. On the event loop, its
-        AcceptWaveform held up everything else for 90-380 ms whenever it finished a phrase (the loop watchdog, Nov 29,
-        22:58 to 00:02: 11 of the pauses over 80 ms; the music downstairs and every answer wait on that loop)."""
+        AcceptWaveform held up everything else for 90-380 ms whenever it finished a phrase (the music and every answer
+        wait on that loop)."""
         if self._gate_pool is None:
             from concurrent.futures import ThreadPoolExecutor
 
@@ -305,7 +302,7 @@ class LocalMicListener:
     def _answer_pending(self) -> bool:
         """An answer for this room is still being worked out or spoken, and the latest "hey basil" began after it was
         started. Vosk can finish the question's own "hey basil" a beat after the turn went in (the replay of the user's
-        test, Nov 29): that one must not cancel the answer it asked for."""
+        test): that one must not cancel the answer it asked for."""
         since_fn = getattr(self.pipeline, "answering_since", None)
         if not callable(since_fn):
             return False
@@ -317,8 +314,7 @@ class LocalMicListener:
 
     async def _stop_while_thinking(self, utterance: np.ndarray) -> str:
         """Basil is still working out an answer (nothing on the speaker yet) and Vosk heard no "hey basil" in this clip:
-        it's heard anyway, and "hey basil" or a stop word in it stops the answer before its first word. Nov 29, 21:09:
-        the stand-in's "Hey Basil, stop" set off no Vosk wake, was skipped unheard, and the whole story played. Other
+        it's heard anyway, and "hey basil" or a stop word in it stops the answer before its first word. The stand-in's "Hey Basil, stop" set off no Vosk wake, was skipped unheard, and the whole story played. Other
         talk is left alone (skipped as before), so room talk doesn't cancel an answer. Returns "stop" (stopped, nothing
         more), "ask" (stopped; "hey basil" with a new question in it, to be sent) or ""."""
         since_fn = getattr(self.pipeline, "answering_since", None)
@@ -352,8 +348,8 @@ class LocalMicListener:
 
     async def _yes_over_basil(self, utterance: np.ndarray, loudest: float) -> dict[str, Any] | None:
         """A call or text is waiting for the user's yes at this station and he says "yes" or "no" over Basil's prompt (or
-        the music): it counts the moment he says it, Basil stops, and it goes in. The user, Nov 30 09:35: three "yes"es over
-        the prompt were skipped as Basil's own voice. Only a bare yes/no at a speaking voice counts: any other words
+        the music): it counts the moment he says it, Basil stops, and it goes in. Only a bare yes/no at a speaking
+        voice counts: any other words
         are skipped as before, so his own audio or a song can't confirm anything (and the prompt doesn't say "yes")."""
         awaiting = getattr(self.pipeline, "awaiting_yes", None)
         stt = getattr(self.pipeline, "stt", None)
@@ -392,7 +388,7 @@ class LocalMicListener:
         return self._woke_at - (time.monotonic() - len(utterance) / self.rate) >= self.WAKE_INSIDE_S
 
     def _from_the_wake(self, utterance: np.ndarray) -> np.ndarray:
-        """The utterance from just before "hey basil" on. Nov 29, 14:11: a second and a half of song ahead of the user's
+        """The utterance from just before "hey basil" on. A second and a half of song ahead of the user's
         "Hey Basil." and Parakeet heard nothing at all in the clip; cut there, it heard "Hey Basil." A wake that came
         before this utterance began (the gate a beat behind a piece held over) cuts nothing."""
         if not self._woke_at:
@@ -409,7 +405,7 @@ class LocalMicListener:
 
     ECHO_TAIL_S = 0.8
     # "Hey Basil, what time is it?" can arrive as two utterances split at the comma, and the gate may only fire
-    # after the first has gone by (Nov 28: the PC heard just "what time is it?" and stayed quiet). A piece the
+    # after the first has gone by (the PC heard just "what time is it?" and stayed quiet). A piece the
     # gate skipped is kept, and joined to the next one when that starts within this long after it ended.
     JOIN_GAP_S = 1.5
     _held: tuple[float, np.ndarray] | None = None
@@ -434,9 +430,7 @@ class LocalMicListener:
     DUCK_FOR_S = 8.0     # music down this long after "hey basil" (Basil's own answer keeps it down after that)
     DUCK_EVERY_S = 10.0  # at most one dip per wake
     _ducked_at = 0.0
-    # The user, Nov 29, 11:08: "basil keeps turning my music down with whatever it's doing and I'm not talking to it. I
-    # just want to listen to music man". Six times from 10:29 to 10:36 a song set off Vosk's "hey basil", the music
-    # dropped to a tenth for 8 s, and then the words had no wake word in them. Now the last couple of seconds go
+    # A song can set off Vosk's "hey basil" and dip the music for nothing. So the last couple of seconds go
     # through Parakeet first (~0.15 s): the music moves only if "hey basil" is really in them.
     LOOKBACK_S = 2.0
     CHECK_AFTER_S = 0.7  # Vosk speaks up at "hey ba-": wait for the rest of the phrase before checking it
@@ -447,8 +441,7 @@ class LocalMicListener:
     def _check_wake(self, why: str, chime: bool = False) -> None:
         """A wake from Vosk is a guess (a song's "hey baby", someone across the room). 0.7 s later the last couple of
         seconds go through Parakeet, and only a real "hey basil" stops Basil mid-answer (barge-in) and turns the music
-        down. Nothing else moves either one. ``chime``: the "I heard you" tone waits for this check too (Nov 29, 13:59:
-        a line of a song set off Vosk and the tone played on the EMEET before the check found no "hey basil")."""
+        down. Nothing else moves either one. ``chime``: the "I heard you" tone waits for this check too (a line of a song set off Vosk and the tone played on the speakerphone before the check found no "hey basil")."""
         stt = getattr(self.pipeline, "stt", None)
         now = time.monotonic()
         if stt is None or self._loop is None or not self._lookback or now - self._checked_at < self.CHECK_EVERY_S:
@@ -487,7 +480,7 @@ class LocalMicListener:
         self._loop.create_task(go())
 
     def _song_on(self) -> bool:
-        """A song playing on DUMMY right now (Spotify, as last seen): a "hey basil" Vosk finished can still be a lyric."""
+        """A song playing on this PC right now (Spotify, as last seen): a "hey basil" Vosk finished can still be a lyric."""
         playing = getattr(self.pipeline, "song_playing", None)
         try:
             return bool(callable(playing) and playing())
@@ -495,8 +488,8 @@ class LocalMicListener:
             return False
 
     def _music_down(self, why: str) -> None:
-        """"Hey Basil" with Spotify on the Edifier: the music drops the moment he's heard, the way a smart speaker
-        does it, so the question that follows comes through clean and the end of it is heard (Nov 28: lyrics kept
+        """"Hey Basil" with Spotify on the main speaker: the music drops the moment he's heard, the way a smart speaker
+        does it, so the question that follows comes through clean and the end of it is heard (lyrics kept
         every recording going and Whisper missed the wake word under them). Back up on its own if nothing follows."""
         duck = getattr(self.pipeline, "duck", None)
         now = time.monotonic()
@@ -515,7 +508,7 @@ class LocalMicListener:
         self._loop.create_task(go())
 
     def _music_near(self) -> bool:
-        """Is the Edifier in this mic's room (Basil → Settings, "Edifier's room")? If not, its song plays on."""
+        """Is the main speaker in this mic's room (Basil → Settings, "Edifier's room")? If not, its song plays on."""
         near = getattr(self.pipeline, "music_near_station", None)
         return True if not callable(near) else bool(near(self.STATION))
 
@@ -543,8 +536,8 @@ class LocalMicListener:
         return isinstance(last, dict) and str(last.get(self.room, "")).rstrip().endswith("?")
 
     def _music_hold(self) -> None:
-        """The user started talking inside a conversation with Spotify on the Edifier: the music stays down while he talks,
-        so Whisper hears him rather than the song (Nov 29: an answer heard over the music came out as "Let's skid claw
+        """The user started talking inside a conversation with Spotify on the main speaker: the music stays down while he talks,
+        so Whisper hears him rather than the song (an answer heard over the music came out as "Let's skid claw
         to work"). Unlike the wake's dip there's no limit on how often: each answer keeps it down."""
         duck = getattr(self.pipeline, "duck", None)
         if duck is None or self._loop is None or not self._music_near():
@@ -575,7 +568,7 @@ class LocalMicListener:
         except Exception:  # noqa: BLE001 - never in the way of listening
             log.debug("the wake tone failed", exc_info=True)
 
-    # A phone call through Phone Link plays on this EMEET (basil/telephony.py, Nov 29): while it's on, the mic hears the
+    # A phone call through Phone Link plays on this speakerphone (basil/telephony.py): while it's on, the mic hears the
     # call, so nothing it hears wakes Basil or gets answered, and the music stays down if it's in this room.
     _on_call = False
     CALL_MUSIC_EVERY_S = 5.0
@@ -629,35 +622,35 @@ class LocalMicListener:
             # and tell the other stations how loud "hey basil" was here
             now = time.monotonic()
             # new only after a quiet gap since the last report: counted from the first, a report 3 s on read as a
-            # second wake mid-question and cut off what came before (review, Nov 30)
+            # second wake mid-question and cut off what came before (review)
             fired, self._fired_at = max(self._fired_at, self._woke_at), now
             if now - fired > self.WAKE_AGAIN_S:
                 self._woke_at, self._woke_sure = now, False  # the first chunk of this wake: the phrase began just before
             sure = bool(getattr(self.wake_gate, "confirmed", lambda: False)())
             floor = self.vad.floor() if hasattr(self.vad, "floor") else 0.0
-            # (the EMEET sends pure digital silence in a quiet room: a floor of 0 means any voice-level sound counts)
+            # (the speakerphone sends pure digital silence in a quiet room: a floor of 0 means any voice-level sound counts)
             # a voice in the last 2 s, not just the last 600 ms: Vosk finishes the phrase after the pause that ends it,
-            # when the newest chunks are quiet (Nov 29, 15:16: so the music never went down for the user's finished wakes)
+            # when the newest chunks are quiet (so the music never went down for the user's finished wakes)
             loudest = max((float(np.sqrt(np.mean(np.square(c)))) for c in self._lookback), default=max(recent))
             voice = loudest >= max(2.5 * floor, getattr(self.vad, "start_rms", 0.02))
             # Vosk finished "hey basil" at a speaking voice: from 14:53 to 15:17, through 25 minutes of loud rap, every one
             # of those was the user; the songs only ever set off guesses
             self._woke_sure = self._woke_sure or (sure and voice)
             if sure and voice and self._over_basil() and not self._says_his_name():
-                # Vosk finished "hey basil", at a speaking voice, while Basil talks on the EMEET: he stops now. Parakeet
-                # can't judge it here: over his voice it heard the user's "Hey Basil, stop" as "Yeah." (Nov 29, 14:12)
+                # Vosk finished "hey basil", at a speaking voice, while Basil talks on the speakerphone: he stops now. Parakeet
+                # can't judge it here: over his voice it heard the user's "Hey Basil, stop" as "Yeah."
                 self._stop_for_wake()
             elif sure and voice and self._answer_pending() and not self._song_on():
                 # ...or while he's still working out an answer he hasn't started saying (a long story): it's dropped
-                # before its first word. Nov 29, 20:38 and 20:41: "Hey Basil, stop" came then and the whole story played.
+                # before its first word.
                 self._stop_for_wake()
             elif sure and voice and not self._over_basil() and not self._song_on():
-                # with a song on, even a finished phrase waits for Parakeet (the branch below): Nov 30, 10:42-11:09,
-                # rap at volume 93 dipped the music and got a "Yes?" on lyrics Vosk finished as "hey basil"
+                # with a song on, even a finished phrase waits for Parakeet (the branch below): loud
+# lyrics can come out of Vosk as a finished "hey basil"
                 self._sure_at = now
-                # a finished "hey basil" at a speaking voice is as sure as this gets (Nov 29: 11 all day, at least two of
-                # them the user, against 85 guesses set off by songs): the tone and the music go now, so the question isn't
-                # sung over (15:01: with the song at full volume the user's words were buried in 10-13 s of lyrics)
+                # a finished "hey basil" at a speaking voice is as sure as this gets (far rarer than guesses set off by
+                # songs): the tone and the music go now, so the question isn't
+                # sung over
                 self._chime()
                 self._music_down("finished")
                 if self.arbiter is not None:
@@ -690,8 +683,8 @@ class LocalMicListener:
             if self._basil_talking(seconds):
                 over = self._talked_over(seconds)
                 if over:
-                    # The user (or someone) talked over Basil on the EMEET: no longer thrown away as "his own voice"
-                    # (Nov 29, 10:24: 26 s of the user's words were). His "hey basil" in it must be in Parakeet's words;
+                    # The user (or someone) talked over Basil on the speakerphone: no longer thrown away as "his own voice"
+                    # (26 s of the user's words were). His "hey basil" in it must be in Parakeet's words;
                     # without it, the words must read as meant for Basil (the follow-up check: his mom, Sam, a
                     # song are not). Only then does Basil stop and answer.
                     log.info("pc mic: %.1f s of sound (level %.3f) over Basil (%s): checking it was for him",
@@ -700,7 +693,7 @@ class LocalMicListener:
                     if wake and self.wake_gate is not None:
                         self.wake_gate.disarm()
                     # always checked for who it was for: a "hey basil" in the words passes at once, and an open
-                    # follow-up window no longer waves a garbled one through (Nov 29: "Hey, Bob." was answered)
+                    # follow-up window no longer waves a garbled one through ("Hey, Bob." was answered)
                     results.append(await self._send(utterance, wake, True))
                     continue
                 answered = await self._yes_over_basil(utterance, loudest)
@@ -721,7 +714,7 @@ class LocalMicListener:
             if self.wake_gate is not None:
                 now = getattr(self.pipeline, "_time", time.time)()
                 # judged by when he started talking: a question begun inside the window but finished after it
-                # still counts (Nov 28, 10:49 PM: dropped by half a second)
+                # still counts (dropped by half a second)
                 follow_up = getattr(self.pipeline, "_awake_until", {}).get(self.room, 0) > now - seconds
                 heard_now = (await self._stop_while_thinking(utterance)
                              if not self.wake_gate.armed() and not follow_up else "")
@@ -734,8 +727,8 @@ class LocalMicListener:
                 if (not self.wake_gate.armed() and not follow_up and self._sure_at and self._sent_at < self._sure_at
                         and 0.0 <= began - self._sure_at < self.LATE_WAKE_S):
                     # Vosk finished "hey basil" only after its own clip had gone in (and been turned away as "Me
-                    # bandasaw."), so the question that followed ran past the armed window and was skipped (Nov 30,
-                    # 06:32, the out-loud battery). It goes in now, checked for who it was meant for.
+                    # bandasaw."), so the question that followed ran past the armed window and was skipped. It goes in
+                    # now, checked for who it was meant for.
                     self._sure_at = 0.0
                     log.info("pc mic: %.1f s of sound after a late-finished \"hey basil\": the question, checking it",
                              seconds)
@@ -754,8 +747,8 @@ class LocalMicListener:
                     self._held = None
                     continue  # The user is nearer the other station: it answers
                 # in the follow-up window every clip is checked for who it was meant for, a guessed "hey basil"
-                # included (a real one passes at once): Nov 29, a song's next verse right after Basil answered set off
-                # Vosk, and with neither check it was answered
+                # included (a real one passes at once): a song's next verse right after an answer can set off
+# Vosk, and with neither check it would be answered
                 implicit = follow_up
                 why = ("after a finished \"hey basil\"" if getattr(self.wake_gate, "confirmed", lambda: False)()
                        else "after \"hey basil\"" if self.wake_gate.armed() else "in the follow-up window")
@@ -765,15 +758,15 @@ class LocalMicListener:
                 sure = bool(getattr(self.wake_gate, "confirmed", lambda: False)())
                 wake_needed = bool(getattr(self.wake_gate, "confirm", False)) and not follow_up and not sure
                 # ...and a phrase it heard whole is checked anyway when the words lack "hey basil": Vosk hears a song's
-                # "hey baby" whole too (Nov 29). Parakeet, unlike Whisper, keeps a short "Hey Basil" in its words.
+                # "hey baby" whole too. Parakeet, unlike Whisper, keeps a short "Hey Basil" in its words.
                 wake_check = bool(getattr(self.wake_gate, "confirm", False)) and not follow_up and sure
                 armed = self.wake_gate.armed()
                 self.wake_gate.disarm()
                 if armed and self._wake_inside(utterance) and (sure or not follow_up):
                     # "hey basil" is in this one: whatever came before it is left out, and so is a piece held over
-                    # (Nov 29, 14:11: a held line of the song joined in front, and Parakeet heard nothing at all).
-                    # Not for a half-heard one while he's answering Basil: Nov 30, 13:42, a guess mid-sentence cut
-                    # the first 3.2 s off his question
+                    # (a held line of the song joined in front, and Parakeet heard nothing at all).
+                    # Not for a half-heard one while he's answering Basil: a guess mid-sentence would cut
+# the start off the question
                     utterance, self._held = self._from_the_wake(utterance), None
                 if self._held is not None:
                     held_end, held = self._held
@@ -784,7 +777,7 @@ class LocalMicListener:
                 sure_voice = armed and self._woke_sure  # the everyday checks for its words, even with a song on
                 if self.PARK_S > 0 and armed and not follow_up and callable(getattr(self.pipeline, "acknowledge", None)):
                     # a wake: if Whisper hears "Hey Basil." and nothing else, Basil waits a moment for the question
-                    # instead of saying "Yes?" over it (Nov 28: the question was then dropped as his own voice)
+                    # instead of saying "Yes?" over it (the question was then dropped as his own voice)
                     result = await self._send(utterance, wake_needed, False, hold=True, wake_check=wake_check,
                                               sure_voice=sure_voice)
                     if result.get("handled_by") == "wake_only":
@@ -805,7 +798,7 @@ class LocalMicListener:
         return results
 
     # How long a bare "Hey Basil." waits for the question to start before Basil says "Yes?" (a question that starts
-    # inside this is taken whole, however long it runs). The user pauses after "Hey Basil" (Nov 28, 10:47-10:49 PM).
+    # inside this is taken whole, however long it runs). The user pauses after "Hey Basil".
     PARK_S = 2.0
     _awaiting = 0.0  # when a bare "Hey Basil." came back from the pipeline; 0 when not waiting
     CONFIRMED_FOR_S = 5.0  # Parakeet's "hey basil" in the lookback vouches for the clip that follows this long
@@ -818,11 +811,11 @@ class LocalMicListener:
             return
         if self._just_cut_off() and not str(result.get("heard") or "").strip():
             # that wake stopped him a moment ago, and its words ("stop") were lost: no "Yes?" on top of the stop
-            # (Nov 29, 20:41: "Hey Basil, stop" came back empty and he said "Yes?"). Anything the user adds is still heard.
+            # ("Hey Basil, stop" came back empty and he said "Yes?"). Anything the user adds is still heard.
             self._grace(lenient=sure_voice)
             return
         if self._wake_without_words(result, sure, sure_voice):
-            # a wake we're sure of, and the clip came back empty (Nov 29, 14:11: "Hey Basil." and "What time is it?"
+            # a wake we're sure of, and the clip came back empty ("Hey Basil." and "What time is it?"
             # both lost): the question that follows is taken, as after "Hey Basil." alone
             log.info("pc mic: a sure \"hey basil\" came back with no words: waiting %.0f s for the question", self.PARK_S)
             park = getattr(self.pipeline, "park_wake", None)
@@ -835,8 +828,8 @@ class LocalMicListener:
 
     def _grace(self, lenient: bool = False) -> None:
         """Vosk was sure of "hey basil" (or Parakeet heard it a moment ago), but the clip's words didn't carry it: under
-        a song Parakeet heard the user's "Hey Basil." as nothing, "No time." or "Section till it's paid by" however the clip
-        was cut (Nov 29, 14:11, line 1 of his test). What he says in the next few seconds goes in as a follow-up, judged
+        a song Parakeet can hear "Hey Basil." as nothing, "No time." or "Section till it's paid by" however the clip
+        was cut. What he says in the next few seconds goes in as a follow-up, judged
         for who it was for (strictly, with a song on), instead of being skipped for want of the name."""
         awake = getattr(self.pipeline, "_awake_until", None)
         if not isinstance(awake, dict):
@@ -853,12 +846,12 @@ class LocalMicListener:
         or with no song on, or Parakeet heard "hey basil" in the last couple of seconds."""
         if str(result.get("heard") or "").strip():
             return False
-        song = self._song_on()  # over a song only Parakeet's own "hey basil" earns a "Yes?" (Nov 30, 10:42)
+        song = self._song_on()  # over a song only Parakeet's own "hey basil" earns a "Yes?"
         return ((sure_voice and not song) or (sure and not song)
                 or time.monotonic() - self._confirmed_at < self.CONFIRMED_FOR_S)
 
     async def _acknowledge(self) -> None:
-        """Nobody followed "Hey Basil." with a question: Basil says "Yes?" on the EMEET and listens."""
+        """Nobody followed "Hey Basil." with a question: Basil says "Yes?" on the speakerphone and listens."""
         ack = getattr(self.pipeline, "acknowledge", None)
         if ack is None:
             return
@@ -903,7 +896,7 @@ class LocalMicListener:
         return out
 
     # The newest clips sent to Basil, kept on this PC (data/voice_tests/live, with index.jsonl: when, what kind, how loud,
-    # what was heard, what Basil did), to hear what the mic really got when the user says "it didn't hear me" (Nov 29: three
+    # what was heard, what Basil did), to hear what the mic really got when the user says "it didn't hear me" (three
     # of his tries came back with no words and there was nothing left to listen to). 0 keeps none.
     KEEP_CLIPS = 80
     clip_dir: Any = None  # set by the app
@@ -921,7 +914,7 @@ class LocalMicListener:
                                    self.KEEP_CLIPS)
 
     # The live loop hands answers off (pipeline.DETACH_ANSWER): before, it waited out each whole answer, deaf to "hey
-    # basil, stop" (Nov 29, 14:12). Tests that call feed() themselves keep the answer inline, to check it.
+    # basil, stop". Tests that call feed() themselves keep the answer inline, to check it.
     detach_answers = False
 
     async def _run(self) -> None:
@@ -934,8 +927,8 @@ class LocalMicListener:
                 log.exception("voice turn from the mic failed")
 
     # Windows takes the microphone away from a session that leaves the screen (a sign-in that opens a session of its
-    # own, switching user, Remote Desktop) and PortAudio never says so: the callbacks just stop. Nov 29: The user's password
-    # sign-in moved his session off DUMMY's screen at 07:26 for 90 s, and the EMEET never sent another sound until
+    # own, switching user, Remote Desktop) and PortAudio never says so: the callbacks just stop. The user's password
+    # sign-in moved his session off this PC's screen at 07:26 for 90 s, and the speakerphone never sent another sound until
     # Basil restarted at 07:32. A mic that's gone this quiet is reopened once the session is back on a screen.
     STALL_S = 3.0  # no callback this long: the stream is dead (a quiet room still sends silence every 100 ms)
     WATCH_EVERY_S = 1.0
@@ -953,9 +946,9 @@ class LocalMicListener:
             self._sd = sd
         return self._sd
 
-    # The mic Basil listens on when it's there (the EMEET: BASIL_CONVERSATION_SPEAKER), whatever Windows' default is.
-    # Nov 29, 11:39: the EMEET was unplugged, the watchdog reopened on the new default (the laptop's own mic array,
-    # which heard nothing), and plugging the EMEET back wouldn't have moved it back: that stream never stalls.
+    # The mic Basil listens on when it's there (the speakerphone: BASIL_CONVERSATION_SPEAKER), whatever Windows' default is.
+    # The speakerphone was unplugged, the watchdog reopened on the new default (the laptop's own mic array,
+    # which heard nothing), and plugging the speakerphone back wouldn't have moved it back: that stream never stalls.
     preferred = ""
     PREFERRED_EVERY_S = 30.0  # on another mic: look for the preferred one again this often
     SHIFT_EVERY_S = 2.0  # compare Windows' speaker list with the one PortAudio read this often
@@ -972,7 +965,7 @@ class LocalMicListener:
         if want:
             for i, d in enumerate(devices):
                 name = str(d.get("name", ""))
-                # the EMEET's own (USB) mic, never a Bluetooth hands-free one: Nov 29 it was on DUMMY's Bluetooth too,
+                # the speakerphone's own (USB) mic, never a Bluetooth hands-free one: Nov 29 it was on this PC's Bluetooth too,
                 # and a hands-free link is a narrow phone-call mic that also cuts the speaker's sound to phone quality
                 if (d.get("max_input_channels", 0) > 0 and want in name.lower()
                         and not re.search(r"hands-?free|headset", name, re.I)):
@@ -1009,7 +1002,7 @@ class LocalMicListener:
                 if stalled_at and self._heard_at > stalled_at:
                     log.info("pc mic: hearing again after %.0f s without sound", now - stalled_at)
                     stalled_at, tries, next_try, told = 0.0, 0, 0.0, False
-                # on another mic than the EMEET (it was unplugged): look for it again now and then
+                # on another mic than the speakerphone (it was unplugged): look for it again now and then
                 if not self._on_preferred() and now - looked_at >= self.PREFERRED_EVERY_S and not self._basil_talking():
                     looked_at = now
                     if not missing_told:
@@ -1024,8 +1017,7 @@ class LocalMicListener:
                 # Twice the same (the list has settled), and once per change.
                 if now - shift_at >= self.SHIFT_EVERY_S and not self._basil_talking():
                     shift_at = now
-                    # on a thread: Windows' speaker list (waveOutGetDevCaps) held the event loop 1.1 s once (Nov 30
-                    # 10:06), every 2 s it's asked; the PortAudio re-read below stays on this thread
+                    # on a thread: Windows' speaker list (waveOutGetDevCaps) held the event loop 1.1 s once, every 2 s it's asked; the PortAudio re-read below stays on this thread
                     shifted = await asyncio.to_thread(outputs_shifted, self._sd_module())
                     if shifted is None or shifted == shift_done:
                         shift_seen = None
@@ -1046,7 +1038,7 @@ class LocalMicListener:
                              "reopens when it's back")
                     told = True
                 continue
-            if told:  # back on the screen: try now, not at the end of a backoff (Nov 29: 31 s back at the desk)
+            if told:  # back on the screen: try now, not at the end of a backoff (31 s back at the desk)
                 log.info("pc mic: the session is back on DUMMY's screen: reopening the microphone")
                 tries, next_try, told = 0, 0.0, False
             if now < next_try:
@@ -1096,9 +1088,9 @@ class LocalMicListener:
             raise  # sounddevice isn't installed: the app turns the PC mic off and says so
         except Exception as exc:  # noqa: BLE001 - PortAudioError isn't a RuntimeError
             # No sound device right now: Basil (re)started while Windows had this session off the screen (Remote
-            # Desktop left disconnected, another sign-in; the nightly builder restarts him at any hour). Basil still
-            # starts, and the watchdog opens the mic once the session is back on a screen (Nov 29, from the admin
-            # helper session: the error used to escape app.start() and the supervisor restarted him in a loop).
+            # Desktop left disconnected, another sign-in; a scheduled restart can come at any hour). Basil still
+            # starts, and the watchdog opens the mic once the session is back on a screen (an error escaping
+# app.start() would make the supervisor restart it in a loop).
             self._stream = None
             self._opened_at = time.monotonic()
             log.warning("pc mic: the microphone didn't open (%s); it opens once Windows gives the session its "

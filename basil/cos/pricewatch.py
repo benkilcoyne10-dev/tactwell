@@ -1,7 +1,7 @@
 """Free price watch: Basil checks a few store pages with plain code, no model calls, and says something only
 when a machine fit to be his home brain is listed at or under the user's bar.
 
-The user stopped Sage's daily hunt for cost ($5.28 a round) and said yes to this instead (2026-11-27). What it reads,
+A free alternative to a daily paid search. What it reads,
 each a public page that answers plain HTTP from the user's PC:
 
 * Four mini-PC stores that run on Shopify (GMKtec, Minisforum, Beelink, ACEMAGIC): their ``/products.json``
@@ -55,7 +55,7 @@ Fetch = Callable[[str], Awaitable[str]]
 
 # Single items the user asked to watch, read from the product page's own schema.org data (JSON-LD), each with its bar.
 ITEMS: list[dict[str, Any]] = [
-    # The user 2026-11-27 ("price watch."): $95.99 on Black Friday, the year's low $82.49, so the bar sits near it
+    # $95.99 on Black Friday, the year's low $82.49, so the bar sits near it
     {"key": "reolink-doorbell-poe", "name": "Reolink Video Doorbell PoE", "store": "Reolink",
      "url": "https://reolink.com/us/product/reolink-video-doorbell/", "bar": 85.0},
 ]

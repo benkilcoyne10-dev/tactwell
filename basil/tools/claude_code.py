@@ -41,7 +41,7 @@ _HANDOFF_VERBS = frozenset({"send", "ship", "queue"})
 
 def said_yes_to_handoff(text: str | None) -> bool:
     """The user's own words are a yes to the pending hand-off: a plain yes, a short yes that only names it, or the
-    hand-off's own verb on its own. Nov 29: Basil asked "Should I send it?", the user said "Send.", and it didn't count."""
+    hand-off's own verb on its own. Basil asked "Should I send it?", the user said "Send.", and it didn't count."""
     if said_yes(text):
         return True
     t = " ".join((text or "").split())
@@ -186,7 +186,7 @@ def register_claude_code_tools(registry: ToolRegistry, inbox: ClaudeInbox, confi
             if bus is not None:
                 await bus.publish("claude.requests", {"changed": [rec["id"]], "told": []})
             started = await asyncio.to_thread(daytime.maybe_start) if daytime is not None else None
-            # off the loop: it may ask the CLI whether it is signed in, which held the loop 843 ms (Nov 30)
+            # off the loop: it may ask the CLI whether it is signed in, which held the loop 843 ms
             message = await asyncio.to_thread(queued_message, rec, started)
             return {"request_id": rec["id"], "runs": "now" if "working on it now" in message else when,
                     "message": message}

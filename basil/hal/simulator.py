@@ -255,30 +255,29 @@ class SimulatedSpeakers(SpeakerProvider):
         super().__init__(bus)
         self.rooms = rooms or list(ROOM_NAMES)
         self.local_playback = local_playback
-        # () -> the Bluetooth speaker on this PC that Windows plays through (the Edifier D12 on the user's desk), or None.
+        # () -> the Bluetooth speaker on this PC that Windows plays through (the main speaker D12 on the user's desk), or None.
         # While there is one, Basil's announcements play from the PC itself, so he's heard with no HUD open, and the
         # HUD on this PC stays quiet for them ("local" on the event) so nothing plays twice.
         self.local_fn: Any = None
         self._play, self._stop_play = play_locally, stop_locally  # tests swap them
-        # until when (time.monotonic) this PC is saying something out loud on a speaker the EMEET can't cancel (the
-        # Edifier): the PC mic ignores anything that starts in that time, so Basil never answers his own voice
+        # until when (time.monotonic) this PC is saying something out loud on a speaker the speakerphone can't cancel (the main speaker): the PC mic ignores anything that starts in that time, so Basil never answers his own voice
         # (basil/voice/local_mic.py)
         self.busy_until = 0.0
-        # ...and until when he's talking on the EMEET itself, whose echo cancelling takes his voice out of its own mic:
+        # ...and until when he's talking on the speakerphone itself, whose echo cancelling takes his voice out of its own mic:
         # only a sound that started after he began and ends inside this is dropped, so the user's question that began
-        # before or over "Yes?" is kept (Nov 28)
+        # before or over "Yes?" is kept
         self.conv_until = 0.0
         self.conv_since = 0.0
         # what he's saying in that stretch, sentence by sentence: a "hey basil" heard while he says his own name may be
-        # him, so the PC mic doesn't stop him for it (barge-in, Nov 29)
+        # him, so the PC mic doesn't stop him for it (barge-in)
         self.conv_texts: list[str] = []
-        # The user, Nov 28: "the emeet connected to the PC should go to that emeet for two way audio; Edifier for Spotify
-        # and full house announcements". A name ("EMEET"): answers to the PC mic play on that device, one sentence
+        # A two-way speakerphone for conversation, another speaker for music and announcements.
+# A name ("EMEET"): answers to the PC mic play on that device, one sentence
         # after another; "" plays them like everything else (Windows' default output).
         self.conversation_device = ""
         self._play_on = play_on_device  # tests swap it
-        # The user, Dec 2: Basil's own voice (announcements and answers alike) plays on the EMEET and nowhere else, so the
-        # Edifier stays free for music and games. While on and a conversation device is named, nothing goes to
+        # Basil's own voice (announcements and answers alike) plays on the speakerphone and nowhere else, so the main
+        # speaker stays free for music and games. While on and a conversation device is named, nothing goes to
         # Windows' default output or another desk speaker; no EMEET means silence and a notice, never a fallback.
         self.emeet_only = EMEET_ONLY
         self._conv: Any = None  # one player thread, so streamed sentences keep their order
@@ -317,7 +316,7 @@ class SimulatedSpeakers(SpeakerProvider):
         pc_voice = client == PC_MIC_CLIENT or ASKED_AT_PC.get() or (
             pinned and (client is None or self.local_playback))
         if audio and self.conversation_device and pc_voice:
-            # an answer to someone at this PC (its own mic, or the HUD here): on the conversation speaker (the EMEET,
+            # an answer to someone at this PC (its own mic, or the HUD here): on the conversation speaker (the speakerphone,
             # whose echo cancelling then keeps Basil out of its own mic), never the announcement speaker
             clip = softer(audio, volume) if volume < 0.999 else audio
             # the clip, plus what waits in the speaker's buffer ahead of it (StandingStream.LATENCY_S)
@@ -343,7 +342,7 @@ class SimulatedSpeakers(SpeakerProvider):
         })
         if local and audio:
             clip = softer(audio, volume) if volume < 0.999 else audio
-            # plus the Bluetooth speaker's own delay: the sound leaves the Edifier a beat after it leaves the PC
+            # plus the Bluetooth speaker's own delay: the sound leaves the main speaker a beat after it leaves the PC
             self.busy_until = max(self.busy_until, time.monotonic()) + wav_seconds(clip) + 0.35
             asyncio.get_running_loop().run_in_executor(None, self._play, clip)
         return {"spoken": True, "rooms": targets, **({"local": True} if local else {})}
@@ -353,9 +352,8 @@ class SimulatedSpeakers(SpeakerProvider):
         return (True,) if self.emeet_only else ()
 
     def chime(self) -> bool:
-        """A short two-note tone on the conversation speaker (the EMEET) the moment "hey basil" is heard, like the
-        tablet's beep: The user knows he was heard and asks right away, instead of waiting for a "Yes?" (Nov 28). The
-        EMEET's echo cancelling keeps it out of its own mic. False when there's no conversation speaker."""
+        """A short two-note tone on the conversation speaker (the speakerphone) the moment "hey basil" is heard, like the
+        tablet's beep: The user knows he was heard and asks right away, instead of waiting for a "Yes?". The speakerphone's echo cancelling keeps it out of its own mic. False when there's no conversation speaker."""
         if not self.conversation_device:
             return False
         clip = wake_chime()
@@ -385,8 +383,8 @@ class SimulatedSpeakers(SpeakerProvider):
             self.playing.clear()
         else:
             self.playing.pop(normalize_key(room), None)
-        # Cut short, never stretched: when nothing was playing, these stay in the past. Nov 28 (11:25 PM): stopping
-        # set them to "now" on every "Hey Basil", so the PC mic took the question the user was already asking for Basil's
+        # Cut short, never stretched: when nothing was playing, these stay in the past. Stopping
+# that set them to "now" on every "Hey Basil", so the PC mic took the question the user was already asking for Basil's
         # own voice and dropped it; only "Hey Basil, what time is it" said in one breath got through.
         if self._conv is not None:  # what's queued for the conversation speaker goes too
             self._conv.shutdown(wait=False, cancel_futures=True)
@@ -474,19 +472,19 @@ def stop_locally() -> None:
 
 PC_MIC_CLIENT = "pc-mic"  # a turn the PC's own mic heard (basil/voice/local_mic.py): answered where it was heard
 # The user asked at this PC itself: the HUD here (Talk, "Read it to me", the morning briefing). Basil answers on the
-# conversation speaker (the EMEET) too, like a turn the PC mic heard; the Edifier is for Spotify and the announcements
-# nobody asked for (the user, Nov 29, after "Read it to me": "Sound coming from DUMMY to edifer right now not EMEET").
+# conversation speaker (the speakerphone) too, like a turn the PC mic heard; the main speaker is for Spotify and the announcements
+# nobody asked for.
 ASKED_AT_PC: ContextVar[bool] = ContextVar("basil_asked_at_pc", default=False)
 
 
 class StandingStream:
     """An output stream that stays open on one device: Basil's sentences are queued into it and silence plays between
-    them. Opening a fresh stream for every sentence lost the start of each one while the EMEET woke up (Nov 28: "some
+    them. Opening a fresh stream for every sentence lost the start of each one while the speakerphone woke up ("some
     words like the first one are cut off"); a freshly opened stream also starts with a moment of silence."""
 
     RATE = 48000
     LEAD_S = 0.25
-    # Half a second of sound waits at the device. Nov 29, 13:2x, the user: "still choppy" on the EMEET's USB. The stream
+    # Half a second of sound waits at the device. The stream
     # is fed by a Python callback, and Basil's process (the brain streaming, the server, the wake word, Kokoro and
     # Parakeet) can keep Python busy past the 0.18 s Windows buffered by default: a silent test saw a 193 ms wait.
     LATENCY_S = 0.5
@@ -540,7 +538,7 @@ class StandingStream:
     @property
     def alive(self) -> bool:
         """Open, and the device still asks for sound. Windows takes the devices away from a session that leaves the
-        screen and the stream never says so (Nov 29): it stays "active" while its callbacks have stopped."""
+        screen and the stream never says so: it stays "active" while its callbacks have stopped."""
         return (self._stream is not None and bool(getattr(self._stream, "active", False))
                 and time.monotonic() - self._filled_at < self.STALE_S)
 
@@ -582,7 +580,7 @@ _desk_route: dict[str, Any] = {"name": None}  # None: nothing said yet  # the sp
 
 
 def _endpoint_muted(name: str) -> bool:
-    """Windows has this speaker muted (the laptop's own, on DUMMY): it would play Basil to no one."""
+    """Windows has this speaker muted (the laptop's own, on this PC): it would play Basil to no one."""
     try:
         from .. import wasapi
 
@@ -600,11 +598,11 @@ EMEET_ONLY = os.environ.get("BASIL_EMEET_ONLY", "true").strip().lower() not in (
 
 def desk_speakers(devices: list[dict[str, Any]], want: str, bluetooth: list[str], muted: Any = None,
                   strict: bool = False) -> list[int]:
-    """Where an answer to someone at this PC can play, best first: the conversation speaker as set (the EMEET on
+    """Where an answer to someone at this PC can play, best first: the conversation speaker as set (the speakerphone on
     USB), the PC's own wired speakers, the conversation speaker over Bluetooth (it's still at the desk), then other
-    wired outputs (a monitor). Never another Bluetooth speaker: Nov 29, 12:52, the EMEET was on Bluetooth only, its
-    USB name wasn't there, and Basil's desk answers went to the Windows default, the Edifier a floor down, "choppy
-    like its breaking up on the speaker". Muted speakers are left out."""
+    wired outputs (a monitor). Never another Bluetooth speaker: Otherwise, with the speakerphone's USB name missing,
+    desk answers would go to the Windows default, which may be in
+another room. Muted speakers are left out."""
     want = want.lower()
     base = want.replace("speakers (", "").strip(" (")  # "emeet"
     bt = [b.lower() for b in bluetooth if b]
@@ -633,7 +631,7 @@ def desk_speakers(devices: list[dict[str, Any]], want: str, bluetooth: list[str]
 
 
 def desk_label(name: str, want: str) -> str:
-    """A speaker the way the user would say it (Windows' MME names are cut at 31 characters): "the EMEET over Bluetooth",
+    """A speaker the way the user would say it (Windows' MME names are cut at 31 characters): "the speakerphone over Bluetooth",
     "the PC's own speakers (Senary Audio)", "LG ULTRAGEAR+"."""
     low, base = name.lower(), want.lower().replace("speakers (", "").strip(" (")
     if base and base in low and want.lower() not in low:
@@ -672,7 +670,7 @@ def _note(text: str) -> None:
 
 
 def play_on_device(wav: bytes, name: str, strict: bool = False) -> None:
-    """Play WAV bytes on the output device whose name has ``name`` in it (the PC's conversation speaker, the EMEET),
+    """Play WAV bytes on the output device whose name has ``name`` in it (the PC's conversation speaker, the speakerphone),
     through the stream that stays open there, and wait till it's done so the next sentence follows. No such device:
     the next speaker at the desk (desk_speakers), never one in another room."""
     try:

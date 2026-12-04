@@ -1,4 +1,4 @@
-"""Staff runs treat what they read as data (security review, Nov 30, SR17)."""
+"""Staff runs treat what they read as data."""
 from __future__ import annotations
 
 from basil.skills.registry import obj_schema

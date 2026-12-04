@@ -245,7 +245,7 @@ function Register-HelperTask {
 }
 
 function Get-AccountName {
-    # your account as Windows names it (DUMMY\user), from the SID the normal half passed
+    # your account as Windows names it (this PC\user), from the SID the normal half passed
     return ([System.Security.Principal.SecurityIdentifier]$UserSid).Translate([System.Security.Principal.NTAccount]).Value
 }
 

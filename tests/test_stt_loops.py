@@ -1,5 +1,4 @@
-"""A transcript stuck on one word is taken once (the tablet, Nov 28 10:22 PM and Nov 29 10:34 AM: Whisper turned
-room noise after "Yes, send it" into "Yes." dozens of times, and Basil answered the loop)."""
+"""A transcript stuck on one word is taken once."""
 from __future__ import annotations
 
 import asyncio

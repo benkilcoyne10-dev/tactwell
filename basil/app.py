@@ -51,7 +51,7 @@ from .voice import VoicePipeline, WakeWordMatcher, build_stt, build_tts
 
 log = logging.getLogger(__name__)
 
-# offline mode (BACKLOG §23): said with "is the internet down?" while the line is down and a local mind is set up
+# offline mode: said with "is the internet down?" while the line is down and a local mind is set up
 OFFLINE_HELP = ("Meanwhile I try the local mind on this PC first, so answers are slower. Mail, the calendar, weather, "
                 "Spotify and Garmin wait for the line; timers, reminders, tasks and notes still work.")
 
@@ -128,7 +128,7 @@ class BasilApp:
                                       lambda: float(getattr(settings, "daily_budget_usd", 0) or 0))
         from .brain.backup import BackupBrain
 
-        # the backup brain: a small model on this PC answers when Claude can't be reached (the user, Nov 27)
+        # the backup brain: a small model on this PC answers when Claude can't be reached
         self.backup_brain = BackupBrain(self.bus, settings.backup_model) if settings.backup_model else None
         self.brain.backup = self.backup_brain
         if self.backup_brain is not None:  # Basil looks things up for it (read-only), with the math done in code
@@ -206,7 +206,7 @@ class BasilApp:
         from .cos.missed import MissedDigest
 
         # Basil's own clock, like since_left below: on the real clock, the digest's 72 h window dropped a frozen-clock
-        # test's notice once real time passed it (Nov 29, 14:59)
+        # test's notice once real time passed it
         self.missed = MissedDigest(self.db, self.notifier, time_fn=lambda: self.clock.now().timestamp(),
                                    fmt=lambda ts: _dt.fromtimestamp(
                                        ts, self.clock.now().tzinfo).strftime("%a %I:%M %p").replace(" 0", " "))
@@ -510,7 +510,7 @@ class BasilApp:
         from .telephony import Telephony, register_phone_tools
 
         # calls and texts from the user's own number through Phone Link and his Pixel, each after his yes (the call
-        # plays on the EMEET at the desk); "phone.call" on the bus while one is on
+        # plays on the speakerphone at the desk); "phone.call" on the bus while one is on
         self.telephony = Telephony(self.db, self.confirmations, bus=self.bus, notify=admin_notice)
         self._optional(self.telephony.driver, "23-phone-link")
         register_phone_tools(self.registry, self.telephony)
@@ -568,7 +568,7 @@ class BasilApp:
         register_programradar_tools(self.registry, self.programradar)
         from .cos.jobradar import JobRadar, register_jobradar_tools
 
-        # part-time coaching jobs near Springfield: one paid web search a week (the user's yes, Nov 30), told only when new
+        # part-time coaching jobs near Springfield: one paid web search a week (the user's yes), told only when new
         self.jobradar = JobRadar(self.db, self.clock, self.brain, notify=staff_find)
         self.headsup.extras.append(self.jobradar.heads_up)
         register_jobradar_tools(self.registry, self.jobradar)
@@ -701,17 +701,17 @@ class BasilApp:
         register_bluetooth_tools(self.registry, self.bluetooth)
         self.presence.bt_near_fn = self.bluetooth.phone_near
         self.headsup.extras.append(lambda now: self.bluetooth.heads_up(now))
-        if hasattr(self.hardware.speakers, "local_fn"):  # a Bluetooth speaker on this PC (the Edifier): Basil's voice goes there
+        if hasattr(self.hardware.speakers, "local_fn"):  # a Bluetooth speaker on this PC (the main speaker): Basil's voice goes there
             self.hardware.speakers.local_fn = self.bluetooth.speaker
         if hasattr(self.hardware.speakers, "conversation_device"):  # answers to the PC mic: its own speakerphone
             self.hardware.speakers.conversation_device = self.settings.conversation_speaker
             from .hal import simulator as _sim
 
-            # which speakers are Bluetooth: a desk answer never goes to one in another room (the Edifier, Nov 29)
+            # which speakers are Bluetooth: a desk answer never goes to one in another room (the main speaker)
             _sim.BLUETOOTH_NAMES = lambda: [d["name"] for d in self.bluetooth.connected() if d.get("kind") == "audio"]
         from .netwatch import NetWatch
 
-        # the internet line: checked every 5 min, every 7 while it's down (the user, Nov 28), a notice when it's back
+        # the internet line: checked every 5 min, every 7 while it's down, a notice when it's back
         self.netwatch = NetWatch(self.db, self.bus, notify=lambda text: self.notifier.notify("network", text))
         # offline mode: while the line is confirmed down, every turn goes to the local mind first (Claude as fallback)
         self.brain.offline_fn = lambda: self.netwatch.online is False and self.flags.is_on("23-offline-mode")
@@ -722,21 +722,21 @@ class BasilApp:
         # (another service takes the same place: basil/music.py)
         self.spotify, register_music_tools = music.pick(settings.music_service, self.db)
         self._optional(self.spotify, "23-spotify")
-        self.spotify.speaker_fn = self.bluetooth.speaker  # "on the Edifier" means this PC while the speaker hangs off it
+        self.spotify.speaker_fn = self.bluetooth.speaker  # "on the main speaker" means this PC while the speaker hangs off it
         self.spotify.recent_speaker_fn = self.bluetooth.recent_speaker  # ...and while it reconnects (never the phone)
         self.voice.duck = self.spotify  # music on this PC goes down while Basil talks, then back up
-        self.voice.music_near = settings.music_near  # ...where the Edifier is (Settings can change it at once)
+        self.voice.music_near = settings.music_near  # ...where the main speaker is (Settings can change it at once)
         if register_music_tools is not None:
             register_music_tools(self.registry, self.spotify)
         from .surround import Surround, register_surround_tools
 
-        # "surround sound on": what the Edifier plays also comes out of every other speaker on DUMMY, lined up in time
-        # (a relay process listening to the Edifier; Spotify itself is never touched). The switch survives restarts.
+        # "surround sound on": what the main speaker plays also comes out of every other speaker on this PC, lined up in time
+        # (a relay process listening to the main speaker; Spotify itself is never touched). The switch survives restarts.
         self.surround = Surround(self.db, data_dir=settings.data_dir)
-        # "homework mode": desk surround and focus music on the Edifier
+        # "homework mode": desk surround and focus music on the main speaker
         self.surround.focus_music = lambda: self.spotify.play("my homework mix", "computer")
         register_surround_tools(self.registry, self.surround)
-        # with surround on, the song also plays at DUMMY (the laptop, the LG): its mic is in the music's room
+        # with surround on, the song also plays at this PC (the laptop, the LG): its mic is in the music's room
         self.voice.surround_fn = lambda: bool(self.surround.on)
         from .cos.driving import DrivingMode
 
@@ -875,7 +875,7 @@ class BasilApp:
                                         now_fn=self.clock.now)
         from .claude_runner import DaytimeRuns, game_running
 
-        # in the daytime Basil starts the run himself, in the permission mode the user chose (live app only; never bypass)
+        # in the daytime Basil starts the run himself, in the configured permission mode (live app only; never bypass)
         self.claude_daytime = DaytimeRuns(self.claude_inbox,
                                           self.settings.claude_daytime_mode if self.background else "",
                                           now_fn=self.clock.now, lock=Path(self.settings.data_dir) / "overnight.lock",
@@ -1281,10 +1281,10 @@ class BasilApp:
 
         from .cos.installplan import InstallPlan
 
-        # The user (Nov 28): as packages come in, the order to install the Black Friday gear in, ready-next first
+        # The user: as packages come in, the order to install the Black Friday gear in, ready-next first
         self.installplan = InstallPlan(self.db, self.packages, notify=lambda text: self.notifier.notify("package", text))
 
-        # The user, leaving for Thanksgiving (Nov 28): "Make a surprise in basil for me when I get home"
+        # the welcome-home surprise
         self.welcome = WelcomeHome(self.db, self.clock, say=lambda text: self.voice.say(text), spotify=self.spotify,
                                    bus=self.bus, quiet_fn=lambda: self.voice.soft(), move_in=move_in_day,
                                    built=built_while_out)
@@ -2127,7 +2127,7 @@ class BasilApp:
 
     async def _context(self, text: str, source: str, room: str | None) -> str:
         """Per-turn context sent as a system message (time, house, rules, memories, tasks)."""
-        if source == "voice":  # where he is, in his words: the PC mic's room key reads "living_room" (Nov 29)
+        if source == "voice":  # where he is, in his words: the PC mic's room key reads "living_room"
             from .voice.pipeline import heard_at
 
             where = heard_at(room)
@@ -2685,7 +2685,7 @@ class BasilApp:
     def _freeze_startup_heap(self) -> None:
         """90 s after Basil is up (speech models loaded, the startup check done), everything in memory then is kept for
         good, and Python's garbage collector stops walking it, so its pauses stay short. Basil's voice is fed from
-        Python, and a long pause is a dropout (the user, Nov 29: "still choppy")."""
+        Python, and a long pause is a dropout ("still choppy")."""
         import gc
 
         if not self.started:
@@ -2704,7 +2704,7 @@ class BasilApp:
             from .loopwatch import quiet_dropped_sockets
 
             asyncio.get_running_loop().set_exception_handler(quiet_dropped_sockets)
-        if self.background:  # where the event loop is when something holds it up (Nov 29: 60-130 ms pauses)
+        if self.background:  # where the event loop is when something holds it up (60-130 ms pauses)
             try:
                 from .loopwatch import LoopWatch
 
@@ -2757,7 +2757,7 @@ class BasilApp:
         self._unsubs.append(self.bus.subscribe("bluetooth.changed", self.welcome.on_event))
         from .voice.speaker_watch import SpeakerWatch
 
-        # the Edifier dropping off Bluetooth (it's in the kitchen since Nov 29): Basil says once where sound goes now
+        # the main speaker dropping off Bluetooth: Basil says once where sound goes now
         self.speaker_watch = SpeakerWatch(self.notifier.notify)
         self._unsubs.append(self.bus.subscribe("bluetooth.changed", self.speaker_watch.on_event))
         # ...and surround starts again when it's back (it stayed silent until the next restart before)
@@ -2765,7 +2765,7 @@ class BasilApp:
         from .hal import simulator as _sim
 
         _loop = asyncio.get_running_loop()
-        # desk answers moving to another speaker at the desk (the EMEET off USB): a quiet notice, from the player thread
+        # desk answers moving to another speaker at the desk (the speakerphone off USB): a quiet notice, from the player thread
         _sim.DESK_NOTE = lambda text: asyncio.run_coroutine_threadsafe(
             self.notifier.notify("speaker", text, speak=False), _loop)
 
@@ -2902,9 +2902,9 @@ class BasilApp:
                 self.mic.arbiter = self.stations  # the tablet heard the same "hey basil" louder: it answers
                 # the mic to use whenever it's connected: the conversation speaker's own ("Speakers (EMEET" -> "EMEET")
                 self.mic.preferred = self.settings.conversation_speaker.replace("Speakers (", "").strip(" ()")
-                # the newest clips it sends Basil, kept on this PC to see what it really heard (Nov 29)
+                # the newest clips it sends Basil, kept on this PC to see what it really heard
                 self.mic.clip_dir = Path(self.settings.data_dir) / "voice_tests" / "live"
-                # a phone call on the EMEET: the mic stops listening for "hey basil" until it ends
+                # a phone call on the speakerphone: the mic stops listening for "hey basil" until it ends
                 self._unsubs.append(self.bus.subscribe("phone.call", self.mic.on_phone_call))
                 try:
                     self.mic.start()

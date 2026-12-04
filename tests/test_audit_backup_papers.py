@@ -1,4 +1,4 @@
-"""Audit of Nov 30, R7: the nightly backup keeps the filed records and scans."""
+"""The nightly backup keeps the filed records and scans."""
 from __future__ import annotations
 
 from basil.app import BasilApp

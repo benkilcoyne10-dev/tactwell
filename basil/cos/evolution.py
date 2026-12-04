@@ -1,4 +1,4 @@
-"""Basil's evolution log (BACKLOG §23): how Basil changed night by night, before and after.
+"""Basil's evolution log: how Basil changed night by night, before and after.
 
 Basil → Roadmap already lists what each night shipped. This adds the before-and-after: for every night, what Basil
 was at the start of it and at the end (the size of his test suite, how many distinct things the user can ask for, how

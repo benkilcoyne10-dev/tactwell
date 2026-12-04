@@ -1,4 +1,4 @@
-"""Strength targets (BACKLOG §23): a concrete lift goal with a date, and a pace line from the lift log.
+"""Strength targets: a concrete lift goal with a date, and a pace line from the lift log.
 
 The user sets a target ("bench 225 by March 1"): a one-rep max to reach by a date, for one exercise. Basil reads the
 lift log in plain code: each session's best set as an estimated one-rep max (Epley and Brzycki averaged, the same

@@ -6,7 +6,7 @@ import { NAME } from "./brand.ts";
 export type Wit = "off" | "light" | "full";
 
 // light falls back to plain and full to light, so a sentence that's the same in every setting is written once
-// (each repeat shipped in the build; Nov 29 bundle budget trim). null = "same as plain" when only full differs.
+// (each repeat shipped in the build). null = "same as plain" when only full differs.
 const pick = (wit: Wit, plain: string, light?: string | null, full?: string): string => {
   const l = light ?? plain;
   return wit === "off" ? plain : wit === "full" ? full ?? l : l;

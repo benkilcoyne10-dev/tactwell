@@ -69,8 +69,8 @@ def load_entity_map(path: str | Path) -> dict[str, Any]:
 
 def ha_connector(url: str) -> aiohttp.TCPConnector | None:
     """For a ".local" address, IPv4 only. mDNS also hands out the Green's IPv6 global address, and over that it sees a
-    visitor from outside: a local-only user's token was refused as "cannot authenticate remotely" (Nov 30, live
-    connection down after a restart). Call it from inside the event loop."""
+    visitor from outside: a local-only user's token was refused as "cannot authenticate remotely". Call it from inside
+    the event loop."""
     if (urlsplit(url).hostname or "").endswith(".local"):
         return aiohttp.TCPConnector(family=socket.AF_INET)
     return None

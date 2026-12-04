@@ -1,4 +1,4 @@
-"""Bug review, Nov 30: held notes are only marked seen once said; the plain brief dates old sleep and
+"""Held notes are only marked seen once said; the plain brief dates old sleep and
 all-day events; a launch-list name matches whole words; mail previews are plain text and "last hour" means it."""
 from __future__ import annotations
 

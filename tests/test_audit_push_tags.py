@@ -1,4 +1,4 @@
-"""Second audit pass, Nov 30: a phone keeps one notification per tag, so two reminders or alerts must differ."""
+"""A phone keeps one notification per tag, so two reminders or alerts must differ."""
 from __future__ import annotations
 
 from basil.events import Event

@@ -148,7 +148,7 @@ async def test_tokens_refresh_and_a_revoked_sign_in_disconnects(sp, db) -> None:
 async def test_play_finds_his_playlist_and_wakes_the_phone(sp) -> None:  # type: ignore[no-untyped-def]
     await connect(sp)
     said = await sp.play("my lifting playlist")
-    assert said == "Playing your Lifting playlist on Pixel 10."  # no active device: his phone, which plays through the Edifier
+    assert said == "Playing your Lifting playlist on Pixel 10."  # no active device: his phone, which plays through the main speaker
     put = [c for c in sp.http.calls if c[1].endswith("/me/player/play")][-1]
     assert put[2] == {"device_id": "dev-pixel"} and put[4] == {"context_uri": "spotify:playlist:lift"}
     assert await sp.play("till i collapse by eminem", "the pc") == "Playing “Till I Collapse” by Eminem and Nate Dogg on DUMMY."
@@ -230,7 +230,7 @@ async def test_the_edifier_on_the_pc_means_the_pcs_spotify(sp) -> None:  # type:
     assert await sp.play("eminem") == "Playing Eminem on the Edifier."  # no words, nothing playing: the PC and its speaker
     assert (await sp.play("eminem", "my phone")).endswith("on Pixel 10.")  # the phone when he says so
     assert await sp.transfer("the speaker") == "Moved the music to the Edifier."
-    sp.speaker_fn = lambda: None  # the Edifier back on the phone
+    sp.speaker_fn = lambda: None  # the main speaker back on the phone
     assert (await sp.play("music", "the edifier")).endswith("on Pixel 10.")
 
 
@@ -309,7 +309,7 @@ async def test_his_own_volume_during_the_dip_stands(db) -> None:  # type: ignore
 
 
 async def test_the_edifier_reconnecting_is_still_the_pcs_never_the_phone(db) -> None:  # type: ignore[no-untyped-def]
-    """Nov 29, 10:39: The user carried the Edifier to the kitchen and it was off the PC's Bluetooth for 100 s; "put music
+    """The user carried the main speaker to the kitchen and it was off the PC's Bluetooth for 100 s; "put music
     back on edifer" moved Spotify to his Pixel. While it was on the PC a few minutes ago, it's still the PC's."""
     sp, http = ducking(db, dict(PC_PLAYING))
     await connect(sp)
@@ -342,7 +342,7 @@ def test_bluetooth_remembers_the_speaker_for_a_few_minutes() -> None:
 
 
 async def test_while_basil_listens_the_music_goes_lower_still(db) -> None:  # type: ignore[no-untyped-def]
-    """Nov 29: a song 5 dB under the user's voice garbled 28% of his words even with Parakeet. While Basil listens (the
+    """A song 5 dB under the user's voice garbled 28% of his words even with Parakeet. While Basil listens (the
     question after "hey basil", the user's answer) the music drops to a tenth, then comes back to where it was."""
     sp, http = ducking(db, dict(PC_PLAYING))
     await connect(sp)
@@ -360,7 +360,7 @@ async def test_while_basil_listens_the_music_goes_lower_still(db) -> None:  # ty
 
 
 async def test_a_dip_that_starts_as_the_last_one_ends_keeps_his_volume(db) -> None:  # type: ignore[no-untyped-def]
-    """Nov 29, 14:12: a dip began just as the one before was coming back up, read the music at that dip's level, saved
+    """A dip began just as the one before was coming back up, read the music at that dip's level, saved
     it as the user's volume, and later "brought it back" to 5 of his 61."""
     import copy
 

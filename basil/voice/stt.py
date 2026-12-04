@@ -1,4 +1,4 @@
-"""Speech to text, all on this PC: NVIDIA's Parakeet on onnxruntime (BASIL_STT=parakeet, since Nov 29), with
+"""Speech to text, all on this PC: NVIDIA's Parakeet on onnxruntime (BASIL_STT=parakeet), with
 faster-whisper as its backup and the default elsewhere."""
 from __future__ import annotations
 
@@ -110,11 +110,11 @@ def _to_16k(samples: Any, rate: int) -> Any:
 
 _WAKE_PREFIX = re.compile(r"\b(hey|hay|hei|he|hee|heh|eh|ey|ay|hi|okay|ok|yo|hello)\b([,.!?]?\s+)([A-Za-z']+)",
                           re.IGNORECASE)
-# Parakeet's "He Basil" (one Kokoro voice in four, Nov 29) and "Eh Basil" (the user at the desk, 14:12, over Basil's voice)
+# Parakeet's "He Basil" (one Kokoro voice in four) and "Eh Basil" (the user at the desk, 14:12, over Basil's voice)
 _HEY_SOUNDS = ("hay", "hei", "he", "hee", "heh", "eh", "ey", "ay")
 
-# The user's names as Parakeet hears them (scripts/bench_stt.py --owner, Nov 29): EMEET as "E-Me", "eme", "emi"; Claude as
-# "Quaid", "Card"; Edifier as "edifying". Each fix is tied to the words around it, so ordinary speech stays as said
+# The user's names as Parakeet hears them (scripts/bench_stt.py --owner): "EMEET" as "E-Me", "eme", "emi"; Claude as
+# "Quaid", "Card"; "Edifier" as "edifying". Each fix is tied to the words around it, so ordinary speech stays as said
 # ("the car is busy", "to edify").
 _EMEET = r"(?:e-?me|eme|emi|emy|emit|e-?meet|emeet|hemeek|emeek)"
 _CLAUDE = r"(?:cloud|clod|clawed|claud|clawd|quaid|klaud)"
@@ -140,9 +140,8 @@ LOOP_MIN = 4  # the same word or short phrase this many times in a row is the mo
 
 
 def unlooped(text: str) -> str:
-    """A transcript stuck on one word or short phrase, said once. Whisper did it to the tablet twice (Nov 28 10:22 PM
-    "Yeah." about 100 times; Nov 29 10:34 AM "Yes." dozens of times, after "Yes, send it" hadn't been taken as a
-    yes): on a clip that's mostly room noise it repeats its last word to the end of its 30 s window. Three in a row
+    """A transcript stuck on one word or short phrase, said once. Whisper can do it ("Yeah." about 100 times): on a
+    clip that's mostly room noise it repeats its last word to the end of its 30 s window. Three in a row
     stays as said ("no, no, no")."""
     words = text.split()
     keys = [re.sub(r"[^\w']+", "", w).lower() for w in words]
@@ -168,7 +167,7 @@ def unlooped(text: str) -> str:
 
 
 def names_spelled(text: str) -> str:
-    """The user's names spelled the way he means them: EMEET, Edifier, Claude, Maple (Basil: basil_spelled)."""
+    """Names spelled the way they are meant: EMEET, Edifier, Claude, Maple (Basil: basil_spelled)."""
     for pattern, fixed in _NAMES:
         text = pattern.sub(fixed, text)
     return heard(text)
@@ -181,9 +180,9 @@ def _sounds_like_basil(word: str) -> bool:
     from .wakeword import NOT_NAMES
 
     if w in NOT_NAMES:
-        return False  # "Hey, bezel thickness…" is the word itself (Dec 1)
+        return False  # "Hey, bezel thickness…" is the word itself
     skeleton = re.sub(r"(.)\1+", r"\1", re.sub(r"[aeiouyhw']", "", w))
-    # ...and B-G-L: under a song Parakeet hears the user's "Basil" as "Baggle", "Bogle", "Boggle" (Nov 29, 15:16)
+    # ...and B-G-L: under a song Parakeet hears the user's "Basil" as "Baggle", "Bogle", "Boggle"
     return len(w) >= 4 and skeleton in ("bsl", "bzl", "bgl")
 
 
@@ -215,7 +214,7 @@ def spelled(raw: str) -> str:
 
 
 def _load_parakeet() -> Any:
-    """From the Hugging Face cache only: Basil never downloads a model by himself (the user OK'd this one on Nov 29)."""
+    """From the Hugging Face cache only: Basil never downloads a model by himself."""
     try:
         import onnx_asr  # type: ignore[import-not-found]
         from huggingface_hub import snapshot_download  # type: ignore[import-not-found]
@@ -227,9 +226,9 @@ def _load_parakeet() -> Any:
         raise STTUnavailable(f"Parakeet isn't downloaded ({PARAKEET_REPO})") from exc
     import onnxruntime as rt  # type: ignore[import-not-found]
 
-    # DUMMY's Core Ultra has 6 fast cores, 8 efficient ones and 2 slow ones. onnxruntime's default (a thread per core,
+    # this PC's Core Ultra has 6 fast cores, 8 efficient ones and 2 slow ones. onnxruntime's default (a thread per core,
     # each spinning while it waits) was six times slower: 0.25 s per second of speech against 0.04 with 8 threads
-    # that sleep when idle, and it fought Kokoro (Basil's voice, same process) for the CPU (Nov 29, measured).
+    # that sleep when idle, and it fought Kokoro (Basil's voice, same process) for the CPU (measured).
     options = rt.SessionOptions()
     options.intra_op_num_threads = PARAKEET_THREADS
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
@@ -249,10 +248,10 @@ def _silero() -> Any:
 
 
 class ParakeetSTT:
-    """NVIDIA Parakeet TDT 0.6B v2 (int8) on onnxruntime, through onnx-asr: Basil's ears since Nov 29, 2026.
+    """NVIDIA Parakeet TDT 0.6B v2 (int8) on onnxruntime, through onnx-asr: Basil's ears.
 
-    Whisper base garbled the user through the EMEET ("you silly goose" came out "yesterday goose"). Through a pretend
-    office (scripts/bench_stt.py) Parakeet got 1.7% of words wrong where Whisper got 5.1%, and 7.6% against 15% with
+    Through a pretend
+office (scripts/bench_stt.py) Parakeet got 1.7% of words wrong where Whisper got 5.1%, and 7.6% against 15% with
     music 10 dB under the voice, in a quarter of the time: it hears the clip as long as it is, where Whisper pads every
     clip to 30 s. Silence and room noise are cut first with faster-whisper's Silero VAD, like Whisper's vad_filter, so
     a clip with no voice in it still comes back empty. Whisper stays as the backup, for audio that isn't WAV (a
@@ -339,7 +338,7 @@ class ParakeetSTT:
 
     async def transcribe_unfiltered(self, audio: bytes) -> str:
         """The whole clip, without Silero's cut: a second look at a clip the mic woke for, where a voice under a loud
-        song may not read as speech to Silero (Nov 29, 15:01: three of the user's tries came back with no words)."""
+        song may not read as speech to Silero (three of the user's tries came back with no words)."""
         return unlooped(await asyncio.to_thread(self._transcribe_unfiltered, audio))
 
 

@@ -1,4 +1,4 @@
-"""Model hot-swap (BACKLOG "Model hot-swap"): the local models Ollama has, a timed test run, and a switch only
+"""Model hot-swap: the local models Ollama has, a timed test run, and a switch only
 after the test passes."""
 from __future__ import annotations
 

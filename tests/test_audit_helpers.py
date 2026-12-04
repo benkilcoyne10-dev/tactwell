@@ -1,4 +1,4 @@
-"""Audit of Nov 30, R4 and R5, and Nov 29 item 10: long MCP replies, overrun helpers, failed contact searches."""
+"""Long MCP replies, overrun helpers, failed contact searches."""
 from __future__ import annotations
 
 import asyncio
@@ -53,7 +53,7 @@ async def test_a_failed_contact_search_is_tried_again(tmp_path) -> None:  # type
 
 
 async def test_a_helper_program_starts_off_the_loop() -> None:
-    """Starting one can take Windows a second; on the loop that stalled the voice (Nov 30)."""
+    """Starting one can take Windows a second; on the loop that stalled the voice."""
     import threading
 
     from basil import presence

@@ -20,7 +20,7 @@ export default function Protocols({ basil }: { basil: Basil }) {
       </div>
       {/* Columns follow the card's own width, not the screen's: as many 8.5rem tiles as fit, five at most, so the
           narrow Home column on the wide layout and a portrait phone drop to fewer columns instead of squeezing a
-          name like "Goodnight" until it breaks mid-word (the user, Dec 2) */}
+          name like "Goodnight" until it breaks mid-word */}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(max(8.5rem,calc((100%_-_2rem)/5)),1fr))] gap-2">
         {(list.data ?? []).map((p) => (
           <button key={p.key} title={p.summary} disabled={!!busy}

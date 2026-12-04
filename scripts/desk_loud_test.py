@@ -1,6 +1,5 @@
 """Out-loud desk test: a stand-in voice says things to Basil from a real speaker, the desk mic hears the room, and
-what Basil made of each one is read from his log and his stored turns. For an empty house (the user, Nov 29: "go crazy
-with audio tests while im gone"): it talks, and Basil answers, out loud.
+what Basil made of each one is read from his log and his stored turns. For an empty house: it talks, and Basil answers, out loud.
 
     .venv\\Scripts\\python.exe scripts\\desk_loud_test.py --out data\\voice_tests\\loud --label music
     .venv\\Scripts\\python.exe scripts\\desk_loud_test.py --only wake_time_loud,room_talk --speaker "Speakers (Senary"

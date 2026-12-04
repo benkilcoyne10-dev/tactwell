@@ -17,8 +17,10 @@ legal conclusion about how any license applies to a particular use or distributi
   request to a font host. Licensed under the SIL Open Font License 1.1. The license text is in
   `LICENSES/Geist-OFL.txt`, copied from the upstream repository (https://github.com/vercel/geist-font). I did not
   verify that the bundled files are the same release as that text.
-- **Avatars** (leaf, orbit, house, wave): drawn in code for this project (`hud/src/components/avatarArt.tsx`),
-  not copied from an image or icon set. The "mark" avatar is the existing product mark.
+- **Avatars** (leaf, orbit, house): drawn in code for this project (`hud/src/components/avatarArt.tsx`),
+  not copied from an image or icon set. The "Tact" avatar (stored as "mark") is the existing product mark.
+- **Avatar badges** (wave, sprout, lantern, owl, moon, kite, pebble, acorn): SVG files made for this project, in
+  `hud/src/assets/avatars/`. They have not been compared against other icon sets.
 - **Icons** (`hud/public/*.png`, `favicon.svg`): drawn in code for this project by `scripts/make_icons.py`.
 
 ## Speech model (downloaded to your PC, not bundled)
@@ -40,7 +42,8 @@ legal conclusion about how any license applies to a particular use or distributi
   Windows wheel (19.0.2) ships FFmpeg libraries that include `libx264` and `libx265`, which their projects publish
   under the GPL. Tactwell does not redistribute them; pip downloads them to your PC. Check what that means before
   you distribute a copy that contains them.
-- MPL-2.0: `certifi`, `py-vapid`, `pywebpush`, `tqdm` (MPL-2.0 AND MIT).
+- MPL-2.0: `certifi` (in the default install since Garmin support; its source is at
+  https://github.com/certifi/python-certifi), `py-vapid`, `pywebpush`, `tqdm` (MPL-2.0 AND MIT).
 
 ## Python packages whose metadata declares no license
 

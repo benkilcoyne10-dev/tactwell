@@ -1,6 +1,6 @@
-"""Empty-house false-wake test (the user's OK, Dec 1: "Can Basil play TV and game audio in the empty house to test false
-wakes?" "yes"; then "keep going crazy with different sound tests"). Plays local Kokoro clips (no downloads, no paid
-voices) from the Edifier upstairs, or from the tablet station's speaker downstairs (its app's selftest-loud hook), and
+"""Empty-house false-wake test (run it only with permission to play sound). Plays local Kokoro clips (no downloads, no
+paid
+voices) from the main speaker upstairs, or from the tablet station's speaker downstairs (its app's selftest-loud hook), and
 counts what Basil did with each from his own records:
 
 - answered: a voice turn he acted on (his episode log, voice sessions) or an instant answer (instant.hits);
@@ -11,10 +11,10 @@ counts what Basil did with each from his own records:
     .venv\\Scripts\\python.exe scripts\\false_wake_test.py --phase after   (waits for 9:15 and an empty house)
     .venv\\Scripts\\python.exe scripts\\false_wake_test.py --now --minutes 2 --phase dry
 
-House empty: The user's Pixel not near on Bluetooth and no keyboard or mouse input on DUMMY for 15 min. If either comes
+House empty: The user's Pixel not near on Bluetooth and no keyboard or mouse input on this PC for 15 min. If either comes
 back it stops playing and waits 30 min. Ends by 16:15. Never touches Spotify, volume, the house or the tablet's
-Bluetooth. Every clip goes to data/voice_tests/false-wake-2026-12-01.jsonl with its phase; the .md table is rebuilt
-from all of it, phase by phase, so the morning's numbers stay beside the later ones.
+Bluetooth. Every clip goes to data/voice_tests/false-wake-<date>.jsonl with its phase; the .md table is rebuilt
+from all of it, phase by phase, so earlier numbers stay beside later ones.
 """
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ PHONE_SEEN = [0.0]  # when the user's phone was last really seen near (not a fai
 
 def phone_near() -> bool:
     """The user's Pixel near on Bluetooth. A failed check (Basil restarting) is asked again for up to ~40 s before it
-    counts as home: two of the test's 30-minute pauses were Basil's own restarts (Dec 1, 11:59 and 12:40)."""
+    counts as home: two of the test's 30-minute pauses were Basil's own restarts."""
     for attempt in range(5):
         try:
             near = bool((get("/api/bluetooth").get("phone") or {}).get("near"))
@@ -291,7 +291,8 @@ def play_edifier(path: Path, dev: int) -> float:
 
 def play_tablet(path: Path) -> float:
     """The tablet station's own speaker downstairs (the app's selftest-loud hook): 16 kHz mono, pushed through run-as.
-    The tablet's own EMEET can't hear it (its noise gate), so this is DUMMY's EMEET hearing a voice from a floor away."""
+    The tablet's own speakerphone can't hear it (its noise gate), so this is this PC's speakerphone hearing a voice
+    from a floor away."""
     with wave.open(str(path)) as w:
         sr, x = w.getframerate(), np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32)
     y = np.interp(np.arange(0, len(x), sr / 16000), np.arange(len(x)), x).astype(np.int16)
@@ -391,7 +392,7 @@ def main() -> int:
     c1 = c1_sample(80)
     tablet = everyday[:8] + [c for c in everyday if c[0] == "positive"] + stress[:3]
     lyrics = [c for c in everyday if c[0] in ("basil_brazil", "music")]
-    # the thinnest cases come round most often (the user, Dec 1: "make the most out of this time")
+    # the thinnest cases come round most often
     rounds = [("stress", stress), ("tablet", tablet), ("lyrics", lyrics), ("everyday", everyday), ("stress", stress),
               ("tablet", tablet), ("c1", c1), ("lyrics", lyrics), ("r6", r6), ("ambient", None)]
     hh, mm = (int(x) for x in args.until.split(":"))
@@ -404,7 +405,7 @@ def main() -> int:
                 continue
             if not house_empty(15 * 60):
                 write_report(f"waiting for an empty house ({datetime.now():%H:%M})")
-                # the phone really seen, or input on DUMMY: someone's home, a 30-minute pause; otherwise look again soon
+                # the phone really seen, or input on this PC: someone's home, a 30-minute pause; otherwise look again soon
                 home = time.time() - PHONE_SEEN[0] < 60 or idle_s() < 15 * 60
                 time.sleep(30 * 60 if (r and home) else 5 * 60 if r else 60)
                 continue

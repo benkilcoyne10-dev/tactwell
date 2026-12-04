@@ -130,7 +130,7 @@ function Select-Tab($Win, [string]$Id) {
 function Press($Element) { $Element.GetCurrentPattern($InvokeP).Invoke() }
 
 function Open-Calls($Win) {
-    # Nov 30: the Calls tab can show as selected while the Messages page stays up; leaving and coming back draws it
+    # The Calls tab can show as selected while the Messages page stays up; leaving and coming back draws it
     Select-Tab $Win 'CallingNodeAutomationId'
     $drawn = { foreach ($id in 'ButtonCall', 'CallHistory', 'DialerPaneErrorTitle', 'ShowDialPaneButton') { $hit = Find-In $Win $id; if ($hit) { return $hit } } }
     if ($null -eq (Wait-For $drawn 2500)) {
@@ -202,7 +202,7 @@ function Get-EndCallButton {
 }
 
 function Get-BluetoothSound {
-    # Bluetooth speakers and headsets connected to DUMMY now, by name. The phone itself (service 111f) isn't one.
+    # Bluetooth speakers and headsets connected to this PC now, by name. The phone itself (service 111f) isn't one.
     try {
         return @(Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction Stop | Where-Object {
                 $parent = [string](Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue).Data
@@ -219,7 +219,7 @@ function Get-HeadsetAdvice {
 }
 
 function Get-CallBlock($Win) {
-    # why Phone Link can't call, in its own words on the Calls tab, or '' (Nov 30: the EMEET was connected over
+    # why Phone Link can't call, in its own words on the Calls tab, or '' (the speakerphone was connected over
     # Bluetooth as well as USB, then the phone's own Bluetooth link dropped)
     $why = @()
     $banner = Find-In $Win 'AudioDeviceBanner'
@@ -286,7 +286,7 @@ try {
             $dev = Get-CommDevices
             $warning = ''
             try {
-                # reads what's already on screen: never opens, switches or raises Phone Link (Nov 30, over the user's game)
+                # reads what's already on screen: never opens, switches or raises Phone Link (a game may be in front)
                 foreach ($w in (Get-PhoneLinkWindows)) { if (-not $warning) { $warning = Get-CallBlock $w } }
             } catch { }  # no answer from Phone Link here: the call itself checks again
             Write-Result ([bool]$dev.speaker) 'Windows communications devices' @{ speaker = $dev.speaker; mic = $dev.mic; warning = $warning }
@@ -360,8 +360,8 @@ try {
             if ($blocked) { Write-Result $false $blocked }
             if ($null -eq $pad) { Write-Result $false "Phone Link's dialpad isn't there" @{ saw = (Get-ButtonNames) } }
             if (-not (Clear-Dialpad $win)) { Write-Result $false "couldn't clear Phone Link's dialpad" }
-            # Real key presses: Nov 30, pressing the keypad through UI Automation dropped digits (555-555-0100 showed
-            # as "55+"), so Call got pressed on a number that wasn't the user's. Typed keys show every digit.
+            # Real key presses: Pressing the keypad through UI Automation drops digits, so Call could be pressed on a
+            # wrong number. Typed keys show every digit.
             foreach ($try in 1..3) {  # coming forward can take a moment when another window is in front
                 try { $win.SetFocus() } catch { }
                 try { (Find-In $win 'Button0').SetFocus() } catch { }
@@ -393,7 +393,7 @@ try {
             $script:Pressed = $true
             Press $call
             $end = Wait-For { Get-EndCallButton } 6000
-            # Nov 30 09:26: Call was pressed, the number stayed on the dialpad and the phone never dialed. A call that
+            # Call was pressed, the number stayed on the dialpad and the phone never dialed. A call that
             # starts takes the number off the dialpad (Backspace goes with it).
             if (-not $end -and (Find-In $win 'ButtonBackspace')) {
                 Write-Result $false 'Call was pressed, but the number stayed on Phone Link''s dialpad, so the phone most likely never dialed. It may be waiting on your phone for you to choose which number to call from (Google Voice or your carrier). Check your phone before asking again' @{ call_window = $false; saw = (Get-ButtonNames) }

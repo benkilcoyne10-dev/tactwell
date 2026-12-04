@@ -1,4 +1,4 @@
-"""Reading into knowledge (BACKLOG §23): what the user shares to read, boiled down and filed under the mission it serves.
+"""Reading into knowledge: what the user shares to read, boiled down and filed under the mission it serves.
 
 The user pastes an article or post (with its link if he has one). Basil keeps a three-sentence summary picked from the
 piece's own sentences (the ones carrying its most-used words, kept in their original order: extractive, no model

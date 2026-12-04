@@ -1,7 +1,7 @@
 """Next best move: for each mission, the one highest-leverage action today, picked in code (no model call) from
 the mission's real status: a dated step coming up, overdue list items, a missing target, the pace shortfall,
 trial clients to convert, the week's training count. Each move carries its reason in one line, with the numbers
-that make it worth saying (BACKLOG 23 "Next best move"; "smarter, not naggy": no generic advice).
+that make it worth saying.
 
 Calendar gaps: given ``facts["free"]`` (today's longest free block, from ``cos.weekend.free_blocks``), a training
 move names its time. The missions engine passes it from a cached read of today's real events

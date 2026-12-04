@@ -1,4 +1,4 @@
-// Public names (Tactwell handoff, Dec 2 2026), in one place: the app, the assistant and the wake word. The public name
+// Public names , in one place: the app, the assistant and the wake word. The public name
 // is not cleared as a trademark.
 
 /** PUBLIC_NAME: the app's public name. This is the one place to change it (mirrors basil/brand.py NAME for the HUD). */

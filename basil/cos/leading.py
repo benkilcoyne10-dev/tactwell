@@ -1,4 +1,4 @@
-"""Leading indicators (BACKLOG §23): for each mission, the inputs that predict its outcome, this week against last.
+"""Leading indicators: for each mission, the inputs that predict its outcome, this week against last.
 
 Outcomes (signatures filed, paying clients, the move done, strength) move slowly; the inputs that drive them show
 progress days earlier. Each is counted from what Basil already logs, and the ones with no source yet are one-tap

@@ -1,4 +1,4 @@
-"""Secrets at rest (BACKLOG 24): sign-in tokens sealed with Windows DPAPI, for this Windows user on this PC only.
+"""Secrets at rest: sign-in tokens sealed with Windows DPAPI, for this Windows user on this PC only.
 
 A copied database, a backup or a stray copy of data/ leaks nothing: the sealed text only opens for the same user
 on the same PC (Windows keeps the key, tied to his login). What's sealed:

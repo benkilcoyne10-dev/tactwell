@@ -17,7 +17,7 @@ export const T = {
   sky: "#96c8ff",
   sleep: "#b9a6ff",
   rose: "#f59bb0",
-  // Tactwell (Dec 2): the chat column, the selected fill, the ring's amber and the mark's sage vine
+  // Tactwell: the chat column, the selected fill, the ring's amber and the mark's sage vine
   chat: "#152522",
   selected: "#3d557f",
   amber: "#d7a769",

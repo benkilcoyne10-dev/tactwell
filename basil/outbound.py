@@ -1,4 +1,4 @@
-"""Outbound map (BACKLOG §24): every host Basil's own code contacts, and which part of Basil contacted it.
+"""Outbound map: every host Basil's own code contacts, and which part of Basil contacted it.
 
 One aiohttp trace hook, added to every ``aiohttp.ClientSession`` Basil opens (``install()`` wraps the session's
 constructor once at start-up, so no module has to remember to opt in), records the host of each request: when it was
@@ -15,7 +15,7 @@ module that built the SDK client.
 
 Everything else that speaks HTTP goes through the standard library's ``http.client``: requests and urllib3 (Google's
 sign-in through google-auth, Garmin through garminconnect), httplib2 (Google's Calendar and Gmail API client) and
-urllib. One wrapper on ``HTTPConnection.putrequest`` sees each of those requests' host. Before it (Nov 29), the map
+urllib. One wrapper on ``HTTPConnection.putrequest`` sees each of those requests' host. Before it, the map
 missed Google and Garmin entirely: oauth2.googleapis.com turned up in a traceback but never on the map.
 """
 from __future__ import annotations

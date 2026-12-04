@@ -1,4 +1,4 @@
-"""Hours into missions (BACKLOG §23, vision 2026-11-28): where the user's hours went this week, per mission.
+"""Hours into missions: where the user's hours went this week, per mission.
 
 Every finished focus block and every past calendar event this week (Monday to now) is credited to the mission it
 serves, by the mission's own words: its name, its people and places, and a short list of words each seeded
@@ -40,7 +40,7 @@ SEED_WORDS: dict[str, list[str]] = {
 }
 STOP = {"the", "and", "for", "with", "into", "from", "your", "home", "base", "launch", "seat", "mission",
         "smith",
-        "school", "board"}  # alone they're "School pickup" and "Board game night"; the phrase "school board" counts  # The user's (and his family's) surname: "Dinner with Pat Smith" isn't coaching
+        "school", "board"}  # a surname or one common word alone isn't a match; the phrase "school board" counts
 
 _ASK_ALL = re.compile(r"^(?:basil[, ]+)?(?:where (?:did|have) (?:my|all my) (?:hours|time) go(?:ne)?(?: this week)?|"
                       r"hours (?:into|on|per) (?:my )?missions?(?: this week)?|mission hours|"

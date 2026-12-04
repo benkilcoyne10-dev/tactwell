@@ -1,4 +1,4 @@
-"""Recovery-aware week (BACKLOG §23): the week plan's hard sessions go on the days the user recovers best.
+"""Recovery-aware week: the week plan's hard sessions go on the days the user recovers best.
 
 Garmin doesn't forecast recovery, so Basil reads the user's own history: each real day's readiness over the last eight
 weeks (the same heuristic the health page uses: sleep, resting HR and HRV against the week before, body battery),

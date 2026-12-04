@@ -325,7 +325,7 @@ class MindMapUpdater:
         self._unsubs.append(self.bus.subscribe("memory.forgotten", self._on_forgotten))
 
     # the first hourly pass waits out Basil's startup: run at once, it held the event loop 328 ms waiting on the
-    # database lock while the startup threads used it (loop watchdog, Nov 30 09:20)
+    # database lock while the startup threads used it
     FIRST_DELAY_S = 90.0
 
     def start(self) -> None:

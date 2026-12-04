@@ -11,7 +11,7 @@ export type Assistant = {
   wake_phrase: string; wake_note: string; max_length: number;
 };
 
-const AVATAR_LABELS: Record<string, string> = { mark: "Mark", leaf: "Leaf", orbit: "Orbit", house: "House", wave: "Wave" };
+const AVATAR_LABELS: Record<string, string> = { mark: "Tact", leaf: "Leaf", orbit: "Orbit", house: "House", wave: "Wave", sprout: "Sprout", lantern: "Lantern", owl: "Owl", moon: "Moon", kite: "Kite", pebble: "Pebble", acorn: "Acorn" };
 
 export const loadAssistant = () => api<Assistant>("/api/assistant");
 

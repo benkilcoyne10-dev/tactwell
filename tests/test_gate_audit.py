@@ -1,4 +1,4 @@
-"""Gate audit trail (slice 1): every unlock/open request, confirmation, refusal, cancel and expiry is recorded,
+"""Gate audit trail: every unlock/open request, confirmation, refusal, cancel and expiry is recorded,
 and recording never changes what the gate decides."""
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 """Wake word matching on the transcript.
 
 The word is the assistant's name. For any name but Basil, ``heard`` has already written an addressed name as "Basil",
-and it wakes only when that exact word starts a sentence, alone or after "hey" or "ok" (the user's rule, Dec 3):
+and it wakes only when that exact word starts a sentence, alone or after "hey" or "ok" (the user's rule):
 none of the Basil spellings, near misses, mid-sentence or herb rules below apply.
 
 Whisper spells "Basil" (BAH-zil) many ways, so the matcher accepts Basil, Bazil, Bahzil,
@@ -16,12 +16,12 @@ from ..brand import heard
 
 DEFAULT_VARIANTS = ("basil", "bazil", "bahzil", "bazel", "basel", "bazzil", "bahsil", "bazille", "basile")
 PREFIXES = {"hey", "hi", "okay", "ok", "yo", "hello", "oi"}
-FILLERS = {"um", "umm", "uh", "uhh", "er", "erm"}  # "Um, hey Basil, …" (ChatGPT's C2 real wakes, Dec 1)
-TURNS = {"but", "then", "actually", "and", "so", "now", "well"}  # "…but hey basil, list my tasks" (C8, Dec 1)
-# real words close enough to pass the fuzzy match, never heard for the user's "Basil" in the logs (Nov 30)
+FILLERS = {"um", "umm", "uh", "uhh", "er", "erm"}  # "Um, hey Basil, …" (ChatGPT's C2 real wakes)
+TURNS = {"but", "then", "actually", "and", "so", "now", "well"}  # "…but hey basil, list my tasks" (C8)
+# real words close enough to pass the fuzzy match, never heard for the user's "Basil" in the logs
 NOT_NAMES = {"brazil", "hazel", "basin", "base", "bases", "basis", "baste", "bastes", "basted", "bezel", "bailey",
              "bail", "bails", "babel", "basie", "basie'll", "vasil", "vasily", "vassil"}
-# Dec 1: the false-wake test, Gemini's R6 and ChatGPT's C1 near misses ("Hey, baste it", "Okay, Vasil, your serve")
+# The false-wake test, Gemini's R6 and ChatGPT's C1 near misses ("Hey, baste it", "Okay, Vasil, your serve")
 # "Basil plants hate the cold": the herb, not him, when one of these follows a bare "basil" with no comma between
 HERB_WORDS = {"and", "plant", "plants", "leaf", "leaves", "pesto", "seeds", "sauce", "oil", "grows"}
 # ...and someone called Basil, talked about: one of these, or a surname, right after a bare "Basil" with no comma
@@ -81,13 +81,13 @@ class WakeWordMatcher:
         flat: list[tuple[int, str]] = [(i, t) for i, parts in enumerate(tokens) for t in parts]
         for pos, (word_index, token) in enumerate(flat[: self.search_tokens + 1]):
             if token.endswith("'s"):
-                continue  # "Basil's voice is way better": talk about him (false-wake test, Dec 1)
+                continue  # "Basil's voice is way better": talk about him
             candidates = [(token, word_index)]
-            if self.basil and pos + 1 < len(flat) and len(token) <= 3:  # "bah zil" split in two; not "base is" (Dec 1)
+            if self.basil and pos + 1 < len(flat) and len(token) <= 3:  # "bah zil" split in two; not "base is"
                 candidates.append((token + flat[pos + 1][1], flat[pos + 1][0]))
             for candidate, last_index in candidates:
                 joined = last_index != word_index
-                # two pieces joined must spell a variant, not just resemble one ("Okay, Baz will defend", Dec 1)
+                # two pieces joined must spell a variant, not just resemble one ("Okay, Baz will defend")
                 if joined and candidate not in self.variants:
                     continue
                 if self.is_wake(candidate):
@@ -95,12 +95,12 @@ class WakeWordMatcher:
                     after = flat[pos + 1][1] if pos + 1 < len(flat) else ""
                     if self.basil and not before and after in HERB_WORDS and words[word_index][-1].isalpha():
                         continue
-                    # "Basil Rathbone played…", "Basil is the name of…": someone called Basil, talked about (C1, Dec 1)
+                    # "Basil Rathbone played…", "Basil is the name of…": someone called Basil, talked about (C1)
                     nxt = words[word_index + 1] if word_index + 1 < len(words) else ""
                     if (not before and words[word_index][-1].isalpha() and nxt
                             and (after in THIRD_PERSON or (nxt[0].isupper() and after != "i"))):
                         continue
-                    # "Could you, Basil, …": his name set off by commas mid-sentence is said to him (C2, Dec 1)
+                    # "Could you, Basil, …": his name set off by commas mid-sentence is said to him (C2)
                     k = word_index - 1  # ...or "Could you, hey Basil, …"
                     if k > 0 and words[k].lower() in PREFIXES:
                         k -= 1
@@ -110,7 +110,7 @@ class WakeWordMatcher:
                         rest = " ".join(words[last_index + 1:]).lstrip(",.!? ").strip()
                         return True, rest
         # "…the kitchen is dark, hey Basil, turn on the lights" / "…can you check that, Hey Basil?": "hey basil" after
-        # a clause, anywhere in the sentence (ChatGPT's C2 hard wakes, Dec 1). What follows it is the request; with
+        # a clause, anywhere in the sentence (ChatGPT's C2 hard wakes). What follows it is the request; with
         # nothing after it, what came before is.
         # (a dash is a clause break too: "One sec—Hey Basil, …"; and a capital "Hey" mid-sentence: "Ah, and Hey Basil")
         words = re.sub(r"\s*[—–]\s*|\s+-+\s+", ", ", transcript.strip()).split()

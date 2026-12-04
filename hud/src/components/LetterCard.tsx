@@ -3,7 +3,7 @@ import { useData } from "./useData";
 
 type View = { letter: { month: string; title: string; text: string; by: string } | null; months: string[] };
 
-/** The monthly letter (BACKLOG §23): last month across every mission, newest first; older months by chip. */
+/** The monthly letter: last month across every mission, newest first; older months by chip. */
 export default function LetterCard({ version }: { version: number }) {
   const [month, setMonth] = useState("");
   const [all, setAll] = useState(false);

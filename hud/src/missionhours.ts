@@ -1,4 +1,4 @@
-// "Hours into missions" (BACKLOG §23): the card's numbers, apart from the component so tests can run them.
+// "Hours into missions": the card's numbers, apart from the component so tests can run them.
 
 export type HoursSource = { kind: "calendar" | "focus"; title: string; minutes: number; date: string };
 export type HoursRow = { id: string; name: string; minutes: number; planned_min: number; share: number | null;

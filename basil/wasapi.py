@@ -1,9 +1,8 @@
 """Windows' own audio engine (WASAPI), straight through ctypes: the sound endpoints, a loopback capture of one
-endpoint (everything Windows sends to the Edifier: Spotify, Basil's announcements, any other sound), a plain capture
+endpoint (everything Windows sends to the main speaker: Spotify, Basil's announcements, any other sound), a plain capture
 of a mic, and an endpoint's volume.
 
-Why ctypes: the PortAudio that ships with sounddevice has no loopback (no ``PaWasapi_IsLoopback`` in its DLL, checked
-Nov 29), and anything new to install is a download the user has to OK, while Smart App Control blocks unsigned DLLs. This
+Why ctypes: the PortAudio that ships with sounddevice has no loopback (no ``PaWasapi_IsLoopback`` in its DLL), and anything new to install is a download the user has to OK, while Smart App Control blocks unsigned DLLs. This
 talks only to Windows' signed system DLLs (ole32 and the MMDevice API) through Python's own ctypes.
 
 Read-only by design: it lists endpoints, listens, and reads a volume. It never sets a volume, a mute, the default
@@ -224,7 +223,7 @@ class Endpoint:
     flow: str  # "render" (a speaker) | "capture" (a mic)
     default: bool = False
     # how it's connected, as Windows has it: "USB", "BTHENUM" (Bluetooth), "HDAUDIO" (a monitor), "INTELAUDIO"… The
-    # desk EMEET shows up twice when it's on USB and Bluetooth at once; only this tells the two apart (Nov 29)
+    # desk speakerphone shows up twice when it's on USB and Bluetooth at once; only this tells the two apart
     bus: str = ""
     device: str = ""  # the device's own name, without "Speakers (…)": "EMEET OfficeCore Luna", "2- EMEET OfficeCore Luna"
 
@@ -593,8 +592,7 @@ def audio_thread_priority() -> bool:
 
 
 def process_above_normal() -> bool:
-    """Windows' ABOVE_NORMAL class for this process, as Basil's own ``serve`` has. With a game using nine cores
-    (Nov 29, 20:36) the tablet's packets left the PC up to 310 ms late. False if Windows says no."""
+    """Windows' ABOVE_NORMAL class for this process, as Basil's own ``serve`` has. With a game using nine cores the tablet's packets left the PC up to 310 ms late. False if Windows says no."""
     try:
         kernel = ctypes.WinDLL("kernel32")  # type: ignore[attr-defined]  # its own copy: argtypes set here stay here
         kernel.GetCurrentProcess.restype = c_void_p  # handles are pointer-sized

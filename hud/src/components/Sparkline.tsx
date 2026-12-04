@@ -22,7 +22,7 @@ export function VitalsStrip({ trends, big = false, onClick }: { trends?: Trends 
   if (!v?.fresh || !v.latest) return null;
   const cells = VITALS.filter((c) => v.latest![c.key] != null);
   if (!cells.length) return null;
-  const today = new Date().toLocaleDateString("sv"); // the local date, as 2026-11-29 (toISOString is UTC's)
+  const today = new Date().toLocaleDateString("sv"); // the local date, as YYYY-MM-DD (toISOString is UTC's)
   const old = v.as_of !== today;
   return (
     <button onClick={onClick} className={`flex w-full min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-left ${big ? "text-[18px]" : "deck-card px-4 py-3 text-[13px]"}`}

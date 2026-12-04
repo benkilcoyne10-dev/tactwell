@@ -1,4 +1,4 @@
-"""Injection payloads from the Nov 30 research bundle, replayed against the existing guard, under real tool names.
+"""Injection payloads from a research bundle, replayed against the existing guard, under real tool names.
 
 Not covered here: text hidden by HTML styling (display:none and the like) still reaches the model as fenced data;
 the hold is what stops it acting. Voice spoofing, MCP schema pinning and confirmation-token cases aren't replayed.

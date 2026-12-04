@@ -1,16 +1,14 @@
 # Basil HUD design system: HUD 2.0
 
-The user (2026-11-28): "make Basil look like an expensive UI/HUD and not a cheap AI make"; then "I was hoping for a much
-bigger change"; then "I really want you to use applama to check other apps and make it look better not just walls of
-text on today especially. HUD should be a full 2.0." This file is the standard every screen is held to. Tokens live
+This file is the standard every screen is held to. Tokens live
 in `src/index.css` (`@theme` and the primitives under `@layer components`); components use the token names, never
 raw colors.
 
-HUD 2.0 was designed from a study of real top-grossing apps on Appllama (Pro, Nov 28 2026). The reference board
+HUD 2.0 was designed from a study of real top-grossing apps on Appllama. The reference board
 and the spec it produced are in `research/today/patterns.md`: Structured's daily timeline, Athlytic's metric tiles,
 lean's week strip and floating tab bar, GYMAX's hero card, Lovi's and ChatGO's assistant homes, Arise's ring.
 Study 10+ real screens on Appllama before redesigning any other screen type, and add what you learn to `research/`.
-The Appllama MCP is connected (Nov 28, the user's Pro plan: 1,500 credits a month, 400 a day, `get_credits` is free):
+The Appllama MCP is connected (`get_credits` is free):
 about 30 credits per screen type, and notes in `research/` are reused instead of bought twice.
 
 ## The feel
@@ -146,7 +144,7 @@ about 0.4 s, then fades out faster than it arrived. Once an hour at most; a tap 
 
 Wider screens keep the big clock and the rings around the orb, and put the tiles in more columns.
 
-## Plan, top to bottom (phone): on 2.0 since Nov 28
+## Plan, top to bottom (phone)
 
 Reference board: `research/plan/patterns.md`.
 

@@ -44,8 +44,7 @@ CREATE TABLE IF NOT EXISTS person_notes(
 );
 CREATE INDEX IF NOT EXISTS idx_person_notes ON person_notes(person_id, kind);
 """
-# Sample people for a demo store (BASIL_SAMPLE_DATA=1); a normal store starts with nobody and adds people as they come up
-SEED: tuple[tuple[str, str], ...] = (("Sam", "girlfriend"), ("Pat", "mom"), ("Nia", "sister"))
+SEED: tuple[tuple[str, str], ...] = ()  # a store starts with nobody and adds people as they come up
 FAMILY_RELATIONS = ("girlfriend", "boyfriend", "partner", "wife", "husband", "spouse", "mom", "mother", "dad", "father",
                     "sister", "brother", "son", "daughter")
 KINDS = ("gift", "note", "talked", "moment")
@@ -161,12 +160,12 @@ def next_birthday(mmdd: str, today: date) -> date | None:
 
 
 class People:
-    def __init__(self, db: Any, clock: Any, seed: tuple[tuple[str, str], ...] = SEED) -> None:
+    def __init__(self, db: Any, clock: Any, seed: tuple[tuple[str, str], ...] | None = None) -> None:
         self.db = db
         self.clock = clock
         self.db.conn.executescript(SCHEMA)
         if not self.db.one("SELECT id FROM people LIMIT 1"):
-            for name, relation in seed:
+            for name, relation in (SEED if seed is None else seed):
                 self._insert(name, relation)
 
     def _today(self) -> date:

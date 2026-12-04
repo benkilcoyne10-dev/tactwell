@@ -1,4 +1,4 @@
-"""What-if engine: two (or more) options side by side, from the user's own numbers (BACKLOG §23).
+"""What-if engine: two (or more) options side by side, from the user's own numbers.
 
 "Greenheck 2nd shift" against "YMCA plus coaching": for each option the user gives the hours, the pay, the shift, the
 commute and any coaching hours, and Basil works out the same rows for every option: hours a week it takes,

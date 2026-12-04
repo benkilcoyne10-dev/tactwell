@@ -215,7 +215,7 @@ async def test_an_ask_waits_for_basils_ok_not_owners(make_staff, registry) -> No
 
 
 async def test_basils_review_never_forces_the_tool(make_staff, registry) -> None:  # type: ignore[no-untyped-def]
-    """Opus 5.5 answers a forced tool_choice with a 400. Until Nov 29 the review forced the verdict tool, so every
+    """Opus 5.5 answers a forced tool_choice with a 400. the review forced the verdict tool, so every
     review failed closed and no ask-tier step ever ran. Now the prompt asks for the tool and strict keeps its shape."""
     client = FakeClaude([use("add_task", {"title": "Call the clerk"}), text("Added it.")],
                         verdicts=[{"approve": True, "reason": "It's on his plan."}])

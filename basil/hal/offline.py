@@ -1,6 +1,6 @@
 """No house connected yet: home features are off until Home Assistant is live at the new place.
 
-The user's call (Nov 27): rather than a simulated house whose demo readings, demo buttons and demo clock can
+Rather than a simulated house whose demo readings, demo buttons and demo clock can
 be taken for real, everything home-related reports "not connected" until Home Assistant is set up at
 your home. Nothing here invents a reading: the state is empty and says ``connected: False``, every
 change raises :class:`HouseOffline` with the plain reason, and there are no cameras. Speakers are not

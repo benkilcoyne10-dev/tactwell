@@ -22,7 +22,7 @@ from .voice import speed as voice_speed
 
 PREFIX = "switch."
 AUTONOMY = ("auto", "suggest", "act", "off")
-MUSIC_NEAR = ("pc", "tablet", "both", "none")  # which mic is in the Edifier's room (Nov 29: it moved to the kitchen)
+MUSIC_NEAR = ("pc", "tablet", "both", "none")  # which mic is in the main speaker's room (it moved to the kitchen)
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 # key → (label, kind, what it does, where it's saved, extra spec)

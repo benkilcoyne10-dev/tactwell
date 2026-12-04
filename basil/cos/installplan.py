@@ -1,10 +1,9 @@
-"""The install order for the user's Black Friday gear (the user, Nov 28 2026: "As packages come in create an [order] in which
-to install them").
+"""The install order for the user's Black Friday gear.
 
-Everything he ordered on Nov 27, in the order it has to go in: the hub first, then the radios on it, then what
+Everything ordered, in the order it has to go in: the hub first, then the radios on it, then what
 pairs to them, the network before the cameras, the tablet before the speakerphones that pair to it. As boxes are
-delivered, an item whose box category matches is marked "probably here" (Amazon's mails name a category, "Tablets
-+1", never every item). The user ticks "here" and "installed", and the plan always says what's ready next: an item is
+delivered, an item whose box category matches is marked "probably here" (order mails name a category, never every
+item). The user ticks "here" and "installed", and the plan always says what's ready next: an item is
 ready when it's here and everything it depends on is installed. A delivery that makes something ready gets one
 heads-up, never more.
 """

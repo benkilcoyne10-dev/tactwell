@@ -1,4 +1,4 @@
-"""Self-healing (BACKLOG §23): a watchdog that notices a crashed background loop, restarts it, checks it stayed
+"""Self-healing: a watchdog that notices a crashed background loop, restarts it, checks it stayed
 up, and tells the user only when it couldn't fix it.
 
 The nightly self-check (selfcheck.py) restarts crashed loops once a night at 4 AM; this does the same every two

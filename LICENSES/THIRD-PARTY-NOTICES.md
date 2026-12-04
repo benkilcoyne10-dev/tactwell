@@ -43,6 +43,12 @@ Texts for SQLite, LibTomMath and liblzma: `Other-licence-texts.md`.
 - **PyYAML**: LibYAML (MIT; by the authors named in `packages/pyyaml/`, on the same terms).
 - **cffi**: libffi (MIT, `python/LICENSE.txt`).
 - **cryptography, jiter, pydantic-core**: Rust libraries, listed in `Rust-crates.md`.
+- **curl_cffi** (`curl_cffi.libs`, used by Garmin sign-in): curl-impersonate, libcurl, BoringSSL, zlib, brotli, Zstandard
+  (taken under its BSD licence), c-ares, nghttp2, ngtcp2 and nghttp3. Texts: `curl-cffi-native.md`.
+
+`certifi` (Mozilla's certificate list) is MPL-2.0 and shipped unchanged; its source is at
+https://github.com/certifi/python-certifi. `garminconnect` (MIT) is an unofficial library, not made or endorsed by
+Garmin. `fitparse` (MIT) ships only source; the files in the download are that source, unchanged.
 
 ## Dashboard (`hud/dist`)
 

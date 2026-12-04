@@ -1,6 +1,5 @@
-"""Where Basil's answers at the desk play when the EMEET isn't on USB (Nov 29, 12:52, the user: "Basil is coming through
-choppy like its breaking up on the speaker"). The EMEET was on DUMMY's Bluetooth only, its USB speaker wasn't listed,
-and the answers went to the Windows default: the Edifier, over Bluetooth to the kitchen a floor down."""
+"""Where Basil's answers at the desk play when the speakerphone isn't on USB. The speakerphone was on this PC's Bluetooth only, its USB speaker wasn't listed,
+and the answers went to the Windows default: the main speaker, over Bluetooth to the kitchen a floor down."""
 from __future__ import annotations
 
 from typing import Any
@@ -10,7 +9,7 @@ from basil.hal.simulator import desk_label, desk_speakers
 
 
 def dummy(usb_emeet: bool = False) -> list[dict[str, Any]]:
-    """DUMMY's output list as sounddevice gives it (MME names cut at 31 characters), Nov 29 12:55."""
+    """this PC's output list as sounddevice gives it (MME names cut at 31 characters)."""
     names = ["Microsoft Sound Mapper - Output", "Speakers (EDIFIER D12)", "LG ULTRAGEAR+ (HD Audio Driver ",
              "Speakers (Senary Audio)", "Headphones (2- EMEET OfficeCore"]
     if usb_emeet:
@@ -30,12 +29,12 @@ def test_the_usb_emeet_first_whenever_its_there() -> None:
 
 def test_without_it_the_desk_never_hears_the_kitchen() -> None:
     devices = dummy()
-    laptop_muted = lambda name: "senary" in name.lower()  # noqa: E731 - as Windows has it on DUMMY
+    laptop_muted = lambda name: "senary" in name.lower()  # noqa: E731 - as Windows has it on this PC
     order = desk_speakers(devices, WANT, BLUETOOTH, muted=laptop_muted)
     assert [devices[i]["name"] for i in order] == ["Headphones (2- EMEET OfficeCore", "LG ULTRAGEAR+ (HD Audio Driver "]
     order = desk_speakers(devices, WANT, BLUETOOTH)  # the laptop's speakers unmuted: they're wired and at the desk
     assert devices[order[0]]["name"] == "Speakers (Senary Audio)"
-    assert all("EDIFIER" not in devices[i]["name"] for i in order)  # never the Edifier, a floor down
+    assert all("EDIFIER" not in devices[i]["name"] for i in order)  # never the main speaker, a floor down
 
 
 def test_the_notice_names_the_speaker_the_way_owner_would() -> None:
@@ -45,7 +44,7 @@ def test_the_notice_names_the_speaker_the_way_owner_would() -> None:
 
 
 def test_the_speaker_buffers_half_a_second_and_counts_its_dropouts() -> None:
-    """Nov 29, 13:2x, the user: "still choppy" on the EMEET's USB. A silent test saw Python keep the speaker waiting 193 ms
+    """Choppy sound on the speakerphone's USB: a silent test saw Python keep the speaker waiting 193 ms
     against Windows' default 0.18 s buffer. The stream now buffers 0.5 s and counts what still drops."""
     import time
     from types import SimpleNamespace

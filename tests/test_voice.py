@@ -164,7 +164,7 @@ async def test_elevenlabs_with_fake_server() -> None:
         assert audio == b"ID3mp3" and mime == "audio/mpeg"
         assert seen == {"key": "key123", "voice": "voiceA",
                         "body": {"text": "Bahzil here", "model_id": "eleven_v4_turbo",
-                                 "voice_settings": {"speed": 1.0}}}  # the real-time model that acts (Nov 29)
+                                 "voice_settings": {"speed": 1.0}}}  # the real-time model that acts
         with pytest.raises(RuntimeError, match="401"):
             await tts.synthesize("fail")
     finally:
@@ -376,7 +376,7 @@ async def test_voice_confirm_needs_later_turn_or_pin(bus) -> None:  # type: igno
 
 async def test_voice_skill_approval(bus) -> None:  # type: ignore[no-untyped-def]
     skills = FakeSkills()
-    open_, _, _ = make(bus, skills=skills)  # no PIN set: never by voice (Dec 1 review: anyone in the room could)
+    open_, _, _ = make(bus, skills=skills)  # no PIN set: never by voice
     assert "needs a PIN" in (await open_.handle_text("approve skill weather report")).reply and skills.approved == []
     pipe, _, _ = make(bus, skills=skills, pin_hash=hash_pin("2468"))
     pin = " pin 2 4 6 8"

@@ -79,12 +79,11 @@ class EnergyVAD:
     # finished; if not, listening continues until ``max_hold_ms`` of silence.
     end_of_turn: Any = None
     max_hold_ms: int = 2500
-    # Audio kept from just before speech crossed ``start_rms``: a soft first word ("Hey Ba-" across the room on the
-    # EMEET, Nov 28) starts under the line, and without it the utterance began mid-"Basil". 0 keeps none.
+    # Audio kept from just before speech crossed ``start_rms``: a soft first word ("Hey Ba-" across the room on the speakerphone) starts under the line, and without it the utterance began mid-"Basil". 0 keeps none.
     pre_roll_ms: int = 0
-    # Steady background (Spotify on the Edifier, a fan) lifts both lines with it: speech starts at ``floor_start``
+    # Steady background (Spotify on the main speaker, a fan) lifts both lines with it: speech starts at ``floor_start``
     # times the room's own level and ends under ``floor_stop`` times it, the room's level being the quiet end (20th
-    # percentile) of the last ``floor_ms`` before speech. Nov 28: music at 0.03 never fell under the fixed 0.012, so
+    # percentile) of the last ``floor_ms`` before speech. Music at 0.03 never fell under the fixed 0.012, so
     # every clip ran to the cap and an answer took 20 s. 0 keeps the fixed lines only.
     floor_start: float = 1.8
     floor_stop: float = 1.25

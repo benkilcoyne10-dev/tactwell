@@ -1,25 +1,25 @@
-"""Surround on the tablet station downstairs: what the Edifier plays, on the tablet's EMEET Luna, in time with it.
+"""Surround on the tablet station downstairs: what the main speaker plays, on the tablet's EMEET Luna, in time with it.
 
-The user, Nov 29 15:08: "Add the tablets emeet not the tablet itself." The tablet's EMEET is paired to the tablet alone, so
-DUMMY can't play on it the way it plays on the LG. The sound goes over the network instead:
+The tablet's speakerphone is paired to the tablet alone, so
+this PC can't play on it the way it plays on the LG. The sound goes over the network instead:
 
-1. The relay (``basil/surround_relay.py``, its own process) hands every packet it hears from the Edifier to a
-   ``TabletFeed``, with the packet's place on the Edifier's timeline and its capture time (QPC, 100 ns). The feed is a
+1. The relay (``basil/surround_relay.py``, its own process) hands every packet it hears from the main speaker to a
+   ``TabletFeed``, with the packet's place on the main speaker's timeline and its capture time (QPC, 100 ns). The feed is a
    socket on 127.0.0.1 that only Basil can open: the relay's config carries a fresh secret on every launch.
 2. ``GET /api/surround/tablet`` (behind the API token like every /api route; the tablet signs in with its own device
    key) is one long-lived stream to the Basil app on the station. While surround is on, it passes the feed through
    frame by frame. Otherwise it sends a heartbeat every couple of seconds and waits, so "surround on" reaches the
    tablet at once, with no polling.
-3. The app (``SurroundPlayer.java``) works out how its clock sits against DUMMY's from a few ``POST /api/surround/clock``
-   pings (its report rides on them). It plays each frame at capture time + the Edifier's delay + the tablet's trim,
-   less its own output delay, on the EMEET's call link (Bluetooth SCO): the link the station already holds open to hear
-   "Hey Basil", so its listening is untouched and the EMEET's echo canceller takes the music out of its mic. Never the
+3. The app (``SurroundPlayer.java``) works out how its clock sits against this PC's from a few ``POST /api/surround/clock``
+   pings (its report rides on them). It plays each frame at capture time + the main speaker's delay + the tablet's trim,
+   less its own output delay, on the speakerphone's call link (Bluetooth SCO): the link the station already holds open to hear
+   "Hey Basil", so its listening is untouched and the speakerphone's echo canceller takes the music out of its mic. Never the
    tablet's own speaker.
 
 Wire format, little-endian, frame after frame: [kind u8][payload length u32][payload]
   HELLO   1  JSON: v, rate, channels, lag_ms, gain_db (0: the boost is applied here), boost_db, delay_ms,
-             master (0 while the Edifier is muted, else 1), usage, enabled. Starts every feed connection.
-  AUDIO   2  pos i64 (the first frame's place on the Edifier's timeline), qpc i64 (its capture time), PCM s16 LE
+             master (0 while the main speaker is muted, else 1), usage, enabled. Starts every feed connection.
+  AUDIO   2  pos i64 (the first frame's place on the main speaker's timeline), qpc i64 (its capture time), PCM s16 LE
   CONTROL 3  JSON: the settings that changed, or {"stop": true}: fade out and let the track go until the next HELLO
   IDLE    4  qpc i64: alive, nothing to play right now
   SILENCE 5  pos i64, qpc i64, frames u32: digital silence (Spotify paused with its stream still open)
@@ -57,19 +57,19 @@ HEARTBEAT_S = 2.0      # Basil's, while surround is off
 FRESH_S = 30.0         # a stream whose app hasn't reported for this long is taken as gone (a half-open connection)
 LOG_EVERY_S = 30.0     # the app's own report goes into Basil's log this often while it plays
 SEEN_S = 180.0         # an app heard from this recently is waiting to join: "surround on" waits a moment for it
-# how much louder the music goes downstairs (the user, Nov 29: "its running very weakly hard to tell"): the Edifier's
-# loopback comes through quietly at the user's Spotify volume, and the EMEET's call link is a small speaker. Up to this
+# how much louder the music goes downstairs ("its running very weakly hard to tell"): the main speaker's
+# loopback comes through quietly at the user's Spotify volume, and the speakerphone's call link is a small speaker. Up to this
 # much, backed off whenever a peak would clip (Leveller). The user's trim for the tablet replaces it
 BOOST_DB = 18.0
 BOOST_MAX_DB = 30.0
-HIFI_BOOST_DB = 18.0         # over the music link too (6 dB was quiet: The user, Nov 30 06:46 "wasnt super loud")
-HIFI = True                  # "downstairs in hi-fi" unless the user turns it off (the user, Nov 30: worth it)
-# the tablet's default trim (- plays it earlier). The user, Nov 29 21:30: "i think the tablets a little slow", but
-# starting 60 ms earlier was tried at 21:33 and was worse: the app's own delay is about 190 ms of the 340, so too
-# little was left in hand for a network hiccup; its report showed gaps and 138 ms of playing late (21:35). Earlier
+HIFI_BOOST_DB = 18.0         # over the music link too (6 dB was too quiet)
+HIFI = True                  # "downstairs in hi-fi" unless the user turns it off (worth it)
+# the tablet's default trim (- plays it earlier). Starting
+# 60 ms earlier was tried and was worse: the app's own delay is about 190 ms of the 340, so too
+# little was left in hand for a network hiccup; its report showed gaps and 138 ms of playing late. Earlier
 # needs that own delay shortened in the app first. The user's trim for the tablet replaces this
 DELAY_MS = 0.0
-# in hi-fi the music link's own delay is most of the Edifier's 340 ms: 338 with Android's 128 ms buffer (Nov 30),
+# in hi-fi the music link's own delay is most of the main speaker's 340 ms: 338 with Android's 128 ms buffer,
 # which app 1.16 caps at 60 ms; 40 ms later keeps enough in hand to play without gaps
 HIFI_DELAY_MS = 40.0
 CEILING = 10 ** (-1.0 / 20)    # the loudest a boosted sample goes: 1 dB under full scale
@@ -82,7 +82,7 @@ DEFAULTS: dict[str, Any] = {"lag_ms": 200.0, "gain_db": 0.0, "boost_db": BOOST_D
 
 
 def now_100ns() -> int:
-    """DUMMY's clock in the units WASAPI stamps its packets with (QueryPerformanceCounter, 100 ns)."""
+    """this PC's clock in the units WASAPI stamps its packets with (QueryPerformanceCounter, 100 ns)."""
     try:
         from . import wasapi
 
@@ -107,7 +107,7 @@ def idle_frame(qpc: int) -> bytes:
 
 
 def pcm16(x: np.ndarray, channels: int = 1) -> bytes:
-    """Float frames × channels as 16-bit PCM. Mono is the average of the channels: the EMEET is one speaker, and its
+    """Float frames × channels as 16-bit PCM. Mono is the average of the channels: the speakerphone is one speaker, and its
     call link carries one channel anyway."""
     x = np.asarray(x, dtype=np.float32)
     if x.ndim == 1:
@@ -120,7 +120,7 @@ def pcm16(x: np.ndarray, channels: int = 1) -> bytes:
 
 
 def audio_frame(pos: int, qpc: int, x: np.ndarray, channels: int = 1) -> bytes:
-    """One packet of the Edifier's sound; digital silence goes as its length alone."""
+    """One packet of the main speaker's sound; digital silence goes as its length alone."""
     x = np.asarray(x)
     if not np.any(x):
         return frame(SILENCE, GAP.pack(int(pos), int(qpc), len(x)))
@@ -222,8 +222,8 @@ def _read_line(sock: Any, limit: int) -> bytes:
 
 class TabletFeed:
     """The relay's side: a socket on 127.0.0.1 for Basil alone (a secret), passing on every packet the relay hears from
-    the Edifier, stamped. ``push()`` runs on the relay's loop and never waits: each connection has its own sender
-    thread and keeps only the newest second, so a slow network can never stall the speakers on DUMMY."""
+    the main speaker, stamped. ``push()`` runs on the relay's loop and never waits: each connection has its own sender
+    thread and keeps only the newest second, so a slow network can never stall the speakers on this PC."""
 
     def __init__(self, secret: str, rate: int = 48000, settings: dict[str, Any] | None = None,
                  qpc: Callable[[], int] | None = None) -> None:
@@ -322,7 +322,7 @@ class TabletFeed:
 
     # ------------------------------------------------------------------ what the relay hands over
     def push(self, x: np.ndarray, qpc: int, pos: int) -> None:
-        """One packet the relay just heard from the Edifier (its timeline place and capture time)."""
+        """One packet the relay just heard from the main speaker (its timeline place and capture time)."""
         if not self._conns or self.stopping or not self.settings.get("enabled", True):
             return
         x = self.leveller.apply(x, float(self.settings.get("boost_db", BOOST_DB)), self.rate)
@@ -349,7 +349,7 @@ class TabletFeed:
                 conn.cond.notify()
 
     def set(self, **kv: Any) -> dict[str, Any]:
-        """New settings (the Edifier's delay re-measured, the user's trim, the Edifier's volume): only what changed goes out,
+        """New settings (the main speaker's delay re-measured, the user's trim, the main speaker's volume): only what changed goes out,
         and every later connection's HELLO carries it."""
         changed = {k: v for k, v in kv.items() if k in SETTINGS and self.settings.get(k) != v}
         if changed:
@@ -358,13 +358,13 @@ class TabletFeed:
         return changed
 
     def stop(self) -> None:
-        """Surround is going off: the app fades out (0.3 s, like the speakers on DUMMY) and lets its track go."""
+        """Surround is going off: the app fades out (0.3 s, like the speakers on this PC) and lets its track go."""
         if not self.stopping:
             self.stopping = True
             self._broadcast(json_frame(CONTROL, {"stop": True}))
 
     def reset(self, rate: int) -> None:
-        """The Edifier came back in a new format: every connection starts again with a HELLO at the new rate."""
+        """The main speaker came back in a new format: every connection starts again with a HELLO at the new rate."""
         if int(rate) == self.rate:
             return
         self.rate = int(rate)
@@ -562,7 +562,7 @@ async def tablet_stream(request: Any, sur: Any) -> Any:
 
 
 async def tablet_clock(request: Any, sur: Any) -> Any:
-    """POST /api/surround/clock?station=tablet: DUMMY's clock now, for the app's offset (it keeps the fastest of a few
+    """POST /api/surround/clock?station=tablet: this PC's clock now, for the app's offset (it keeps the fastest of a few
     round trips); the body is the app's report on itself (route, own delay, how far off it plays)."""
     from aiohttp import web
 
@@ -637,7 +637,7 @@ def add_routes(router: Any, basil: Any) -> None:
         sur = basil.surround
         if data.get("undo"):
             return web.json_response(await sur.undo_timing("hud"))
-        if data.get("lineup"):  # by ear, from what's playing on the Edifier
+        if data.get("lineup"):  # by ear, from what's playing on the main speaker
             return web.json_response(await sur.line_up("hud"))
         return web.json_response(await sur.set_timing(float(data["delay_ms"]), "hud"))
 

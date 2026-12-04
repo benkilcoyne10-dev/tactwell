@@ -1,4 +1,4 @@
-"""A screen that stops reading never makes Basil wait (research/audit-2026-11-30.md, R1)."""
+"""A screen that stops reading never makes Basil wait."""
 
 from __future__ import annotations
 

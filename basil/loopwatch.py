@@ -1,7 +1,6 @@
 """Loop watchdog: where Basil's event loop is when it's held up.
 
-Nov 29: the loop paused 60-130 ms every few seconds (once 586 ms around a desk clip), measured from outside with
-/api/ping every 25 ms. The desk mic, the tablet's surround stream and every answer go through that one loop, so a
+The desk mic, the tablet's surround stream and every answer go through that one loop, so a
 pause shows up as a late packet downstairs or a clipped start of a reply. Nothing said *what* held it up.
 
 A small thread posts a heartbeat to the loop every 50 ms. When one is still waiting after ``threshold`` (80 ms), it
@@ -29,7 +28,7 @@ ALWAYS_LOG_S = 0.3
 KEEP = 50
 
 
-def _frames(frame: Any, depth: int = 80) -> list[str]:  # an import chain alone runs 20+ frames deep (Nov 30)
+def _frames(frame: Any, depth: int = 80) -> list[str]:  # an import chain alone runs 20+ frames deep
     """The innermost ``depth`` frames, one short line each (file:line in function), innermost last."""
     out = []
     for fs in traceback.extract_stack(frame)[-depth:]:
@@ -103,7 +102,7 @@ class LoopWatch:
         now = self._clock()
         if seconds >= ALWAYS_LOG_S or now - self._logged_at >= LOG_EVERY_S:
             self._logged_at = now
-            # the innermost frames, plus Basil's own innermost frame when it's further out (Nov 30: a 3.3 s import and a
+            # the innermost frames, plus Basil's own innermost frame when it's further out (a 3.3 s import and a
             # subprocess start were logged with no Basil frame in sight, so their callers stayed unknown)
             shown = list(reversed(stack[-6:]))
             ours = next((f for f in reversed(stack[:-6]) if f.startswith("basil:")), "")

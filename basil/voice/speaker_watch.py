@@ -1,7 +1,7 @@
-"""The music speaker on DUMMY's Bluetooth (the Edifier) dropping off, and coming back.
+"""The music speaker on this PC's Bluetooth (the main speaker) dropping off, and coming back.
 
-Nov 29: The user moved the Edifier D12 from the office to the kitchen, still on DUMMY's Bluetooth, and the link may drop
-or stutter that far away. When it drops, Basil's announcements stop playing from the PC (they go to whatever screens
+The main speaker may be in another room, where its Bluetooth link may drop
+or stutter. When it drops, Basil's announcements stop playing from the PC (they go to whatever screens
 are open, like the tablet) and Spotify follows Windows to its next speaker. Neither should happen without a word: Basil
 says once where the sound goes now, and notes quietly when the speaker is back.
 """

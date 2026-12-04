@@ -1,8 +1,8 @@
-# Which program is playing on which speaker right now (read-only). Nov 29: The user heard Basil from the Edifier instead of
-# the EMEET; Windows' own audio sessions show where Basil's python is actually playing, with no one listening.
+# Which program is playing on which speaker right now (read-only). The user heard Basil from the main speaker instead of
+# the speakerphone; Windows' own audio sessions show where Basil's python is actually playing, with no one listening.
 #   powershell -ExecutionPolicy Bypass -File scripts\audio_sessions.ps1
-# Basil's conversation speaker keeps a stream open on the EMEET once he has spoken there ("python ACTIVE" under
-# "Speakers (EMEET ..."); announcements and Spotify play on the Edifier.
+# Basil's conversation speaker keeps a stream open on the speakerphone once he has spoken there ("python ACTIVE" under
+# "Speakers (EMEET ..."); announcements and Spotify play on the main speaker.
 $cs = @'
 using System;
 using System.Runtime.InteropServices;

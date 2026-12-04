@@ -17,8 +17,9 @@ from typing import Any
 
 from .store import KINDS, MemoryStore
 
-# (pattern, needs a standing cue). Nov 28-29: every "No, ..." and "I want you to ..." became a rule, so the context
-# carried "No, I have much eye." (a song lyric), "I want you to fix this mic." and "No, I did it myself in Claude...".
+# (pattern, needs a standing cue). Otherwise every "No, ..." and "I want you to ..." becomes a rule, including song
+# lyrics
+# and one-off requests.
 RULE_PATTERNS: list[tuple[re.Pattern[str], bool]] = [
     (re.compile(r"^(?:basil[, ]+)?(?:please )?(don'?t|do not|never|stop|quit)\b.+", re.IGNORECASE), False),
     (re.compile(r"^(?:basil[, ]+)?(?:please )?(always|from now on|going forward|in future|in the future)\b.+",

@@ -14,7 +14,7 @@ Setup also downloads Python and npm packages from their registries.
 | Your browser's online voices (Microsoft, Google) | The words spoken aloud | Only if you pick a voice marked online |
 | elevenlabs.io | The words Tactwell speaks aloud | Only if you pick that voice |
 | googleapis.com, gmail.googleapis.com | Calendar, mail, sign-in | Only after you sign in to Google |
-| garmin.com | Sign-in and health downloads | Only after you sign in |
+| garmin.com | Your email and password once (not saved), any code, then health downloads | Only after you connect Garmin. These requests are made by the unofficial garminconnect library and may not appear in the in-app outbound log |
 | spotify.com | Playback control | Only after you connect it |
 | open-meteo.com | A location, to get its forecast | Only after you set home coordinates |
 | api.osv.dev | Names and versions of installed Python and npm packages | Weekly, only if you turn on the package vulnerability check |

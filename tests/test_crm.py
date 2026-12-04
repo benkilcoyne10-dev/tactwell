@@ -51,7 +51,7 @@ def test_touchpoints_due_and_quiet_paying_clients(crm, clock) -> None:  # type: 
     sam = crm.add("Sam", stage="paying")
     jo = crm.add("Jo", stage="lead")
     crm.update(jo["id"], next_touch="2027-01-06", next_what="send the intake form")
-    clock.freeze(DAY + timedelta(days=4))  # Jan 8: Jo's touchpoint 2 days late
+    clock.freeze(DAY + timedelta(days=4))  # Jo's touchpoint 2 days late
     b = crm.board()
     assert b["due"] == [{"id": jo["id"], "name": "Jo", "what": "send the intake form", "late": 2}]
     assert b["quiet"] == []

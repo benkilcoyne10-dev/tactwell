@@ -1,6 +1,6 @@
 """Bluetooth on Basil's PC (Windows): what's paired and connected, battery levels, the radio, and whether the user's phone
 is in range. Read from Windows' own device properties through PowerShell (nothing to install); the radio is switched
-through Windows.Devices.Radios. The user (2026-11-28): "Add bluetooth to BASIL", know my devices, know I'm home by my
+through Windows.Devices.Radios. The user: "Add bluetooth to BASIL", know my devices, know I'm home by my
 phone, talk through Bluetooth audio, Basil in the truck.
 
 What it gives Basil:
@@ -248,7 +248,7 @@ class Bluetooth:
 
     def speaker(self) -> dict[str, Any] | None:
         """The Bluetooth speaker or headset Windows is playing through right now (connected, and the default output),
-        e.g. the Edifier D12 on the user's desk: Basil's own voice and this PC's Spotify go there. None when sound comes out
+        e.g. the main speaker D12 on the user's desk: Basil's own voice and this PC's Spotify go there. None when sound comes out
         of the PC itself."""
         out = str(self.snap.get("default_out") or "").lower()
         if not out:
@@ -262,7 +262,7 @@ class Bluetooth:
 
     def recent_speaker(self, within_s: float = 600.0) -> str:
         """The speaker sound played through until a few minutes ago, though it's off the PC's Bluetooth right now: Nov
-        29, 10:39, the user carried the Edifier to the kitchen and it was gone for 100 s; "put the music back on the Edifier"
+        29, 10:39, the user carried the main speaker to the kitchen and it was gone for 100 s; "put the music back on the main speaker"
         then meant the phone. Its name, or ""."""
         if self.speaker() is not None:
             return self._last_speaker[0]

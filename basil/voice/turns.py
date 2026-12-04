@@ -163,7 +163,7 @@ def build_smart_turn(path: str) -> SmartTurn | None:
 
 def wake_phrase(text: str) -> bool:
     """Both wake words ("hey basil", "okay basil"), never "basil" on its own: the same rule as the Basil app's
-    Wake.java, which stopped the tablet waking at room noise (Nov 28)."""
+    Wake.java, which stopped the tablet waking at room noise."""
     t = " " + " ".join("".join(c if c.isalpha() or c == " " else " " for c in (text or "").lower()).split()) + " "
     return any(f" {w} basil " in t for w in ("hey", "okay", "ok"))
 
@@ -222,7 +222,7 @@ class VoskWakeGate:
                 fired = True
                 self._armed_until = self._clock() + self.window_s
                 if final:  # the whole phrase, then a pause: as sure as this model gets (it never finished "hey
-                    self._confirmed_until = self._armed_until  # basil" on room talk with "basil" in it, Nov 28)
+                    self._confirmed_until = self._armed_until  # basil" on room talk with "basil" in it)
         return fired
 
     def armed(self) -> bool:
@@ -230,7 +230,7 @@ class VoskWakeGate:
 
     def confirmed(self) -> bool:
         """Vosk finished "hey basil" (not just guessed it mid-word): the transcript needn't repeat it. Whisper's
-        small model drops a short first phrase from a short clip now and then ("What time is it?", Nov 28)."""
+        small model drops a short first phrase from a short clip now and then ("What time is it?")."""
         return self._clock() < self._confirmed_until
 
     def disarm(self) -> None:

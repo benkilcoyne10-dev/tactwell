@@ -34,34 +34,7 @@ EDITABLE = ("name", "outcome", "target", "deadline", "why", "people", "places", 
 # how far progress may trail the clock before a total mission is behind, then at risk
 BEHIND_GAP, RISK_GAP = 0.10, 0.25
 
-SEEDS: list[dict[str, Any]] = [
-    {"id": "school-board", "name": "School board seat", "outcome": "On the April ballot for the school board",
-     "metric": "signatures", "kind": "total", "unit": "signatures", "target": None, "start": "2026-12-01",
-     "deadline": "2027-01-05",
-     "why": "A seat where decisions about the district's kids get made.",
-     "people": ["the district clerk", "supporters"], "places": ["the school district office"],
-     "dates": [{"date": "2027-01-05", "what": "nomination papers due, 5 PM"},
-               {"date": "2027-02-16", "what": "primary"}, {"date": "2027-04-06", "what": "election"}],
-     "target_note": "the clerk's required range plus 25%, once the clerk gives it"},
-    {"id": "coaching", "name": "Acme Coaching launch", "outcome": "Acme Coaching open with paying clients",
-     "metric": "paying_clients", "kind": "total", "unit": "paying clients", "target": 3, "start": "2026-11-27",
-     "deadline": "2027-01-31",
-     "why": "Coaching that's his own, built from the garage gym out.",
-     "people": ["trial clients", "leads"], "places": ["the garage gym"], "dates": [],
-     "target_note": "Basil's suggestion: 3 paying by Jan 31; the user sets the real one"},
-    {"id": "maple-ave", "name": "Maple Ave as home base", "outcome": "Moved in, set up, and running life from Maple Ave",
-     "metric": "move_list", "kind": "total", "unit": "list items", "target": None, "start": "2026-11-20",
-     "deadline": "2026-12-31",
-     "why": "A home base that makes everything else easier.",
-     "people": [], "places": ["Maple Ave"], "dates": [{"date": "2026-12-01", "what": "move-in day"}],
-     "target_note": "every item on the move-and-launch list"},
-    {"id": "strength", "name": "Strength", "outcome": "Training consistently and getting stronger",
-     "metric": "training_days", "kind": "rate", "unit": "training days a week", "target": 4, "start": "2026-11-27",
-     "deadline": None,
-     "why": "His own training, kept up through the move and the launch.",
-     "people": [], "places": ["the garage gym"], "dates": [],
-     "target_note": "Basil's suggestion: 4 days a week; the user sets the real one"},
-]
+SEEDS: list[dict[str, Any]] = []  # a store starts with no missions
 # Added to an existing board once, when the VA hub has something in it (the seeds above only fill an empty board).
 VA_SEED: dict[str, Any] = {
     "id": "va", "name": "VA benefits", "outcome": "Every VA appointment kept and every VR&E step done on time",
@@ -212,7 +185,7 @@ ALIASES = {"campaign": "school-board", "board": "school-board", "election": "sch
 class Missions:
     def __init__(self, db: Any, clock: Any, *, candidacy: Any = None, crm: Any = None, fresh: Any = None,
                  kpis: Any = None, google: Any = None, seeds: list[dict[str, Any]] | None = None) -> None:
-        self.seeds = SEEDS if seeds is None else seeds  # sample missions for a demo store; [] = start empty
+        self.seeds = SEEDS if seeds is None else seeds
         self.db = db
         self.clock = clock
         self.candidacy, self.crm, self.fresh, self.kpis = candidacy, crm, fresh, kpis

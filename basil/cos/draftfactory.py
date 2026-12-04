@@ -1,7 +1,7 @@
 """Draft factory: one ask, one finished deliverable in the workspace, formatted and ready for the user's edits.
 
     "Basil, draft a coaching offer one-pager for veteran strength coaching"
-    → workspace/drafts/2026-12-02-offer-one-pager-veteran-strength-coaching.md
+    → workspace/drafts/<date>-offer-one-pager-veteran-strength-coaching.md
 
 Four kinds, each with the sections a finished piece needs: a coaching offer one-pager, campaign flyer copy, a
 client onboarding packet and talking points. One model call per draft (the local brain first when the background

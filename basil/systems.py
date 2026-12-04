@@ -48,7 +48,7 @@ def _voice(basil: Any) -> dict[str, Any]:
     if "null" in stt.lower() or stt.lower() == "none":
         ears = "off"
     elif stt == "parakeet" and not getattr(basil.stt, "broken", ""):
-        ears = "Parakeet"  # since Nov 29; "Whisper" here means Parakeet didn't load and its backup is listening
+        ears = "Parakeet"  # "Whisper" here means Parakeet didn't load and its backup is listening
     else:
         ears = "Whisper"
     return _line("voice", "Voice", f"{tts} · {ears}", tts != "browser" and ears != "off")

@@ -1,4 +1,4 @@
-"""House status like JARVIS (BACKLOG §23): "Basil, house" in one breath, anything unusual first.
+"""House status like JARVIS: "Basil, house" in one breath, anything unusual first.
 
 Read-only and plain code: doors, the garage, inside temperature against the setpoint, lights, motion and the
 cameras, from the house provider's own state. Unusual means something the user can't see from where he is: a door

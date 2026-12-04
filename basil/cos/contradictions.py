@@ -1,4 +1,4 @@
-"""Contradiction catcher (BACKLOG §23): two of the user's own records that disagree about a date or a time.
+"""Contradiction catcher: two of the user's own records that disagree about a date or a time.
 
 Compared in plain code, no model: his key dates against each other, against the calendar, and against a mission's
 deadline, and a time or date that an email says has moved against both. Each disagreement shows both sources side by

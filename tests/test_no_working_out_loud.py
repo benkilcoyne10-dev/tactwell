@@ -18,7 +18,7 @@ def reg() -> ToolRegistry:
 
 
 async def test_the_live_case_from_nov_27(settings, bus) -> None:  # type: ignore[no-untyped-def]
-    """'Monday is Nov 30, so offset 3.Monday's quiet' was the reply the user got."""
+    """'Monday is Nov 30, so offset 3.Monday's quiet' is working out loud, not an answer."""
     rec = Recorder(bus, "brain.*")
     client = FakeAnthropic([
         tool_message(("t1", "calendar_events", {"offset_days": 3}), text="Monday is Nov 30, so offset 3."),

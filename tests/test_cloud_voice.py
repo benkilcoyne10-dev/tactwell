@@ -1,4 +1,4 @@
-"""The voice that can act (the user, Nov 29: "Its still SO robotic I need something that can envelope emotion if
+"""The voice that can act ("Its still SO robotic I need something that can envelope emotion if
 needed"): ElevenLabs' real-time model, handed on as WAV like Kokoro's, with Kokoro saying it when the cloud doesn't."""
 from __future__ import annotations
 

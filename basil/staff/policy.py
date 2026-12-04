@@ -57,7 +57,7 @@ ASKS = frozenset({
 
 
 # health and people records: a run that can read them gets no web search or fetch, so none of it can end up in a
-# search query nobody sees (security review, Nov 30, SR17)
+# search query nobody sees
 PRIVATE_READS = frozenset({
     "health_summary", "pain_patterns", "health_long_term", "lift_history", "lift_next", "gym_sessions",
     "training_today", "how_is_my_day", "people_list", "person_get", "anniversaries", "gift_timing",

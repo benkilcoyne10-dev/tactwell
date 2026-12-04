@@ -1,4 +1,4 @@
-"""Bug review, Nov 30: a failed set pull retries a Garmin edit, an endorsement answer finds the person,
+"""A failed set pull retries a Garmin edit, an endorsement answer finds the person,
 the voice council keeps on-screen answers, and a drop is said as a drop."""
 from __future__ import annotations
 

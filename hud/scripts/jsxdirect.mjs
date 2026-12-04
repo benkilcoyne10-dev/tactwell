@@ -4,7 +4,7 @@
 // `(0,l.jsx)(…)` to keep CommonJS calling rules: eight characters of wrapping on each of about 4,500 elements.
 // Pointing the app's own imports at a tiny ES module that re-exports the same three functions lets the minifier
 // write `u(…)` instead. Same functions, same arguments; only the build is changed (the dev server isn't).
-// Measured Nov 29: about 36 KB off a 1,000 KB build.
+// Measured: about 36 KB off a 1,000 KB build.
 //
 // Most elements pass only a className, or a className and children. Those calls are also rewritten to a helper that
 // takes the two as plain arguments, so `{className:` and `,children:` aren't written thousands of times. The helper

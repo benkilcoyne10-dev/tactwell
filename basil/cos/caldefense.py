@@ -1,4 +1,4 @@
-"""Calendar defense (BACKLOG §23): mission blocks are protected; when something lands on one, Basil says so and
+"""Calendar defense: mission blocks are protected; when something lands on one, Basil says so and
 offers the next best slot.
 
 A protected block is a mission or training hold from "plan my week" that the user said yes to (accepted or

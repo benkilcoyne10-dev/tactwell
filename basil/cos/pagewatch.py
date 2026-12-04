@@ -1,4 +1,4 @@
-"""Watch any page (BACKLOG §23): "Basil, watch this page and tell me when X", for any public page, with a stop date.
+"""Watch any page: "Basil, watch this page and tell me when X", for any public page, with a stop date.
 
 What a watch can wait for, all plain code with no model call:
 

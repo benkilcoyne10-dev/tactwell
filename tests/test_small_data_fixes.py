@@ -1,4 +1,4 @@
-"""Bug review Nov 30: midnight tonight, and three ways a second save could erase the first."""
+"""Midnight tonight, and three ways a second save could erase the first."""
 from __future__ import annotations
 
 from datetime import datetime

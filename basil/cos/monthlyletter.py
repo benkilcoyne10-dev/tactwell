@@ -1,4 +1,4 @@
-"""Monthly letter from Basil (BACKLOG §23): on the 1st, one page on last month across every mission.
+"""Monthly letter from Basil: on the 1st, one page on last month across every mission.
 
 What moved (each mission's first and last reading of the month, from the missions' own daily history), the best
 week (the Monday-to-Sunday week the most missions moved forward), what slipped (behind or at risk now, or no

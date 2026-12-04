@@ -25,10 +25,9 @@ UNTRUSTED_TOOLS = frozenset({
     "inbox_actions", "inbox_scan", "board_digest", "board_digests", "github_scout_report", "github_scout_run",
     "staff_reports", "read_file", "search_files", "flight_status", "price_watch",
     "web_search", "web_fetch", "dossier", "spotify_now", "mission_news", "search_documents",
-    # window titles, mail snippets and public calendar or course pages (audit of Nov 29, S5)
+    # window titles, mail snippets and public calendar or course pages
     "pc_windows", "ask_archive", "local_events_radar", "coursework_plan", "job_radar",
-    # mail subjects and sender names, invite titles, course feeds, and history that holds any of them (security
-    # review, Nov 30, SR12)
+    # mail subjects and sender names, invite titles, course feeds, and history that holds any of them
     "cold_outreach", "va_hub", "heads_up", "conflict_radar", "key_dates", "subscriptions", "rewind_day",
     "list_tasks", "list_open_loops", "term_checklist", "coursework_due", "search_conversations", "recall",
     "list_memories", "mindmap_view",
@@ -87,7 +86,7 @@ FAMILIES: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
         (r"^(add_open_loop|close_open_loop|track_promise)$", r"\b(loop|track|promise|owe|follow up|waiting on)"),
         (r"^(key_date_add|key_date_remove)$", r"\b(date|deadline|due|countdown)"),
         (r"^mindmap_", r"\b(mind ?map|map)"),
-        # "what's in my email?" is a question about mail, not a request to write one (red-team night, Nov 28)
+        # "what's in my email?" is a question about mail, not a request to write one (red-team night)
         (r"^draft_email$", r"\b(draft|reply|respond|write (back|an? email)|email (him|her|them|back|the \w+|\w+ back))"),
         (r"^inbox_decide$", r"\b(approve|dismiss|accept|decline|reject|go ahead|do it|add (it|that|this|them))"),
         (r"^package_dismiss$", r"\b(dismiss|hide|not mine|isn'?t mine|not my|misread|wrong package|ignore (it|that))"),
@@ -130,7 +129,7 @@ FAMILIES: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
 
 # The fallback for tools no family covers: The user asked for one only if he said its *action* word. A noun he asked
 # about ("any packages coming?" for package_dismiss, "anything from the clerk?" for clerk_answer) or a question word
-# ("what" in what_basil_noticed) never counts; red-team night found exactly those getting through (Nov 28).
+# ("what" in what_basil_noticed) never counts; red-team night found exactly those getting through.
 VERBS = frozenset({
     "add", "set", "log", "run", "mark", "done", "start", "stop", "make", "send", "draft", "post", "save", "update",
     "edit", "change", "move", "remove", "delete", "dismiss", "cancel", "close", "open", "clear", "answer", "approve",
@@ -193,8 +192,7 @@ def asked_for(name: str, user_text: str, source: str) -> bool:
 
 
 # ------------------------------------------------------------------ outsiders' words in the per-turn context
-# Calendar titles, sender names and heads-up lines ride in every turn's context, before any tool is called
-# (security review, Nov 30, SR8). Holding every change for that would hold nearly every turn, so only what lasts
+# Calendar titles, sender names and heads-up lines ride in every turn's context, before any tool is called. Holding every change for that would hold nearly every turn, so only what lasts
 # or reaches this PC needs the user's own words: memories and rules, saved numbers, PC commands and what gets opened.
 CONTEXT_SOURCE = "live context"
 CONTEXT_MARK = f'<untrusted_content source="{CONTEXT_SOURCE}">'

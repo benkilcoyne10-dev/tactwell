@@ -1,4 +1,4 @@
-"""Nov 29: a sign-in moved the user's session off DUMMY's screen for 90 s, and the EMEET's stream never sent another sound
+"""A sign-in moved the user's session off this PC's screen for 90 s, and the speakerphone's stream never sent another sound
 until Basil restarted. The listener notices the mic has gone quiet and reopens it once the session is back."""
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ class FakeStream:
         self.closed = True
 
     def send(self) -> None:
-        """100 ms of a quiet room: the EMEET still sends silence when nobody talks."""
+        """100 ms of a quiet room: the speakerphone still sends silence when nobody talks."""
         self.callback(np.zeros((1600, 1), dtype=np.float32), 1600, None, None)
 
 
@@ -116,7 +116,7 @@ async def test_a_reopen_that_fails_is_tried_again(monkeypatch: pytest.MonkeyPatc
 @pytest.mark.asyncio
 async def test_back_at_the_desk_the_mic_reopens_at_once(monkeypatch: pytest.MonkeyPatch,
                                                         caplog: pytest.LogCaptureFixture) -> None:
-    """Nov 29, 10:27: The user on Remote Desktop from his phone, and the reopens failed ("Error querying device -1"); back at
+    """The user on Remote Desktop from his phone, and the reopens failed ("Error querying device -1"); back at
     the desk at 10:28:22, Basil waited out his 30 s backoff and heard again at 10:28:53. Off the screen nothing is
     tried; back on it, the mic reopens right away."""
     caplog.set_level(logging.INFO, logger="basil.voice.local_mic")
@@ -142,7 +142,7 @@ class DevicesSD(FakeSD):
 
     def __init__(self, emeet: bool = True) -> None:
         super().__init__()
-        self.plugged = emeet  # the EMEET on the USB hub, as the next re-read will see it
+        self.plugged = emeet  # the speakerphone on the USB hub, as the next re-read will see it
         self._listed = emeet
         self.opened_on: list[Any] = []
         self.default = SimpleNamespace(device=[0, 1])
@@ -179,8 +179,8 @@ def test_the_emeet_is_the_mic_whenever_its_connected(monkeypatch: pytest.MonkeyP
 @pytest.mark.asyncio
 async def test_plugging_the_emeet_back_in_moves_the_mic_back_to_it(monkeypatch: pytest.MonkeyPatch,
                                                                      caplog: pytest.LogCaptureFixture) -> None:
-    """Nov 29, 11:39: the EMEET came off the USB hub, the watchdog reopened on the laptop's own mic (which hears
-    nothing), and that stream never stalls, so Basil would have stayed there after the EMEET came back."""
+    """The speakerphone came off the USB hub, the watchdog reopened on the laptop's own mic (which hears
+    nothing), and that stream never stalls, so Basil would have stayed there after the speakerphone came back."""
     caplog.set_level(logging.INFO, logger="basil.voice.local_mic")
     sd = DevicesSD(emeet=False)
     fast(monkeypatch, [True])
@@ -308,7 +308,7 @@ def test_rereading_the_devices_closes_basils_speaker_streams_first(monkeypatch: 
 
 
 def test_a_speaker_that_came_after_portaudio_read_the_list_is_noticed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Nov 29, 1:26 PM: PortAudio's list had the USB EMEET at #8; the EMEET's Bluetooth "Headphones" connected after,
+    """PortAudio's list had the USB EMEET at #8; the speakerphone's Bluetooth "Headphones" connected after,
     Windows put it first, and "Speakers (EMEET" opened it instead."""
     read = ["Speakers (EDIFIER D12)", "Speakers (EMEET OfficeCore Luna"]
     sd = SimpleNamespace(

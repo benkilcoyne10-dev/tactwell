@@ -48,7 +48,7 @@ test("one sound per batch: errors for his own failed taps, heads-up for news", (
 });
 
 test("deep companion and hex", () => {
-  assert.equal(rgbHex(ACCENT), "#7e9fd9"); // the design system's accent: Tactwell cobalt (Dec 2; was basil #86d6b0)
+  assert.equal(rgbHex(ACCENT), "#7e9fd9"); // the design system's accent: Tactwell cobalt
   assert.equal(rgbHex(deepOf(ACCENT)), "#2f576b"); // its deep companion, the same as --color-glow-deep
 });
 

@@ -99,7 +99,7 @@ class Rig:
         self.strength = GarminStrength(db, self.lifts)
         self.login_fails = login_fails
         self.signed_in = True
-        db.set_setting("garmin.backfilled", json.dumps({"window": 42}))  # as on DUMMY: the six weeks are in
+        db.set_setting("garmin.backfilled", json.dumps({"window": 42}))  # as on this PC: the six weeks are in
 
         def login() -> Any:
             self.logins += 1
@@ -221,7 +221,7 @@ async def test_a_rejected_sign_in_waits_long_and_says_so_once(db: Database) -> N
     rig = Rig(db, at(15), login_fails=GarminConnectAuthenticationError("401 Unauthorized"))
     out = await rig.round()
     assert out["kind"] == "auth" and out["retry_at"] == rig.now + 3600
-    assert [n["kind"] for n in rig.notes.sent] == ["health"] and "garmin-login" in rig.notes.sent[0]["text"]
+    assert [n["kind"] for n in rig.notes.sent] == ["health"] and "Settings, Garmin" in rig.notes.sent[0]["text"]
     assert rig.notes.sent[0]["speak"] is False
     again = await rig.round(3600)
     assert again["retry_at"] == rig.now + 7200 and len(rig.notes.sent) == 1  # one notice per outage

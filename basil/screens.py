@@ -1,7 +1,7 @@
 """One connected screen: its own queue and sender, so a screen that stops reading never makes Basil wait.
 
 Every event used to wait for each HUD's websocket send, so one frozen phone or tablet stalled voice, reminders and
-replies (research/audit-2026-11-30.md, R1). Now `send` only queues. A screen whose queue fills, or whose send takes
+replies. Now `send` only queues. A screen whose queue fills, or whose send takes
 too long, is dropped; the HUD reconnects and gets a fresh state.
 """
 

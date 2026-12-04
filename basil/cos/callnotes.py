@@ -1,4 +1,4 @@
-"""Call notes into missions (BACKLOG §23): after a call or meeting, the summary and action items land in the right
+"""Call notes into missions: after a call or meeting, the summary and action items land in the right
 mission.
 
 The user pastes or dictates his notes ("call notes: talked to Dana at VBOC. She'll send the MSBC intake form. I need to

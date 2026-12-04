@@ -1,4 +1,4 @@
-"""Decision pre-mortem (BACKLOG §23): before a big decision, how it could fail, the early warning signs, and what to
+"""Decision pre-mortem: before a big decision, how it could fail, the early warning signs, and what to
 check first, from the user's own numbers.
 
 Plain code over the missions board. The decision is matched to the missions it touches (by their names, outcomes,

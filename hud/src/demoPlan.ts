@@ -1,6 +1,5 @@
-// The sample floor plan for the synthetic demo: a made-up small house (Tactwell phone round, Dec 2 2026; the user asked
-// for "more of an actual house" in place of the handoff's three rooms). It is not his house and is not modeled on
-// it. Nothing here reads devices, rooms, photos or the layout API, and the real renderer (Floorplan.tsx,
+// The sample floor plan for the synthetic demo: a made-up small house. It is not modeled on any real
+// house. Nothing here reads devices, rooms, photos or the layout API, and the real renderer (Floorplan.tsx,
 // HomeMap.tsx) never reads this. tests/tactwell.test.ts holds it to these rules (checkPlan below):
 //   Living | Hall | Bedroom stay side by side and readable; every room opens off the hall or the living room;
 //   Living and Bedroom share no wall and no doorway; each door swings into its own room; the outside walls are

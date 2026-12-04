@@ -432,11 +432,11 @@ at `/`. It is phone-first: The user mostly uses it on his Android phone.
   forgets to close it, the changelog entry does. Three runs that don't finish send it back to the user. `ClaudeWatch` checks every minute and tells the user once,
   through the notifier (so quiet hours hold it): what changed, and that it's in `CHANGELOG_AUTO.md`. Person only;
   after outside content, only when the user's own words name Claude; out of reach of skills and staff.
-* Daytime runs (`claude_runner.py`, `scripts/claude_run.py`, Nov 28). From 5:40 AM to 9 PM, `DaytimeRuns` (on the user's
+* Daytime runs (`claude_runner.py`, `scripts/claude_run.py`). From 5:40 AM to 9 PM, `DaytimeRuns` (on the user's
   yes, and in each `ClaudeWatch` round) starts `scripts/claude_run.py run <id>` detached, so it outlives the restart a
   run may do. It takes the overnight run lock, so it never overlaps a builder run, and claims the request. Then it runs
   `claude -p` in the repo with the builder's brief on stdin, JSON output and `--permission-prompts none`, in the mode
-  The user chose (`BASIL_CLAUDE_DAYTIME_MODE`, his pick "auto"; `bypassPermissions` is refused in code), with a clean
+  set in `BASIL_CLAUDE_DAYTIME_MODE` (usually "auto"; `bypassPermissions` is refused in code), with a clean
   environment: none of Basil's keys, and no Claude variables from the desktop app. The CLI is the desktop app's
   bundled copy, looked up fresh each time; the user signed it in once with `scripts/claude_run.py login`, and
   `claude_run.py check` proves the path. The limit is one hour. A request the run leaves open is closed from what

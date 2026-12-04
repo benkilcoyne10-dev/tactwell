@@ -92,8 +92,7 @@ class StationArbiter:
     # The tablet's app and the PC's own mic don't send clips within a fraction of a second of each other (one waits
     # for the end of the question, the other uploads it), so `claim` can't pair them. Each says the moment it hears
     # "hey basil", and how loud; when its words are ready, the quieter one stands down before anything is
-    # transcribed. Nov 28: the PC's EMEET heard the user at the tablet (and the tablet's own speaker) and answered him in
-    # the office: "mics still cant tell the difference between who im talking to".
+    # transcribed. Without this, a PC mic can hear someone talking to the tablet and answer from another room.
     def woke(self, station: str, level: float) -> None:
         """A station just heard "hey basil", this loud (0..1: the loudest 100 ms of the phrase at its mic)."""
         if not station:

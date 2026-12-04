@@ -1,4 +1,4 @@
-"""Board record tracker (BACKLOG §23): current board members' public votes and statements on the user's issues, from the
+"""Board record tracker: current board members' public votes and statements on the user's issues, from the
 board digests, with sources.
 
 Votes come from the minutes' own text in plain code (no model): each motion ("Motion by Smith, second by Lee, to

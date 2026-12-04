@@ -1,4 +1,4 @@
-"""House census (BACKLOG §23): what Home Assistant has, by room, and what needs a look. Read-only.
+"""House census: what Home Assistant has, by room, and what needs a look. Read-only.
 
 Plain code over HA's own states and areas, no model. It shows under Connections, Going live, answers "what did Home
 Assistant find?", and is said once, on the day Home Assistant first answers. Nothing here comes from the simulator:

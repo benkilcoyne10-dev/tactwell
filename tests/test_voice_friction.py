@@ -1,4 +1,4 @@
-"""Nov 27 voice friction: two mics sending the same words got two answers; the simulator's clock and fake house
+"""Voice friction: two mics sending the same words got two answers; the simulator's clock and fake house
 were taken for real. One question is answered once, and with the house off nothing invents a reading."""
 from __future__ import annotations
 
@@ -78,8 +78,8 @@ async def test_two_mics_one_question_one_answer() -> None:
 
 
 async def test_words_that_wont_be_answered_never_cut_basil_off() -> None:
-    """Nov 28: every 20 s clip from the HUD's open mic on the PC (song lyrics, a quiet room lifted by Chrome's
-    auto-gain) stopped Basil's answer on the EMEET mid-sentence. Only words that get an answer barge in."""
+    """Every 20 s clip from the HUD's open mic on the PC (song lyrics, a quiet room lifted by Chrome's
+    auto-gain) stopped Basil's answer on the speakerphone mid-sentence. Only words that get an answer barge in."""
     now = [1000.0]
     pipe, brain, speakers = pipeline(now, heard="up in the clouds where the sun don't shine")
     shown: list[str] = []
@@ -123,7 +123,7 @@ def checking(now: list[float], verdict: str | Exception) -> tuple[VoicePipeline,
 
 
 async def test_a_follow_up_meant_for_someone_else_isnt_answered() -> None:
-    """The user, Nov 28: "mics still cant tell the difference between who im talking to". Words in the follow-up window
+    """"mics still cant tell the difference between who im talking to". Words in the follow-up window
     with no wake word go past the small model first; talk meant for someone else gets no answer and closes the
     window, so the room's next words need "hey basil" again."""
     now = [1000.0]
@@ -142,7 +142,7 @@ async def test_a_follow_up_meant_for_someone_else_isnt_answered() -> None:
 
 
 async def test_the_question_after_yes_is_never_checked() -> None:
-    """Nov 28 on DUMMY: "Hey Basil." got "Yes?", and the question after it was judged room talk and dropped: a bare
+    """"Hey Basil." got "Yes?", and the question after it was judged room talk and dropped: a bare
     "Yes?" never became Basil's last line, so the check had nothing to go on. What follows "Yes?" was asked for."""
     now = [1000.0]
     pipe, brain = checking(now, "other")

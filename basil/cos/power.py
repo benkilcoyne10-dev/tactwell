@@ -1,6 +1,6 @@
 """Power watch: the laptop Basil lives on, plugged in or on battery.
 
-Basil runs on the user's laptop, and everything (the overnight builds included) stops when it sleeps, so he watches
+Basil can run on a laptop, and everything (the overnight builds included) stops when it sleeps, so he watches
 its power the way JARVIS watches the suit's: one line when it's low on battery (once per discharge: plugging
 in re-arms it), and one at 8:45 PM when it's unplugged a quarter hour before the overnight builds start. The
 reading comes from Windows (vitals.battery); a machine with no battery never says anything.

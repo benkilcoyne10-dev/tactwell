@@ -1,5 +1,5 @@
 """Garmin strength sets into the lift log: parsing the per-set payload, the dedupe key, "unlabeled" sets and the user's
-order mapped onto them. The payload mirrors the user's real session (Sat Nov 28, 2026, 1:44 PM, 21 min): 34 sets, 17
+order mapped onto them. The payload mirrors the user's real session: 34 sets, 17
 active, two of them 0-rep blips, eight Garmin couldn't name."""
 from __future__ import annotations
 

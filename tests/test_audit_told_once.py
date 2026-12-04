@@ -1,4 +1,4 @@
-"""Audit of Nov 30, second pass leftovers: a price hit told once, and a long flight history that forgets the oldest."""
+"""A price hit told once, and a long flight history that forgets the oldest."""
 from __future__ import annotations
 
 import asyncio

@@ -8,7 +8,7 @@ export type OrbState = OrbMode;
 
 /** Halo colour per state. The leaf itself stays basil green (grey when offline). */
 const HALO: Record<OrbState, [number, number, number]> = {
-  idle: [126, 159, 217], // cobalt (Tactwell, Dec 2)
+  idle: [126, 159, 217], // cobalt (Tactwell)
   listening: [242, 134, 122],
   thinking: [150, 200, 255],
   speaking: [240, 211, 154],

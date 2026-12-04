@@ -1,4 +1,4 @@
-"""Mission journal (BACKLOG §23): each mission's running log of decisions, wins and setbacks, newest first.
+"""Mission journal: each mission's running log of decisions, wins and setbacks, newest first.
 
 Two of Basil's own stores fill it, nothing made up: the captain's log keeps one line per mission per day (its
 metric against the day before), sorted here into a win, a setback or plain progress by its words; and the

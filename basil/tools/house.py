@@ -231,7 +231,7 @@ ELSEWHERE = ("That was asked somewhere else (another screen or station). The use
 
 def asked_elsewhere(confirmations: Any, action_id: str, ctx: Any) -> bool:
     """A yes confirms only what was asked in this conversation; from anywhere else it takes the action's code in the user's
-    own words (security review SR4, Nov 30: a TV's "go ahead" downstairs could confirm what the console had asked)."""
+    own words (a TV's "go ahead" downstairs could confirm what the console had asked)."""
     action = next((a for a in confirmations.list_pending() if a.id == action_id), None)
     if action is None or action.session == ctx.session:
         return False

@@ -1,4 +1,4 @@
-/** The phone keyboard (Tactwell phone round, Dec 2 2026). Pure helpers; usePhoneTyping.ts holds the React side. */
+/** The phone keyboard. Pure helpers; usePhoneTyping.ts holds the React side. */
 
 type Focusable = { tagName?: string; isContentEditable?: boolean; type?: string; readOnly?: boolean; disabled?: boolean } | null | undefined;
 

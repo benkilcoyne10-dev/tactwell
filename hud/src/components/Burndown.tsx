@@ -71,7 +71,7 @@ export default function Burndown({ items, movedIn }: { items: BurnItem[]; movedI
         ))}
       </svg>
       {/* sr-only on the wrapper, never on the table: a table ignores width: 1px and overflow, so it kept its full width,
-          pushed the page past a phone's screen, and the fixed tab bar slid out of sight (the user, 2026-11-28) */}
+          pushed the page past a phone's screen, and the fixed tab bar slid out of sight */}
       <div className="sr-only">
         <table>
           <caption>Steps left by day</caption>

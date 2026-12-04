@@ -1,4 +1,4 @@
-// "Since you slept" (BACKLOG §23): the morning band's rows, kept apart from the component so tests can run it.
+// "Since you slept": the morning band's rows, kept apart from the component so tests can run it.
 
 export type SinceSleptItem = { mission: string; name: string; from: number; to: number; delta: number; unit: string;
   status_from: string | null; status_to: string; flipped: boolean; line: string };

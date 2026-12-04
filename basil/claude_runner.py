@@ -1,7 +1,7 @@
 """Daytime runs: Basil hands the user's confirmed "tell Claude" request to Claude Code right away, not at 9 PM.
 
-The user, Nov 28, 23:20: "Yes, set it up". He chose **Auto** for these runs, the permission mode he set on the overnight
-builder. Nothing here ever skips permissions: ``bypassPermissions`` and the dangerously-skip flags are refused in code,
+The default for these runs is the **Auto** permission mode. Nothing here ever skips permissions: ``bypassPermissions``
+and the dangerously-skip flags are refused in code,
 and anything that would need a person's OK is refused (``--permission-prompts none``) and reported back, never
 approved for the user.
 

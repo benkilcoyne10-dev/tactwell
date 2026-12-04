@@ -1,6 +1,13 @@
 # Changelog
 
-## v0.1.0-beta (not yet released)
+## v0.1.1-beta (not yet released)
+
+- Garmin is included in both downloads. Connect it in the app (Settings, Garmin; this PC only), with the emailed code
+  if Garmin asks; the password is not saved, and Disconnect deletes the sign-in token.
+- Health, Import takes Garmin CSV and `.fit` files too, with the same preview before anything is saved.
+- Garmin sync uses garminconnect, an unofficial library, not a Garmin API. It has only been tested with stand-ins.
+
+## v0.1.0-beta
 
 First beta, for people who are comfortable installing Python and Node.
 
@@ -27,6 +34,8 @@ First beta, for people who are comfortable installing Python and Node.
   decimals correctly, leaves out lone daytime naps, and refuses damaged files whole.
 - Garmin: last night's sleep and HRV are asked for every 10 minutes until they arrive, not once an hour.
 - Name your assistant and pick an avatar, on the first run or under Assistant, then Settings. The name is also the wake word.
+- Eight new avatars: Sprout, Lantern, Owl, Moon, Kite, Pebble, Acorn and a new Wave drawing. Anyone who had picked
+  Wave now sees the new one. The T-logo avatar is labelled Tact.
 - A second start says the app is already running instead of printing an error trace.
 - The install now includes `pypdf`, so the document vault can read PDFs on a fresh setup.
 - The app's own fonts load again (the server answered 404 for them).
@@ -34,7 +43,7 @@ First beta, for people who are comfortable installing Python and Node.
   were for. They are not answered: say the wake word again.
 - A new install asks whether you use Home Assistant. The house is off until you ask for the demo house; installs
   with data are unchanged.
-- The four-point sparkle avatar is now a house; anyone who had picked it gets the default mark.
+- The four-point sparkle avatar is now a house; anyone who had picked it gets the default Tact avatar.
 - A damaged Apple Health or WHOOP zip is refused with a message instead of crashing the import.
 - Spoken replies in the browser use a voice on your device. Online voices are used only if you pick one.
 - Forgetting conversations also deletes the recent microphone clips.

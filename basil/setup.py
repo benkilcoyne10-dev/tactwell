@@ -69,7 +69,7 @@ async def ha_areas(url: str, token: str, timeout: float = 4.0) -> list[list[Any]
             return json.loads(await resp.text())
 
 
-# The user's day one on the Green, in order (from the 2026-11-26 research: ZHA first, Schlage on S2 close to the
+# The user's day one on the Green, in order ( ZHA first, Schlage on S2 close to the
 # stick, the meross opener through HomeKit Device without the meross app or an iPhone).
 DAY_ONE: list[tuple[str, str, tuple[str, ...], str]] = [
     ("zigbee", "Zigbee stick (ZHA)", ("zha",),

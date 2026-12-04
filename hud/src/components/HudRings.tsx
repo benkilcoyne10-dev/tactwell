@@ -26,7 +26,7 @@ export default function HudRings({ state, children, size = 300 }: { state: strin
         <circle cx="150" cy="150" r="112" fill="none" stroke={`rgba(${c},0.12)`} strokeWidth="1" />
         <circle cx="150" cy="150" r="128" fill="none" stroke={`rgba(${c},${state === "thinking" ? 0.85 : 0.35})`} strokeWidth="2"
           strokeDasharray="60 744" strokeLinecap="round" className={`ring-cw ${state === "thinking" ? "ring-fast" : ""}`} />
-        {/* Tactwell (Dec 2): the ring's one amber accent, at the head of the arc and turning with it */}
+        {/* Tactwell: the ring's one amber accent, at the head of the arc and turning with it */}
         {state !== "offline" && (
           <g className={`ring-cw ${state === "thinking" ? "ring-fast" : ""}`}>
             <circle cx={150 + 128 * Math.cos(60 / 128)} cy={150 + 128 * Math.sin(60 / 128)} r="5" fill={T.amber} />

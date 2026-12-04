@@ -1,4 +1,4 @@
-"""Background talk that feeds itself (Nov 30, 8:28 PM, request req-20261130-2132-981d).
+"""Background talk that feeds itself.
 
 A TV was on near the PC mic. One stray line passed the follow-up check, which opened an answer; the next line overtook
 it, became "what the user had said", and so on for about a minute, with Basil never getting a word out. Once two follow-ups

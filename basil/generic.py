@@ -180,7 +180,8 @@ def strip(app: Any) -> None:
     for obj in quiet:  # the ones the app calls by name (and lambdas that look them up later)
         for method in _SPEAKS:
             if hasattr(obj, method):
-                setattr(obj, method, _async_none if _is_async(getattr(obj, method)) else _nothing(method))
+                quieted = _nothing(method)
+                setattr(obj, method, _async(quieted) if _is_async(getattr(obj, method)) else quieted)
 
 
 def _is_async(fn: Any) -> bool:
@@ -189,8 +190,11 @@ def _is_async(fn: Any) -> bool:
     return inspect.iscoroutinefunction(fn)
 
 
-async def _async_none(*_a: Any, **_k: Any) -> None:
-    return None
+def _async(quieted: Any) -> Any:
+    async def call(*_a: Any, **_k: Any) -> Any:
+        return quieted()
+
+    return call
 
 
 def _nothing(method: str) -> Any:

@@ -1,4 +1,4 @@
-"""Real speech through DUMMY's real ears: Kokoro voices saying "Hey Basil", a pause, then a question, fed in real time
+"""Real speech through this PC's real ears: Kokoro voices saying "Hey Basil", a pause, then a question, fed in real time
 through LocalMicListener (the production VAD and the Vosk wake gate) into the real VoicePipeline with Basil's real
 speech-to-text (Parakeet; --whisper for Whisper base). Only the brain, the voice and the speakers are fakes, so
 nothing plays and nothing is billed."""
@@ -60,7 +60,7 @@ rng = np.random.default_rng(3)
 
 
 def music(n: int, level: float = 0.025) -> np.ndarray:
-    """A stand-in for Spotify on the Edifier as the EMEET hears it: chords changing every half second, plus hiss."""
+    """A stand-in for Spotify on the main speaker as the speakerphone hears it: chords changing every half second, plus hiss."""
     t = np.arange(n) / RATE
     out = np.zeros(n, dtype=np.float32)
     for start in range(0, n, RATE // 2):
@@ -82,9 +82,9 @@ def wav(seconds: float) -> bytes:
 
 
 def real_speakers(bus: EventBus, t0: list[float]) -> tuple[object, list[str]]:
-    """Basil's own speaker code set up the way DUMMY is: the Edifier on Bluetooth for announcements, the EMEET for
+    """Basil's own speaker code set up the way this PC is: the main speaker on Bluetooth for announcements, the speakerphone for
     conversation; only the sound itself is faked (each clip "plays" for its length on the player thread). A fake
-    speaker here once hid a real bug (Nov 28: stop() marked "talking until now" and dropped the user's question)."""
+    speaker here once hid a real bug (stop() marked "talking until now" and dropped the user's question)."""
     from basil.hal.simulator import SimulatedSpeakers, wav_seconds
 
     said: list[str] = []
@@ -102,7 +102,7 @@ def real_speakers(bus: EventBus, t0: list[float]) -> tuple[object, list[str]]:
         return chime()
 
     spk.chime = tone  # type: ignore[method-assign]
-    if "--old-stop" in sys.argv:  # what stop() did before 11:30 PM Nov 28, to show the harness catches it
+    if "--old-stop" in sys.argv:  # what stop() did before the change, to show the harness catches it
         async def old_stop(room=None) -> None:  # noqa: ANN001
             spk.busy_until = time.monotonic()
 
@@ -144,7 +144,7 @@ class Brain:
         return 0
 
 
-# Basil's own ears: Parakeet since Nov 29 (Whisper base behind it); --whisper hears with Whisper base alone, as before
+# Basil's own ears: Parakeet (Whisper base behind it); --whisper hears with Whisper base alone, as before
 STT = WhisperSTT(model="base.en", device="cpu") if "--whisper" in sys.argv else build_stt("parakeet", "base.en", "cpu")
 STT.warm()
 
@@ -160,7 +160,7 @@ async def run(name: str, signal: np.ndarray, with_music: bool, near: str = "pc")
     pipe = VoicePipeline(bus, brain, STT, TTS(), speakers, None, None, WakeWordMatcher(), follow_up_s=8.0)
 
     class Music:
-        """Spotify as Basil sees it, the Edifier in this room: each dip on the timeline (Nov 29, 11:08: "basil keeps
+        """Spotify as Basil sees it, the main speaker in this room: each dip on the timeline ("basil keeps
         turning my music down ... and I'm not talking to it")."""
 
         async def prepare(self) -> None:
@@ -193,7 +193,7 @@ async def run(name: str, signal: np.ndarray, with_music: bool, near: str = "pc")
 
 async def main() -> None:
     wake, q, room = say("Hey Basil."), say("What time is it?"), say("Did you feed the dog yet?", voice="am_adam")
-    # a song with words close to the wake phrase and nobody talking (Nov 29: keep lyrics out, no false wakes)
+    # a song with words close to the wake phrase and nobody talking (keep lyrics out, no false wakes)
     lyrics = say("Hey baby, hey baby, I'm basically yours tonight. Say hey, baby, say hey.", voice="af_bella",
                  level=0.04)
     sung = say("I keep driving down this road at night, and the city lights are calling out my name.",
@@ -204,13 +204,13 @@ async def main() -> None:
         "pause 1.6 s": np.concatenate([wake, silence(1.6), q]),
         "pause 3.5 s (waits for Yes?)": np.concatenate([wake, silence(3.5), q]),
         "answer, then room talk": np.concatenate([say("Hey Basil, what time is it?"), silence(4.0), room]),
-        # Nov 29: Basil answers for 8 s; 3 s in, the user cuts in. A "hey basil" stops him (once Parakeet hears it), and
-        # so does plain talk with the Edifier elsewhere (once it reads as meant for him)
+        # Basil answers for 8 s; 3 s in, the user cuts in. A "hey basil" stops him (once Parakeet hears it), and
+        # so does plain talk with the main speaker elsewhere (once it reads as meant for him)
         "hey basil over his answer": np.concatenate([say("Hey Basil, tell me the long story."), silence(3.0),
                                                      say("Hey Basil, what time is it?")]),
         "talking over his answer": (np.concatenate([say("Hey Basil, tell me the long story."), silence(3.0),
                                                     say("Actually, never mind. What's on tomorrow?")]), "none"),
-        # the review of Nov 29: with the song by the desk (surround on), sung vocals over his answer must not cut
+        # with the song by the desk (surround on), sung vocals over his answer must not cut
         # him off: he finishes, and the lyrics aren't answered
         "lyrics over his answer": np.concatenate([say("Hey Basil, tell me the long story."), silence(2.5), sung,
                                                   silence(1.0), sung]),

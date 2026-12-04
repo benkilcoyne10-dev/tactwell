@@ -81,7 +81,7 @@ def test_budget_runs_at_the_end_of_every_build() -> None:
     import json
     build = json.loads((ROOT / "hud" / "package.json").read_text(encoding="utf-8"))["scripts"]["build"]
     assert build.rstrip().endswith("node scripts/budget.mjs")
-    assert bb.BUDGET["build_raw"] <= bb.TARGET_BUILD == 1_020_000  # raised only on the user's yes (Nov 30)
+    assert bb.BUDGET["build_raw"] <= bb.TARGET_BUILD == 1_020_000  # raised only on the user's yes
 
 
 @pytest.mark.skipif(not (bb.DIST / "index.html").exists(), reason="HUD not built")

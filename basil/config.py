@@ -100,7 +100,7 @@ class Settings:
     local_model: str = ""  # an onnxruntime-genai model folder for small jobs (off when empty)
     api_token: str = ""
     timezone: str = ""
-    sample_data: bool = False  # BASIL_SAMPLE_DATA=1: a demo store gets sample people, missions and dates
+    sample_data: bool = False  # BASIL_SAMPLE_DATA=1: show every feature, as the tests do
     user_name: str = ""  # empty until the first-run "What should I call you?" (or BASIL_USER_NAME / the profile) sets it
 
     briefing_time: str = "07:30"
@@ -136,8 +136,8 @@ class Settings:
 
     pin_hash: str = ""
     confirm_ttl_s: int = 120
-    # "Basil, tell Claude to ...": the permission mode of the Claude Code runs Basil starts in the daytime. The user chose
-    # "auto" on 2026-11-28, the mode he set on the overnight builder. "" or "off" means requests wait for the
+    # "Basil, tell Claude to ...": the permission mode of the Claude Code runs Basil starts in the daytime. "auto" is
+    # the usual choice. "" or "off" means requests wait for the
     # overnight builder; bypassPermissions is never accepted (basil/claude_runner.py)
     claude_daytime_mode: str = ""
 

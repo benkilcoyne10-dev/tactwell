@@ -1,4 +1,4 @@
-"""Hash-pinned lock for Basil's Python packages (BACKLOG §24, "Package upgrades from Garlic").
+"""Hash-pinned lock for Basil's Python packages.
 
 requirements.txt says what Basil needs (floors, ">="). requirements.lock says exactly what's installed: every
 package in .venv pinned to its version with the sha256 of each file PyPI publishes for that version. Installing

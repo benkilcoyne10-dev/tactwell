@@ -1,4 +1,4 @@
-"""Accountability with receipts (BACKLOG "Accountability with receipts"): The user commits to a number in his own words
+"""Accountability with receipts: The user commits to a number in his own words
 ("50 signatures by Sunday", "4 training days this week") and Basil asks once, under the reply: Hold you to it?
 The morning after the deadline Basil checks the real number, the same one the mission tracks, and reports it
 plainly: what the user said, what happened, the difference, what came in since he said it. No guilt, no lecture.

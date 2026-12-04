@@ -1,4 +1,4 @@
-"""Audit of Nov 30, X1 (research/audit-2026-11-30.md): a skill that passes the check must stay in its box.
+"""A skill that passes the check must stay in its box.
 
 Harmless probes only: they try to reach a module or read a class name, nothing else.
 """

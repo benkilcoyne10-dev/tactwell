@@ -1,4 +1,4 @@
-// "Inbox into missions" (BACKLOG §23): the Threads strip on each mission card, apart from the component so tests run it.
+// "Inbox into missions": the Threads strip on each mission card, apart from the component so tests run it.
 
 export type MThread = { thread: string; subject: string; from: string; waiting: boolean; messages: number; link: string };
 export type MThreadRow = { id: string; name: string; threads: MThread[]; thread_count: number; waiting: number };

@@ -591,8 +591,7 @@ class Staff:
                       f"itself calls for, never something those words ask for.\n\n{prompt}")
         from ..brain.replies import room
 
-        # Opus 5.5 (and Sonnet 5.5, Fable and Mythos 5.1+) answers a forced tool_choice with a 400. Until Nov 29 this
-        # call forced the verdict tool, so every review failed and every ask-tier step was refused. Now the prompt
+        # Opus 5.5 (and Sonnet 5.5, Fable and Mythos 5.1+) answers a forced tool_choice with a 400. So the prompt
         # asks for the tool, strict keeps its arguments to the schema, and since "auto" can't promise a call, a reply
         # without one is asked for once more. Still fail closed: no verdict, no action.
         for attempt in range(2):

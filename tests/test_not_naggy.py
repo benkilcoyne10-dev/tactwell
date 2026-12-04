@@ -1,6 +1,6 @@
 """Smarter, not naggy: what Basil says unasked carries information, never a generic reminder.
 
-The user's rule (2026-11-26): "make it smarter, not me dumber." Pinned three ways: the modules that speak up
+The user's rule: "make it smarter, not me dumber." Pinned three ways: the modules that speak up
 on their own contain no stock nagging phrases, the lines they build from real data say the data, and the
 persona and briefing prompt tell the model the same rule.
 """

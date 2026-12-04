@@ -38,7 +38,7 @@ PUSH_KINDS = {"reminder", "anomaly", "presence", "budget", "scout", "checkin", "
               "liberty", "suggestion",  # something Basil did on his own (with Undo), or asks to do
               "burst"}  # several notices that landed together, folded into one line (only if one would push)
 SUBS_KEY = "push.subscriptions"
-# offline mode (BACKLOG §23): while the internet is down a push can't leave the PC, so phone notices are held here
+# offline mode: while the internet is down a push can't leave the PC, so phone notices are held here
 # and go out when "net.back" fires: one as it was, several folded into one "while the internet was out" line
 OFFLINE_KEY = "push.offline_queue"
 OFFLINE_KEEP = 20

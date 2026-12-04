@@ -1,4 +1,4 @@
-"""Second audit pass, Nov 30: evening reminder times, and "already said" lists that trim the oldest entries."""
+"""Evening reminder times, and "already said" lists that trim the oldest entries."""
 from __future__ import annotations
 
 import json

@@ -1,6 +1,6 @@
 """Voice scorecard: how Basil's hearing and speaking went, day by day, from what he already records.
 
-For whoever works on Basil's audio (the user, Nov 29: "build it for you. I dont want more metrics I want results"): run it
+For whoever works on Basil's audio: run it
 before and after a change to see whether it helped. It only reads data/logs/basil.log* and data/basil.db; Basil
 never shows or says any of this.
 
@@ -99,7 +99,7 @@ def logs(folder: Path) -> dict[str, dict[str, object]]:
                 d["rereads"] += 1  # type: ignore[operator]
             elif "his own voice" in line:
                 d["own_voice"] += 1  # type: ignore[operator]
-            # time the desk mic wasn't the EMEET (only days it's the preferred mic: the warning exists)
+            # time the desk mic wasn't the speakerphone (only days it's the preferred mic: the warning exists)
             if "pc mic: listening on" in line and clock:
                 on_emeet = "EMEET" in line
                 if not on_emeet and off_since is None:

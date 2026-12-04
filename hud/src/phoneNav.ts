@@ -1,4 +1,4 @@
-/** Android Back on the phone (Tactwell phone round, Dec 2 2026): each view the user opens (a page, or the Assistant
+/** Android Back on the phone: each view the user opens (a page, or the Assistant
  *  chat) becomes one history entry, so Back returns to the view and selection before it instead of leaving the app.
  *  Pure, so it is tested without React; App.tsx does the pushState and popstate wiring. */
 export type View = { tab: string; chat: boolean };

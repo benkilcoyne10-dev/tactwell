@@ -1,4 +1,4 @@
-"""Privacy dashboard (BACKLOG §23): what Basil keeps on this PC, what leaves it and to whom, and forget.
+"""Privacy dashboard: what Basil keeps on this PC, what leaves it and to whom, and forget.
 
 Counts come straight from the database and the data folders; destinations come from the outbound map (hosts
 only, so "what is sent" is a description of what each integration sends, written here by hand).

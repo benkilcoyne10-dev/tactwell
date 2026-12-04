@@ -12,7 +12,7 @@ type Now = {
 type NowResp = { connected: boolean; now: Now | null };
 
 /** Now playing (HUD 2.0, from the Appllama mini-player study in hud/research/nowplaying): the art, the title over
- *  "artist · on the Edifier", play/pause and next, a hairline of progress. On Today while music plays; on the wall
+ *  "artist · on the main speaker", play/pause and next, a hairline of progress. On Today while music plays; on the wall
  *  as a quiet read-only line (a tap there closes the wall, so no buttons). */
 export default function NowPlaying({ version, wall = false }: { version: number; wall?: boolean }) {
   const { data, reload } = useData<NowResp>("/api/spotify/now", version, 15000);

@@ -1,4 +1,4 @@
-"""Record a microphone to a WAV for voice tests (Nov 29: The user offered his own "hey basil" on the desk EMEET).
+"""Record a microphone to a WAV for voice tests (a "hey basil" in your own voice).
 
     .venv\\Scripts\\python.exe scripts\\record_voice.py --seconds 900 --device "Microphone (EMEET"
 

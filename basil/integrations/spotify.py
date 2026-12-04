@@ -1,14 +1,13 @@
 """Spotify for Basil: The user's music by voice and on the HUD ("Basil, play my lifting playlist", "what's playing",
 "skip", "play it on my phone"). Through Spotify's own Web API with the user's account, signed in once with PKCE, so no
 client secret exists to keep (a Spotify app's client ID is public by design). Music plays on any Spotify Connect
-device: his Pixel 10 (and through it the Edifier speaker or the truck), the PC, the tablets.
+device: the phone (and through it a paired speaker or car), the PC, the tablets.
 
-The user (2026-11-28): "Use a connector for music and connect to my spotify", "Use the edifier speaker connected to the
-pixel as well". The Edifier is reached through the phone: Basil plays on the Pixel, the Pixel plays through it.
+A speaker paired to the phone is reached through the phone: Basil plays on the phone, the phone plays through it.
 
 The phone is only on Spotify's device list while Spotify on it is awake (playing, or opened a little while ago); an idle
-phone drops off and nothing outside the phone can wake it (checked live 2026-11-28: a play sent to its id gets "device
-not found"). So when the user asks for the phone, the Edifier or the truck while it's asleep, Basil says so, keeps the request
+phone drops off and nothing outside the phone can wake it (a play sent to its id gets "device
+not found"). So when the user asks for the phone, the main speaker or the truck while it's asleep, Basil says so, keeps the request
 for two minutes and starts it the moment he opens Spotify on the phone (unless he has started something there himself).
 
 The user does two things once (a sign-in is his to do):
@@ -58,10 +57,10 @@ WAKE_WAIT_S, WAKE_POLL_S = 120, 3  # how long a request for the sleeping phone w
 DESKTOP_WAIT_S, DESKTOP_POLL_S = 15, 1.5  # Spotify opened on this PC: how long Basil waits for it to show up
 DUCK_TO, DUCK_TAIL_S = 0.3, 1.0  # music at about a third while Basil talks, back up a second after he's done
 # lower still, a tenth, while Basil listens to the user: a song with lyrics 5 dB under his voice garbled 28% of his words
-# even with Parakeet, 8% at 10 dB under (scripts/bench_stt.py, Nov 29)
+# even with Parakeet, 8% at 10 dB under (scripts/bench_stt.py)
 LISTEN_TO = 0.1
 RESTORE_MEMORY_S = 120.0  # a dip that starts this soon after the last one, at that one's level, keeps its saved volume
-# words that mean "the phone": the Edifier and the truck both play through it
+# words that mean "the phone": the main speaker and the truck both play through it
 PHONE_HINT = re.compile(r"phone|pixel|speaker|edifier|truck|\bcar\b", re.I)
 HINT_STOP = {"the", "and", "for", "your", "our", "this", "that", "music", "spotify"}  # never a device name on their own
 
@@ -286,7 +285,7 @@ class Spotify:
         return self.describe(await self.player(fresh=True))
 
     def _pick(self, devices: list[dict[str, Any]], hint: str) -> dict[str, Any] | None:
-        """A device from the user's words: "my phone", "the Pixel", "the speaker" or "the Edifier" (it plays through the
+        """A device from the user's words: "my phone", "the Pixel", "the speaker" or "the main speaker" (it plays through the
         phone), "the PC", "the tablet"; with no words, the active one, else his phone, else the first."""
         h = (hint or "").lower()
         if h:
@@ -302,7 +301,7 @@ class Spotify:
                 or (devices[0] if devices else None))
 
     def _speaker_on_pc(self) -> str:
-        """The Bluetooth speaker on this PC that Windows plays through (the Edifier D12 on the user's desk), or ""."""
+        """The Bluetooth speaker on this PC that Windows plays through (the main speaker D12 on the user's desk), or ""."""
         try:
             d = self.speaker_fn() if self.speaker_fn is not None else None
         except Exception:  # noqa: BLE001 - no Bluetooth reading: as if there's no speaker
@@ -318,14 +317,14 @@ class Spotify:
             return ""
 
     def _wanted(self, hint: str) -> str:
-        """The kind of device the user's words mean. The Edifier ("the speaker") is this PC while it hangs off the PC's
+        """The kind of device the user's words mean. The main speaker ("the speaker") is this PC while it hangs off the PC's
         Bluetooth (or did a few minutes ago: it's reconnecting), else his phone (it plays through the Pixel then); no
         words: the PC while the speaker is on it, else his phone."""
         h = (hint or "").lower()
         pc_speaker = bool(self._speaker_on_pc()) or bool(self._speaker_was_on_pc())
         if not h:
             return "Computer" if pc_speaker else "Smartphone"
-        if pc_speaker and re.search(r"speaker|edif", h):  # "edif": the Edifier as the user types it ("edifer")
+        if pc_speaker and re.search(r"speaker|edif", h):  # "edif": the main speaker as the user types it ("edifer")
             return "Computer"
         if PHONE_HINT.search(h):
             return "Smartphone"
@@ -334,7 +333,7 @@ class Spotify:
         return "Tablet" if "tablet" in h else ""
 
     def _where(self, device: dict[str, Any]) -> str:
-        """How a reply names where the music is: the speaker it comes out of ("the Edifier") when that's this PC's."""
+        """How a reply names where the music is: the speaker it comes out of ("the main speaker") when that's this PC's."""
         spk = self._speaker_on_pc()
         if device.get("type") == "Computer" and spk:
             return "the Edifier" if "edifier" in spk.lower() else f"the {spk}"
@@ -462,7 +461,7 @@ class Spotify:
     # ------------------------------------------------------------------ the sleeping phone
     @staticmethod
     def _place(hint: str) -> str:
-        """What plays through the phone, by the user's words: the Edifier, the truck, or just the phone ("")."""
+        """What plays through the phone, by the user's words: the main speaker, the truck, or just the phone ("")."""
         h = hint.lower()
         return "the Edifier" if re.search(r"speaker|edifier", h) else "the truck" if re.search(r"truck|\bcar\b", h) else ""
 
@@ -517,7 +516,7 @@ class Spotify:
         return {"title": track.get("name", ""), "artist": _artists(track), "uri": track["uri"]}
 
     async def play_on_pc(self, uri: str, volume: int = 40) -> bool:
-        """Play one track on this PC (out of the Edifier when it's connected) at a gentle volume, but only when
+        """Play one track on this PC (out of the main speaker when it's connected) at a gentle volume, but only when
         nothing is playing anywhere: never takes music away from his phone. True when it started."""
         if not self.connected:
             return False
@@ -544,8 +543,8 @@ class Spotify:
             log.debug("spotify: what's playing, before Basil speaks", exc_info=True)
 
     def playing_on_pc(self, within_s: float = 180.0) -> bool:
-        """A song playing on this PC (out of the Edifier), as Spotify last said within ``within_s``: no call out, so the
-        voice checks can ask it mid-turn. Nov 29, 13:46: lines of the song in the follow-up window ("Oh, everything is
+        """A song playing on this PC (out of the main speaker), as Spotify last said within ``within_s``: no call out, so the
+        voice checks can ask it mid-turn. Lines of the song in the follow-up window ("Oh, everything is
         an eye.", "Where's the case we used to be?") were taken for the user answering Basil, six times in a row."""
         at, p = self._player
         if not p or self._time() - at > within_s or not p.get("is_playing"):
@@ -554,11 +553,11 @@ class Spotify:
 
     async def listen(self, seconds: float) -> None:
         """Basil is listening to the user (the question after "hey basil", his answer to Basil's question, the user talking): the
-        music goes lower still, to a tenth, so the EMEET hears him and not the song. Back up afterwards like any dip."""
+        music goes lower still, to a tenth, so the speakerphone hears him and not the song. Back up afterwards like any dip."""
         await self.duck(seconds, to=LISTEN_TO)
 
     async def duck(self, seconds: float, to: float = DUCK_TO) -> None:
-        """Basil is about to talk. Music playing on this PC comes out of the same speaker (the Edifier), so it drops to
+        """Basil is about to talk. Music playing on this PC comes out of the same speaker (the main speaker), so it drops to
         about a third until he's done, then comes back, unless the user set the volume himself meanwhile. The phone needs
         none of this: Android lowers Spotify for Basil's voice on its own. ``to``: a deeper dip (listen())."""
         if not self.connected:
@@ -586,7 +585,7 @@ class Spotify:
         if (last and last["device"] == dev["id"] and self._time() - last["at"] < RESTORE_MEMORY_S
                 and abs(restore - last["level"]) <= 3 and last["restore"] > restore):
             # the volume read is the last dip's own level (a dip that began as the one before was coming back up):
-            # The user's volume is the one that dip saved. Nov 29, 14:12: the music was left at 5 of his 61.
+            # The user's volume is the one that dip saved. The music was left at 5 of his 61.
             restore = last["restore"]
         level = max(5 if to >= DUCK_TO else 3, round(restore * to))
         if level >= vol and restore == int(vol):
@@ -612,7 +611,7 @@ class Spotify:
                     self._player = (self._time(), p)
                     await self._api("PUT", "/me/player/volume", {"volume_percent": d["restore"], "device_id": d["device"]})
                 else:
-                    # Nov 30, 06:46: a dip to 6 of the user's 57 was never brought back, with nothing to say why
+                    # A dip to 6 of the user's 57 was never brought back, with nothing to say why
                     log.info("spotify: left the volume as it is after a dip (now %s on %s; dipped to %s of %s on %s)",
                              dev.get("volume_percent"), "the same device" if dev.get("id") == d["device"]
                              else (dev.get("name") or "no device"), d["level"], d["restore"],
@@ -679,7 +678,7 @@ class Spotify:
         return out
 
     def _now_of(self, p: dict[str, Any] | None) -> dict[str, Any] | None:
-        """What's playing, as the HUD shows it: "where" names the speaker it comes out of ("the Edifier")."""
+        """What's playing, as the HUD shows it: "where" names the speaker it comes out of ("the main speaker")."""
         if not p or not p.get("item"):
             return None
         item = p["item"]

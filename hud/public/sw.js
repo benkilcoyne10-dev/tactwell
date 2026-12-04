@@ -1,7 +1,7 @@
 // Tactwell's service worker: makes the HUD installable as a phone app and shows a friendly
 // screen when Tactwell's PC can't be reached. It never caches API data or camera frames.
 const SHELL = "basil-shell-v5";
-// The offline page (Tactwell phone round, Dec 2 2026): says which side is down (this phone, or the laptop running
+// The offline page: says which side is down (this phone, or the laptop running
 // Tactwell), and shows nothing from the day, so nothing on it can be mistaken for live data.
 const OFFLINE = `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tactwell</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#101d1b;color:#eef1f2;font-family:system-ui;text-align:center;padding:24px;box-sizing:border-box">

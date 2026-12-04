@@ -80,3 +80,19 @@ async def test_after_a_model_switch_choices_stay_and_a_local_turn_uses_the_new_m
         finally:
             await client.close()
             await basil.stop()
+
+
+async def test_a_switch_during_the_readiness_check_never_labels_it_with_the_old_model(settings, clock) -> None:  # type: ignore[no-untyped-def]
+    async with FakeModelServer([], model="model-b") as fake:
+        basil, client = await _api(settings, clock, fake.url)
+        try:
+            async def ready() -> bool:  # the switch lands while the model list is being read
+                basil.local_mind.use("model-b")
+                return True
+
+            basil.local_mind.ready = ready
+            local = (await (await client.get("/api/brain")).json())["local"]
+            assert (local["model"], local["ready"]) == ("model-b", True)
+        finally:
+            await client.close()
+            await basil.stop()

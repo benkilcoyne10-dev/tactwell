@@ -6,12 +6,12 @@ Claude actually told him, so switching background work (or chat) to "Local first
   a question that needed live data (calendar, mail, house) can't be judged without the same tools, so it's
   counted as skipped, not failed.
 * Claude is never called: its reference answers are the ones already in the history, so the eval costs nothing.
-  Its speed comes from the reply times Basil logs with each answer (from Nov 28 on).
+  Its speed comes from the reply times Basil logs with each answer (when it has them).
 * Grading is plain code, no judge model: how much of Claude's answer the local one agrees with (content-word
   F1) and how many of Claude's hard facts it repeats (numbers, times, names). Each answer passes at 0.45.
 * The verdict reads "ready" only when at least 80% pass and the median local answer is under 10 seconds.
 
-* It runs by itself every night at 2 AM (the user said yes, Nov 29), only plugged in, with memory to spare and the
+* It runs by itself every night at 2 AM (the user said yes), only plugged in, with memory to spare and the
   local model answering; otherwise it tries again until 3 AM and leaves the last result as it was.
 
 The result is written to ``<data>/local_eval.json`` and shows on Systems. Questions stay on this PC.

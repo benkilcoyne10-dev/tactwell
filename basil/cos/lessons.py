@@ -1,7 +1,7 @@
-"""Lessons engine (BACKLOG §23): what worked and what didn't, in the user's words, brought back the next time a similar
+"""Lessons engine: what worked and what didn't, in the user's words, brought back the next time a similar
 situation starts.
 
-Slice 1 (2026-11-29): The user files a lesson ("lesson from the move: booking the truck two weeks out worked; packing the
+Slice 1: The user files a lesson ("lesson from the move: booking the truck two weeks out worked; packing the
 kitchen last didn't"), each with the situation it came from, what worked, what didn't and the mission it serves. When
 a similar situation starts, the matching lessons come back: in every pre-mortem ("taking the second shift" finds the
 lesson from the last schedule change), and whenever he or the brain asks ("what did I learn last time I moved?").

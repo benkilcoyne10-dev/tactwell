@@ -1,8 +1,8 @@
 """Put a nightly backup of Basil's data back. Stop Basil and his supervisor first.
 
     python scripts/restore_data.py                       # list the backups
-    python scripts/restore_data.py 2026-11-29            # the database
-    python scripts/restore_data.py 2026-11-29 --files    # and the files saved beside it
+    python scripts/restore_data.py YYYY-MM-DD            # the database
+    python scripts/restore_data.py YYYY-MM-DD --files    # and the files saved beside it
 
 What it replaces is moved to data/replaced-<time>/, never deleted.
 """

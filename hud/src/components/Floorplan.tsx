@@ -38,7 +38,7 @@ export default function Floorplan({ basil }: { basil: Basil }) {
     );
   }
   if (basil.state?.hardware === "off") {
-    // No simulated house: nothing here until Home Assistant is live at the new place (the user's call, Nov 27)
+    // No simulated house: nothing here until Home Assistant is live at the new place
     return (
       <div className="deck-card space-y-3 p-5">
         <div className="flex items-center gap-2">

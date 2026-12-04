@@ -12,7 +12,7 @@ def test_every_panel_is_a_tile() -> None:
     assert 'import { Card, TileHead } from "./Tile";' in SRC
     assert 'className="panel' not in SRC and 'className="label' not in SRC
     for head in ('<TileHead icon="spark" hue="violet" title="What I\'ve noticed" />',
-                 # Nov 29 (HUD 2.0 Memory pass): one guess at a time, counts as numbers in the headings
+                 # One guess at a time, counts as numbers in the headings
                  '<TileHead icon="spark" hue="sky" title="Is this right?"><span className="chip">1 of {proposals.length}</span>',
                  '<TileHead icon="shield" hue="rose" title="Your rules"><span className="num text-[22px]">{rules.length}</span>',
                  '<TileHead icon="memory" hue="violet" title="Memories"><span className="num text-[22px]">{facts.length}</span>'):

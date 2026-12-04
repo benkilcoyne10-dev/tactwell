@@ -1,6 +1,6 @@
 """Grant and program radar: veteran-entrepreneur programs for Acme Coaching, checked weekly with plain code.
 
-What it reads, each a public page that answers plain HTTP from the user's PC (checked 2026-11-28):
+What it reads, each a public page that answers plain HTTP from the user's PC:
 
 * Grants.gov's public search API (no key): open and forecasted federal opportunities matching
   "veteran small business", each with its close date.

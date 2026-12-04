@@ -1,4 +1,4 @@
-"""Follow-through (BACKLOG §23): every staff report ends in concrete next actions, each one tap from a task.
+"""Follow-through: every staff report ends in concrete next actions, each one tap from a task.
 
 Staff are told to close their report with a line starting "Next:" listing up to three actions separated by
 semicolons ("Next: call the clerk about the signature range; book the library room for Dec 12"). This module

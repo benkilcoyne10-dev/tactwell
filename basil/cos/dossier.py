@@ -2,7 +2,7 @@
 organization or topic into one answer, each part citing where it came from: the people card, memories, open loops,
 tasks, decisions and the mind map. Reads only, no model call to gather; the brain words the answer.
 
-Slice 1 (2026-11-28): the local stores. Slice 2: the latest mail and calendar events with the subject (real Google
+Slice 1: the local stores. Slice 2: the latest mail and calendar events with the subject (real Google
 only, never the fixture; read-only; the tool is an untrusted read so mail text is fenced), `/api/dossier` and the
 HUD card in Basil -> Memory.
 """

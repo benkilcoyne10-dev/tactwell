@@ -1,4 +1,4 @@
-"""Second audit pass, Nov 30: an urgent heads-up already said is never said again after a failure or restart."""
+"""An urgent heads-up already said is never said again after a failure or restart."""
 from __future__ import annotations
 
 from typing import Any

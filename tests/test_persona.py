@@ -18,14 +18,14 @@ def test_character_traits_are_in_the_prompt() -> None:
 
 
 def test_conversation_not_calendar_recaps() -> None:
-    """The user (Nov 27): "it only talks and goes back to my calendar...", and it kept repeating itself."""
+    """The user: "it only talks and goes back to my calendar...", and it kept repeating itself."""
     prompt = build_system_prompt("the user")
     assert "Don't turn small talk into a briefing" in prompt
     assert "Never repeat yourself" in prompt
 
 
 def test_practical_first_and_nothing_embarrassing_out_loud() -> None:
-    """The user (Nov 29): "Focus on practical use for BASIL... It's getting embarrising talking to BASIL". In a day of
+    """The user: "Focus on practical use for BASIL... It's getting embarrising talking to BASIL". In a day of
     transcripts Basil brought up the air mattress about ten times, asked about church the user skipped and a visit that
     was already over, mentioned his license out loud twice, answered his mom talking about her pastor ("I didn't
     know you had a son"), teased him ("about a hundred and ten yeses"), and ended nearly every reply on a question."""

@@ -1,4 +1,4 @@
-"""Content from real training (BACKLOG §23): The user's actual sessions become post drafts for Acme Coaching, in his
+"""Content from real training: The user's actual sessions become post drafts for Acme Coaching, in his
 voice, never posted without him.
 
 The facts come only from the lift log (sets he logged or his Garmin synced): each exercise's top set and set count,

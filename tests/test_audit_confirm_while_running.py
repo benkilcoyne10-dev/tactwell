@@ -1,4 +1,4 @@
-"""Audit of Nov 29, S1 (the last part): while a PC command or a skill Basil started is running, a call from this PC
+"""While a PC command or a skill Basil started is running, a call from this PC
 can't press Confirm, approve a skill or answer the builder. Nothing is executed: the counters are set by hand."""
 from __future__ import annotations
 

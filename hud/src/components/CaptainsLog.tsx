@@ -4,7 +4,7 @@ import { useData } from "./useData";
 type Entry = { day: string; label: string; lines: string[]; missions: Record<string, string>; text: string };
 type Log = { entries: Entry[]; today_so_far: Entry | null };
 
-/** The captain's log (BACKLOG §23): five lines a day, written at 10 PM from Basil's own stores, newest first.
+/** The captain's log: five lines a day, written at 10 PM from Basil's own stores, newest first.
  *  Search filters on the server; tap a day to open it. */
 export default function CaptainsLog({ version }: { version: number }) {
   const [q, setQ] = useState("");

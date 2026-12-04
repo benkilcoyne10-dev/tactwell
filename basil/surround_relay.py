@@ -1,20 +1,20 @@
-"""Surround: the relay that spreads what the Edifier plays to the other speakers on DUMMY, lined up in time (which
-ones is ``basil/surround.py``'s plan: the laptop speakers and the LG; the EMEET only if the user adds it).
+"""Surround: the relay that spreads what the main speaker plays to the other speakers on this PC, lined up in time (which
+ones is ``basil/surround.py``'s plan: the laptop speakers and the LG; the speakerphone only if the user adds it).
 
 It runs as its own process (``python -m basil.surround_relay``), started and stopped by ``basil/surround.py``, so a
 fault in the sound devices or in COM can never take Basil down, and Basil's own PortAudio (his mic, his EMEET voice)
 is never touched by it.
 
-- It listens to the Edifier through Windows' loopback (``wasapi.Capture``): Spotify, Basil's announcements and any
-  other sound going there, without changing any of them. The Edifier plays exactly as it did; nothing dips.
-- It writes each sound to the other speakers (``wasapi.Render``) late by as much as the Edifier is late over
+- It listens to the main speaker through Windows' loopback (``wasapi.Capture``): Spotify, Basil's announcements and any
+  other sound going there, without changing any of them. The main speaker plays exactly as it did; nothing dips.
+- It writes each sound to the other speakers (``wasapi.Render``) late by as much as the main speaker is late over
   Bluetooth, per speaker: what's queued in that speaker's buffer (read live), Windows' own processing on the way out
   (calibrated when the speaker opens, with an inaudible -80 dBFS marker read back through that speaker's loopback),
   its hardware (a small default per kind) and the user's trim.
-- It keeps them lined up for hours: each speaker's clock runs a little fast or slow against the Edifier's, so its
+- It keeps them lined up for hours: each speaker's clock runs a little fast or slow against the main speaker's, so its
   read rate is bent by up to 0.2% (a cubic resampler; inaudible), and a jump past 60 ms snaps back.
-- It follows the Edifier's own volume and mute (Bluetooth absolute volume: the loopback is at full scale, so turning
-  the Edifier down turns every speaker down with it).
+- It follows the main speaker's own volume and mute (Bluetooth absolute volume: the loopback is at full scale, so turning
+  the main speaker down turns every speaker down with it).
 - Speakers come and go (the LG monitor's audio sleeps with the screen): the list is re-read every few seconds.
 
 Protocol: the first stdin line is the config (JSON), later lines are commands; events go out as JSON lines on stdout;
@@ -38,7 +38,7 @@ log = logging.getLogger("basil.surround_relay")
 
 FILL_S = 0.06          # keep about this much queued in each speaker's buffer (the loop can stall that long safely)
 SNAP_S = 0.06          # further off than this: jump back into line instead of bending the rate
-MAX_TRIM = 0.002       # the most a speaker's read rate is bent to follow the Edifier's clock (3.5 cents)
+MAX_TRIM = 0.002       # the most a speaker's read rate is bent to follow the main speaker's clock (3.5 cents)
 TRIM_GAIN = 0.25       # per second: 1 ms off becomes a 250 ppm correction
 SMOOTH = 0.005         # per pass (~4 ms): about a second of averaging for the error
 MIN_LAG_S = 0.008      # a speaker that can't be early enough plays as soon as it can (and says it's behind)
@@ -57,12 +57,12 @@ SPEAKER_MAX_S = 0.22   # the longest delay a desk speaker could have of its own 
 LEVEL_DB = -35.0       # the level check's pink noise (RMS, dBFS), as quiet as a soft passage of music
 AMBIENT_S = 1.5        # ...first the room on its own
 LEVEL_ON_S = 2.0       # ...then each speaker alone for 2 s
-LEVEL_TAIL_S = 0.8     # ...and its tail (the Edifier is 340 ms late)
+LEVEL_TAIL_S = 0.8     # ...and its tail (the main speaker is 340 ms late)
 
 
 # ---------------------------------------------------------------------------------------------------------- timeline
 class Ring:
-    """Stereo sound on the Edifier's timeline. Positions count frames from the first packet; a pause between packets
+    """Stereo sound on the main speaker's timeline. Positions count frames from the first packet; a pause between packets
     (nothing playing) becomes silence, so every speaker's read position keeps moving with the clock and the next
     sound lands in line, not early."""
 
@@ -167,7 +167,7 @@ def why_dropped(exc: BaseException) -> str:
 # ------------------------------------------------------------------------------------------------------ one speaker
 @dataclass
 class Output:
-    """One speaker the relay writes to: where it reads on the Edifier's timeline, how fast, and how loud."""
+    """One speaker the relay writes to: where it reads on the main speaker's timeline, how fast, and how loud."""
 
     key: str
     name: str
@@ -215,8 +215,8 @@ class Output:
         return self.src_rate / self.dst_rate
 
     def want_lag_s(self, source_lag_s: float, queued_s: float) -> float:
-        """How far behind "now" (on the Edifier's timeline) the next frame written here should be, so this speaker
-        sounds when the Edifier does."""
+        """How far behind "now" (on the main speaker's timeline) the next frame written here should be, so this speaker
+        sounds when the main speaker does."""
         return source_lag_s + self.delay_ms / 1000 - self.hw_ms / 1000 - self.engine_ms / 1000 - queued_s
 
     def _fill(self, queued: int) -> int:
@@ -235,7 +235,7 @@ class Output:
 
     def _top_up(self, ring: Ring, qpc_now: float, source_lag_s: float, master: float, queued: int) -> int:
         n = self._fill(queued)
-        if ring.end_qpc is None:  # nothing has played on the Edifier yet: keep the speaker fed with silence
+        if ring.end_qpc is None:  # nothing has played on the main speaker yet: keep the speaker fed with silence
             return int(self.render.write(np.zeros((n, 2), np.float32))) if n > 0 else 0
         queued_s = queued / self.dst_rate
         want = self.want_lag_s(source_lag_s, queued_s)
@@ -317,7 +317,7 @@ def find_lag(ref: np.ndarray, rec: np.ndarray, max_lag: int, phat: bool = True, 
     """Where ``ref`` shows up in ``rec`` (samples, min_lag..max_lag) and how sure: the peak over the typical value
     (about 1 for noise, over 6 is clear). GCC-PHAT: whitened, so music's own beat can't fake a match. ``beta`` < 1
     whitens only partly and ``band`` keeps to where a room mic really hears music: through a speakerphone's noise gate
-    the full-band version locks onto its 10 ms packet edges instead (seen on DUMMY's EMEET, Nov 29)."""
+    the full-band version locks onto its 10 ms packet edges instead (seen on this PC's EMEET)."""
     ref = np.asarray(ref, dtype=np.float64).reshape(-1)
     rec = np.asarray(rec, dtype=np.float64).reshape(-1)
     n = 1 << int(math.ceil(math.log2(max(2, len(ref) + len(rec)))))
@@ -363,9 +363,9 @@ def engine_latency(packets: list[tuple[np.ndarray, int]], marker: np.ndarray, ra
 
 def source_lag(source: list[tuple[np.ndarray, int]], mic: list[tuple[np.ndarray, int]], rate: int,
                max_lag_s: float = 0.6, min_lag_s: float = 0.03, parts: int = 4) -> tuple[float | None, float]:
-    """How late the Edifier's sound reaches the mic after it left Windows (ms), from music already playing: the
+    """How late the main speaker's sound reaches the mic after it left Windows (ms), from music already playing: the
     loopback and the mic on one clock, then where one shows up in the other. No tone needed. The recording is cut
-    into ``parts`` that have to agree (3 of 4 within 3 ms): on DUMMY a single full-band pass gave 593, 353 and 493 ms
+    into ``parts`` that have to agree (3 of 4 within 3 ms): on this PC a single full-band pass gave 593, 353 and 493 ms
     on three tries, while the parts method gave 494.9 ms four times over. (None, conf) if unsure; conf 0: silence."""
     return arrival(source, mic, rate, min_lag_s, max_lag_s, parts)
 
@@ -472,7 +472,7 @@ class Opener:
         for p in planned:
             if not p["enabled"] or p.get("kind") == "network":  # the tablet: no Windows speaker to open (its feed)
                 continue
-            try:  # muted in Windows (DUMMY's laptop speakers were, Nov 29): it plays, but nobody hears it
+            try:  # muted in Windows (this PC's laptop speakers were): it plays, but nobody hears it
                 vol = self.io.Volume(p["name"], endpoint_id=p["id"])
                 try:
                     volumes[p["key"]] = vol.read()
@@ -504,7 +504,7 @@ class Opener:
 # -------------------------------------------------------------------------------------------------------- the relay
 @dataclass
 class Relay:
-    """The loop: one thread polls the Edifier's loopback and tops every speaker up, every few milliseconds."""
+    """The loop: one thread polls the main speaker's loopback and tops every speaker up, every few milliseconds."""
 
     config: dict[str, Any]
     emit: Callable[[dict[str, Any]], None]
@@ -561,11 +561,11 @@ class Relay:
                 self._feed_announced = True  # Basil passes the feed on to the tablet from here
                 self.emit({"event": "tablet_feed", "port": self.feed.port, "rate": self.ring.rate})
             self.error = ""
-        except Exception as exc:  # noqa: BLE001 - the Edifier isn't there right now: say so, try again later
+        except Exception as exc:  # noqa: BLE001 - the main speaker isn't there right now: say so, try again later
             self.capture = None
             self.error = f"can't hear the {self.source_part.title()}: {exc}"[:200]
         try:
-            level = str(self.config.get("volume_from") or self.source_part)  # upstairs wait: the Edifier's, not the source's
+            level = str(self.config.get("volume_from") or self.source_part)  # upstairs wait: the main speaker's, not the source's
             self.volume = self.io.Volume(level) if self.capture is not None else None
         except Exception:  # noqa: BLE001 - no volume to follow: full scale
             self.volume = None
@@ -588,7 +588,7 @@ class Relay:
         """Windows' processing delay on this speaker, read back through its own loopback (``loop``, already open)
         with a marker at -80 dBFS (far under anything audible) before any music goes to it. The other speakers keep
         playing meanwhile. A second try comes a second later: a display's audio link (the LG over DisplayPort)
-        swallows the first moments of a new stream, marker and all (Nov 29: its first calibration found nothing)."""
+        swallows the first moments of a new stream, marker and all (its first calibration found nothing)."""
         rate = int(out.dst_rate)
         level = 10 ** (float(self.config.get("marker_db", -80)) / 20)
         marker = mls(int(MARKER_S * rate))
@@ -624,7 +624,7 @@ class Relay:
 
     def _apply_scan(self, result: dict[str, Any]) -> None:
         """What the opener found: speakers no longer listed (the LG's screen asleep) or turned off are let go quietly,
-        new or returning ones are calibrated and fade in. The Edifier is never touched either way."""
+        new or returning ones are calibrated and fade in. The main speaker is never touched either way."""
         if result.get("error"):
             self.scan_error = result["error"]  # this look failed; the last list stands until the next one works
             return
@@ -676,7 +676,7 @@ class Relay:
             self.emit({"event": "output", "key": key, "name": out.name, "state": "gone", "why": why})
 
     def _follow_volume(self) -> None:
-        other = str(self.config.get("volume_from") or "")  # upstairs wait: a muted source, the Edifier sets the level
+        other = str(self.config.get("volume_from") or "")  # upstairs wait: a muted source, the main speaker sets the level
         if not self.config.get("follow_volume", True) or (self.volume is None and not other):
             self.master = 1.0
             return
@@ -684,7 +684,7 @@ class Relay:
             if self.volume is None:
                 self.volume = self.io.Volume(other)
             v = self.volume.read()
-        except Exception:  # noqa: BLE001 - the Edifier went away; the capture notices too
+        except Exception:  # noqa: BLE001 - the main speaker went away; the capture notices too
             self.volume = None
             if other:
                 self.master = 0.0  # no Edifier to follow: never the other speakers at full scale
@@ -724,7 +724,7 @@ class Relay:
                 if "delay_ms" in cmd:
                     out.delay_ms, out.resync = float(cmd["delay_ms"] or 0.0), True
             self._next_scan = 0.0  # turning one on or off takes effect now
-        elif what in ("lag", "wait"):  # the Edifier's measured delay, or how long upstairs waits on top of it
+        elif what in ("lag", "wait"):  # the main speaker's measured delay, or how long upstairs waits on top of it
             wait = float(self.config.get("wait_ms") or 0.0)
             base = self.source_lag_s * 1000 - wait
             if what == "lag":
@@ -739,7 +739,7 @@ class Relay:
                 out.resync = True
         elif what == "measure":  # 8 s at least: four 2 s parts that have to agree
             self._start_measure(str(cmd.get("mic") or "EMEET"), max(MEASURE_MIN_S, float(cmd.get("seconds", 5))))
-        elif what == "lineup":  # the Edifier, then every speaker that can be heard, by ear
+        elif what == "lineup":  # the main speaker, then every speaker that can be heard, by ear
             self._start_lineup(str(cmd.get("mic") or "EMEET"), max(MEASURE_MIN_S, float(cmd.get("seconds", 8))),
                                max(3.0, float(cmd.get("speaker_seconds", SPEAKER_S))))
         elif what == "levels":  # a soft check through each speaker: how loud each is at the desk
@@ -748,9 +748,9 @@ class Relay:
             self._next_status = 0.0
 
     def _sync_feed(self) -> None:
-        """The tablet's settings as they stand: the Edifier's delay (re-measured, or the user's), whether the Edifier is
-        muted, and the user's trim for the tablet (surround's plan). Only what changed goes out to it. The Edifier's volume
-        isn't followed downstairs: it's set for the user's desk, and another room needs its own level (Nov 29: following it
+        """The tablet's settings as they stand: the main speaker's delay (re-measured, or the user's), whether the main speaker is
+        muted, and the user's trim for the tablet (surround's plan). Only what changed goes out to it. The main speaker's volume
+        isn't followed downstairs: it's set for the user's desk, and another room needs its own level (following it
         at 30% made the tablet barely audible)."""
         if self.feed is None:
             return
@@ -763,8 +763,9 @@ class Relay:
                       usage="media" if t["hifi"] else "voice")
 
     def _open_mic(self, mic_name: str) -> tuple[Any, str]:
-        """The laptop's own array first: the EMEET's on-board processing holds its sound back ~157 ms more (both heard
-        the Edifier on Nov 29: the array at ~338 ms, the EMEET at 494.9), which would read as Bluetooth delay."""
+        """The laptop's own array first: the speakerphone's on-board processing holds its sound back ~157 ms more (in
+        one measurement
+the array read ~338 ms and the speakerphone 494.9), which would read as Bluetooth delay."""
         why = ""
         for name, raw in (("Microphone Array", True), ("Microphone Array", False), (mic_name, False)):
             try:  # raw first: no Windows processing to delay the sound or gate it out
@@ -781,7 +782,7 @@ class Relay:
             self.emit({"event": "measured", "ok": False, "why": f"no mic: {why}"[:160]})
             return
         log.info("surround: measuring the Edifier through %s", getattr(mic.endpoint, "name", "?"))
-        for out in self.outputs.values():  # only the Edifier for a moment, so it's the one the mic hears
+        for out in self.outputs.values():  # only the main speaker for a moment, so it's the one the mic hears
             out.fade_to = 0.0
         now = self.clock()
         self._measure = {"mic": mic, "from": now + FADE_OUT_S + 0.1, "until": now + FADE_OUT_S + 0.1 + seconds,
@@ -820,9 +821,9 @@ class Relay:
 
     # ------------------------------------------------------------------ lining every speaker up by ear
     def _start_lineup(self, mic_name: str, edifier_s: float, speaker_s: float) -> None:
-        """The Edifier first, with the desk speakers quiet: how late it reaches the mic. Then each speaker that can be
+        """The main speaker first, with the desk speakers quiet: how late it reaches the mic. Then each speaker that can be
         heard, alone, as early as it can and 6 dB softer: how late its own sound reaches the same mic. The mic's own
-        delay is in both readings, so it cancels: each speaker's trim makes its sound land with the Edifier's."""
+        delay is in both readings, so it cancels: each speaker's trim makes its sound land with the main speaker's."""
         if self._lineup is not None or self._measure is not None or self._levels is not None:
             return
         mic, why = self._open_mic(mic_name)
@@ -878,7 +879,7 @@ class Relay:
         if out is None:
             result = {"heard": False, "why": "went away"}
         else:
-            # where this speaker's stream sat on the Edifier's while it was timed (digital, exact), so the Edifier's
+            # where this speaker's stream sat on the main speaker's while it was timed (digital, exact), so the main speaker's
             # own arrival can be kept out of the window: it lands at (Edifier's delay - that) after the speaker's
             k, conf = find_lag(timeline(L["src"], rate, float(min(q for _, q in L["src"])), self.config_secs(L)),
                                timeline(L["tap"], rate, float(min(q for _, q in L["src"])), self.config_secs(L) + 0.6),
@@ -915,7 +916,7 @@ class Relay:
             L.update(phase="speaker", key=key, loop=loop, tap=[], rec=[], src=[],
                      saved=(out.gain_db, out.delay_ms, out.fade_in_s), **{"from": now + 0.6, "until": now + 0.6 + L["speaker_s"]})
             out.set_gain(out.gain_db + SPEAKER_DB)
-            out.delay_ms = -10_000.0  # as early as it can: its arrival and the Edifier's land well apart
+            out.delay_ms = -10_000.0  # as early as it can: its arrival and the main speaker's land well apart
             out.resync, out.fade_in_s, out.fade_to = True, 0.3, 1.0
             return
         self._end_lineup(True)
@@ -955,21 +956,21 @@ class Relay:
                 out.fade_to = 1.0
         if self.feed is not None and self.feed.connected:  # downstairs: the desk mic can't hear it, so it isn't timed
             L["results"]["tablet"] = {"heard": False, "network": True, "why": "downstairs, out of the desk mic's reach"}
-            self._sync_feed()  # it moves with the Edifier's new delay
+            self._sync_feed()  # it moves with the main speaker's new delay
         self.emit({"event": "lined_up", "ok": ok, "why": why, "mic": L["mic_name"],
                    "lag_ms": round(float(L["lag"]), 1) if L["lag"] is not None else None, "speakers": L["results"]})
 
     # ------------------------------------------------------------------ a soft level check through each speaker
     def _start_levels(self) -> None:
-        """The room alone, then the Edifier and each audible speaker, one at a time, with 2 s of soft pink noise; the
-        laptop's mics say how loud each is. Each other speaker's trim then brings it to the Edifier's level."""
+        """The room alone, then the main speaker and each audible speaker, one at a time, with 2 s of soft pink noise; the
+        laptop's mics say how loud each is. Each other speaker's trim then brings it to the main speaker's level."""
         if self._levels is not None or self._lineup is not None or self._measure is not None or self.ring is None:
             return
         mic = source = None
-        try:  # the laptop's own mics, raw: Windows' noise suppression hears steady test noise as silence (Nov 30), and
-            # the EMEET's own filter changes its level while it listens
+        try:  # the laptop's own mics, raw: Windows' noise suppression hears steady test noise as silence, and
+            # the speakerphone's own filter changes its level while it listens
             mic = self.io.Capture("Microphone Array", loopback=False, raw=True).open()
-            source = self.io.Render(self.capture.endpoint.id, buffer_s=0.2).open()  # surround's one write to the Edifier
+            source = self.io.Render(self.capture.endpoint.id, buffer_s=0.2).open()  # surround's one write to the main speaker
         except Exception as exc:  # noqa: BLE001
             _close(mic)
             mic, why = None, f"couldn't {'listen on the laptop mics' if mic is None else 'play on the Edifier'}: {exc}"
@@ -1066,12 +1067,12 @@ class Relay:
 
     # ------------------------------------------------------------------ the loop
     def _service(self) -> None:
-        """Hear the Edifier and top up every speaker: the part that must never wait."""
+        """Hear the main speaker and top up every speaker: the part that must never wait."""
         packets: list[tuple[np.ndarray, int]] = []
         if self.capture is not None:
             try:
                 packets = self.capture.read()
-            except Exception as exc:  # noqa: BLE001 - the Edifier dropped: the speakers run on silence
+            except Exception as exc:  # noqa: BLE001 - the main speaker dropped: the speakers run on silence
                 self.error = f"lost the {self.source_name or self.source_part.title()}: {exc}"[:200]
                 try:
                     self.capture.close()
@@ -1097,7 +1098,7 @@ class Relay:
             for key, out in list(self.outputs.items()):
                 try:
                     out.tick(self.ring, qpc_now, self.source_lag_s, 1.0 if out.own_volume else self.master)
-                except Exception as exc:  # noqa: BLE001 - this speaker went away; the Edifier and the others carry on
+                except Exception as exc:  # noqa: BLE001 - this speaker went away; the main speaker and the others carry on
                     self._drop(key, why_dropped(exc))
 
     def step(self) -> bool:
@@ -1141,7 +1142,7 @@ class Relay:
         if now >= self._next_vol:
             self._next_vol = now + VOLUME_EVERY_S
             self._follow_volume()
-            self._sync_feed()  # the tablet follows the Edifier's volume too, and a re-measured delay
+            self._sync_feed()  # the tablet follows the main speaker's volume too, and a re-measured delay
         if now >= self._next_status:
             self._next_status = now + STATUS_EVERY_S
             self.emit(self.status())
@@ -1200,7 +1201,7 @@ def main() -> int:
     from . import wasapi
 
     owned = wasapi.com_init()
-    wasapi.process_above_normal()  # a game on DUMMY mustn't hold the sound back
+    wasapi.process_above_normal()  # a game on this PC mustn't hold the sound back
     wasapi.audio_thread_priority()
     feed = None
     tablet = config.get("tablet") or {}
@@ -1210,7 +1211,7 @@ def main() -> int:
         try:
             feed = TabletFeed(str(tablet["secret"]), qpc=wasapi.qpc_100ns)
             feed.start()
-        except OSError as exc:  # no socket: the speakers on DUMMY still play
+        except OSError as exc:  # no socket: the speakers on this PC still play
             log.warning("surround: no feed for the tablet: %s", exc)
             feed = None
     relay = Relay(config, _emit, io=wasapi, threaded_open=True, feed=feed)

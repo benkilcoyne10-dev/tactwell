@@ -58,8 +58,8 @@ def _app(settings: Settings, **kwargs: Any) -> Any:
 
 
 def above_normal_priority() -> bool:
-    """Basil's voice is the interactive thing on DUMMY: a step above other work there (a test run, a Claude Code
-    session), so his first words don't wait on it. Nov 29: his opening clip took 0.6-1.2 s, but 2.0-2.6 s while other
+    """Basil's voice is the interactive thing on this PC: a step above other work there (a test run, a Claude Code
+    session), so his first words don't wait on it. His opening clip took 0.6-1.2 s, but 2.0-2.6 s while other
     work ran (10:25-10:35, one of them a Claude Code run Basil had filed). Windows' ABOVE_NORMAL class, not HIGH: his
     work comes in short bursts and nothing else is starved. False anywhere else, or if Windows says no."""
     if sys.platform != "win32":
@@ -80,7 +80,7 @@ def above_normal_priority() -> bool:
 
 def watch_python_pauses(longest_s: float = 0.1) -> None:
     """A line in basil.log whenever Python's garbage collector holds everything up longer than ``longest_s``: Basil's
-    voice is fed from Python, and a long pause is a dropout ("choppy", Nov 29). Evidence for the speaker's buffer size."""
+    voice is fed from Python, and a long pause is a dropout ("choppy"). Evidence for the speaker's buffer size."""
     import gc
 
     started = [0.0]

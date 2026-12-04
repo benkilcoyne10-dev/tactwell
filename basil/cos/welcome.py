@@ -1,10 +1,9 @@
-"""A welcome-home surprise (the user, Nov 28 2026, leaving for Thanksgiving: "Make a surprise in basil for me when I get
-home").
+"""A welcome-home surprise.
 
-Armed once. The first sign he's home fires it, one time only: his Pixel connecting to this PC over Bluetooth,
+Armed once. The first sign he's home fires it, one time only: his phone connecting to this PC over Bluetooth,
 presence turning "home", or his first touch on the HUD on this PC. Then:
 
-1. Basil says a welcome through whatever this PC plays on (the Edifier D12 on his desk), short and warm;
+1. Basil says a welcome through whatever this PC plays on (a desk speaker), short and warm;
 2. if nothing is playing anywhere and it isn't quiet hours, the song he played most today starts on this PC at a
    gentle volume ("because you had it on repeat today");
 3. "welcome.home" goes out on the bus for the HUD.

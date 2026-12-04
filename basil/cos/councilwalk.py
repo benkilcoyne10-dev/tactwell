@@ -1,4 +1,4 @@
-"""War council by voice (BACKLOG §23, vision 2026-11-28): the weekly review run out loud, one bet at a time.
+"""War council by voice: the weekly review run out loud, one bet at a time.
 
 "Basil, war council" (from the user himself: voice, HUD chat or a station) opens with every mission's numbers in one
 breath, then the council's bets one at a time. The user answers each with "yes", "change it" (then says the new move)

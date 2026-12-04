@@ -44,7 +44,7 @@ WRITE_NAME = re.compile(
     r"([_.\-]|$)", re.IGNORECASE)
 ENV_VAR = re.compile(r"\$\{([A-Z0-9_]+)\}")
 LINE_LIMIT = 16 * 1024 * 1024  # the longest reply one MCP message may be
-# Hard rule (BACKLOG 17, "No trading, no advice"): Basil never trades or moves money, not even with the user's yes,
+# Hard rule: Basil never trades or moves money, not even with the user's yes,
 # so any tool that acts on orders, trades or funds is never registered: not with "writes": "approval", not when
 # it's on the allow list, and not when its server claims readOnlyHint. Reads that *start* with a read verb
 # (get_equity_orders, preview_crypto_order, get_pnl_trade_history) stay, so Basil can still summarize numbers.

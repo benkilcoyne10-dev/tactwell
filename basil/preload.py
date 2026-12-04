@@ -1,6 +1,6 @@
 """Load the libraries Basil would otherwise import on first use, on a side thread at start.
 
-The loop watchdog logged first-use imports holding the event loop for up to 3.3 s (research/audit-2026-11-30.md, P1):
+The loop watchdog logged first-use imports holding the event loop for up to 3.3 s:
 speech, the tablet's stream and every request wait for that. Speech and sound libraries are not listed: the voice
 code loads those itself.
 """
@@ -13,8 +13,8 @@ import time
 
 log = logging.getLogger(__name__)
 
-# anthropic first: its first use (brain/engine.py `client`) held the loop 9.8 s on Python 3.14 right after the
-# 08:24 restart on Nov 30 (the import alone takes ~14 s cold); the tablet's music stream stalled with it
+# anthropic first: its first use (brain/engine.py `client`) held the loop 9.8 s on Python 3.14 right after a restart
+# (the import alone takes ~14 s cold); the tablet's music stream stalled with it
 LIBRARIES = ("anthropic", "anthropic.types", "requests", "yaml", "google.oauth2.credentials", "google.auth.transport.requests",
              "googleapiclient.discovery", "google_auth_oauthlib.flow", "garminconnect", "garminconnect.exercises",
              "pywebpush", "pypdf", "qrcode", "qrcode.image.svg")

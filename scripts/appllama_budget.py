@@ -1,10 +1,10 @@
 """How many Appllama credits tonight's runs should spend on design research before the month's credits reset.
 
-    .venv\\Scripts\\python.exe scripts\\appllama_budget.py --left 1421 --resets 2026-12-28
+    .venv\\Scripts\\python.exe scripts\\appllama_budget.py --left 1421 --resets YYYY-MM-DD
 
 Take --left ("remaining") and --resets ("resets_on", a UTC date) from Appllama's get_credits tool, which is free.
 
-Front-loaded since Nov 29 (the user: "use up applama now", after "lets make sure we use up those credit" on Nov 28):
+Front-loaded:
 tonight's target is everything that's left, up to Appllama's daily limit of 400 calls, so the month's credits go into
 the research bank (hud/research/) in the first nights instead of trickling out. Each HUD or app build may spend up to
 BUILD_SHARE on what it needs, and the every-night design study (22-nightly-design-study) up to STUDY_SHARE on the

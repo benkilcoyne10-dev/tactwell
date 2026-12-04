@@ -2,7 +2,7 @@ import { useState } from "react";
 import { bars, hm, type MissionHoursWeek } from "../missionhours";
 import { useData } from "./useData";
 
-/** Hours into missions (BACKLOG §23): this week's focus blocks and past events credited to each mission, against
+/** Hours into missions: this week's focus blocks and past events credited to each mission, against
  *  the week's plan. Tap a mission for what counted. Computed in code from the real calendar and focus log. */
 export default function MissionHours({ version }: { version: number }) {
   const { data } = useData<MissionHoursWeek>("/api/mission-hours", version, 10 * 60000);

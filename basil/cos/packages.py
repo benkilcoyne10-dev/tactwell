@@ -6,7 +6,7 @@ what it is, who it's from, where it stands (ordered, shipped, out for delivery, 
 due. Today shows what's arriving and the evening look-ahead says what lands tomorrow. A package past its
 date and still not delivered is flagged late, the one thing no single tracking email tells you.
 
-Amazon orders placed in November or December also put Amazon's holiday return deadline (Jan 31) on the key
+Amazon orders placed in November or December also put Amazon's holiday return deadline on the key
 dates, since that's when anything that didn't fit has to go back.
 """
 from __future__ import annotations

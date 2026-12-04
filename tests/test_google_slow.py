@@ -1,4 +1,4 @@
-"""A stalled Google call never holds up other thread work (research/audit-2026-11-30.md, R10). Slow fakes only."""
+"""A stalled Google call never holds up other thread work. Slow fakes only."""
 
 from __future__ import annotations
 

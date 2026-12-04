@@ -1,4 +1,4 @@
-"""Clean slate protocol (BACKLOG §23): "Basil, clean slate" turns a pile-up into one fresh list of three.
+"""Clean slate protocol: "Basil, clean slate" turns a pile-up into one fresh list of three.
 
 Two steps, so nothing moves without the user seeing it first:
 
