@@ -15,25 +15,32 @@
 <p align="center">
   <img alt="Status: early beta" src="https://img.shields.io/badge/status-early%20beta-d7a769?style=flat-square&labelColor=101d1b">
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-9db59a?style=flat-square&labelColor=101d1b">
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-7e9fd9?style=flat-square&labelColor=101d1b">
-  <img alt="Needs Node.js 22 LTS" src="https://img.shields.io/badge/needs-Node.js%2022%20LTS-7e9fd9?style=flat-square&labelColor=101d1b">
+  <img alt="Version: 0.1.0 beta" src="https://img.shields.io/badge/version-0.1.0%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/benkilcoyne10-dev/tactwell?style=flat-square&labelColor=101d1b&color=9db59a"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases"><b>⬇️ Download the beta for Windows</b></a>
+  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/cta-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset=".github/assets/cta-light.svg">
+      <img alt="Download the Tactwell beta for Windows" src=".github/assets/cta-light.svg" width="420">
+    </picture>
+  </a>
 </p>
 
 <p align="center">
-  <a href="#in-the-first-beta"><b>What's in it</b></a> ·
-  <a href="#get-the-beta"><b>Get the beta</b></a> ·
+  <a href="#whats-in-the-first-beta"><b>What's in it</b></a> ·
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#beta-limits"><b>Beta limits</b></a> ·
+  <a href="#troubleshooting"><b>Help</b></a> ·
   <a href="#cost-and-privacy"><b>Cost and privacy</b></a> ·
-  <a href="#after-the-first-beta"><b>Roadmap</b></a> ·
   <a href="#faq"><b>FAQ</b></a>
 </p>
 
 > [!IMPORTANT]
-> **Early beta.** Download it from [Releases](https://github.com/benkilcoyne10-dev/tactwell/releases). It is not code-signed, so Windows may warn you. Expect rough edges.
+> **The Tactwell 0.1.0 early beta is out.** [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1), then follow [Install](#install).
+> It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**. A ⭐ helps others find it too.
 
 > [!WARNING]
 > **Your Claude.ai plan won't work in Tactwell.** Claude Free, Pro or Max is for the Claude website and app only.
@@ -50,26 +57,27 @@
 - **Try it without a smart home.** A built-in demo house lets you see the home features before you connect anything.
 - **Open source.** Apache-2.0. Read every line, change what you like.
 
-## In the first beta
+## What's in the first beta
 
-See [what has and has not been checked](INSTALL.md#whats-been-checked-and-what-hasnt).
+The beta was installed in a clean Windows Sandbox by script, not clicked through by hand, and tested on Linux and in demo mode.
+**No real microphone, smart-home device or API key was tested on Windows yet.** That's what the beta is for. See [what has and hasn't been checked](INSTALL.md#whats-been-checked-and-what-hasnt).
 
 <table>
   <tr>
     <td width="50%" valign="top"><b>☀️ Today screen</b><br>Your day at a glance in the browser: what's next, your tasks and your home.</td>
-    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered by Claude on your own API key. No key? Choose Local to chat with a small free model on your own PC through Ollama. Its answers are often weak.</td>
+    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered by Claude on your own API key. No key? Choose <b>Local</b> to chat with a small free model on your own PC through Ollama. It doesn't use tools, and its answers are often weak.</td>
   </tr>
   <tr>
-    <td valign="top"><b>🪪 Your name, your look</b><br>Name your assistant and it wakes when a sentence starts with that name, not when you just mention it. Voice is off by default and hasn't been tried with real voices yet.</td>
+    <td valign="top"><b>🪪 Your name, your look</b><br>Name your assistant and pick a look on the first run. The name is also its wake word. Voice is off by default and hasn't been tried with real voices yet.</td>
     <td valign="top"><b>🎵 Music (optional)</b><br>Control Spotify by voice or chat. Playback control needs Spotify Premium and your own Spotify app Client ID. Off until you turn it on, and set to "none" it makes no music calls at all.</td>
   </tr>
   <tr>
-    <td valign="top"><b>🏠 Smart home</b><br>Works through Home Assistant, with a demo house to try first.</td>
+    <td valign="top"><b>🏠 Smart home</b><br>Works through Home Assistant, with a demo house to try first. Not yet tried with a real Home Assistant.</td>
     <td valign="top"><b>❤️ Health import (early)</b><br>Bring in an Apple Health export or WHOOP files. You see what it found before anything is saved, importing the same file twice adds nothing, and damaged files are refused. Tested on made-up files only.</td>
   </tr>
   <tr>
     <td valign="top"><b>⏰ Reminders and tasks</b><br>Say "remind me tomorrow at 6pm" or "in 20 minutes" and it understands, or add a task in plain words.</td>
-    <td valign="top"><b>🖱️ Double-click install</b><br>An installer you start with a double-click.</td>
+    <td valign="top"><b>🖱️ One zip, double-click install</b><br>The download carries its own private copy of Python and a ready-built dashboard. Double-click <b>Install Tactwell.cmd</b>. No admin account, and nothing else to install for Tactwell itself.</td>
   </tr>
   <tr>
     <td valign="top"><b>🧹 Double-click uninstall</b><br>Your settings and data stay unless you ask.</td>
@@ -95,16 +103,141 @@ See [what has and has not been checked](INSTALL.md#whats-been-checked-and-what-h
   </picture>
 </p>
 
-## Get the beta
+## Install
 
-Download from [Releases](https://github.com/benkilcoyne10-dev/tactwell/releases). You need **Windows 10 or 11, 64-bit**.
+> [!NOTE]
+> Get both zips from the [v0.1.0-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
 
-- **One-click zip** (`tactwell-beta-oneclick-...`, about 48 MB): unzip, then double-click **Install Tactwell.cmd**. No Python or Node.js needed.
-- **PowerShell-steps zip** (`tactwell-beta-test-...`): needs Python 3.11 or newer and Node.js 22 LTS. Follow [INSTALL.md](INSTALL.md#windows-setup).
+**You'll need**
 
-Claude chat also needs an [Anthropic API key](https://console.anthropic.com/). A Claude.ai plan is not an API key.
+- **Windows 10 or 11, 64-bit.** No administrator account.
+- **For Claude chat:** an [Anthropic API key](https://console.anthropic.com/). A Claude.ai Free, Pro or Max plan is not an API key; API use is billed separately, per use.
+- **For free local chat:** [Ollama](https://ollama.com/download). The installer asks before it installs or downloads anything, and the model is about 2 GB.
 
-**⚠️ The download is not code-signed.** If Windows warns about it, don't turn off any protection or add an exclusion. If you are not comfortable running it, stop and [open an issue](../../issues/new) with what it said.
+**The one-click way**
+
+1. Download **tactwell-beta-oneclick-9dd406f6.zip** (about 48 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1).
+2. Right-click the zip, choose **Extract All**, and pick a folder inside your user folder.
+3. Open the extracted folder and double-click **Install Tactwell.cmd**.
+4. If Windows shows "Windows protected your PC", click **More info**, check the file name, then **Run anyway**. Do this only for the zip from this repo's Releases page.
+5. Answer the questions. It checks the files and asks you to agree to short terms for the Microsoft files inside. Tactwell then opens in your browser at **http://127.0.0.1:8765** and gets a Start menu shortcut.
+
+No Python or Node.js needed for this zip. With no API key, the app shows **Claude** selected: choose **Local** for free chat.
+
+<details>
+<summary><b>The PowerShell way</b></summary>
+
+Download **tactwell-beta-test-9dd406f6.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
+
+1. Right-click the zip, choose **Properties**, tick **Unblock** if it's there, then unzip it into a new folder of your own.
+2. Open PowerShell in that folder and run:
+
+   ```powershell
+   .\start.ps1
+   ```
+
+   If Windows blocks the script, run `powershell -ExecutionPolicy Bypass -File .\start.ps1` once instead. That applies to this one command only and changes no setting on your PC.
+3. Open **http://127.0.0.1:8765** in your browser.
+
+The full steps are in [INSTALL.md](INSTALL.md#windows-setup).
+
+</details>
+
+<details>
+<summary><b>From source, for developers</b></summary>
+
+Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.ps1` in PowerShell. This route was tried on one clean Windows 11 PC, with Python 3.14 and Node 26. The full guide, settings and optional extras are in [INSTALL.md](INSTALL.md).
+
+</details>
+
+**Add your key.** Paste your API key into the first-run card, or later under **Assistant → Settings**. Set a monthly spending limit in the Anthropic Console first.
+
+**Uninstall.** Double-click **Uninstall Tactwell.cmd** in the `installer` folder. Your settings and data stay unless you choose to delete everything.
+
+## Beta limits
+
+- **Installed only in a clean Windows Sandbox, by script.** Nobody has clicked through it by hand on a real PC yet.
+- **It isn't code-signed**, so SmartScreen will warn the first time. See [Troubleshooting](#troubleshooting).
+- **The install terms haven't been reviewed by a lawyer**, and the name Tactwell hasn't been trademark-cleared.
+- **A Claude.ai plan (Free, Pro or Max) doesn't work as an API key.** Claude chat needs a separate key, billed per use.
+- **Free local chat is weak.** It answered in the test, but the small model's answers were poor. It doesn't use tools and can be wrong, especially at math.
+- **Real devices are untested:** microphone, speakers, cameras, a live Home Assistant and Garmin. Expect small fixes the first time you connect one.
+- **The wake word hasn't been tried with real voices.** Voice is off by default.
+- **Health import:** WHOOP has been tested on made-up data only, and Apple Health on one public sample export.
+- **No phone app yet.** Use the browser on the PC that runs Tactwell.
+- **Nothing runs while the PC is asleep or off**, reminders included.
+- **Keep your own backup** of anything you care about.
+
+## Troubleshooting
+
+Find the message you saw. None of these steps turn off any Windows protection.
+
+<details>
+<summary><b>"Windows protected your PC"</b></summary>
+
+This is SmartScreen. It shows for new programs that few people have run yet.
+
+1. Check the file came from this repo's [Releases](../../releases) page. If you're not sure, delete it and download it again from there.
+2. Click **More info**, check the file name says **Install Tactwell.cmd**, then click **Run anyway**.
+</details>
+
+<details>
+<summary><b>"The publisher could not be verified", or scripts won't run</b></summary>
+
+Windows marks files from the internet. Clear the mark on the zip, not on your PC:
+
+1. Right-click the zip, choose **Properties**, tick **Unblock** at the bottom, click **OK**.
+2. Extract the zip again to a new folder and run Install from there.
+
+Don't change PowerShell's execution policy for your PC. The installer doesn't need it.
+</details>
+
+<details>
+<summary><b>Your antivirus blocked or removed a file</b></summary>
+
+Don't turn your antivirus off, and don't add an exception for Tactwell.
+
+1. Note the name of what it found.
+2. Download the zip again from the [Releases](../../releases) page. Check it matches the SHA-256 listed on the release page with `Get-FileHash -Algorithm SHA256 "$HOME\Downloads\YOUR-ZIP-NAME.zip"`.
+3. Extract it to a new folder and try again.
+4. If it's blocked again, [open an issue](../../issues/new/choose) with the detection name and your antivirus's name.
+</details>
+
+<details>
+<summary><b>"Another program on this PC is already using port 8765"</b></summary>
+
+See what has the port, in Windows PowerShell:
+
+```powershell
+Get-NetTCPConnection -LocalPort 8765 -State Listen | ForEach-Object { Get-Process -Id $_.OwningProcess }
+```
+
+- If it's Tactwell already running, use the **Tactwell** Start menu shortcut instead.
+- If it's another program, close that program, then run Install again.
+</details>
+
+<details>
+<summary><b>"Ollama wasn't found", or local chat doesn't answer</b></summary>
+
+Free local chat needs Ollama, a separate free app. You can skip it and still install Tactwell.
+
+1. Run Install again and choose to install Ollama, or get it from [ollama.com](https://ollama.com/download).
+2. Open **Ollama** from the Start menu once, so it's running.
+3. Run Install again. It offers the llama3.2 model, about 2 GB, and asks before downloading.
+
+Local chat is slower than Claude; that's expected.
+</details>
+
+<details>
+<summary><b>Uninstalling</b></summary>
+
+1. Close Tactwell if it's open. The uninstaller stops if Tactwell is running.
+2. Double-click **Uninstall Tactwell.cmd** in the `installer` folder. Your settings and data stay.
+
+To remove Ollama's model too, run `ollama rm llama3.2`. Remove Ollama itself from **Settings → Apps → Installed apps**.
+</details>
+
+**Still stuck?** Copy the last message in the installer window and [open an issue](../../issues/new/choose). Leave out API keys, passwords and your home address.
 
 ## Cost and privacy
 
@@ -123,16 +256,8 @@ Claude chat also needs an [Anthropic API key](https://console.anthropic.com/). A
 - **Home Assistant** is contacted only if you connect it.
 - **Music** talks to Spotify only if you connect it. Set the music service to "none" and no music calls are made.
 - Your notes, tasks, health data and settings are stored in files on your PC.
+- Every service Tactwell can talk to, and what it sends, is listed in [PRIVACY.md](PRIVACY.md).
 
-### Known limitations in the first beta
-
-- **Windows only.**
-- **Real hardware is untested.** Install was tried only in a clean Windows Sandbox.
-- **Not code-signed, and the install terms have not been reviewed by a lawyer.**
-- **Health import is tested on made-up data only.** Real Apple Health and WHOOP files may hold formats we haven't seen, so check the preview before you import.
-- **Voice isn't tested with real voices yet.** The wake word may miss you or wake by mistake.
-- **Nothing has been tested on a real phone yet.**
-- **Expect rough edges.** Keep your own backup of anything you care about.
 
 ## After the first beta
 
@@ -164,7 +289,7 @@ No. A Claude.ai plan only works on Claude's own website and app. Tactwell needs 
 <details>
 <summary><b>Does it work without an API key?</b></summary>
 
-Yes. Claude chat needs a key, but you can choose Local and chat with a small free model on your PC through Ollama. It is much weaker.
+It opens and you can look around. Claude chat needs a key. Choose **Local** to chat with a small free model on your PC through Ollama, with no key. It is much weaker.
 </details>
 
 <details>
@@ -182,7 +307,7 @@ Yes. Give it a name and it answers when a sentence starts with that name. A name
 <details>
 <summary><b>Does it run on Mac or Linux?</b></summary>
 
-Not in the first beta. It's Windows only for now.
+The beta is for Windows. Developers can run it from source with `start.sh`, as [INSTALL.md](INSTALL.md) describes, but that route isn't part of the beta.
 </details>
 
 <details>
@@ -192,19 +317,23 @@ Tactwell itself is free. Anthropic bills you for chat on your own account, and y
 </details>
 
 <details>
-<summary><b>Where is the download?</b></summary>
+<summary><b>Where's the download?</b></summary>
 
-On the [Releases page](https://github.com/benkilcoyne10-dev/tactwell/releases).
+On the [v0.1.0-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.0-beta.1). Most people want the one-click zip; see [Install](#install).
 </details>
 
 ## Contributing
 
-Tactwell is an early beta, so the most useful help right now is feedback: [open an issue](../../issues/new) with what you did, what you expected and what happened.
+The most useful help right now is beta feedback. [Open an issue](../../issues/new/choose) with what you did, what you expected and what happened. For code changes, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Please leave API keys and personal health data out of issues and screenshots.
 
-**Found a security problem?** Please don't post the details in public. [Open an issue](../../issues/new) that only says you found one, and we'll find a private way to hear the rest.
+**Found a security problem?** Please don't post the details in public. [Open an issue](../../issues/new) that only says you found one, and we'll find a private way to hear the rest. How Tactwell is protected is written up in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[Apache-2.0](LICENSE)
+Tactwell is [Apache-2.0](LICENSE).
+
+**Third-party notices.** The one-zip download also carries a private copy of Python and open-source packages, each under its own license. Their notices are in [LICENSES/THIRD-PARTY-NOTICES.md](LICENSES/THIRD-PARTY-NOTICES.md) and [NOTICE.md](NOTICE.md), and they ship inside the zip.
+
+More docs: [INSTALL.md](INSTALL.md) (full guide) · [PRIVACY.md](PRIVACY.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md)
