@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.1-beta (not yet released)
+## v0.1.1-beta
 
 - Garmin is included in both downloads. Connect it in the app (Settings, Garmin; this PC only), with the emailed code
   if Garmin asks; the password is not saved, and Disconnect deletes the sign-in token.
