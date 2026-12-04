@@ -88,7 +88,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/avatars-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/avatars-light.svg">
-    <img alt="The five built-in looks: Mark, Leaf, Orbit, House and Wave" src=".github/assets/avatars-light.svg" width="100%">
+    <img alt="The five built-in looks: Classic, Leaf, Orbit, House and Wave" src=".github/assets/avatars-light.svg" width="100%">
   </picture>
 </p>
 
