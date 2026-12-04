@@ -35,6 +35,7 @@
   <a href="#beta-limits"><b>Beta limits</b></a> ·
   <a href="#troubleshooting"><b>Help</b></a> ·
   <a href="#cost-and-privacy"><b>Cost and privacy</b></a> ·
+  <a href="#security"><b>Security</b></a> ·
   <a href="#faq"><b>FAQ</b></a>
 </p>
 
@@ -258,6 +259,41 @@ To remove Ollama's model too, run `ollama rm llama3.2`. Remove Ollama itself fro
 - Every service Tactwell can talk to, and what it sends, is listed in [PRIVACY.md](PRIVACY.md).
 
 
+## Security
+
+Tactwell is an early beta from one developer, and nobody outside the project has reviewed it yet. This is what it does, what it doesn't do, and how to check for yourself.
+
+### What protects you
+
+- **Only this PC can open it.** The app listens on `127.0.0.1`. It won't start on a network address without an access token.
+- **Other websites can't reach it.** A page open in your browser that tries to call Tactwell is refused.
+- **A fresh install contacts nothing.** A test in this repo ([tests/test_zero_outbound.py](tests/test_zero_outbound.py)) runs the scheduled jobs and fails if any host outside your PC is asked for.
+- **Google is read-only unless you change it.** Tactwell asks Google for read access to mail and calendar. Sending or editing needs a setting you turn on yourself, and then your yes each time.
+- **Google and Spotify sign-ins are sealed** with Windows' own protection (DPAPI). A copied data folder or backup doesn't open them on another PC or another Windows account.
+- **Emails, invites and web pages are treated as information, not orders.** After Tactwell reads one, anything that changes something waits for your own words.
+- **Unlocking a door or opening a garage always waits for your yes.** A schedule or an automation can't do it.
+
+### What it doesn't do
+
+- **Your data files are not encrypted.** Notes, tasks and health data are ordinary files. Anyone who can sign in to your Windows account can read them. Use a Windows password and turn on device encryption (BitLocker).
+- **The download isn't code-signed.** Check it with the steps below.
+- **No outside security review.** The code is open, so you or anyone else can do one.
+- **It isn't a medical product**, and it makes no promise under health-privacy laws such as HIPAA.
+
+### Check it yourself
+
+1. **The download.** Compare the file with the SHA-256 on the [release page](../../releases):
+
+   ```powershell
+   Get-FileHash -Algorithm SHA256 "$HOME\Downloads\YOUR-ZIP-NAME.zip"
+   ```
+2. **What leaves your PC.** The Privacy page inside the app lists the outside requests Tactwell made. Every service it can talk to is in [PRIVACY.md](PRIVACY.md).
+3. **How each way in is guarded.** [SECURITY.md](SECURITY.md) lists every way into the app, who can reach it and what stops them.
+
+### Found a security problem?
+
+Please don't post the details in public. [Open an issue](../../issues/new) that only says you found one, and we'll find a private way to hear the rest.
+
 ## After the first beta
 
 Plans, not promises.
@@ -327,7 +363,7 @@ The most useful help right now is beta feedback. [Open an issue](../../issues/ne
 
 Please leave API keys and personal health data out of issues and screenshots.
 
-**Found a security problem?** Please don't post the details in public. [Open an issue](../../issues/new) that only says you found one, and we'll find a private way to hear the rest. How Tactwell is protected is written up in [SECURITY.md](SECURITY.md).
+**Found a security problem?** See [Security](#security).
 
 ## License
 
