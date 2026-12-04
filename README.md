@@ -80,8 +80,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
     <td valign="top"><b>🖱️ One zip, double-click install</b><br>The download carries its own private copy of Python and a ready-built dashboard. Double-click <b>Install Tactwell.cmd</b>. No admin account, and nothing else to install for Tactwell itself.</td>
   </tr>
   <tr>
-    <td valign="top"><b>🧹 Double-click uninstall</b><br>Your settings and data stay unless you ask.</td>
-    <td valign="top"></td>
+    <td colspan="2" valign="top"><b>🧹 Double-click uninstall</b><br>Your settings and data stay unless you ask.</td>
   </tr>
 </table>
 
