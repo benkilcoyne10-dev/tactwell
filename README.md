@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <a href="#whats-in-the-first-beta"><b>What's in it</b></a> ·
+  <a href="#whats-in-the-beta"><b>What's in it</b></a> ·
   <a href="#install"><b>Install</b></a> ·
   <a href="#beta-limits"><b>Beta limits</b></a> ·
   <a href="#troubleshooting"><b>Help</b></a> ·
@@ -58,7 +58,7 @@
 - **Try it without a smart home.** A built-in demo house lets you see the home features before you connect anything.
 - **Open source.** Apache-2.0. Read every line, change what you like.
 
-## What's in the first beta
+## What's in the beta
 
 The beta was installed in a clean Windows Sandbox by script, not clicked through by hand, and tested on Linux and in demo mode.
 **No real microphone, smart-home device or API key was tested on Windows yet.** That's what the beta is for. See [what has and hasn't been checked](INSTALL.md#whats-been-checked-and-what-hasnt).
@@ -74,7 +74,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
   </tr>
   <tr>
     <td valign="top"><b>🏠 Smart home</b><br>Works through Home Assistant, with a demo house to try first. Not yet tried with a real Home Assistant.</td>
-    <td valign="top"><b>❤️ Health import (early)</b><br>Bring in an Apple Health export, WHOOP files, or Garmin CSV and `.fit` files, or sign in to Garmin in Settings. You see what it found before anything is saved, importing the same file twice adds nothing, and damaged files are refused. Tested on made-up files only; Garmin sign-in was tested with a stand-in, not a real account.</td>
+    <td valign="top"><b>❤️ Health import (early)</b><br>Bring in an Apple Health export, WHOOP files, or Garmin CSV and `.fit` files, or sign in to Garmin in Settings. You see what it found before anything is saved, importing the same file twice adds nothing, and damaged files are refused. Apple Health was tried on one public sample export, WHOOP and Garmin files only on made-up ones, and Garmin sign-in with a stand-in, not a real account.</td>
   </tr>
   <tr>
     <td valign="top"><b>⏰ Reminders and tasks</b><br>Say "remind me tomorrow at 6pm" or "in 20 minutes" and it understands, or add a task in plain words.</td>
@@ -258,6 +258,8 @@ To remove Ollama's model too, run `ollama rm llama3.2`. Remove Ollama itself fro
 - **With a key:** the messages you send, plus the context Tactwell adds to answer them, go to Anthropic. That context can include your notes, tasks or health numbers when they help answer you. Anthropic's terms cover what happens next.
 - **Home Assistant** is contacted only if you connect it.
 - **Music** talks to Spotify only if you connect it. Set the music service to "none" and no music calls are made.
+- **Garmin** is contacted only after you connect it, to sign in and download your health data. Those requests may not appear in the app's outbound log.
+- **Google** mail and calendar are contacted only after you sign in to Google.
 - Your notes, tasks, health data and settings are stored in files on your PC.
 - Every service Tactwell can talk to, and what it sends, is listed in [PRIVACY.md](PRIVACY.md).
 
@@ -278,7 +280,7 @@ Tactwell is an early beta from one developer, and nobody outside the project has
 
 ### What it doesn't do
 
-- **Your data files are not encrypted.** Notes, tasks and health data are ordinary files. Anyone who can sign in to your Windows account can read them. Use a Windows password and turn on device encryption (BitLocker).
+- **Your data files are not encrypted.** Notes, tasks and health data are ordinary files, and so is the Garmin sign-in token. Anyone who can sign in to your Windows account can read them. Use a Windows password and turn on device encryption (BitLocker).
 - **The download isn't code-signed.** Check it with the steps below.
 - **No outside security review.** The code is open, so you or anyone else can do one.
 - **It isn't a medical product**, and it makes no promise under health-privacy laws such as HIPAA.
@@ -297,7 +299,7 @@ Tactwell is an early beta from one developer, and nobody outside the project has
 
 Please don't post the details in public. [Open an issue](../../issues/new) that only says you found one, and we'll find a private way to hear the rest.
 
-## After the first beta
+## What's planned
 
 Plans, not promises.
 
