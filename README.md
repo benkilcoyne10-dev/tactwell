@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-d7a769?style=flat-square&labelColor=101d1b">
+  <img alt="Status: early beta" src="https://img.shields.io/badge/status-early%20beta-d7a769?style=flat-square&labelColor=101d1b">
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-9db59a?style=flat-square&labelColor=101d1b">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-7e9fd9?style=flat-square&labelColor=101d1b">
   <img alt="Needs Node.js 22 LTS" src="https://img.shields.io/badge/needs-Node.js%2022%20LTS-7e9fd9?style=flat-square&labelColor=101d1b">
@@ -21,17 +21,11 @@
 </p>
 
 <p align="center">
-  <a href="#get-the-beta">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/cta-dark.svg">
-      <source media="(prefers-color-scheme: light)" srcset=".github/assets/cta-light.svg">
-      <img alt="Get notified when the beta ships: click Watch, then Custom, then Releases" src=".github/assets/cta-light.svg" width="420">
-    </picture>
-  </a>
+  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases"><b>⬇️ Download the beta for Windows</b></a>
 </p>
 
 <p align="center">
-  <a href="#coming-in-the-first-beta"><b>What's coming</b></a> ·
+  <a href="#in-the-first-beta"><b>What's in it</b></a> ·
   <a href="#get-the-beta"><b>Get the beta</b></a> ·
   <a href="#cost-and-privacy"><b>Cost and privacy</b></a> ·
   <a href="#after-the-first-beta"><b>Roadmap</b></a> ·
@@ -39,33 +33,31 @@
 </p>
 
 > [!IMPORTANT]
-> **Pre-release.** The first public beta isn't published yet, so there's nothing to install today.
-> To hear the moment it lands, click **Watch → Custom → Releases** at the top of this page. A ⭐ helps others find it too.
+> **Early beta.** Download it from [Releases](https://github.com/benkilcoyne10-dev/tactwell/releases). It is not code-signed, so Windows may warn you. Expect rough edges.
 
 > [!WARNING]
 > **Your Claude.ai plan won't work in Tactwell.** Claude Free, Pro or Max is for the Claude website and app only.
 > To chat with Claude in Tactwell you need a separate **Anthropic API key** from the [Anthropic Console](https://console.anthropic.com/), and Anthropic charges for it per use, on top of any plan you already have.
 > Set a monthly spending limit in the Console before you add the key.
-> **No key?** Free chat with a model on your own PC, through Ollama, is coming in the beta.
+> **No key?** You can chat with a small free model on your own PC through Ollama. It is much weaker than Claude.
 
 ## Why Tactwell
 
 - **One place for your day.** Reminders, tasks, your smart home, your music and your health numbers sit side by side, so you can ask about all of them in one chat.
 - **It runs on your PC.** The app only listens on this computer (`127.0.0.1`). Other devices on your network can't open it.
-- **Make it yours.** Pick a name it answers to and one of eight looks.
+- **Make it yours.** Pick a name it answers to and one of five looks.
 - **Your key, your bill, no surprises.** Chat uses your own Anthropic API key. Paid background jobs stay off until you turn them on.
 - **Try it without a smart home.** A built-in demo house lets you see the home features before you connect anything.
 - **Open source.** Apache-2.0. Read every line, change what you like.
 
-## Coming in the first beta
+## In the first beta
 
-Some of these are already in the app. Others are built and tested on their own and are being added now.
-**Nothing has been tested on Windows yet**, so treat every line as the plan for the beta, not a finished feature.
+See [what has and has not been checked](INSTALL.md#whats-been-checked-and-what-hasnt).
 
 <table>
   <tr>
     <td width="50%" valign="top"><b>☀️ Today screen</b><br>Your day at a glance in the browser: what's next, your tasks and your home.</td>
-    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered by Claude on your own API key. No key? Chat with a free model on your own PC through Ollama instead (being added now).</td>
+    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered by Claude on your own API key. No key? Choose Local to chat with a small free model on your own PC through Ollama. Its answers are often weak.</td>
   </tr>
   <tr>
     <td valign="top"><b>🪪 Your name, your look</b><br>Name your assistant and it wakes when a sentence starts with that name, not when you just mention it. Voice is off by default and hasn't been tried with real voices yet.</td>
@@ -77,32 +69,13 @@ Some of these are already in the app. Others are built and tested on their own a
   </tr>
   <tr>
     <td valign="top"><b>⏰ Reminders and tasks</b><br>Say "remind me tomorrow at 6pm" or "in 20 minutes" and it understands, or add a task in plain words.</td>
-    <td valign="top"><b>🖱️ Double-click install</b><br>An installer you start with a double-click, no admin rights needed. Being built for the beta now.</td>
+    <td valign="top"><b>🖱️ Double-click install</b><br>An installer you start with a double-click.</td>
   </tr>
   <tr>
-    <td valign="top"><b>🛋️ A briefing that knows the room</b><br>It keeps personal things private when others are around, doesn't wake anyone, and always says alarms first.</td>
-    <td valign="top"><b>🧹 Double-click uninstall</b><br>It lists every file it will remove first. Your settings and data stay unless you ask.</td>
+    <td valign="top"><b>🧹 Double-click uninstall</b><br>Your settings and data stay unless you ask.</td>
+    <td valign="top"></td>
   </tr>
 </table>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/avatars-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/avatars-light.svg">
-    <img alt="The eight built-in looks: Sprout, Lantern, Owl, Wave, Moon, Kite, Pebble and Spark" src=".github/assets/avatars-light.svg" width="100%">
-  </picture>
-</p>
-
-### Built to hold up
-
-These fixes are tested on Linux with made-up data and are being added to the app. They still need testing on Windows, so they're goals, not promises.
-
-- **Missed reminders fire once.** If your PC was off for days, you get one on-time alert and one quiet summary, not a pile of alarms.
-- **The mic recovers.** Unplug it, swap it or block it in Windows privacy settings, and Tactwell says so and picks it back up.
-- **One copy runs at a time.** Start it twice and the second tells you the address to open. A busy port gets a plain message, not a crash.
-- **Logs keep your keys out.** And you get a warning if your data folder sits inside OneDrive, Dropbox, Google Drive or iCloud Drive.
-- **Odd folder names work.** Accented, non-Latin and emoji user names start cleanly.
-- **Backups are checked by restoring them.** A backup only counts once it's been restored to an empty folder and compared.
 
 ## How it works
 
@@ -116,32 +89,14 @@ These fixes are tested on Linux with made-up data and are being added to the app
 
 ## Get the beta
 
-1. Click **Watch → Custom → Releases** at the top of this page, so GitHub tells you when the beta is out.
-2. Get these ready while you wait:
-   - **Windows 10 or 11, 64-bit.**
-   - **[Python](https://www.python.org/downloads/) 3.11 or newer** from python.org. In its installer, tick **Add python.exe to PATH**. If typing `python` in PowerShell opens the Microsoft Store, Python isn't set up yet.
-   - **[Node.js](https://nodejs.org/) 22 LTS.**
-   - **An [Anthropic API key](https://console.anthropic.com/)**, only if you want Claude chat. A Claude.ai Free, Pro or Max plan is not an API key; API use is billed separately, per use.
+Download from [Releases](https://github.com/benkilcoyne10-dev/tactwell/releases). You need **Windows 10 or 11, 64-bit**.
 
-<details>
-<summary><b>Quick start, for when the beta is on the Releases page</b></summary>
+- **One-click zip** (`tactwell-beta-oneclick-...`, about 48 MB): unzip, then double-click **Install Tactwell.cmd**. No Python or Node.js needed.
+- **PowerShell-steps zip** (`tactwell-beta-test-...`): needs Python 3.11 or newer and Node.js 22 LTS. Follow [INSTALL.md](INSTALL.md#windows-setup).
 
-1. Download the zip from [Releases](../../releases) and unzip it to a short path, such as `C:\apps\Tactwell`.
-2. Open PowerShell in that folder and run:
+Claude chat also needs an [Anthropic API key](https://console.anthropic.com/). A Claude.ai plan is not an API key.
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
-   ```
-
-   The `-ExecutionPolicy Bypass` part applies to that one command only; don't change the setting for your PC. The first start installs what Tactwell needs and builds the web app, so it takes a while.
-3. Open **http://127.0.0.1:8765** in your browser. Only this PC can open it.
-4. To turn on chat, add your key to the settings file the first start creates. Set a monthly spending limit in your Anthropic account **before** you do.
-
-To stop it, press **Ctrl+C** in the PowerShell window or close it.
-
-**⚠️ If Windows Defender or SmartScreen warns about a file**, don't turn it off and don't add an exclusion. Stop and [open an issue](../../issues/new) with what it said.
-
-</details>
+**⚠️ The download is not code-signed.** If Windows warns about it, don't turn off any protection or add an exclusion. If you are not comfortable running it, stop and [open an issue](../../issues/new) with what it said.
 
 ## Cost and privacy
 
@@ -164,7 +119,8 @@ To stop it, press **Ctrl+C** in the PowerShell window or close it.
 ### Known limitations in the first beta
 
 - **Windows only.**
-- **Nothing has been tested on Windows or real hardware yet.** That's what the beta is for.
+- **Real hardware is untested.** Install was tried only in a clean Windows Sandbox.
+- **Not code-signed, and the install terms have not been reviewed by a lawyer.**
 - **Health import is tested on made-up data only.** Real Apple Health and WHOOP files may hold formats we haven't seen, so check the preview before you import.
 - **Voice isn't tested with real voices yet.** The wake word may miss you or wake by mistake.
 - **Nothing has been tested on a real phone yet.**
@@ -188,7 +144,7 @@ Plans, not promises.
 <details>
 <summary><b>Is Tactwell fully local?</b></summary>
 
-No. The app runs on your PC and keeps your data in files there, but Claude chat replies come over the internet, using your API key. Local chat through Ollama, coming in the beta, will answer on your PC instead.
+No. The app runs on your PC and keeps your data in files there, but Claude chat replies come over the internet, using your API key. Local chat through Ollama answers on your PC instead.
 </details>
 
 <details>
@@ -200,7 +156,7 @@ No. A Claude.ai plan only works on Claude's own website and app. Tactwell needs 
 <details>
 <summary><b>Does it work without an API key?</b></summary>
 
-It opens and you can look around. Claude chat needs a key. Free local chat through Ollama, which runs a model on your own PC with no key, is coming in the beta.
+Yes. Claude chat needs a key, but you can choose Local and chat with a small free model on your PC through Ollama. It is much weaker.
 </details>
 
 <details>
@@ -228,14 +184,14 @@ Tactwell itself is free. Anthropic bills you for chat on your own account, and y
 </details>
 
 <details>
-<summary><b>When is the beta out?</b></summary>
+<summary><b>Where is the download?</b></summary>
 
-When it's ready, with no date promised. Click **Watch → Custom → Releases** and GitHub will tell you.
+On the [Releases page](https://github.com/benkilcoyne10-dev/tactwell/releases).
 </details>
 
 ## Contributing
 
-Tactwell is pre-release, so the most useful help right now is beta feedback. Once the beta is out, [open an issue](../../issues/new) with what you did, what you expected and what happened.
+Tactwell is an early beta, so the most useful help right now is feedback: [open an issue](../../issues/new) with what you did, what you expected and what happened.
 
 Please leave API keys and personal health data out of issues and screenshots.
 
