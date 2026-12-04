@@ -77,6 +77,14 @@ See [what has and has not been checked](INSTALL.md#whats-been-checked-and-what-h
   </tr>
 </table>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/avatars-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/avatars-light.svg">
+    <img alt="The five built-in looks: Mark, Leaf, Orbit, House and Wave" src=".github/assets/avatars-light.svg" width="100%">
+  </picture>
+</p>
+
 ## How it works
 
 <p align="center">
