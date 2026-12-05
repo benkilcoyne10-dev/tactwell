@@ -1,7 +1,7 @@
 """Network-first launch list for Acme Coaching: the people the user already knows who might want coaching, each
 with how he knows them and why they fit, and a short personal note Basil drafts for him to send himself.
 
-* The names come from the user ("add Jake from lacrosse, he wants to put on size"). Basil never guesses people
+* The names come from the user ("add Jake from the team, he wants to put on size"). Basil never guesses people
   into the list from mail or contacts.
 * Drafts are drafts: Basil never sends, posts or messages anyone. The user copies the note and sends it his way,
   then marks it sent; replies and "not now" are tracked so nobody gets asked twice.
@@ -25,7 +25,7 @@ HYPE = re.compile(r"\b(limited time|act now|discount|% off|game[- ]changer|trans
 
 SYSTEM = (
     "Draft a short personal text message from the user to someone he already knows, about his new coaching "
-    "business, Acme Coaching (online coaching plus in-person sessions in his garage gym). Use only the facts "
+    "business, Acme Coaching (online coaching plus in-person sessions in his home gym). Use only the facts "
     "given: how they know each other and why this person might want coaching. 3 to 5 sentences, plain and "
     "warm, dry not salesy, first person as the user. Open with something real from how they know each other, say what "
     "he's starting in one sentence, connect it to their goal, and end with one low-pressure ask (a quick call "

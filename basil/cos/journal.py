@@ -4,7 +4,7 @@ Two of Basil's own stores fill it, nothing made up: the captain's log keeps one 
 metric against the day before), sorted here into a win, a setback or plain progress by its words; and the
 decision log, where a decision whose words point at a mission ("filing the papers in person", "pricing coaching
 at $60") joins that mission's journal; the staff's finished reports, the same way; and lessons the user states in chat
-("lesson learned: get signatures at the library, not door to door"), from his own turns only. Plain code, no
+("lesson learned: book the room early, not the week of"), from his own turns only. Plain code, no
 model call.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ def kind_of(line: str) -> str:
 
 
 def which_mission(text: str) -> str | None:
-    """A mission id from an id, a mission's name, or words about it ("the campaign", "coaching")."""
+    """A mission id from an id, a mission's name, or words about it ("the launch", "coaching")."""
     t = str(text or "").strip().lower()
     if t in MISSION_NAMES:
         return t
@@ -142,9 +142,9 @@ def register_journal_tools(registry: Any, journal: MissionJournal) -> None:
     registry.register(Tool("mission_journal", "A mission's running journal, newest first: decisions the user logged about "
                                               "it, lessons he stated in chat, staff reports, and each day's wins, "
                                               "setbacks and progress from the captain's log. "
-                                              "Use for \"how's the campaign been going?\" or \"what have I decided "
+                                              "Use for \"how's coaching been going?\" or \"what have I decided "
                                               "about coaching?\".",
-                           obj_schema({"mission": {"type": "string", "description": "school board, coaching, "
+                           obj_schema({"mission": {"type": "string", "description": "coaching, "
                                                    "Maple Ave or strength"},
                                        "limit": {"type": "integer"}}, ["mission"]),
                            mission_journal, category="info", timeout_s=10))

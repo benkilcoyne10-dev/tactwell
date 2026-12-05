@@ -71,7 +71,7 @@ def turns(db: Path) -> dict[tuple[str, str], dict[str, object]]:
 def logs(folder: Path) -> dict[str, dict[str, object]]:
     out: dict[str, dict[str, object]] = defaultdict(lambda: {
         "restarts": 0, "uptimes": [], "sent": 0, "ignored": 0, "spoke": 0, "first": [], "wrong_speaker": 0,
-        "off_emeet_s": 0.0, "rereads": 0, "own_voice": 0})
+        "off_desk_mic_s": 0.0, "rereads": 0, "own_voice": 0})
     files = sorted(folder.glob("basil.log*"), key=lambda p: p.stat().st_mtime)
     day, clock, off_since = "", None, None
     for path in files:
@@ -101,14 +101,14 @@ def logs(folder: Path) -> dict[str, dict[str, object]]:
                 d["own_voice"] += 1  # type: ignore[operator]
             # time the desk mic wasn't the speakerphone (only days it's the preferred mic: the warning exists)
             if "pc mic: listening on" in line and clock:
-                on_emeet = "EMEET" in line
-                if not on_emeet and off_since is None:
+                on_desk_mic = "desk mic" in line
+                if not on_desk_mic and off_since is None:
                     off_since = clock
-                elif on_emeet and off_since is not None:
-                    d["off_emeet_s"] += (clock - off_since).total_seconds()  # type: ignore[operator]
+                elif on_desk_mic and off_since is not None:
+                    d["off_desk_mic_s"] += (clock - off_since).total_seconds()  # type: ignore[operator]
                     off_since = None
     if off_since is not None and clock is not None and day:
-        out[day]["off_emeet_s"] += (clock - off_since).total_seconds()  # type: ignore[operator]
+        out[day]["off_desk_mic_s"] += (clock - off_since).total_seconds()  # type: ignore[operator]
     return out
 
 
@@ -138,7 +138,7 @@ def main() -> None:
             ups, first = g["uptimes"], g["first"]
             print(f"  desk mic: {g['sent']} clips after a wake, {g['ignored']} dropped, {g['spoke']} answers spoken, "
                   f"{g['own_voice']} of his own voice skipped")
-            print(f"  desk off the EMEET {float(g['off_emeet_s']) / 60:.0f} min, wrong-speaker answers "  # type: ignore[arg-type]
+            print(f"  desk off the desk mic {float(g['off_desk_mic_s']) / 60:.0f} min, wrong-speaker answers "  # type: ignore[arg-type]
                   f"{g['wrong_speaker']}, speaker-list re-reads {g['rereads']}")
             print(f"  restarts {g['restarts']}"
                   + (f", median run {statistics.median(ups) / 60:.1f} min" if ups else "")  # type: ignore[arg-type]

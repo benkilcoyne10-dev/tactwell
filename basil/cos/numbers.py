@@ -1,4 +1,4 @@
-"""Find a number: "Basil, what's my AA confirmation?", "my Frontier account number", "the UPS tracking number".
+"""Find a number: "Basil, what's my AA confirmation?", "my internet account number", "the UPS tracking number".
 
 Answered instantly, with no model call, from the user's real calendar notes (two weeks either side of today) and his
 real recent email (never the fixture inbox), saying where it came from. Card numbers, passwords, PINs and

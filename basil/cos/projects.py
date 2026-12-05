@@ -1,4 +1,4 @@
-"""Project files: "Basil, start a project file on the school board run" makes a folder in Basil's workspace with
+"""Project files: "Basil, start a project file on the garden" makes a folder in Basil's workspace with
 a mission link, notes, decisions, tasks and a timeline, and every later conversation that names the project
 gets its latest lines as context, so Basil picks up where they left off.
 

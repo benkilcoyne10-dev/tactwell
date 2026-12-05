@@ -171,7 +171,7 @@ class WarCouncil:
     async def _write(self, facts: dict[str, Any]) -> tuple[str, float]:
         """The week's one model call: the local brain when the background switch says so (free), else Claude.
         Returns (text, estimated cost in dollars)."""
-        from ..brain.jobs import record_job, try_local
+        from ..brain.jobs import job_model, record_job, try_local
 
         user = f"<facts>\n{json.dumps(facts, default=str)[:10000]}\n</facts>"
         local = await try_local(self.brain, "war_council", PROMPT, user, 350)
@@ -180,7 +180,7 @@ class WarCouncil:
         from ..brain.replies import cut_off, room, text_of
 
         client = self.brain.client
-        model = self.brain.settings.model
+        model = job_model(self.brain, self.brain.settings.model)
         resp = await client.messages.create(  # about 350 tokens of summary, plus room for the model to think first
             model=model, max_tokens=room(350), system=PROMPT, output_config={"effort": "low"},
             messages=[{"role": "user", "content": user}])

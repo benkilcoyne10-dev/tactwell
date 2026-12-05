@@ -21,6 +21,7 @@ import json
 import logging
 import re
 import secrets
+import socket
 import sys
 import time
 from pathlib import Path
@@ -38,9 +39,9 @@ LAG_KEY = "surround.lag"        # {"ms", "measured_at"}: how late the main speak
 ENGINE_KEY = "surround.engine"  # {speaker key: ms}: Windows' processing per speaker, last calibrated
 UNDO_KEY = "surround.levels_undo"  # {speaker key: {"trim": the saved gain before, or None, "gain_db": what it played at}}
 TIMING_UNDO_KEY = "surround.timing_undo"  # {"lag": the main speaker's saved delay before, "trims": {speaker: delay or None}}
-GAMING_KEY = "surround.gaming"  # {"on", "emeet", "tablet"}: how it was before gaming mode
+GAMING_KEY = "surround.gaming"  # {"on", "desk mic", "tablet"}: how it was before gaming mode
 PERSON_SOURCES = {"chat", "voice", "hud", "cli", "user"}
-SOURCE = "EDIFIER"
+SOURCE = "desk speaker"
 # "upstairs wait": the music app's Windows output is set to this PC's muted laptop speakers, surround reads
 # that instead, and the main speaker plays it late enough for downstairs to be in step
 WAIT_KEY = "surround.wait"      # {"on", "ms"}
@@ -76,10 +77,10 @@ KINDS: dict[str, dict[str, Any]] = {
                   "hifi": HIFI},
 }
 _KIND_RX: list[tuple[re.Pattern[str], str, str | None]] = [
-    (re.compile(r"edifier", re.I), "bluetooth", "edifier"),
-    (re.compile(r"steam streaming|virtual|vb-audio|voicemeeter|\bcable (?:input|output)\b|oculus|nvidia broadcast"
+    (re.compile(r"desk speaker", re.I), "bluetooth", "desk speaker"),
+    (re.compile(r"steam streaming|virtual|vb-audio|voicdesk_micer|\bcable (?:input|output)\b|oculus|nvidia broadcast"
                 r"|wave link|sonar", re.I), "virtual", None),
-    (re.compile(r"emeet|officecore|\bluna\b", re.I), "usb", "emeet"),
+    (re.compile(r"desk mic|officecore|\bluna\b", re.I), "usb", "desk mic"),
     (re.compile(r"headphones?|headset|earbuds?|\bbuds\b|airpods|hands-free", re.I), "headset", None),
     (re.compile(r"lg ultragear|display audio|\bhdmi\b|displayport|\bdp audio\b|nvidia high definition"
                 r"|amd high definition|\bmonitor\b", re.I), "display", "monitor"),
@@ -87,12 +88,15 @@ _KIND_RX: list[tuple[re.Pattern[str], str, str | None]] = [
      "internal", "laptop"),
     (re.compile(r"\bbt\b|bluetooth|jbl|bose|sony|soundcore|anker|ue boom|marshall|sonos", re.I), "bluetooth", None),
 ]
-SPOKEN = {"edifier": "the Edifier", "emeet": "the EMEET", "laptop": "the laptop speakers", "monitor": "the LG monitor",
-          TABLET_KEY: "the tablet's EMEET downstairs"}
-_WORDS = {"emeet": "emeet", "speakerphone": "emeet", "laptop": "laptop", "computer": "laptop", "pc": "laptop",
-          "dummy": "laptop", "monitor": "monitor", "lg": "monitor", "screen": "monitor", "display": "monitor",
-          "edifier": "edifier", "tablet": TABLET_KEY, "tablet's": TABLET_KEY, "tablets": TABLET_KEY,
+SPOKEN = {"desk speaker": "the desk speaker", "desk mic": "the desk mic", "laptop": "the laptop speakers", "monitor": "the LG monitor",
+          TABLET_KEY: "the tablet's desk mic downstairs"}
+_WORDS = {"desk mic": "desk mic", "speakerphone": "desk mic", "laptop": "laptop", "computer": "laptop", "pc": "laptop",
+          "monitor": "monitor", "lg": "monitor", "screen": "monitor", "display": "monitor",
+          "desk speaker": "desk speaker", "tablet": TABLET_KEY, "tablet's": TABLET_KEY, "tablets": TABLET_KEY,
           "downstairs": TABLET_KEY, "station": TABLET_KEY, "living": TABLET_KEY}
+
+
+_WORDS.setdefault(socket.gethostname().split(".")[0].lower(), "laptop")  # this computer's own name
 
 
 BLUETOOTH_BUSES = ("BTHENUM", "BTHHFENUM", "BTHLEDEVICE", "BTHLE")
@@ -100,9 +104,9 @@ BT_FILL_S = 0.15  # a Bluetooth link takes sound in gulps: keep more queued so i
 
 
 def classify(name: str, bus: str = "") -> tuple[str, str]:
-    """(key, kind) for a Windows speaker: "Speakers (EMEET OfficeCore Luna)" -> ("emeet", "usb"). How it's connected
-    wins over its name: the desk EMEET also shows up over Bluetooth as "Headphones (2- EMEET OfficeCore Luna)", which
-    is ("emeet-bt", "bluetooth"), with Bluetooth's ~300 ms of delay, never the 4 ms of its USB cable (taken
+    """(key, kind) for a Windows speaker: "Speakers (desk mic OfficeCore Luna)" -> ("desk mic", "usb"). How it's connected
+    wins over its name: the desk mic also shows up over Bluetooth as "Headphones (2- desk mic OfficeCore Luna)", which
+    is ("desk mic-bt", "bluetooth"), with Bluetooth's ~300 ms of delay, never the 4 ms of its USB cable (taken
     for the USB one, it played choppy and ~300 ms behind the others)."""
     key, kind = _slug(name), "other"
     for rx, k, kk in _KIND_RX:
@@ -158,7 +162,7 @@ def plan_outputs(endpoints: list[dict[str, Any]], config: dict[str, Any]) -> lis
         bluetooth = kind == "bluetooth"
         twin = bluetooth and bool(_device_name(ep)) and _device_name(ep) in wired  # the same speaker, over Bluetooth
         wait = float(config.get("wait_ms") or 0.0)
-        if wait and key == "edifier":  # upstairs wait: the main speaker is an ordinary speaker, ``wait`` late
+        if wait and key == "desk speaker":  # upstairs wait: the main speaker is an ordinary speaker, ``wait`` late
             out.append({"key": key, "id": ep.get("id", ""), "name": name, "kind": kind, "bus": bus, "twin": False,
                         "enabled": True, "gain_db": float(t.get("gain_db", 0.0)), "delay_ms": float(t.get("delay_ms", 0.0)),
                         "hw_ms": float(config.get("source_lag_ms") or DEFAULT_LAG_MS) - wait, "engine_ms": 0.0,
@@ -176,7 +180,7 @@ def plan_outputs(endpoints: list[dict[str, Any]], config: dict[str, Any]) -> lis
 
 
 def tablet_plan(config: dict[str, Any]) -> dict[str, Any]:
-    """The tablet station's EMEET as one of surround's speakers. Nothing on this PC opens it: the relay's feed carries the
+    """The tablet station's desk mic as one of surround's speakers. Nothing on this PC opens it: the relay's feed carries the
     sound and the Basil app on the tablet times itself, so it has no delays of its own here, only the user's trim (his
     delay_ms moves it later or earlier against the main speaker) and its level."""
     t = (config.get("tune") or {}).get(TABLET_KEY) or {}
@@ -198,7 +202,7 @@ def lineup_said(r: dict[str, Any], lag_before: float = DEFAULT_LAG_MS) -> str:
         return (f"I couldn't line the speakers up this time ({r.get('why') or 'the reading was not clear'}); the timing "
                 "stays as it was.")
     speakers = r.get("speakers") or {}
-    text = f"Lined up by ear. The Edifier reaches the desk {float(r['lag_ms']):.0f} ms after DUMMY sends it"
+    text = f"Lined up by ear. The desk speaker reaches the desk {float(r['lag_ms']):.0f} ms after this PC sends it"
     heard = [(k, v) for k, v in speakers.items() if v.get("heard")]
     if heard:
         names = [spoken(k) + (f" (its own delay: {float(v['acoustic_ms']):.0f} ms)"
@@ -211,7 +215,7 @@ def lineup_said(r: dict[str, Any], lag_before: float = DEFAULT_LAG_MS) -> str:
     if unheard:
         text += f" I couldn't time {_join(unheard)}."
     if any(v.get("network") for v in speakers.values()):  # downstairs: it times itself against the main speaker's delay
-        text += (f" {spoken(TABLET_KEY)[0].upper()}{spoken(TABLET_KEY)[1:]} moves with the Edifier's new delay; the "
+        text += (f" {spoken(TABLET_KEY)[0].upper()}{spoken(TABLET_KEY)[1:]} moves with the desk speaker's new delay; the "
                  "desk mic can't hear that far, so it isn't timed by ear.")
     return text
 
@@ -225,8 +229,8 @@ _ON = re.compile(
 _OFF = re.compile(
     rf"^(?:{_SUR} off|(?:turn|switch) off (?:the )?{_SUR}|(?:turn|switch) (?:the )?{_SUR} off"
     rf"|(?:stop|disable|end|kill|cancel) (?:the )?{_SUR}"
-    r"|(?:(?:put |play |keep )?(?:the )?(?:music|sound|it) (?:back )?on )?(?:just|only) the edifier"
-    r"|(?:the )?edifier only|(?:go )?back to (?:just |only )?the edifier(?: only)?"
+    r"|(?:(?:put |play |keep )?(?:the )?(?:music|sound|it) (?:back )?on )?(?:just|only) the desk speaker"
+    r"|(?:the )?desk speaker only|(?:go )?back to (?:just |only )?the desk speaker(?: only)?"
     r"|back to normal (?:sound|speakers|audio))$", re.I)
 _STATUS = re.compile(
     rf"^(?:is (?:the )?{_SUR}(?: on| working| running)?|{_SUR} status|how(?:'s| is) (?:the )?{_SUR}(?: doing)?"
@@ -264,11 +268,11 @@ def levels_said(r: dict[str, Any]) -> str:
         if not v.get("heard"):
             continue
         change = float(v["gain_db"]) - float(v["old_gain_db"])
-        parts.append(f"{spoken(key)} is already level with the Edifier" if not change else
+        parts.append(f"{spoken(key)} is already level with the desk speaker" if not change else
                      f"{spoken(key)} was {abs(float(v['diff_db'])):.0f} dB {'quieter' if v['diff_db'] > 0 else 'louder'} "
-                     f"than the Edifier, so I turned it {'up' if change > 0 else 'down'} {abs(change):.0f} dB")
+                     f"than the desk speaker, so I turned it {'up' if change > 0 else 'down'} {abs(change):.0f} dB")
     text = "Checked the levels. " + (_join(parts)[0].upper() + _join(parts)[1:] + "." if parts else
-                                     "I couldn't compare any other speaker with the Edifier.")
+                                     "I couldn't compare any other speaker with the desk speaker.")
     unheard = [f"{spoken(k)} ({v.get('why')})" for k, v in speakers.items() if not v.get("heard")]
     return text + (f" I couldn't check {_join(unheard)}." if unheard else "")
 
@@ -390,7 +394,7 @@ class Surround:
         ev.set()
 
     def _outputs(self) -> list[dict[str, Any]]:
-        """Every speaker surround is playing on: the relay's on this PC, and the tablet's EMEET while its stream runs."""
+        """Every speaker surround is playing on: the relay's on this PC, and the tablet's desk mic while its stream runs."""
         local = [o for o in self.state.get("outputs") or [] if o.get("key") != TABLET_KEY]
         return local + (self.tablets.outputs(self.tune()) if self.running else [])
 
@@ -429,7 +433,7 @@ class Surround:
             await self._halt()
             return False
         if not self.state.get("source_ok"):
-            self.error = self.state.get("error") or "couldn't hear the Edifier"
+            self.error = self.state.get("error") or "couldn't hear the desk speaker"
             await self._halt()
             return False
         return True
@@ -569,7 +573,7 @@ class Surround:
         if source not in PERSON_SOURCES:
             return {"ok": False, "said": "Only the user turns surround sound on or off."}
         if not self.available:
-            return {"ok": False, "said": "Surround sound runs on DUMMY, the Windows PC."}
+            return {"ok": False, "said": "Surround sound runs on the Windows PC."}
         async with self._lock:
             self._deaths = []
             if self.running:
@@ -597,8 +601,8 @@ class Surround:
         if self.wait()["on"]:
             return {"ok": True, "said": "Surround's off. The upstairs wait is still on, so set Spotify's output back to "
                                         "Default in Windows' volume mixer or it stays silent."}
-        return {"ok": True, "said": "Surround's off: the music's back on the Edifier alone." if was
-                else "Surround's already off: the music plays on the Edifier."}
+        return {"ok": True, "said": "Surround's off: the music's back on the desk speaker alone." if was
+                else "Surround's already off: the music plays on the desk speaker."}
 
     async def homework(self, on: bool, source: str = "voice") -> dict[str, Any]:
         """"Homework mode": the same desk
@@ -621,10 +625,10 @@ the desk while the user plays. The speakerphone stays out until its delay is
         if on:
             if not saved:
                 tune = self.tune()
-                before = {"on": self.on, "emeet": bool((tune.get("emeet") or {}).get("enabled", False)),
+                before = {"on": self.on, "desk mic": bool((tune.get("desk mic") or {}).get("enabled", False)),
                           TABLET_KEY: bool((tune.get(TABLET_KEY) or {}).get("enabled", True))}
                 self.db.set_setting(GAMING_KEY, json.dumps(before))
-            for key in ("emeet", TABLET_KEY):
+            for key in ("desk mic", TABLET_KEY):
                 await self.set_trim(key, source, enabled=False)
             result = await self.turn_on(source)
             if not result["ok"]:
@@ -640,7 +644,7 @@ the desk while the user plays. The speakerphone stays out until its delay is
         if saved.get("on"):
             return {"ok": True, "said": f"{mode} off. Surround stays on, as it was before."}
         await self.turn_off(source)
-        return {"ok": True, "said": f"{mode} off: the music's back on the Edifier alone."}
+        return {"ok": True, "said": f"{mode} off: the music's back on the desk speaker alone."}
 
     async def set_trim(self, key: str, source: str = "chat", gain_db: float | None = None,
                        delay_ms: float | None = None, enabled: bool | None = None,
@@ -648,10 +652,11 @@ the desk while the user plays. The speakerphone stays out until its delay is
         """The user's trim for one speaker: its level (dB), a delay (ms, + later), or leaving it out. Kept and applied now."""
         if source not in PERSON_SOURCES:
             return {"ok": False, "said": "Only the user changes the surround speakers."}
-        key = _WORDS.get(key.lower().strip().removeprefix("the ").split()[0], key.lower()) if key.strip() else ""
-        if not key or key == "edifier":
-            return {"ok": False, "said": "Name one of the other speakers: the laptop speakers, the LG monitor, the EMEET "
-                                         "or the tablet's EMEET downstairs."}
+        phrase = key.lower().strip().removeprefix("the ")
+        key = (_WORDS.get(phrase) or _WORDS.get(phrase.split()[0], key.lower())) if phrase else ""
+        if not key or key == "desk speaker":
+            return {"ok": False, "said": "Name one of the other speakers: the laptop speakers, the LG monitor, the desk mic "
+                                         "or the tablet's desk mic downstairs."}
         tune = self.tune()
         t = tune.setdefault(key, {})
         cmd: dict[str, Any] = {"cmd": "tune", "key": key}
@@ -664,7 +669,7 @@ the desk while the user plays. The speakerphone stays out until its delay is
             t["enabled"] = cmd["enabled"] = bool(enabled)
         if hifi is not None:
             if key != TABLET_KEY:
-                return {"ok": False, "said": "Hi-fi is only for the tablet's EMEET downstairs."}
+                return {"ok": False, "said": "Hi-fi is only for the tablet's desk mic downstairs."}
             t["hifi"] = cmd["hifi"] = bool(hifi)
         self.db.set_setting(TUNE_KEY, json.dumps(tune))
         await self._send(cmd)
@@ -684,7 +689,7 @@ the desk while the user plays. The speakerphone stays out until its delay is
         ms = max(0.0, min(600.0, float(ms)))
         self.db.set_setting(LAG_KEY, json.dumps({"ms": ms, "measured_at": None}))
         await self._send({"cmd": "lag", "ms": ms})
-        return {"ok": True, "said": f"Lined up to the Edifier at {ms:.0f} ms."}
+        return {"ok": True, "said": f"Lined up to the desk speaker at {ms:.0f} ms."}
 
     async def line_up(self, source: str = "voice", seconds: float = MEASURE_S,
                       speaker_seconds: float = SPEAKER_S) -> dict[str, Any]:
@@ -695,9 +700,9 @@ the desk while the user plays. The speakerphone stays out until its delay is
         if source not in PERSON_SOURCES:
             return {"ok": False, "said": "Only the user asks me to line up the speakers."}
         if not self.available:
-            return {"ok": False, "said": "Surround sound runs on DUMMY, the Windows PC."}
+            return {"ok": False, "said": "Surround sound runs on the Windows PC."}
         if self.wait()["on"]:
-            return {"ok": False, "said": "Turn the upstairs wait off first: lining up needs the Edifier as the source."}
+            return {"ok": False, "said": "Turn the upstairs wait off first: lining up needs the desk speaker as the source."}
         just_for_this = False
         if not self.running:
             async with self._lock:
@@ -707,11 +712,11 @@ the desk while the user plays. The speakerphone stays out until its delay is
                     just_for_this = self._quiet = True
         try:
             if not self.state.get("playing"):
-                return {"ok": False, "said": "Play something on the Edifier first: I line the speakers up by ear from "
+                return {"ok": False, "said": "Play something on the desk speaker first: I line the speakers up by ear from "
                                              "what's playing."}
             heard = [o for o in self.state.get("outputs") or [] if not o.get("muted")]
             self._measured = asyncio.get_running_loop().create_future()
-            await self._send({"cmd": "lineup", "mic": "EMEET", "seconds": seconds, "speaker_seconds": speaker_seconds})
+            await self._send({"cmd": "lineup", "mic": "desk mic", "seconds": seconds, "speaker_seconds": speaker_seconds})
             wait = max(seconds, 8.0) + 1.0 + len(heard) * (max(speaker_seconds, 3.0) + 1.5) + 8.0
             try:
                 r = await asyncio.wait_for(self._measured, wait)
@@ -740,9 +745,9 @@ the desk while the user plays. The speakerphone stays out until its delay is
         if source not in PERSON_SOURCES:
             return {"ok": False, "said": "Only the user asks me to check the speaker levels."}
         if not self.available:
-            return {"ok": False, "said": "Surround sound runs on DUMMY, the Windows PC."}
+            return {"ok": False, "said": "Surround sound runs on the Windows PC."}
         if self.wait()["on"]:
-            return {"ok": False, "said": "Turn the upstairs wait off first: the level check needs the Edifier as the source."}
+            return {"ok": False, "said": "Turn the upstairs wait off first: the level check needs the desk speaker as the source."}
         just_for_this = False
         if not self.running:
             async with self._lock:
@@ -818,8 +823,8 @@ the desk while the user plays. The speakerphone stays out until its delay is
     # ------------------------------------------------------------------ what Basil says about it
     def _why(self) -> str:
         err = (self.error or "").lower()
-        if "edifier" in err and ("no a speaker" in err or "not connected" in err or "has no" in err or "can't hear" in err):
-            return "the Edifier isn't connected to DUMMY"
+        if "desk speaker" in err and ("no a speaker" in err or "not connected" in err or "has no" in err or "can't hear" in err):
+            return "the desk speaker isn't connected to this PC"
         return self.error or "the relay didn't start"
 
     def _joined(self) -> str:
@@ -838,11 +843,11 @@ the desk while the user plays. The speakerphone stays out until its delay is
             return (f"upstairs waiting {wait['ms']:.0f} milliseconds, on {_join(names)}." if names
                     else "upstairs waiting, but no speaker is playing yet.")
         if not outs:
-            return "but the Edifier is the only speaker I can reach right now."
+            return "but the desk speaker is the only speaker I can reach right now."
         many = len(muted) > 1 or bool(muted and muted[0].endswith("speakers"))  # "the laptop speakers are"
         if not names:  # every other speaker is muted in Windows: say so rather than claim surround
-            return f"but {_join(muted)} {'are' if many else 'is'} muted in Windows, so for now it's the Edifier alone."
-        text = f"the Edifier with {_join(names)}, lined up together."
+            return f"but {_join(muted)} {'are' if many else 'is'} muted in Windows, so for now it's the desk speaker alone."
+        text = f"the desk speaker with {_join(names)}, lined up together."
         if muted:
             text += (f" {_join(muted)[0].upper()}{_join(muted)[1:]} {'are' if many else 'is'} muted in Windows, so "
                      f"{'they stay' if many else 'it stays'} quiet until unmuted.")
@@ -850,9 +855,9 @@ the desk while the user plays. The speakerphone stays out until its delay is
         behind = [spoken(o.get("key", ""), o.get("name", "")) for o in heard
                   if float(o.get("behind_ms") or 0) > (50 if o.get("network") else 10)]
         if behind:
-            text += f" {_join(behind).capitalize()} can't quite catch up with the Edifier."
+            text += f" {_join(behind).capitalize()} can't quite catch up with the desk speaker."
         if not self.state.get("playing"):
-            text += " Nothing's playing on the Edifier yet; whatever does will play everywhere."
+            text += " Nothing's playing on the desk speaker yet; whatever does will play everywhere."
         return text
 
     def status(self) -> dict[str, Any]:
@@ -864,12 +869,12 @@ the desk while the user plays. The speakerphone stays out until its delay is
 
     def summary(self) -> str:
         if not self.on:
-            return "Surround's off: music plays on the Edifier." + (f" Last time: {self._why()}." if self.error else "")
+            return "Surround's off: music plays on the desk speaker." + (f" Last time: {self._why()}." if self.error else "")
         if not self.running:
             return f"Surround's switched on, but the relay isn't running: {self._why()}."
         lag = self.lag()
-        timing = (f" The Edifier's delay is {lag['ms']:.0f} ms, measured." if lag["measured_at"]
-                  else f" The Edifier's delay is set to {lag['ms']:.0f} ms; ask me to line up the speakers while music plays to measure it.")
+        timing = (f" The desk speaker's delay is {lag['ms']:.0f} ms, measured." if lag["measured_at"]
+                  else f" The desk speaker's delay is set to {lag['ms']:.0f} ms; ask me to line up the speakers while music plays to measure it.")
         return "Surround's on" + self._joined() + timing
 
     def systems_line(self) -> dict[str, Any] | None:
@@ -941,7 +946,7 @@ the desk while the user plays. The speakerphone stays out until its delay is
         if not back or not self.available or not self.on or self._proc is not None:
             return
         self._deaths = []  # it stopped for want of the main speaker, not by itself
-        log.info("surround: the Edifier is back on Bluetooth: starting surround again")
+        log.info("surround: the desk speaker is back on Bluetooth: starting surround again")
         self.start()
 
     async def stop(self) -> None:
@@ -1000,28 +1005,28 @@ def register_surround_tools(registry: Any, sur: Surround) -> None:
                                       a.get("enabled"), a.get("hifi"))
         if action == "upstairs_wait":
             return await sur.set_wait(src, a.get("enabled"), a.get("delay_ms"))
-        if action == "edifier_delay":
+        if action == "desk_speaker_delay":
             return await sur.set_lag(float(a.get("delay_ms") or DEFAULT_LAG_MS), src)
         return {"ok": False, "said": f"I don't know the surround action {action!r}."}
 
     registry.register(Tool(
-        "surround", "Surround sound on DUMMY: the Edifier's sound (Spotify, announcements) also plays on the laptop "
-        "speakers and the LG monitor (the EMEET only if the user adds it), and on the tablet station's EMEET downstairs "
+        "surround", "Surround sound on this PC: the desk speaker's sound (Spotify, announcements) also plays on the laptop "
+        "speakers and the LG monitor (the desk mic only if the user adds it), and on the tablet station's desk mic downstairs "
         "over the network while the station is connected, lined up in time. Actions: status; on / off (only "
         "when the user asks); line_up "
-        "(line every speaker up by ear from what's playing: the Edifier, then each speaker alone for a few seconds, "
+        "(line every speaker up by ear from what's playing: the desk speaker, then each speaker alone for a few seconds, "
         "early and softer; works with surround off too; the tablet is downstairs, out of the desk mic's reach, so it "
-        "follows the Edifier's delay instead); trim (speaker = emeet | laptop | monitor | tablet, with gain_db, "
-        "delay_ms: + plays it later, or enabled); edifier_delay (delay_ms, the user's own figure). The tablet's gain_db is "
+        "follows the desk speaker's delay instead); trim (speaker = desk mic | laptop | monitor | tablet, with gain_db, "
+        "delay_ms: + plays it later, or enabled); desk_speaker_delay (delay_ms, the user's own figure). The tablet's gain_db is "
         f"how much louder it plays downstairs: {BOOST_DB:.0f} by default, up to {BOOST_MAX_DB:.0f} for \"louder\". Its "
         f"delay_ms is {HIFI_DELAY_MS:.0f} in hi-fi and {DELAY_MS:.0f} on the call link: + plays it later. Less than that "
         "leaves the app too little in hand (gaps), so if the user says downstairs is late, say the app needs a change for that. "
         "\"Downstairs in hi-fi\" on or off: trim tablet with hifi (full quality; the station can't hear Hey Basil "
         "while music plays). levels: a soft 2 s check through each speaker the desk mic hears, trimming the "
-        "others to the Edifier's level (not over music); undo_levels puts them back. upstairs_wait (enabled, and/or "
-        "delay_ms 100-400): the Edifier plays late so downstairs is in step; the user also sets Spotify's output to the muted "
+        "others to the desk speaker's level (not over music); undo_levels puts them back. upstairs_wait (enabled, and/or "
+        "delay_ms 100-400): the desk speaker plays late so downstairs is in step; the user also sets Spotify's output to the muted "
         "laptop speakers in Windows' volume mixer, and back to Default when it's off.",
-        obj_schema({"action": {"type": "string", "enum": ["status", "on", "off", "line_up", "levels", "undo_levels", "trim", "edifier_delay", "upstairs_wait"]},
+        obj_schema({"action": {"type": "string", "enum": ["status", "on", "off", "line_up", "levels", "undo_levels", "trim", "desk_speaker_delay", "upstairs_wait"]},
                     "speaker": {"type": "string"}, "gain_db": {"type": "number"}, "delay_ms": {"type": "number"},
                     "enabled": {"type": "boolean"}, "hifi": {"type": "boolean"}}, ["action"]),
         surround, category="media"))

@@ -91,8 +91,9 @@ async def test_demo_house_after_a_restart_and_back(start, outbound) -> None:  # 
     await stop(web)
 
 
-async def test_ticking_home_assistant_makes_no_request_until_yes(start, outbound) -> None:  # type: ignore[no-untyped-def]
+async def test_ticking_home_assistant_makes_no_request_until_yes(start, outbound, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     web = await start()
+    monkeypatch.setattr(house_choice.discover, "cast_speakers", lambda: [])  # no multicast from a test
     saved = await post(web, {"devices": ["home_assistant", "alexa"], "house": "off"})
     assert saved["devices"] == ["home_assistant", "alexa"]
     for body in ({}, {"consent": False}, {"consent": "yes"}):
@@ -173,3 +174,16 @@ async def test_older_answers_are_still_read_and_kept(start) -> None:  # type: ig
     assert now["devices"] == ["home_assistant", "camera", "cast", "alexa"]
     assert (await post(web, {"devices": now["devices"][1:]}))["devices"] == ["camera", "cast", "alexa"]  # "Not yet"
     await stop(web)
+
+
+@pytest.mark.parametrize("ha,speakers,line", [
+    (False, [], house_choice.NOTHING_FOUND),
+    (False, ["Kitchen speaker"], "Found Google Cast: Kitchen speaker. Speaking through them isn't in this download yet."),
+    (True, [], f"Found Home Assistant at {house_choice.HA_ADDRESS}.")])
+async def test_looking_for_devices_answers_in_one_line(monkeypatch, ha, speakers, line) -> None:  # type: ignore[no-untyped-def]
+    async def home_assistant() -> bool:
+        return ha
+
+    monkeypatch.setattr(house_choice, "_home_assistant", home_assistant)
+    monkeypatch.setattr(house_choice.discover, "cast_speakers", lambda: speakers)
+    assert (await house_choice.find())["line"] == line

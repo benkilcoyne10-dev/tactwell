@@ -44,7 +44,7 @@ def test_plan_file_is_parsed_once_and_reread_when_edited(fresh: FreshStart, monk
     assert fresh.items() == []
 
 
-def test_garage_gym_math_matches_rib_mountain_rule() -> None:
+def test_garage_gym_math_matches_town_rule() -> None:
     whole = home_occupation_check(484)  # a 22 x 22 two-car garage, all gym
     assert whole["limit_sqft"] == 373.0 and not whole["fits"]
     assert whole["over_by_sqft"] == 111.0 and "$300" in whole["verdict"]

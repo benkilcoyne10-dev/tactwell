@@ -5,7 +5,7 @@ import type { Basil } from "../useBasil";
 import { glanceEvent } from "../lib";
 import { CALENDAR_UNREAD } from "../truth";
 import Icon from "./Icon";
-import { LeafMark } from "./Orb";
+import Avatar from "./Avatar";
 import { useData } from "./useData";
 import { useEscape } from "./useEscape";
 
@@ -34,7 +34,7 @@ export default function Glance({ basil, onClose }: { basil: Basil; onClose: () =
     <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-ink px-6 pb-8 pt-[max(24px,env(safe-area-inset-top))]"
       onClick={onClose} role="dialog" aria-label="Glance">
       <div className="flex items-center gap-2.5">
-        <LeafMark size={26} />
+        <Avatar size={26} />
         <span className="font-mono text-[15px] text-dim">{hm(now)}</span>
         {/* its click reaches the whole view's, which closes; this gives a keyboard something to press */}
         <button type="button" autoFocus className="-mr-2 ml-auto rounded-lg px-2 py-2 text-[12px] text-faint">tap for {NAME}</button>

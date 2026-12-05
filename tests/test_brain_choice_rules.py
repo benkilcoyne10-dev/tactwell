@@ -39,6 +39,10 @@ async def test_a_rejected_brain_post_changes_nothing(settings, clock) -> None:  
             assert (after["mode"], after["background"], after["claude_fallback"]) == ("claude", "claude", False)
         ok = await (await client.post("/api/brain", json={"mode": "local", "claude_fallback": True})).json()
         assert ok == {"mode": "local", "background": "claude", "claude_fallback": True}
+        assert before["haiku_jobs"] is False
+        assert (await client.post("/api/brain", json={"haiku_jobs": "yes"})).status == 400
+        assert (await (await client.post("/api/brain", json={"haiku_jobs": True})).json())["haiku_jobs"] is True
+        assert (await (await client.get("/api/brain")).json())["haiku_jobs"] is True
     finally:
         await client.close()
         await basil.stop()

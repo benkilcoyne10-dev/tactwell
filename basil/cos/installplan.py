@@ -39,7 +39,7 @@ ITEMS: tuple[dict[str, Any], ...] = (
      "needs": ("poe", "cable"), "step": "Plug each into the PoE switch, set a password in the Reolink app, then mount."},
     {"key": "tablet", "name": "Galaxy Tab A11+ (the wall station)", "box": r"tablet", "needs": (),
      "step": "Charge it, join the Wi-Fi, and open Basil on it."},
-    {"key": "luna", "name": "EMEET Luna (2)", "box": r"electronics|office|computer|tablet", "needs": ("tablet",),
+    {"key": "luna", "name": "desk mic Luna (2)", "box": r"electronics|office|computer|tablet", "needs": ("tablet",),
      "step": "Pair one to the tablet for far-field listening; the second goes where you want Basil's ears next."},
 )
 _BY_KEY = {i["key"]: i for i in ITEMS}

@@ -2,7 +2,7 @@
 
 At 10 PM (or the first time anything asks after 10 PM) every mission's reading is kept as the night's baseline.
 From 5 AM to noon the next morning, Today and Mission Control show one band with what changed since then: a
-metric that moved ("Signatures +3: 41 → 44"), a status that flipped, and work the night shift finished. Real
+metric that moved ("Pages +3: 41 → 44"), a status that flipped, and work the night shift finished. Real
 readings only: a mission with no data source has nothing to compare, and when nothing moved there is no band.
 
 When no 10 PM baseline was kept (Basil was off), the mission history's last reading from before today is used

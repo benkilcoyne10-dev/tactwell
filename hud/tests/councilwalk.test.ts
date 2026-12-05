@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { betChip } from "../src/missions.ts";
 
-const bet = { mission: "school-board", name: "School board seat", move: "Collect 20 signatures", why: "" };
+const bet = { mission: "garden-club", name: "Garden club seat", move: "Collect 20 signatures", why: "" };
 
 test("war council chips: undecided, taken, yours, skipped", () => {
   assert.equal(betChip(bet), "");

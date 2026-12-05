@@ -1,5 +1,5 @@
 """Surround sound: the speaker plan, the relay's timing on simulated speakers (their own clocks, Windows' processing,
-silence, drift), the inaudible calibration, the passive Edifier measurement, and the switch inside Basil.
+silence, drift), the inaudible calibration, the passive desk speaker measurement, and the switch inside Basil.
 
 Nothing here opens a real sound device: speakers, loopbacks, the mic and the relay process are all fakes."""
 from __future__ import annotations
@@ -23,14 +23,14 @@ from basil.systems import systems_check
 RATE = 48000
 
 # ------------------------------------------------------------------------------------------------ the speaker plan
-REAL = [{"id": "e1", "name": "Speakers (EDIFIER D12)"}, {"id": "m1", "name": "Speakers (EMEET OfficeCore Luna)"},
+REAL = [{"id": "e1", "name": "Speakers (desk speaker D12)"}, {"id": "m1", "name": "Speakers (desk mic OfficeCore Luna)"},
         {"id": "s1", "name": "Speakers (Senary Audio)"}, {"id": "l1", "name": "LG ULTRAGEAR+ (HD Audio Driver for Display Audio)"},
         {"id": "v1", "name": "Speakers (Steam Streaming Speakers)"}, {"id": "h1", "name": "Headphones (WH-1000XM5)"}]
 
 
 def test_each_of_owners_speakers_is_known() -> None:
-    assert sur.classify("Speakers (EDIFIER D12)") == ("edifier", "bluetooth")
-    assert sur.classify("Speakers (EMEET OfficeCore Luna)") == ("emeet", "usb")
+    assert sur.classify("Speakers (desk speaker D12)") == ("desk speaker", "bluetooth")
+    assert sur.classify("Speakers (desk mic OfficeCore Luna)") == ("desk mic", "usb")
     assert sur.classify("Speakers (Senary Audio)") == ("laptop", "internal")
     assert sur.classify("LG ULTRAGEAR+ (HD Audio Driver for Display Audio)") == ("monitor", "display")
     assert sur.classify("Speakers (Steam Streaming Speakers)")[1] == "virtual"
@@ -38,65 +38,65 @@ def test_each_of_owners_speakers_is_known() -> None:
     assert sur.classify("Speakers (Mystery Box 3000)") == ("mystery-box-3000", "other")
 
 
-def test_the_plan_leaves_out_the_edifier_and_anything_it_shouldnt_play_on() -> None:
-    plan = {p["key"]: p for p in sur.plan_outputs(REAL, {"source": "EDIFIER"})}
-    assert "edifier" not in plan  # the source itself plays as it always did
+def test_the_plan_leaves_out_the_desk_speaker_and_anything_it_shouldnt_play_on() -> None:
+    plan = {p["key"]: p for p in sur.plan_outputs(REAL, {"source": "desk speaker"})}
+    assert "desk speaker" not in plan  # the source itself plays as it always did
     # the speakerphone is this PC's conversation speaker (replies, the wake tone, calls): out unless the user adds it
     assert {k for k, p in plan.items() if p["enabled"]} == {"laptop", "monitor"}
     assert not plan["wh-1000xm5"]["enabled"] and not plan["steam-streaming-speakers"]["enabled"]
-    assert plan["emeet"]["gain_db"] == -6.0 and plan["monitor"]["hw_ms"] == 25.0
-    added = {p["key"]: p for p in sur.plan_outputs(REAL, {"tune": {"emeet": {"enabled": True}}})}
-    assert added["emeet"]["enabled"]
+    assert plan["desk mic"]["gain_db"] == -6.0 and plan["monitor"]["hw_ms"] == 25.0
+    added = {p["key"]: p for p in sur.plan_outputs(REAL, {"tune": {"desk mic": {"enabled": True}}})}
+    assert added["desk mic"]["enabled"]
 
 
 def test_owners_trims_and_the_last_calibration_win_over_the_defaults() -> None:
-    cfg = {"source": "EDIFIER", "tune": {"emeet": {"gain_db": -10, "delay_ms": 12}, "monitor": {"enabled": False},
+    cfg = {"source": "desk speaker", "tune": {"desk mic": {"gain_db": -10, "delay_ms": 12}, "monitor": {"enabled": False},
                                          "wh-1000xm5": {"enabled": True}}, "engine": {"laptop": 44.0}}
     plan = {p["key"]: p for p in sur.plan_outputs(REAL, cfg)}
-    assert (plan["emeet"]["gain_db"], plan["emeet"]["delay_ms"]) == (-10.0, 12.0)
+    assert (plan["desk mic"]["gain_db"], plan["desk mic"]["delay_ms"]) == (-10.0, 12.0)
     assert not plan["monitor"]["enabled"] and plan["wh-1000xm5"]["enabled"]
     assert plan["laptop"]["engine_ms"] == 44.0
 
 
-# this PC at 15:10, in Windows' own order: the desk EMEET on USB *and* Bluetooth at once
-DUMMY_NOW = [{"id": "l1", "name": "LG ULTRAGEAR+ (HD Audio Driver for Display Audio)", "bus": "HDAUDIO",
+# this PC at 15:10, in Windows' own order: the desk mic on USB *and* Bluetooth at once
+DESK_NOW = [{"id": "l1", "name": "LG ULTRAGEAR+ (HD Audio Driver for Display Audio)", "bus": "HDAUDIO",
               "device": "HD Audio Driver for Display Audio"},
-             {"id": "b1", "name": "Headphones (2- EMEET OfficeCore Luna)", "bus": "BTHENUM",
-              "device": "2- EMEET OfficeCore Luna"},
+             {"id": "b1", "name": "Headphones (2- desk mic OfficeCore Luna)", "bus": "BTHENUM",
+              "device": "2- desk mic OfficeCore Luna"},
              {"id": "s1", "name": "Speakers (Senary Audio)", "bus": "INTELAUDIO", "device": "Senary Audio"},
-             {"id": "m1", "name": "Speakers (EMEET OfficeCore Luna)", "bus": "USB", "device": "EMEET OfficeCore Luna"},
-             {"id": "e1", "name": "Speakers (EDIFIER D12)", "bus": "INTELAUDIO", "device": "EDIFIER D12"}]
+             {"id": "m1", "name": "Speakers (desk mic OfficeCore Luna)", "bus": "USB", "device": "desk mic OfficeCore Luna"},
+             {"id": "e1", "name": "Speakers (desk speaker D12)", "bus": "INTELAUDIO", "device": "desk speaker D12"}]
 
 
 def test_how_a_speaker_is_connected_wins_over_its_name() -> None:
-    assert sur.classify("Headphones (2- EMEET OfficeCore Luna)", "BTHENUM") == ("emeet-bt", "bluetooth")
-    assert sur.classify("Speakers (EMEET OfficeCore Luna)", "USB") == ("emeet", "usb")
+    assert sur.classify("Headphones (2- desk mic OfficeCore Luna)", "BTHENUM") == ("desk mic-bt", "bluetooth")
+    assert sur.classify("Speakers (desk mic OfficeCore Luna)", "USB") == ("desk mic", "usb")
     assert sur.classify("Speakers (JBL Flip 6)", "BTHENUM") == ("jbl-flip-6", "bluetooth")
 
 
-def test_the_emeet_means_the_usb_one_and_its_bluetooth_twin_never_plays() -> None:
-    cfg = {"tune": {"emeet": {"enabled": True}, "emeet-bt": {"enabled": True}}, "source_lag_ms": 340.0}
-    plan = {p["key"]: p for p in sur.plan_outputs(DUMMY_NOW, cfg)}
-    assert plan["emeet"]["id"] == "m1" and plan["emeet"]["enabled"]  # "add the speakerphone": the one on the USB cable
-    bt = plan["emeet-bt"]
+def test_the_desk_mic_means_the_usb_one_and_its_bluetooth_twin_never_plays() -> None:
+    cfg = {"tune": {"desk mic": {"enabled": True}, "desk mic-bt": {"enabled": True}}, "source_lag_ms": 340.0}
+    plan = {p["key"]: p for p in sur.plan_outputs(DESK_NOW, cfg)}
+    assert plan["desk mic"]["id"] == "m1" and plan["desk mic"]["enabled"]  # "add the speakerphone": the one on the USB cable
+    bt = plan["desk mic-bt"]
     assert bt["id"] == "b1" and bt["twin"] and not bt["enabled"]  # the same speaker again, never doubled
-    assert plan == {p["key"]: p for p in sur.plan_outputs(list(reversed(DUMMY_NOW)), cfg)}  # Windows' order can't matter
+    assert plan == {p["key"]: p for p in sur.plan_outputs(list(reversed(DESK_NOW)), cfg)}  # Windows' order can't matter
 
 
 def test_a_bluetooth_speaker_is_timed_and_buffered_like_bluetooth() -> None:
-    only_bt = [ep for ep in DUMMY_NOW if ep["id"] != "m1"]  # the speakerphone on Bluetooth alone (as at 12:52)
-    plan = {p["key"]: p for p in sur.plan_outputs(only_bt, {"tune": {"emeet-bt": {"enabled": True}},
+    only_bt = [ep for ep in DESK_NOW if ep["id"] != "m1"]  # the speakerphone on Bluetooth alone (as at 12:52)
+    plan = {p["key"]: p for p in sur.plan_outputs(only_bt, {"tune": {"desk mic-bt": {"enabled": True}},
                                                            "source_lag_ms": 340.0})}
-    bt = plan["emeet-bt"]
+    bt = plan["desk mic-bt"]
     assert bt["enabled"] and not bt["twin"]  # with no cable, the user can still choose it
     assert bt["hw_ms"] == 325.0 and bt["fill_s"] == sur.BT_FILL_S  # like the main speaker's Bluetooth, and a deeper buffer
     assert plan["laptop"]["fill_s"] == 0.06 and plan["laptop"]["hw_ms"] == 2.0
 
 
 def test_two_speakers_with_one_kind_get_their_own_keys() -> None:
-    plan = sur.plan_outputs([{"id": "a", "name": "Speakers (EMEET OfficeCore Luna)"},
-                             {"id": "b", "name": "Speakers (EMEET OfficeCore Luna) 2"}], {})
-    assert sorted(p["key"] for p in plan) == ["emeet", "emeet-2"]
+    plan = sur.plan_outputs([{"id": "a", "name": "Speakers (desk mic OfficeCore Luna)"},
+                             {"id": "b", "name": "Speakers (desk mic OfficeCore Luna) 2"}], {})
+    assert sorted(p["key"] for p in plan) == ["desk mic", "desk mic-2"]
 
 
 # ---------------------------------------------------------------------------------------------------- the timeline
@@ -260,7 +260,7 @@ class FakeIO:
     ENGINE = {"m1": 0.027, "s1": 0.044, "l1": 0.012}
 
     def __init__(self, eps: list[EP] | None = None, ppm: dict[str, float] | None = None) -> None:
-        self.eps = eps if eps is not None else [EP("e1", "Speakers (EDIFIER D12)"), EP("m1", "Speakers (EMEET OfficeCore Luna)"),
+        self.eps = eps if eps is not None else [EP("e1", "Speakers (desk speaker D12)"), EP("m1", "Speakers (desk mic OfficeCore Luna)"),
                                                 EP("s1", "Speakers (Senary Audio)"),
                                                 EP("v1", "Speakers (Steam Streaming Speakers)")]
         self.source_id = "e1"
@@ -274,7 +274,7 @@ class FakeIO:
         self.signal = _noise(RATE * 60, seed=11)
         self.playing: Any = lambda t: True
         self.mic: Any = None              # (delay_s, gain) when there's a mic hearing the main speaker
-        self.mic_names = ["Microphone (EMEET OfficeCore Luna)",
+        self.mic_names = ["Microphone (desk mic OfficeCore Luna)",
                           "Microphone Array (Intel® Smart Sound Technology for Digital Microphones)"]
         self.opened_mics: list[str] = []
         self.raw_mics: list[str] = []
@@ -370,8 +370,8 @@ def _relay(io: FakeIO, **cfg: Any) -> tuple[rel.Relay, list[dict[str, Any]]]:
     events: list[dict[str, Any]] = []
     # without calibration the relay goes by the last calibration (here the fakes' true processing delays); the speakerphone
     # is added (it's out by default) so there are two speakers with different delays to line up
-    config = {"source": "EDIFIER", "source_lag_ms": 200, "fade_in_s": 0.2, "calibrate": True, "marker_db": -80,
-              "engine": {"emeet": 27.0, "laptop": 44.0, "monitor": 12.0}, "tune": {"emeet": {"enabled": True}}} | cfg
+    config = {"source": "desk speaker", "source_lag_ms": 200, "fade_in_s": 0.2, "calibrate": True, "marker_db": -80,
+              "engine": {"desk mic": 27.0, "laptop": 44.0, "monitor": 12.0}, "tune": {"desk mic": {"enabled": True}}} | cfg
     relay = rel.Relay(config, events.append, io=io, clock=io.clock, sleep=io.sleep)
     return relay, events
 
@@ -412,7 +412,7 @@ def _lag_ms(io: FakeIO, spk: FakeSpeaker, a: float, b: float) -> tuple[float, fl
     return k / RATE * 1000, conf
 
 
-def test_the_relay_plays_the_edifier_on_every_other_speaker_lined_up(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_the_relay_plays_the_desk_speaker_on_every_other_speaker_lined_up(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     io = FakeIO()
     relay, events = _relay(io)
     peaks: dict[str, float] = {}
@@ -425,21 +425,21 @@ def test_the_relay_plays_the_edifier_on_every_other_speaker_lined_up(monkeypatch
     monkeypatch.setattr(rel.Relay, "_calibrate", probe)
     _run(relay, io, 6.0)
     started = next(e for e in events if e["event"] == "started")
-    assert started["source_ok"] and {o["key"] for o in started["outputs"]} == {"emeet", "laptop"}
+    assert started["source_ok"] and {o["key"] for o in started["outputs"]} == {"desk mic", "laptop"}
     assert "e1" not in io.speakers and "v1" not in io.speakers  # never the main speaker itself, never Steam's fake speaker
     outs = relay.outputs
     # the inaudible marker found each speaker's own processing delay
-    assert outs["emeet"].calibrated and outs["emeet"].engine_ms == pytest.approx(27.0, abs=0.5)
+    assert outs["desk mic"].calibrated and outs["desk mic"].engine_ms == pytest.approx(27.0, abs=0.5)
     assert outs["laptop"].calibrated and outs["laptop"].engine_ms == pytest.approx(44.0, abs=0.5)
     # each tap trails the main speaker's stream by its Bluetooth delay less the speaker's own hardware delay
-    for key, eid, hw in (("emeet", "m1", 4.0), ("laptop", "s1", 2.0)):
+    for key, eid, hw in (("desk mic", "m1", 4.0), ("laptop", "s1", 2.0)):
         lag, conf = _lag_ms(io, io.speakers[eid], 3.0, 6.0)
         assert conf > 20 and lag == pytest.approx(200.0 - hw, abs=1.0), (key, lag)
     # the calibration marker stayed at -80 dBFS (1e-4): nothing anyone could hear
-    assert 5e-5 < peaks["emeet"] <= 1.01e-4 and 5e-5 < peaks["laptop"] <= 1.01e-4
+    assert 5e-5 < peaks["desk mic"] <= 1.01e-4 and 5e-5 < peaks["laptop"] <= 1.01e-4
 
 
-def test_by_default_the_emeet_keeps_its_own_job() -> None:
+def test_by_default_the_desk_mic_keeps_its_own_job() -> None:
     io = FakeIO()
     relay, events = _relay(io, tune={})  # no trims: the defaults
     _run(relay, io, 2.0)
@@ -455,8 +455,8 @@ def test_the_relay_stays_lined_up_when_a_speakers_clock_runs_fast_or_slow() -> N
     for eid, hw in (("m1", 4.0), ("s1", 2.0)):
         lag, conf = _lag_ms(io, io.speakers[eid], 36.0, 39.5)
         assert lag == pytest.approx(200.0 - hw, abs=1.0), (eid, lag)
-    assert relay.outputs["emeet"].adj < 0 < relay.outputs["laptop"].adj  # read slower for the fast one, faster for the slow
-    assert relay.outputs["emeet"].snaps == 0 and relay.outputs["laptop"].snaps == 0
+    assert relay.outputs["desk mic"].adj < 0 < relay.outputs["laptop"].adj  # read slower for the fast one, faster for the slow
+    assert relay.outputs["desk mic"].snaps == 0 and relay.outputs["laptop"].snaps == 0
 
 
 def test_after_a_pause_the_next_song_starts_in_line_not_early() -> None:
@@ -473,9 +473,9 @@ def test_a_jump_snaps_back_into_line() -> None:
     io = FakeIO()
     relay, _ = _relay(io, calibrate=False)
     _run(relay, io, 2.0)
-    relay.outputs["emeet"].pos -= 0.1 * RATE  # 100 ms behind all of a sudden
+    relay.outputs["desk mic"].pos -= 0.1 * RATE  # 100 ms behind all of a sudden
     _run(relay, io, 3.0)
-    assert relay.outputs["emeet"].snaps == 1
+    assert relay.outputs["desk mic"].snaps == 1
     lag, _ = _lag_ms(io, io.speakers["m1"], 3.0, 4.8)
     assert lag == pytest.approx(196.0, abs=1.0)
 
@@ -489,7 +489,7 @@ def test_a_speaker_that_cant_be_early_enough_plays_as_soon_as_it_can() -> None:
     assert np.any(_tap_timeline(io.speakers["s1"], 3.0))  # but it still plays
 
 
-def test_it_follows_the_edifiers_volume_and_mute() -> None:
+def test_it_follows_the_desk_speakers_volume_and_mute() -> None:
     io = FakeIO()
     relay, events = _relay(io, calibrate=False)
     io.volume = {"db": -12.0, "muted": False, "hardware": True}
@@ -513,7 +513,7 @@ def test_a_speaker_that_goes_away_is_dropped_and_comes_back_when_it_returns() ->
     io.eps = [e for e in io.eps if e.id != "s1"]
     _run(relay, io, 1.0)
     assert "laptop" not in relay.outputs and relay.gone["laptop"]
-    assert "emeet" in relay.outputs  # the others carry on
+    assert "desk mic" in relay.outputs  # the others carry on
     io.eps.append(EP("s1", "Speakers (Senary Audio)"))
     _run(relay, io, rel.RESCAN_S + 0.5)
     assert "laptop" in relay.outputs and "laptop" not in relay.gone
@@ -528,8 +528,8 @@ def test_the_monitor_waking_up_joins_without_a_gap_on_the_others() -> None:
     io.eps.append(EP("l1", "LG ULTRAGEAR+ (HD Audio Driver for Display Audio)"))
     _run(relay, io, rel.RESCAN_S + 2.0)
     assert relay.outputs["monitor"].calibrated
-    emeet = io.speakers["m1"].tap
-    dry = [t for t, x in emeet if 2.5 < t < io.t - 0.3 and not np.any(x)]
+    desk_mic = io.speakers["m1"].tap
+    dry = [t for t, x in desk_mic if 2.5 < t < io.t - 0.3 and not np.any(x)]
     assert not dry  # calibrating the monitor never let the speakerphone run dry
 
 
@@ -537,7 +537,7 @@ LG = "LG ULTRAGEAR+ (HD Audio Driver for Display Audio)"
 
 
 def test_the_lg_sleeping_mid_song_is_let_go_quietly_and_rejoins_when_it_wakes() -> None:
-    io = FakeIO(eps=[EP("e1", "Speakers (EDIFIER D12)"), EP("s1", "Speakers (Senary Audio)"), EP("l1", LG)])
+    io = FakeIO(eps=[EP("e1", "Speakers (desk speaker D12)"), EP("s1", "Speakers (Senary Audio)"), EP("l1", LG)])
     relay, events = _relay(io, tune={})  # the defaults: the laptop and the LG
     _run(relay, io, 3.0)
     assert set(relay.outputs) == {"laptop", "monitor"}
@@ -568,13 +568,13 @@ def test_a_speaker_that_stops_taking_sound_is_dropped_and_reopened() -> None:
     io.speakers["s1"].frozen = True  # still "open", but nothing it's given plays any more
     _run(relay, io, rel.STALL_S + 0.5)
     assert "laptop" not in relay.outputs and relay.gone["laptop"] == "stopped playing"
-    assert "emeet" in relay.outputs
+    assert "desk mic" in relay.outputs
     _run(relay, io, rel.RESCAN_S + 0.5)
     assert "laptop" in relay.outputs and not io.speakers["s1"].frozen  # a fresh stream on it
 
 
 def test_a_slow_waking_speaker_never_holds_up_the_others() -> None:
-    io = FakeIO(eps=[EP("e1", "Speakers (EDIFIER D12)"), EP("s1", "Speakers (Senary Audio)")])
+    io = FakeIO(eps=[EP("e1", "Speakers (desk speaker D12)"), EP("s1", "Speakers (Senary Audio)")])
     relay, _ = _relay(io, tune={})
     relay.opener = rel.Opener(io, threaded=True)  # as in the relay process
     try:
@@ -604,31 +604,31 @@ def test_one_failed_look_at_the_speaker_list_doesnt_stick() -> None:
     io.list_fails = 1
     relay._next_scan = 0.0
     _run(relay, io, 0.1)
-    assert relay.scan_error.startswith("couldn't list the speakers") and set(relay.outputs) == {"emeet", "laptop"}
+    assert relay.scan_error.startswith("couldn't list the speakers") and set(relay.outputs) == {"desk mic", "laptop"}
     _run(relay, io, rel.RESCAN_S + 0.5)
     assert relay.scan_error == "" and relay.status()["scan_error"] == ""
 
 
-def test_without_the_edifier_it_says_so() -> None:
-    io = FakeIO(eps=[EP("m1", "Speakers (EMEET OfficeCore Luna)")])
+def test_without_the_desk_speaker_it_says_so() -> None:
+    io = FakeIO(eps=[EP("m1", "Speakers (desk mic OfficeCore Luna)")])
     relay, events = _relay(io)
     _run(relay, io, 0.5)
     started = next(e for e in events if e["event"] == "started")
-    assert not started["source_ok"] and "EDIFIER" in started["error"]
+    assert not started["source_ok"] and "desk speaker" in started["error"]
     assert not io.speakers  # nothing opened
 
 
-def test_losing_the_edifier_mid_song_keeps_the_speakers_running_on_silence() -> None:
+def test_losing_the_desk_speaker_mid_song_keeps_the_speakers_running_on_silence() -> None:
     io = FakeIO()
     relay, _ = _relay(io, calibrate=False)
     _run(relay, io, 1.0)
     io.source_gone = True
     _run(relay, io, 0.5)
     assert relay.capture is None and "lost" in relay.error
-    assert set(relay.outputs) == {"emeet", "laptop"}
+    assert set(relay.outputs) == {"desk mic", "laptop"}
 
 
-def test_the_edifier_coming_back_in_a_new_format_reopens_the_speakers() -> None:
+def test_the_desk_speaker_coming_back_in_a_new_format_reopens_the_speakers() -> None:
     io = FakeIO()
     relay, events = _relay(io, calibrate=False)
     _run(relay, io, 1.0)
@@ -637,18 +637,18 @@ def test_the_edifier_coming_back_in_a_new_format_reopens_the_speakers() -> None:
     io.source_gone, io.source_rate = False, 44100  # ...and comes back at 44.1 kHz
     _run(relay, io, 2.5)
     assert relay.ring.rate == 44100 and relay.capture is not None
-    assert {o.src_rate for o in relay.outputs.values()} == {44100} and set(relay.outputs) == {"emeet", "laptop"}
-    assert ("emeet", "the Edifier's format changed") in [(e["key"], e.get("why")) for e in events if e["event"] == "output"]
+    assert {o.src_rate for o in relay.outputs.values()} == {44100} and set(relay.outputs) == {"desk mic", "laptop"}
+    assert ("desk mic", "the desk speaker's format changed") in [(e["key"], e.get("why")) for e in events if e["event"] == "output"]
 
 
 def test_trims_apply_at_once_and_stop_fades_everything_out() -> None:
     io = FakeIO()
     relay, events = _relay(io, calibrate=False)
     _run(relay, io, 1.0)
-    relay.commands.put({"cmd": "tune", "key": "emeet", "gain_db": -20.0, "delay_ms": 15.0})
+    relay.commands.put({"cmd": "tune", "key": "desk mic", "gain_db": -20.0, "delay_ms": 15.0})
     relay.commands.put({"cmd": "tune", "key": "laptop", "enabled": False})
     _run(relay, io, 3.0)
-    assert relay.outputs["emeet"].gain_db == -20.0 and relay.outputs["emeet"].delay_ms == 15.0
+    assert relay.outputs["desk mic"].gain_db == -20.0 and relay.outputs["desk mic"].delay_ms == 15.0
     assert "laptop" not in relay.outputs and relay.gone["laptop"] == "turned off"
     lag, _ = _lag_ms(io, io.speakers["m1"], 2.5, 3.9)
     assert lag == pytest.approx(196.0 + 15.0, abs=1.0)
@@ -658,42 +658,42 @@ def test_trims_apply_at_once_and_stop_fades_everything_out() -> None:
     assert io.t < 4.0 + rel.FADE_OUT_S + 0.2
 
 
-def test_it_measures_the_edifiers_delay_from_the_music_with_no_tone() -> None:
+def test_it_measures_the_desk_speakers_delay_from_the_music_with_no_tone() -> None:
     io = FakeIO()
     io.mic = (0.231, 0.05)  # the speakerphone's mic hears the main speaker 231 ms after Windows sends it, faintly
     relay, events = _relay(io, calibrate=False)
     _run(relay, io, 1.0)
-    relay.commands.put({"cmd": "measure", "mic": "EMEET", "seconds": 4})  # 8 s at least, whatever's asked
+    relay.commands.put({"cmd": "measure", "mic": "desk mic", "seconds": 4})  # 8 s at least, whatever's asked
     _run(relay, io, 0.6)
-    assert relay.outputs["emeet"].fade_to == 0.0  # the others step aside so the mic hears only the main speaker
+    assert relay.outputs["desk mic"].fade_to == 0.0  # the others step aside so the mic hears only the main speaker
     _run(relay, io, 7.0)
     assert not [e for e in events if e["event"] == "measured"]  # still listening: four 2 s parts
     _run(relay, io, 1.5)
     m = next(e for e in events if e["event"] == "measured")
     assert m["ok"] and m["lag_ms"] == pytest.approx(231.0, abs=0.5) and m["confidence"] > 6
     assert relay.source_lag_s == pytest.approx(0.231, abs=0.001)
-    assert relay.outputs["emeet"].fade_to == 1.0
+    assert relay.outputs["desk mic"].fade_to == 1.0
     # the laptop's array, not the speakerphone, whose own processing would add ~157 ms
     assert io.opened_mics == ["Microphone Array (Intel® Smart Sound Technology for Digital Microphones)"]
 
 
-def test_with_the_emeet_unplugged_it_listens_with_the_laptops_mics() -> None:
+def test_with_the_desk_mic_unplugged_it_listens_with_the_laptops_mics() -> None:
     io = FakeIO()
     io.mic = (0.205, 0.05)
     io.mic_names = ["Microphone Array (Intel® Smart Sound Technology for Digital Microphones)"]  # the speakerphone is off
     relay, events = _relay(io, calibrate=False)
     _run(relay, io, 1.0)
-    relay.commands.put({"cmd": "measure", "mic": "EMEET", "seconds": 3})
+    relay.commands.put({"cmd": "measure", "mic": "desk mic", "seconds": 3})
     _run(relay, io, 9.0)
     m = next(e for e in events if e["event"] == "measured")
     assert m["ok"] and m["lag_ms"] == pytest.approx(205.0, abs=0.5)
     assert io.opened_mics == ["Microphone Array (Intel® Smart Sound Technology for Digital Microphones)"]
-    io.mic_names = ["Microphone (EMEET OfficeCore Luna)"]  # no array (another PC): the speakerphone it is
-    relay.commands.put({"cmd": "measure", "mic": "EMEET", "seconds": 3})
+    io.mic_names = ["Microphone (desk mic OfficeCore Luna)"]  # no array (another PC): the speakerphone it is
+    relay.commands.put({"cmd": "measure", "mic": "desk mic", "seconds": 3})
     _run(relay, io, 9.0)
-    assert io.opened_mics[-1] == "Microphone (EMEET OfficeCore Luna)"
+    assert io.opened_mics[-1] == "Microphone (desk mic OfficeCore Luna)"
     io.mic_names = []
-    relay.commands.put({"cmd": "measure", "mic": "EMEET", "seconds": 1})
+    relay.commands.put({"cmd": "measure", "mic": "desk mic", "seconds": 1})
     _run(relay, io, 0.1)
     last = [e for e in events if e["event"] == "measured"][-1]
     assert not last["ok"] and last["why"].startswith("no mic")
@@ -713,7 +713,7 @@ def test_measuring_with_nothing_playing_changes_nothing() -> None:
 
 def _desk(muted: tuple[str, ...] = (), lg_gain: float = 0.2) -> FakeIO:
     """The main speaker in the kitchen (330 ms to the desk mic), the LG (112 ms of its own) and the laptop (4 ms)."""
-    io = FakeIO(eps=[EP("e1", "Speakers (EDIFIER D12)"), EP("s1", "Speakers (Senary Audio)"), EP("l1", LG)])
+    io = FakeIO(eps=[EP("e1", "Speakers (desk speaker D12)"), EP("s1", "Speakers (Senary Audio)"), EP("l1", LG)])
     io.paths = {"source": (0.330, 0.05), "l1": (0.112, lg_gain), "s1": (0.004, 0.3)}
     io.muted = set(muted)
     return io
@@ -723,7 +723,7 @@ def test_lining_up_times_every_speaker_by_ear() -> None:
     io = _desk()
     relay, events = _relay(io, tune={}, calibrate=False)
     _run(relay, io, 2.0)
-    relay.commands.put({"cmd": "lineup", "mic": "EMEET"})
+    relay.commands.put({"cmd": "lineup", "mic": "desk mic"})
     _run(relay, io, 8.5 + 2 * 6.8 + 1.0)  # the main speaker (8 s), then each speaker alone (6 s each)
     r = next(e for e in events if e["event"] == "lined_up")
     assert r["ok"] and r["lag_ms"] == pytest.approx(330.0, abs=1.0)
@@ -789,7 +789,7 @@ def test_a_gated_speakerphone_mic_still_reads_the_true_delay() -> None:
     assert ms == pytest.approx(338.1, abs=0.5) and conf >= 6
 
 
-def test_sound_that_isnt_the_edifier_is_not_taken_for_it() -> None:
+def test_sound_that_isnt_the_desk_speaker_is_not_taken_for_it() -> None:
     src = _noise(RATE * 8, seed=31)
     other = _noise(RATE * 8 + int(0.6 * RATE), seed=32)  # the room, a voice: nothing to do with the song
     ms, conf = rel.source_lag(_packets(src), _packets(other), RATE)
@@ -797,7 +797,7 @@ def test_sound_that_isnt_the_edifier_is_not_taken_for_it() -> None:
 
 
 def test_a_display_that_swallows_its_first_moments_gets_a_second_try() -> None:
-    io = FakeIO(eps=[EP("e1", "Speakers (EDIFIER D12)"), EP("s1", "Speakers (Senary Audio)"), EP("l1", LG)])
+    io = FakeIO(eps=[EP("e1", "Speakers (desk speaker D12)"), EP("s1", "Speakers (Senary Audio)"), EP("l1", LG)])
     io.swallow["l1"] = 0.6  # the DisplayPort link loses the start of a new stream, marker and all
     relay, _ = _relay(io, tune={}, engine={})
     _run(relay, io, 4.0)
@@ -806,7 +806,7 @@ def test_a_display_that_swallows_its_first_moments_gets_a_second_try() -> None:
 
 
 def test_a_speaker_muted_in_windows_is_reported_not_claimed() -> None:
-    io = FakeIO(eps=[EP("e1", "Speakers (EDIFIER D12)"), EP("s1", "Speakers (Senary Audio)"), EP("l1", LG)])
+    io = FakeIO(eps=[EP("e1", "Speakers (desk speaker D12)"), EP("s1", "Speakers (Senary Audio)"), EP("l1", LG)])
     io.muted = {"s1"}
     relay, events = _relay(io, tune={}, calibrate=False)
     _run(relay, io, 1.0)
@@ -935,12 +935,12 @@ class FakeProc:
         self.die(-9)
 
 
-GOOD = {"event": "started", "source": "Speakers (EDIFIER D12)", "source_ok": True, "error": "", "playing": True,
+GOOD = {"event": "started", "source": "Speakers (desk speaker D12)", "source_ok": True, "error": "", "playing": True,
         "outputs": [{"key": "laptop", "name": "Speakers (Senary Audio)", "behind_ms": 0},
                     {"key": "monitor", "name": "LG ULTRAGEAR+ (HD Audio Driver for Display Audio)", "behind_ms": 0}],
         "gone": {}}
-NO_EDIFIER = {"event": "started", "source": "", "source_ok": False, "outputs": [],
-              "error": "can't hear the Edifier: Windows has no speaker named like 'EDIFIER' connected"}
+NO_DESK_SPEAKER = {"event": "started", "source": "", "source_ok": False, "outputs": [],
+              "error": "can't hear the desk speaker: Windows has no speaker named like 'desk speaker' connected"}
 
 
 LINED = {"event": "lined_up", "ok": True, "lag_ms": 330.4, "mic": "Microphone Array (Intel® Smart Sound Technology "
@@ -964,22 +964,22 @@ def _surround(db, started: dict[str, Any] = GOOD,  # type: ignore[no-untyped-def
 async def test_surround_on_starts_the_relay_and_says_where_the_music_plays(db) -> None:  # type: ignore[no-untyped-def]
     s, procs = _surround(db)
     r = await s.turn_on("voice")
-    assert r["ok"] and r["said"] == ("Surround's on: the Edifier with the laptop speakers and the LG monitor, "
+    assert r["ok"] and r["said"] == ("Surround's on: the desk speaker with the laptop speakers and the LG monitor, "
                                      "lined up together.")
     assert s.on and s.running and db.get_setting(sur.ON_KEY) == "1"
     cfg = procs[0].config
-    assert cfg["source"] == "EDIFIER" and cfg["source_lag_ms"] == 200.0 and cfg["marker_db"] == -80
+    assert cfg["source"] == "desk speaker" and cfg["source_lag_ms"] == 200.0 and cfg["marker_db"] == -80
     assert (await s.turn_on("voice"))["said"].startswith("Surround's already on") and len(procs) == 1
     off = await s.turn_off("voice")
-    assert off["said"] == "Surround's off: the music's back on the Edifier alone."
+    assert off["said"] == "Surround's off: the music's back on the desk speaker alone."
     assert not s.on and not s.running and procs[0].stdin.closed and procs[0].commands[0] == {"cmd": "stop"}
     assert (await s.turn_off("voice"))["said"].startswith("Surround's already off")
 
 
-async def test_no_edifier_no_surround(db) -> None:  # type: ignore[no-untyped-def]
-    s, procs = _surround(db, NO_EDIFIER)
+async def test_no_desk_speaker_no_surround(db) -> None:  # type: ignore[no-untyped-def]
+    s, procs = _surround(db, NO_DESK_SPEAKER)
     r = await s.turn_on("voice")
-    assert not r["ok"] and r["said"] == "I couldn't start surround sound: the Edifier isn't connected to DUMMY."
+    assert not r["ok"] and r["said"] == "I couldn't start surround sound: the desk speaker isn't connected to this PC."
     assert not s.on and not s.running and procs[0].returncode == 0
 
 
@@ -1002,8 +1002,8 @@ async def test_ways_owner_turns_it_on(db, phrase) -> None:  # type: ignore[no-un
 
 
 @pytest.mark.parametrize("phrase", ["surround sound off", "turn off surround", "turn the surround sound off",
-                                    "stop surround", "just the Edifier", "back to just the Edifier",
-                                    "put the music back on just the Edifier", "Edifier only"])
+                                    "stop surround", "just the desk speaker", "back to just the desk speaker",
+                                    "put the music back on just the desk speaker", "desk speaker only"])
 async def test_ways_owner_turns_it_off(db, phrase) -> None:  # type: ignore[no-untyped-def]
     s, _ = _surround(db)
     await s.turn_on("voice")
@@ -1012,25 +1012,25 @@ async def test_ways_owner_turns_it_off(db, phrase) -> None:  # type: ignore[no-u
 
 
 @pytest.mark.parametrize("phrase", ["play some jazz", "what's the surround sound setup in a theater", "surround",
-                                    "turn on the lights", "play it on the Edifier", "what speakers do I have"])
+                                    "turn on the lights", "play it on the desk speaker", "what speakers do I have"])
 async def test_what_isnt_a_surround_request(db, phrase) -> None:  # type: ignore[no-untyped-def]
     s, procs = _surround(db)
     assert await s.instant(phrase, True) is None and not procs
 
 
-async def test_just_the_edifier_with_surround_off_is_left_for_spotify(db) -> None:  # type: ignore[no-untyped-def]
+async def test_just_the_desk_speaker_with_surround_off_is_left_for_spotify(db) -> None:  # type: ignore[no-untyped-def]
     s, _ = _surround(db)
-    assert await s.instant("just the Edifier", True) is None
+    assert await s.instant("just the desk speaker", True) is None
     assert (await s.instant("surround off", True))[1] == "surround_off"  # naming surround always answers
 
 
 async def test_asking_about_it_is_open_to_anyone(db) -> None:  # type: ignore[no-untyped-def]
     s, _ = _surround(db)
     said = await s.instant("is surround sound on?".rstrip("?"), False)
-    assert said == ("Surround's off: music plays on the Edifier.", "surround_status")
+    assert said == ("Surround's off: music plays on the desk speaker.", "surround_status")
     await s.turn_on("voice")
     text, name = await s.instant("is surround on", False)
-    assert name == "surround_status" and text.startswith("Surround's on: the Edifier with the laptop speakers")
+    assert name == "surround_status" and text.startswith("Surround's on: the desk speaker with the laptop speakers")
     assert "set to 200 ms" in text
     await s.turn_off("voice")
 
@@ -1067,7 +1067,7 @@ async def test_it_comes_back_after_a_restart_and_after_a_crash(db) -> None:  # t
     await s2.turn_off("voice")
 
 
-async def test_it_starts_again_when_the_edifier_comes_back(db) -> None:  # type: ignore[no-untyped-def]
+async def test_it_starts_again_when_the_desk_speaker_comes_back(db) -> None:  # type: ignore[no-untyped-def]
     """Basil restarted with the main speaker off, and surround stayed silent until the next restart."""
     from types import SimpleNamespace
 
@@ -1080,7 +1080,7 @@ async def test_it_starts_again_when_the_edifier_comes_back(db) -> None:  # type:
     for _ in range(50):
         await _yield()
     assert not procs2  # not the main speaker: nothing starts
-    back = SimpleNamespace(data={"devices": [{"name": "EDIFIER D12", "kind": "audio", "connected": True}]})
+    back = SimpleNamespace(data={"devices": [{"name": "desk speaker D12", "kind": "audio", "connected": True}]})
     await s2.on_bluetooth(back)
     for _ in range(50):
         await _yield()
@@ -1107,7 +1107,7 @@ async def test_lining_up_by_voice_keeps_every_trim(db) -> None:  # type: ignore[
     assert procs[0].commands[-1]["cmd"] == "lineup"
     procs[0].say(LINED)
     r = await task
-    assert r["ok"] and r["said"] == ("Lined up by ear. The Edifier reaches the desk 330 ms after DUMMY sends it, and "
+    assert r["ok"] and r["said"] == ("Lined up by ear. The desk speaker reaches the desk 330 ms after this PC sends it, and "
                                      "the LG monitor (its own delay: 112 ms) is now in step with it. I couldn't time "
                                      "the laptop speakers (muted in Windows).")
     assert s.lag()["ms"] == 330.4 and s.lag()["measured_at"]
@@ -1121,11 +1121,11 @@ async def test_lining_up_works_with_surround_off(db) -> None:  # type: ignore[no
     assert r["ok"] and procs[0].config["quiet"] is True and procs[0].commands[0]["cmd"] == "lineup"
     assert not s.on and not s.running and procs[0].returncode == 0  # the relay ran just for this, then stopped
     assert s.lag()["ms"] == 330.4
-    failed = LINED | {"ok": False, "why": "the mic couldn't make out the Edifier", "speakers": {}}
+    failed = LINED | {"ok": False, "why": "the mic couldn't make out the desk speaker", "speakers": {}}
     s2, _ = _surround(db, lineup=failed)
     r = await s2.line_up("voice")
     assert not r["ok"] and r["said"] == ("I couldn't line the speakers up this time (the mic couldn't make out the "
-                                         "Edifier); the timing stays as it was.")
+                                         "desk speaker); the timing stays as it was.")
 
 
 @pytest.mark.parametrize("phrase", ["line up speaker", "line up the speakers", "line the speakers up",
@@ -1147,7 +1147,7 @@ async def test_a_measurement_is_kept_and_trims_go_straight_to_the_relay(db) -> N
     r = await s.set_trim("the LG monitor", "voice", gain_db=-3, delay_ms=10)
     assert r["ok"] and procs[0].commands[-1] == {"cmd": "tune", "key": "monitor", "gain_db": -3.0, "delay_ms": 10.0}
     assert s.tune() == {"monitor": {"gain_db": -3.0, "delay_ms": 10.0}}
-    assert not (await s.set_trim("the edifier", "voice", gain_db=-3))["ok"]
+    assert not (await s.set_trim("the desk speaker", "voice", gain_db=-3))["ok"]
     assert (await s.set_lag(180, "voice"))["ok"] and procs[0].commands[-1] == {"cmd": "lag", "ms": 180.0}
     procs[0].say({"event": "output", "key": "laptop", "state": "open", "engine_ms": 44.2, "calibrated": True})
     for _ in range(20):
@@ -1161,24 +1161,24 @@ async def test_muted_speakers_are_named_not_counted(db) -> None:  # type: ignore
                                        {"key": "monitor", "name": LG, "muted": False}]}
     s, _ = _surround(db, laptop_muted)
     r = await s.turn_on("voice")
-    assert r["said"] == ("Surround's on: the Edifier with the LG monitor, lined up together. The laptop speakers are "
+    assert r["said"] == ("Surround's on: the desk speaker with the LG monitor, lined up together. The laptop speakers are "
                          "muted in Windows, so they stay quiet until unmuted.")
     assert s.systems_line()["value"] == "on · 2 speakers"
     await s.turn_off("voice")
     all_muted = GOOD | {"outputs": [{"key": "laptop", "name": "Speakers (Senary Audio)", "muted": True}]}
     s2, _ = _surround(db, all_muted)
     r = await s2.turn_on("voice")
-    assert r["said"] == "Surround's on, but the laptop speakers are muted in Windows, so for now it's the Edifier alone."
+    assert r["said"] == "Surround's on, but the laptop speakers are muted in Windows, so for now it's the desk speaker alone."
     await s2.turn_off("voice")
 
 
 async def test_lining_up_needs_music(db) -> None:  # type: ignore[no-untyped-def]
     s, procs = _surround(db, GOOD | {"playing": False})
     r = await s.line_up("voice")  # surround off: the relay starts quietly, finds nothing playing, and stops
-    assert r["said"].startswith("Play something on the Edifier first") and not s.running and procs[0].returncode == 0
+    assert r["said"].startswith("Play something on the desk speaker first") and not s.running and procs[0].returncode == 0
     r = await s.turn_on("voice")
-    assert r["said"].endswith("Nothing's playing on the Edifier yet; whatever does will play everywhere.")
-    assert (await s.line_up("voice"))["said"].startswith("Play something on the Edifier first") and s.running
+    assert r["said"].endswith("Nothing's playing on the desk speaker yet; whatever does will play everywhere.")
+    assert (await s.line_up("voice"))["said"].startswith("Play something on the desk speaker first") and s.running
     await s.turn_off("voice")
 
 
@@ -1188,10 +1188,10 @@ async def test_the_systems_line(db) -> None:  # type: ignore[no-untyped-def]
     await s.turn_on("voice")
     assert s.systems_line() == {"key": "surround", "label": "Surround", "value": "on · 3 speakers", "ok": True}
     await s.turn_off("voice")
-    s2, _ = _surround(db, NO_EDIFIER)
+    s2, _ = _surround(db, NO_DESK_SPEAKER)
     await s2.turn_off("voice")
     await s2.turn_on("voice")
-    assert s2.systems_line()["ok"] is False and "Edifier" in s2.systems_line()["value"]
+    assert s2.systems_line()["ok"] is False and "desk speaker" in s2.systems_line()["value"]
 
 
 async def test_the_tool_respects_who_asks(db) -> None:  # type: ignore[no-untyped-def]
@@ -1234,24 +1234,24 @@ async def test_basil_hears_surround_before_spotify(settings, clock) -> None:  # 
 
 
 # ------------------------------------------------------------------ upstairs wait
-def test_upstairs_wait_makes_the_edifier_an_ordinary_speaker_that_plays_late() -> None:
-    eps = [{"id": "e1", "name": "Speakers (EDIFIER D12)"}, {"id": "s1", "name": "Speakers (Senary Audio)"},
+def test_upstairs_wait_makes_the_desk_speaker_an_ordinary_speaker_that_plays_late() -> None:
+    eps = [{"id": "e1", "name": "Speakers (desk speaker D12)"}, {"id": "s1", "name": "Speakers (Senary Audio)"},
            {"id": "l1", "name": "LG ULTRAGEAR+ (HD Audio Driver for Display Audio)"}]
     plan = {p["key"]: p for p in sur.plan_outputs(eps, {"source": "Senary", "source_lag_ms": 490.0, "wait_ms": 150.0})}
     assert "laptop" not in plan  # the muted source itself
-    ed = plan["edifier"]
+    ed = plan["desk speaker"]
     assert ed["enabled"] and ed["hw_ms"] == 340.0 and ed["engine_ms"] == 0.0  # so it's written 150 ms after capture
     assert ed["own_volume"] and ed["calibrate"] is False and ed["fill_s"] < 0.1
     assert "own_volume" not in plan["monitor"]
 
 
-def test_in_upstairs_wait_the_relay_follows_the_edifiers_volume_and_the_tablet_doesnt_wait() -> None:
+def test_in_upstairs_wait_the_relay_follows_the_desk_speakers_volume_and_the_tablet_doesnt_wait() -> None:
     io = FakeIO()
     io.source_id = "s1"
-    relay, _ = _relay(io, source="Senary", source_lag_ms=490, wait_ms=150, volume_from="EDIFIER", source_gain_db=-10.0,
+    relay, _ = _relay(io, source="Senary", source_lag_ms=490, wait_ms=150, volume_from="desk speaker", source_gain_db=-10.0,
                       calibrate=False)
     _run(relay, io, 2.0)
-    assert "edifier" in relay.outputs and "laptop" not in relay.outputs and relay.outputs["edifier"].own_volume
+    assert "desk speaker" in relay.outputs and "laptop" not in relay.outputs and relay.outputs["desk speaker"].own_volume
 
     class Feed:
         said: dict[str, Any] = {}
@@ -1276,34 +1276,34 @@ def test_in_upstairs_wait_the_relay_follows_the_edifiers_volume_and_the_tablet_d
 
 async def test_upstairs_wait_is_off_until_owner_asks_and_says_the_windows_step(db) -> None:  # type: ignore[no-untyped-def]
     s, procs = _surround(db)
-    assert s.config()["source"] == "EDIFIER" and "wait_ms" not in s.config()
+    assert s.config()["source"] == "desk speaker" and "wait_ms" not in s.config()
     await s.turn_on("voice")
     said, kind = await s.instant("make upstairs wait", True)
     assert kind == "surround_wait" and "laptop speakers" in said and len(procs) == 2
     cfg = procs[-1].config
     assert cfg["source"] == "Senary" and cfg["wait_ms"] == 150.0 and cfg["source_lag_ms"] == 350.0
-    assert cfg["volume_from"] == "EDIFIER" and cfg["source_gain_db"] == -10.0
+    assert cfg["volume_from"] == "desk speaker" and cfg["source_gain_db"] == -10.0
     await s.instant("set the upstairs wait to 180", True)
     assert procs[-1].commands[-1] == {"cmd": "wait", "ms": 180.0} and len(procs) == 2  # tuned without a restart
     assert not (await s.line_up("voice"))["ok"] and not (await s.check_levels("voice"))["ok"]
     assert (await s.set_wait("automation", on=False))["ok"] is False
     assert "Default" in (await s.turn_off("voice"))["said"]
     said, _ = await s.instant("upstairs wait off", True)
-    assert "Default" in said and s.config()["source"] == "EDIFIER"
+    assert "Default" in said and s.config()["source"] == "desk speaker"
     assert await s.instant("make upstairs wait", False) is None
     await s.turn_off("voice")
 
 
-async def test_gaming_mode_leaves_the_emeet_out_and_off_puts_things_back(db) -> None:  # type: ignore[no-untyped-def]
+async def test_gaming_mode_leaves_the_desk_mic_out_and_off_puts_things_back(db) -> None:  # type: ignore[no-untyped-def]
     s, procs = _surround(db)
-    await s.set_trim("emeet", "voice", enabled=True)
+    await s.set_trim("desk mic", "voice", enabled=True)
     said, name = await s.instant("turn on gaming mode", True)  # type: ignore[misc]
     assert name == "surround_gaming" and said.startswith("Gaming mode on. Surround's on") and s.on
-    assert s.tune()["emeet"]["enabled"] is False and s.tune()["tablet"]["enabled"] is False
+    assert s.tune()["desk mic"]["enabled"] is False and s.tune()["tablet"]["enabled"] is False
     await s.instant("gaming mode on", True)  # twice: what was there before the first stays remembered
     said, _ = await s.instant("gaming mode off", True)  # type: ignore[misc]
-    assert said == "Gaming mode off: the music's back on the Edifier alone." and not s.on
-    assert s.tune()["emeet"]["enabled"] is True and s.tune()["tablet"]["enabled"] is True
+    assert said == "Gaming mode off: the music's back on the desk speaker alone." and not s.on
+    assert s.tune()["desk mic"]["enabled"] is True and s.tune()["tablet"]["enabled"] is True
     assert await s.instant("gaming mode on", False) is None and not (await s.gaming(True, "staff"))["ok"] and not s.on
     await s.turn_on("voice")  # surround already on before the game: it stays on after
     await s.gaming(True, "voice")
@@ -1328,7 +1328,7 @@ async def test_surround_on_during_a_line_up_starts_when_it_ends(db) -> None:  # 
 async def test_gaming_off_with_nothing_saved_changes_nothing(db) -> None:  # type: ignore[no-untyped-def]
     s, procs = _surround(db)
     await s.turn_on("voice")
-    assert (await s.gaming(False, "voice"))["said"] == "Gaming mode isn't on." and s.on and "emeet" not in s.tune()
+    assert (await s.gaming(False, "voice"))["said"] == "Gaming mode isn't on." and s.on and "desk mic" not in s.tune()
     await s.gaming(True, "voice")
     await s.turn_off("voice")
     assert (await s.gaming(False, "voice"))["said"] == "Gaming mode isn't on."
@@ -1359,12 +1359,12 @@ async def test_homework_mode_is_desk_surround_and_focus_music(db) -> None:  # ty
 
     async def music() -> str:
         played.append(1)
-        return "Playing Deep Focus on the Edifier."
+        return "Playing Deep Focus on the desk speaker."
 
     s.focus_music = music
     said, name = await s.instant("homework mode", True)  # type: ignore[misc]
     assert name == "surround_homework" and said.startswith("Homework mode on.") and "Deep Focus" in said and s.on
-    assert s.tune()["emeet"]["enabled"] is False
+    assert s.tune()["desk mic"]["enabled"] is False
     said, _ = await s.instant("end homework mode", True)  # type: ignore[misc]
-    assert said == "Homework mode off: the music's back on the Edifier alone." and not s.on and played == [1]
+    assert said == "Homework mode off: the music's back on the desk speaker alone." and not s.on and played == [1]
     assert await s.instant("homework mode on", False) is None

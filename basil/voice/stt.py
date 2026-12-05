@@ -113,26 +113,23 @@ _WAKE_PREFIX = re.compile(r"\b(hey|hay|hei|he|hee|heh|eh|ey|ay|hi|okay|ok|yo|hel
 # Parakeet's "He Basil" (one Kokoro voice in four) and "Eh Basil" (the user at the desk, 14:12, over Basil's voice)
 _HEY_SOUNDS = ("hay", "hei", "he", "hee", "heh", "eh", "ey", "ay")
 
-# The user's names as Parakeet hears them (scripts/bench_stt.py --owner): "EMEET" as "E-Me", "eme", "emi"; Claude as
-# "Quaid", "Card"; "Edifier" as "edifying". Each fix is tied to the words around it, so ordinary speech stays as said
+# The user's names as Parakeet hears them (scripts/bench_stt.py --owner): "desk mic" as "E-Me", "eme", "emi"; Claude as
+# "Quaid", "Card"; "desk speaker" as "edifying". Each fix is tied to the words around it, so ordinary speech stays as said
 # ("the car is busy", "to edify").
-_EMEET = r"(?:e-?me|eme|emi|emy|emit|e-?meet|emeet|hemeek|emeek)"
+_DESK_MIC = r"(?:e-?me|eme|emi|emy|emit|e-?meet|desk mic|hemeek|emeek)"
 _CLAUDE = r"(?:cloud|clod|clawed|claud|clawd|quaid|klaud)"
 _NAMES: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(rf"\b{_EMEET}\b(?=[\s,]+(?:device|speaker|speakerphone|mic|microphone|luna|connected|plugged)\b)",
-                re.IGNORECASE), "EMEET"),
-    (re.compile(rf"\b(the|my|this|that|your|both)\s+{_EMEET}s?\b", re.IGNORECASE), r"\1 EMEET"),
-    (re.compile(r"\be-?mail\s+(device|speaker|speakerphone)\b", re.IGNORECASE), r"EMEET \1"),  # Whisper's, 10:2x
-    (re.compile(r"\b(the|my|this|that)\s+(?:edifying|edify|edify\s+her|edifire|edifyer|edifer|edifier)\b",
-                re.IGNORECASE), r"\1 Edifier"),
+    (re.compile(rf"\b{_DESK_MIC}\b(?=[\s,]+(?:device|speaker|speakerphone|mic|microphone|luna|connected|plugged)\b)",
+                re.IGNORECASE), "desk mic"),
+    (re.compile(rf"\b(the|my|this|that|your|both)\s+{_DESK_MIC}s?\b", re.IGNORECASE), r"\1 desk mic"),
+    (re.compile(r"\be-?mail\s+(device|speaker|speakerphone)\b", re.IGNORECASE), r"desk mic \1"),  # Whisper's, 10:2x
+    (re.compile(r"\b(the|my|this|that)\s+(?:edifying|edify|edify\s+her|edifire|edifyer|edifer|desk speaker)\b",
+                re.IGNORECASE), r"\1 desk speaker"),
     (re.compile(rf"\b(tell|ask|asked|told|ping|message)\s+{_CLAUDE}\b", re.IGNORECASE), r"\1 Claude"),
     (re.compile(rf"\b{_CLAUDE}\s+code\b", re.IGNORECASE), "Claude Code"),
     (re.compile(rf"\bkeep\s+(?:card|car|calling|club|quad|quaid|{_CLAUDE})\s+busy\b", re.IGNORECASE),
      "keep Claude busy"),  # Whisper heard "Just keep club busy"
     (re.compile(r"\bclaude\b"), "Claude"),
-    (re.compile(r"\b(?:harry|harri|hairier|maple)(?:'s)?\s+(ave|avenue|street|st|drive|dr|road|rd|lane|ln|court|ct|"
-                r"way|place|pl)\b", re.IGNORECASE), r"Maple \1"),
-    (re.compile(r"\bharrier\b"), "Maple"),
 ]
 
 
@@ -167,7 +164,7 @@ def unlooped(text: str) -> str:
 
 
 def names_spelled(text: str) -> str:
-    """Names spelled the way they are meant: EMEET, Edifier, Claude, Maple (Basil: basil_spelled)."""
+    """Names spelled the way they are meant: desk mic, desk speaker, Claude, Maple (Basil: basil_spelled)."""
     for pattern, fixed in _NAMES:
         text = pattern.sub(fixed, text)
     return heard(text)

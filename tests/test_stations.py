@@ -71,7 +71,7 @@ async def test_separate_utterances_get_separate_rounds() -> None:
 
 
 def test_the_station_that_heard_the_wake_louder_answers() -> None:
-    """The PC's EMEET heard the user at the tablet and answered him in the office ("mics still cant tell the
+    """The PC's desk mic heard the user at the tablet and answered him in the office ("mics still cant tell the
     difference between who im talking to"). Each station says how loud "hey basil" was at its mic the moment it heard
     it; when its words are ready, the quieter one stands down."""
     mono = _Clock()

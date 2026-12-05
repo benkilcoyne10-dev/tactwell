@@ -39,7 +39,7 @@ def test_deadlines_today() -> None:
 
     class Dates:
         def upcoming(self, days: int) -> list[dict[str, Any]]:
-            return [{"date": "2026-12-04", "title": "Nomination papers due"}]
+            return [{"date": "2026-12-04", "title": "Application papers due"}]
 
-    assert deadlines_today(date(2026, 12, 4), Fresh(), Dates()) == ["Nomination papers due", "Ask the clerk"]
+    assert deadlines_today(date(2026, 12, 4), Fresh(), Dates()) == ["Application papers due", "Ask the clerk"]
     assert deadlines_today(FRI, Fresh(), Dates()) == []

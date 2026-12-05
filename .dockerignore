@@ -1,0 +1,37 @@
+# Keys, personal data and this machine's own builds stay out of the image.
+.git
+.env
+.env.*
+.venv
+**/__pycache__
+**/node_modules
+hud/dist
+data
+voices
+config/ha_entities.json*
+config/ha_entities.draft.json
+config/mcp.json
+config/*credentials*.json
+config/*token*.json
+config/client_secret*.json
+**/*.pem
+**/secrets.y*ml
+# the same kinds of private file anywhere in the folders the image copies (basil/, config/, samples/)
+**/.env
+**/.env.*
+**/*token*.json
+**/*credentials*.json
+**/client_secret*.json
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite
+**/*.sqlite3
+**/*.log
+**/push_vapid*
+**/*emergency_kit*
+**/*emergency kit*
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore

@@ -1,5 +1,8 @@
 """Live smart-home provider backed by Home Assistant (REST for commands, WebSocket for state).
 
+State arrives over ``/api/websocket`` (``get_states``, then ``state_changed``). While the socket is down the
+states are polled over REST and the socket is retried with backoff.
+
 Basil's room/door names map onto your Home Assistant entity ids through a small
 JSON file (``config/ha_entities.json``, see ``config/ha_entities.example.json``)::
 
@@ -32,10 +35,21 @@ from .offline import HouseOffline, offline_state, unreachable_note
 log = logging.getLogger(__name__)
 
 KELVIN = {"warm": 2700, "white": 4000, "daylight": 6500}
+
+
+def _ids(value: Any) -> list[str]:
+    """A room's "light" is one entity id or a list of them."""
+    values = value if isinstance(value, list) else [value]
+    return [v for v in values if isinstance(v, str) and v]
 START_TIMEOUT_S = 5.0  # the most Basil's startup waits for Home Assistant
 # an address that isn't answering fails fast; a slow command (a Z-Wave lock) still gets its time
 READ_TIMEOUT = aiohttp.ClientTimeout(total=10, sock_connect=4)
 COMMAND_TIMEOUT = aiohttp.ClientTimeout(total=30, sock_connect=4)
+WS_SETUP_TIMEOUT_S = 15.0  # connect, sign in and first full read; a silent server counts as down
+WS_HEARTBEAT_S = 30.0  # ping interval; no pong within half of it closes a dead socket
+WS_MAX_MESSAGE = 64 * 1024 * 1024  # get_states of a large house is past aiohttp's 4 MB default
+WS_RETRY_S, WS_RETRY_MAX_S = 1.0, 60.0
+POLL_S = 10.0  # REST reads while the socket is down
 
 
 def _why(exc: BaseException) -> str:
@@ -105,8 +119,8 @@ class HomeAssistantHome(SmartHomeProvider):
     def _build_reverse(self) -> dict[str, tuple[str, str]]:
         reverse: dict[str, tuple[str, str]] = {}
         for room, entities in self.map.get("rooms", {}).items():
-            if entities.get("light"):
-                reverse[entities["light"]] = ("light", room)
+            for light in _ids(entities.get("light")):
+                reverse[light] = ("light", room)
             if entities.get("motion"):
                 reverse[entities["motion"]] = ("motion", room)
         for door, entity in self.map.get("locks", {}).items():
@@ -180,36 +194,77 @@ class HomeAssistantHome(SmartHomeProvider):
 
     async def _ws_loop(self) -> None:
         ws_url = self.url.replace("http://", "ws://").replace("https://", "wss://") + "/api/websocket"
-        backoff = 1.0
+        backoff = WS_RETRY_S
+        current = bool(self.states)  # the states were true a moment ago, so a difference is a change to announce
         while True:
             if not self.enabled():  # off: no connection until it is switched on
                 await asyncio.sleep(5)
                 continue
             try:
-                async with self.session.ws_connect(ws_url, heartbeat=30) as ws:
-                    await self._ws_handshake(ws)
-                    await self.refresh()  # whatever changed while we weren't listening (or never read at start)
+                connection = self.session.ws_connect(ws_url, heartbeat=WS_HEARTBEAT_S, max_msg_size=WS_MAX_MESSAGE)
+                ws = await asyncio.wait_for(connection.__aenter__(), WS_SETUP_TIMEOUT_S)
+                try:
+                    before = self.states
+                    await asyncio.wait_for(self._ws_sync(ws), WS_SETUP_TIMEOUT_S)
                     self.stale = False
-                    backoff = 1.0
+                    backoff = WS_RETRY_S
                     await self._link(True)
+                    if current:
+                        await self._announce_changes(before)
+                    current = True
                     async for msg in ws:
                         if msg.type == aiohttp.WSMsgType.TEXT:
                             await self.handle_ws_message(json.loads(msg.data))
                         elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
                             break
+                finally:
+                    await connection.__aexit__(None, None, None)
             except asyncio.CancelledError:
                 raise
             except PermissionError as exc:
-                self.problem, self.stale = _why(exc), True
-                log.error("Home Assistant WebSocket auth failed; not retrying")
-                await self._link(False)
+                await self._give_up(exc)
                 return
             except Exception as exc:  # noqa: BLE001
-                log.warning("Home Assistant WebSocket dropped (%s); reconnecting in %.0fs", exc, backoff)
+                log.warning("Home Assistant WebSocket down (%s); polling, retrying in %.0fs",
+                            str(exc) or type(exc).__name__, backoff)
             self.problem, self.stale = "Home Assistant isn't answering", True
-            await self._link(False)
-            await asyncio.sleep(backoff)
-            backoff = min(backoff * 2, 60)
+            try:
+                current = await self._poll(backoff, current)
+            except PermissionError as exc:
+                await self._give_up(exc)
+                return
+            backoff = min(backoff * 2, WS_RETRY_MAX_S)
+
+    async def _give_up(self, exc: PermissionError) -> None:
+        """A rejected token stays rejected, and repeating it can get this PC banned by Home Assistant."""
+        self.problem, self.stale = _why(exc), True
+        log.error("Home Assistant rejected the token; not retrying")
+        await self._link(False)
+
+    async def _poll(self, seconds: float, current: bool) -> bool:
+        """Read over REST until it is time to try the socket again. True if the last read worked."""
+        loop = asyncio.get_running_loop()
+        retry_at = loop.time() + seconds
+        while True:
+            before = self.states
+            try:
+                await self.refresh()
+            except PermissionError:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                log.debug("Home Assistant poll failed (%s)", type(exc).__name__)
+                self.problem, self.stale, current = _why(exc), True, False
+                await self._link(False)
+            else:
+                self.stale = False
+                await self._link(True)
+                if current:
+                    await self._announce_changes(before)
+                current = True
+            left = retry_at - loop.time()
+            if left <= 0:
+                return current
+            await asyncio.sleep(min(left, POLL_S))
 
     async def _link(self, up: bool) -> None:
         """Tell the screens once when the house goes out of reach or comes back, so none keeps old lock states."""
@@ -217,16 +272,32 @@ class HomeAssistantHome(SmartHomeProvider):
             self._linked = up
             await self.bus.publish("device.link", {"connected": up, **({} if up else {"note": self.problem})})
 
-    async def _ws_handshake(self, ws: aiohttp.ClientWebSocketResponse) -> None:
+    async def _ws_sync(self, ws: aiohttp.ClientWebSocketResponse) -> None:
+        """Sign in, subscribe, then read every state once. Subscribing first leaves no gap between the two."""
         hello = await ws.receive_json()
         if hello.get("type") != "auth_required":
-            raise RuntimeError(f"unexpected HA greeting: {hello}")
+            raise RuntimeError(f"unexpected HA greeting: {hello.get('type')}")
         await ws.send_json({"type": "auth", "access_token": self.token})
         reply = await ws.receive_json()
-        if reply.get("type") != "auth_ok":
+        if reply.get("type") == "auth_invalid":
             raise PermissionError("Home Assistant WebSocket auth failed")
+        if reply.get("type") != "auth_ok":
+            raise RuntimeError(f"unexpected HA auth reply: {reply.get('type')}")
         self._msg_id += 1
         await ws.send_json({"id": self._msg_id, "type": "subscribe_events", "event_type": "state_changed"})
+        self._msg_id += 1
+        wanted = self._msg_id
+        await ws.send_json({"id": wanted, "type": "get_states"})
+        while True:
+            # events ahead of the get_states result are older than it, so they are dropped
+            reply = await ws.receive_json()
+            if reply.get("type") != "result":
+                continue
+            if not reply.get("success"):
+                raise RuntimeError("Home Assistant refused the state subscription")
+            if reply.get("id") == wanted:
+                self.states = {item["entity_id"]: item for item in reply["result"]}
+                return
 
     async def ws_command(self, payload: dict[str, Any], timeout: float = 15.0) -> Any:
         """One read-only WebSocket command (e.g. ``zwave_js/node_status``) on its own short connection.
@@ -269,6 +340,16 @@ class HomeAssistantHome(SmartHomeProvider):
             self.states[entity_id] = new_state
         elif self.states.pop(entity_id, None) is None:
             return
+        await self._announce(entity_id, old, new_state)
+
+    async def _announce_changes(self, before: dict[str, dict[str, Any]]) -> None:
+        """Publish what a full read changed, as the events that were missed would have."""
+        for entity_id in self._reverse:
+            old, new = before.get(entity_id, {}), self.states.get(entity_id, {})
+            if (old.get("state"), old.get("attributes")) != (new.get("state"), new.get("attributes")):
+                await self._announce(entity_id, old.get("state"), new)
+
+    async def _announce(self, entity_id: str, old: str | None, new_state: dict[str, Any]) -> None:
         mapped = self._reverse.get(entity_id)
         if not mapped:
             return
@@ -305,14 +386,16 @@ class HomeAssistantHome(SmartHomeProvider):
             return {"mode": self._state(self.map.get("house_mode")).get("state", "home")}
         return {}
 
-    def _light(self, entity_id: str | None) -> dict[str, Any]:
-        st = self._state(entity_id)
-        attrs = st.get("attributes", {})
-        brightness = attrs.get("brightness")
+    def _light(self, value: str | list[str] | None) -> dict[str, Any]:
+        """One reading for the room: on if any bulb is on, the lit bulbs' average brightness, the first one's color."""
+        states = [self._state(e) for e in _ids(value)]
+        lit = [s for s in states if s.get("state") == "on"]
+        shown = [s.get("attributes", {}) for s in lit or states]
+        levels = [a["brightness"] for a in shown if isinstance(a.get("brightness"), (int, float))]
         return {
-            "on": st.get("state") == "on",
-            "brightness": round(brightness / 255 * 100) if isinstance(brightness, (int, float)) else 0,
-            "color": attrs.get("color_name") or "white",
+            "on": bool(lit),
+            "brightness": round(sum(levels) / len(levels) / 255 * 100) if levels else 0,
+            "color": (shown[0].get("color_name") if shown else None) or "white",
         }
 
     def _temp_f(self, entity_id: str | None) -> float | None:

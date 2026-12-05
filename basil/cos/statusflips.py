@@ -1,5 +1,5 @@
 """Status flip alerts: when a mission's computed status flips (on track -> behind -> at risk, or back), one heads-up
-line with the cause in numbers, once per flip ("Campaign went behind: 41 of 150 signatures, 12 days left; at this
+line with the cause in numbers, once per flip ("Coaching went behind: 41 of 150 clients, 12 days left; at this
 pace 96 by Dec 10, about 9 more a day").
 
 Basil remembers each mission's last rated status. A change between on track, behind and at risk is a flip; "no
@@ -26,7 +26,7 @@ KEEP = 30  # flips remembered (for the record and for "no repeats")
 
 
 def cause(row: dict[str, Any]) -> str:
-    """The numbers behind a status: "41 of 150 signatures, 12 days left", plus the pace line when there is one."""
+    """The numbers behind a status: "41 of 150 clients, 12 days left", plus the pace line when there is one."""
     value, target, unit = row.get("value"), row.get("target"), str(row.get("unit") or "").strip()
     bits: list[str] = []
     if value is not None and target:

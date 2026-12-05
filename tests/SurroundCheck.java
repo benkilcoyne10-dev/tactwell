@@ -3,9 +3,9 @@ package app.tactwell;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A simulated house for SurroundTiming: Basil's PC capturing the Edifier's sound in 10 ms packets, a network, the
+/** A simulated house for SurroundTiming: Basil's PC capturing the desk speaker's sound in 10 ms packets, a network, the
  *  tablet's clock (running a little fast), and its speaker path (an 80 ms queue, 60 ms of Android, 45 ms of
- *  Bluetooth) on a clock of its own. "err" is how much later than the Edifier the tablet's EMEET sounds, in ms. */
+ *  Bluetooth) on a clock of its own. "err" is how much later than the desk speaker the tablet's desk mic sounds, in ms. */
 public class SurroundCheck {
     static final int RATE = 48000, BLOCK = 480;
     static final double PC0 = 5.0e11, TAB0 = 7.0e14;  // each clock's own count at the start
@@ -18,7 +18,7 @@ public class SurroundCheck {
         if (!b) throw new AssertionError(what);
     }
 
-    static double sound(double p) {  // the Edifier's sound at timeline position p
+    static double sound(double p) {  // the desk speaker's sound at timeline position p
         return 8000 * Math.sin(2 * Math.PI * 440 * p / RATE) + 6000 * Math.sin(2 * Math.PI * 1333 * p / RATE + 1);
     }
 
@@ -113,7 +113,7 @@ public class SurroundCheck {
     }
 
     public static void main(String[] args) {
-        // in line with the Edifier, clocks drifting apart, a lopsided ping now and then
+        // in line with the desk speaker, clocks drifting apart, a lopsided ping now and then
         World a = new World(340);
         a.badPing = t -> ((int) t) % 5 == 3 ? 1 : 0;
         a.run(15);
@@ -123,8 +123,8 @@ public class SurroundCheck {
         yes(Math.abs(a.tm.rttMs() - 10) < 0.5, "the fastest round trip: " + a.tm.rttMs());
         double[] ages = a.tm.ages();  // each packet came 12 ms after its capture
         yes(ages != null && ages[0] > 9 && ages[2] < 15 && a.tm.ages() == null, "packets' age: " + (ages == null ? "none" : ages[0] + ".." + ages[2]));
-        double gain = Math.pow(10, -6 / 20.0);  // the EMEET plays 6 dB under full scale by default
-        for (int i = a.heard.size() - 200; i < a.heard.size(); i++) {  // and it's the Edifier's own sound
+        double gain = Math.pow(10, -6 / 20.0);  // the desk mic plays 6 dB under full scale by default
+        for (int i = a.heard.size() - 200; i < a.heard.size(); i++) {  // and it's the desk speaker's own sound
             double[] h = a.heard.get(i);
             yes(Math.abs(h[6] - gain * sound(h[5])) < 60, "sample 0 of a block: " + h[6] + " vs " + gain * sound(h[5]));
             yes(Math.abs(h[7] - gain * sound(h[5] + 5)) < 60, "sample 5");
@@ -140,7 +140,7 @@ public class SurroundCheck {
         yes(b.tm.snaps() == 0, "by bending, not jumping");
 
         // one stall on its own (Nov 29, 16:09: packets held 586 ms): a gap in the music and nothing more. It stays in
-        // line with the Edifier, and the sound comes back in over 50 ms, not with a click
+        // line with the desk speaker, and the sound comes back in over 50 ms, not with a click
         World c = new World(340);
         c.net = t -> t >= 5.0 && t < 5.3 ? 0.400 : 0.012;
         c.run(5.3);
@@ -154,7 +154,7 @@ public class SurroundCheck {
         yes(Math.abs(c.meanPeak(6.2, 8) / before - 1) < 0.05, "and the music is back after it: " + c.meanPeak(6.2, 8) / before);
 
         // stalls that keep coming (Nov 30: the second had it playing 503 ms late): each is only a gap, and it never
-        // leaves the Edifier's line
+        // leaves the desk speaker's line
         World c2 = new World(340);
         c2.net = t -> (t >= 5.0 && t < 5.3) || (t >= 8.0 && t < 8.3) || (t >= 15.0 && t < 15.7) ? 0.700 : 0.012;
         c2.run(20);
@@ -182,7 +182,7 @@ public class SurroundCheck {
         yes(c4.tm.extraMs() < 10 && c4.worst(80, 90, c4.tm.extraMs()) < 1.5,
             "back to within 10 ms of the line: " + c4.tm.extraMs());
 
-        // a speaker path slower than the Edifier's: it can't be early enough, so it plays as soon as it can, steadily
+        // a speaker path slower than the desk speaker's: it can't be early enough, so it plays as soon as it can, steadily
         World d = new World(120);
         d.run(3);
         late = d.tm.lateFrames();
@@ -217,7 +217,7 @@ public class SurroundCheck {
         yes(q.heard(4_000_000_000L, 4_000_000_000L) && !q.heard(5_100_000_000L, 4_000_000_000L), "gone after 4 s");
         yes(SurroundTiming.duckFor("Music downstairs: not listening") == 1, "hi-fi music is never dipped");
 
-        // The user's trim, a re-measured Edifier, talking to Basil at the station, and "surround off"
+        // The user's trim, a re-measured desk speaker, talking to Basil at the station, and "surround off"
         World f = new World(340);
         f.duck = t -> t >= 9 && t < 12 ? 0.15 : 1;
         f.run(6);
@@ -226,18 +226,18 @@ public class SurroundCheck {
         f.run(8);
         yes(f.worst(6.6, 8, 0) < 1.5, "50 ms later, at once: " + f.worst(6.6, 8, 0));
         yes(f.tm.snaps() == 0, "a trim is a quick dip, not a fault");
-        f.tm.setLag(300);  // lined up again upstairs: the Edifier is 40 ms quicker than thought
+        f.tm.setLag(300);  // lined up again upstairs: the desk speaker is 40 ms quicker than thought
         f.lagMs = 300;
         f.run(9);
-        yes(f.worst(8.6, 9, 0) < 1.5, "it follows the Edifier's new delay: " + f.worst(8.6, 9, 0));
+        yes(f.worst(8.6, 9, 0) < 1.5, "it follows the desk speaker's new delay: " + f.worst(8.6, 9, 0));
         double full = f.meanPeak(8.7, 9);
         f.run(16);
         double ducked = f.meanPeak(10.2, 12.1), back = f.meanPeak(14.5, 16);
         yes(Math.abs(ducked / full - 0.15) < 0.03, "down under Basil's voice: " + ducked / full);
         yes(Math.abs(back / full - 1) < 0.05, "and back up after: " + back / full);
-        f.tm.setMaster(0.5);  // the Edifier turned down
+        f.tm.setMaster(0.5);  // the desk speaker turned down
         f.run(17);
-        yes(Math.abs(f.meanPeak(16.3, 17) / full - 0.5) < 0.05, "it follows the Edifier's volume");
+        yes(Math.abs(f.meanPeak(16.3, 17) / full - 0.5) < 0.05, "it follows the desk speaker's volume");
         f.tm.fadeTo(0);  // "surround off"
         f.run(17.6);
         yes(f.tm.silent() && f.last()[2] == 0, "faded out in 0.3 s");
@@ -259,8 +259,8 @@ public class SurroundCheck {
         yes(g.rate() == 44100 && Double.isNaN(g.blockStart()) && g.extraMs() == 0, "a new stream starts clean");
 
         // the music's level for what the station is doing, from ListenService's own status lines
-        yes(SurroundTiming.duckFor("Listening for \"Hey Basil\" · EMEET OfficeCore Luna") == 1, "idle: full");
-        yes(SurroundTiming.duckFor("Waiting for the EMEET (Bluetooth)…") == 1, "no EMEET: nothing to dip for");
+        yes(SurroundTiming.duckFor("Listening for \"Hey Basil\" · desk mic OfficeCore Luna") == 1, "idle: full");
+        yes(SurroundTiming.duckFor("Waiting for the desk mic (Bluetooth)…") == 1, "no desk mic: nothing to dip for");
         yes(SurroundTiming.duckFor("Off") == 1 && SurroundTiming.duckFor(null) == 1, "not listening");
         yes(SurroundTiming.duckFor("Listening…") == SurroundTiming.LISTEN_DUCK, "the user is asking");
         yes(SurroundTiming.duckFor("Thinking… (heard \"what time is it\")") == SurroundTiming.LISTEN_DUCK, "thinking");

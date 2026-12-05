@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import chainlog
+from .cos._extra import extra
 
 ARM_SECONDS = 60
 NOTES_DIR = "notes"
@@ -38,10 +39,6 @@ KINDS: dict[str, dict[str, Any]] = {
                "what": "People you know: relation, birthday and notes.", "note": "Changed one at a time with Basil."},
     "person_notes": {"table": "person_notes", "time": "day", "epoch": False, "label": "Notes about people",
                      "deletable": False, "what": "Gift ideas, talks and moments kept on a person's card."},
-    "supporters": {"table": "supporters", "time": "offered_on", "epoch": False, "label": "Supporters",
-                   "deletable": False, "what": "Who offered to help the campaign, how, and their contact."},
-    "voter_talks": {"table": "voter_talks", "time": "day", "epoch": False, "label": "Voter talks", "deletable": False,
-                    "what": "Who you talked with, where, and what they raised."},
     "phone": {"table": "settings", "where_sql": "key = 'phone.log'", "label": "Calls and texts log",
               "deletable": False, "what": "Calls and texts Basil placed: names, numbers and what a text said."},
     "page_readings": {"table": "settings", "where_sql": "key LIKE 'vault.read:%'", "label": "Scanned-page readings",
@@ -76,12 +73,13 @@ KINDS: dict[str, dict[str, Any]] = {
                  "what": "House photos and the documents you scanned.",
                  "note": "Kept as files: delete them from those folders."},
     "papers": {"table": None, "folders": ["records"], "label": "Filed records", "deletable": False,
-               "what": "Records filed for you, such as campaign papers.",
+               "what": "Records filed for you, such as forms and signed papers.",
                "note": "Kept as files: delete them from that folder."},
     "briefings": {"table": None, "folders": ["briefings"], "label": "Spoken briefings", "deletable": False,
                   "what": "Audio of the morning briefings.",
                   "note": "Kept as files: delete them from that folder."},
 }
+KINDS.update(extra("keep.kinds", {}))
 
 
 def _day(value: Any, epoch: bool) -> str:

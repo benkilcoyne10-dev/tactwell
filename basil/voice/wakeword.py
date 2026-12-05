@@ -16,12 +16,12 @@ from ..brand import heard
 
 DEFAULT_VARIANTS = ("basil", "bazil", "bahzil", "bazel", "basel", "bazzil", "bahsil", "bazille", "basile")
 PREFIXES = {"hey", "hi", "okay", "ok", "yo", "hello", "oi"}
-FILLERS = {"um", "umm", "uh", "uhh", "er", "erm"}  # "Um, hey Basil, …" (ChatGPT's C2 real wakes)
+FILLERS = {"um", "umm", "uh", "uhh", "er", "erm"}  # "Um, hey Basil, …" (the C2 real-wake set)
 TURNS = {"but", "then", "actually", "and", "so", "now", "well"}  # "…but hey basil, list my tasks" (C8)
 # real words close enough to pass the fuzzy match, never heard for the user's "Basil" in the logs
 NOT_NAMES = {"brazil", "hazel", "basin", "base", "bases", "basis", "baste", "bastes", "basted", "bezel", "bailey",
              "bail", "bails", "babel", "basie", "basie'll", "vasil", "vasily", "vassil"}
-# The false-wake test, Gemini's R6 and ChatGPT's C1 near misses ("Hey, baste it", "Okay, Vasil, your serve")
+# The false-wake test: the R6 and C1 near misses ("Hey, baste it", "Okay, Vasil, your serve")
 # "Basil plants hate the cold": the herb, not him, when one of these follows a bare "basil" with no comma between
 HERB_WORDS = {"and", "plant", "plants", "leaf", "leaves", "pesto", "seeds", "sauce", "oil", "grows"}
 # ...and someone called Basil, talked about: one of these, or a surname, right after a bare "Basil" with no comma
@@ -110,7 +110,7 @@ class WakeWordMatcher:
                         rest = " ".join(words[last_index + 1:]).lstrip(",.!? ").strip()
                         return True, rest
         # "…the kitchen is dark, hey Basil, turn on the lights" / "…can you check that, Hey Basil?": "hey basil" after
-        # a clause, anywhere in the sentence (ChatGPT's C2 hard wakes). What follows it is the request; with
+        # a clause, anywhere in the sentence (the C2 hard-wake set). What follows it is the request; with
         # nothing after it, what came before is.
         # (a dash is a clause break too: "One sec—Hey Basil, …"; and a capital "Hey" mid-sentence: "Ah, and Hey Basil")
         words = re.sub(r"\s*[—–]\s*|\s+-+\s+", ", ", transcript.strip()).split()

@@ -38,7 +38,9 @@ NEVER = re.compile(
     r"\.env\b|basil_api_token|anthropic_api_key|\blogin data\b|\bcookies\b|\blocal state\b|\bcmdkey\b|\bvaultcmd\b|"
     r"\bmimikatz\b|\\config\\sam\b|\bget-credential\b|\bconvertfrom-securestring\b|"
     # other places a sign-in or key is kept (security review, SR2)
-    r"google_token|google_credentials|push_vapid|garmin_tokens?|emergency_kit|\bid_(?:rsa|ed25519)\b|[\\/]\.ssh\b", re.I)
+    r"google_token|google_credentials|push_vapid|garmin_tokens?|emergency_kit|\bid_(?:rsa|ed25519)\b|[\\/]\.ssh\b|"
+    # the Hue bridge's key (1.2): it runs every light on the bridge from anywhere on the home network
+    r"\bhue\.json\b", re.I)
 RUNS_CODE = re.compile(r"\.(?:exe|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|msc|scr|scf|lnk|url|reg|com|cpl|"
                        r"inf|jar|py|pyw|chm|application|appref-ms)$", re.I)
 # the file types pc_open hands to Windows unasked: things that are read, looked at or listened to. Anything else,

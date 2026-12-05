@@ -13,7 +13,7 @@ PALETTE = (ROOT / "hud" / "src" / "components" / "CommandPalette.tsx").read_text
 LOG = """# Automatic changelog
 
 ### 2026-11-29 01:40 · BUILD · Signature tracker: by voice (1-signature-tracker) · shipped
-Log each signature sheet for the school board nomination papers as it's filled.
+Log each signature sheet for the garden club application papers as it's filled.
 - Files: x
 - Try: "Basil, how many signatures do I have?"
 

@@ -1,4 +1,4 @@
-"""ChatGPT's C10 stop/ignore lines (data/chatgpt/inbox/C10.jsonl, untrusted text) through Basil's own talk-over check:
+"""the C10 stop/ignore lines (data/wake-corpus/c-set/C10.jsonl, untrusted text) through Basil's own talk-over check:
 heard over a long answer of his, "stop" lines should come back basil and "ignore" lines other. A sample, to keep cost
 low (one small-model call per line, as Basil makes it)."""
 import asyncio
@@ -24,7 +24,7 @@ SAID = ("Here's one. Up on your town there was a snowplow driver named Walt who 
 
 
 async def main(n: int) -> None:
-    rows = [json.loads(line) for line in open(ROOT / "data/chatgpt/inbox/C10.jsonl", encoding="utf-8-sig") if line.strip()]
+    rows = [json.loads(line) for line in open(ROOT / "data/wake-corpus/c-set/C10.jsonl", encoding="utf-8-sig") if line.strip()]
     rnd = random.Random(1210)
     sample = rnd.sample([r for r in rows if r["expected"] == "stop"], n) + \
         rnd.sample([r for r in rows if r["expected"] == "ignore"], n)

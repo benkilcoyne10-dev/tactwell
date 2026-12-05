@@ -8,8 +8,6 @@ import Icon from "./Icon";
 import { useData } from "./useData";
 import Streaks from "./Streaks";
 import WeekReview from "./WeekReview";
-import ClerkCall from "./ClerkCall";
-import CandidacyCard from "./CandidacyCard";
 import CourseworkCard from "./CourseworkCard";
 import VAHubCard from "./VAHubCard";
 import ClientsCard from "./ClientsCard";
@@ -319,8 +317,6 @@ export default function FreshStart({ basil }: { basil: Basil }) {
       <CardBoundary name="WeekPlanCard"><WeekPlanCard basil={basil} /></CardBoundary>
       <CardBoundary name="WeekReview"><WeekReview basil={basil} /></CardBoundary>
       {owner && <>
-      <CardBoundary name="CandidacyCard"><CandidacyCard basil={basil} always /></CardBoundary>
-      <CardBoundary name="ClerkCall"><ClerkCall basil={basil} /></CardBoundary>
       <CardBoundary name="CourseworkCard"><CourseworkCard basil={basil} /></CardBoundary>
       <CardBoundary name="VAHubCard"><VAHubCard basil={basil} /></CardBoundary>
       <CardBoundary name="ClientsCard"><ClientsCard basil={basil} /></CardBoundary>

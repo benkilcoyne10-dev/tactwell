@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, del, post } from "../api";
 import type { Basil } from "../useBasil";
 import { EMPTY, useWit, WIT_HELP, type Wit } from "../voice";
-import { LeafMark } from "./Orb";
+import Avatar from "./Avatar";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
 import { MOOD, T, withAlpha } from "../tokens";
@@ -347,7 +347,7 @@ export default function Us({ basil }: { basil: Basil }) {
       <div className="deck-card deck-card-glow relative overflow-hidden p-6">
         <div className="relative flex items-center gap-4">
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${mood.color}18` }}>
-            <LeafMark size={28} />
+            <Avatar size={28} />
           </span>
           <div className="min-w-0">
             <div className="deck-eyebrow">How {NAME}'s feeling</div>

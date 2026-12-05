@@ -128,6 +128,11 @@ async def run(local: Any, db: Any, data_dir: Path, *, limit: int = LIMIT, system
               now: Callable[[], datetime] = datetime.now) -> dict[str, Any]:
     """Ask the local model each question, grade it against Claude's reply, write and return the result."""
     pinned = getattr(local, "model", None)  # before the first await: the label and every answer are this model
+    switches = getattr(local, "_switches", 0)  # the name alone can't show a switch away and back
+
+    def switched() -> bool:
+        return getattr(local, "model", None) != pinned or getattr(local, "_switches", 0) != switches
+
     model = str(pinned or getattr(local, "name", "") or "local model")
     result: dict[str, Any] = {"ran": False, "model": model, "at": now().isoformat(timespec="minutes"),
                               "pass_at": PASS_AT, "items": []}
@@ -138,7 +143,7 @@ async def run(local: Any, db: Any, data_dir: Path, *, limit: int = LIMIT, system
         up = await local.ready()
     except Exception:  # noqa: BLE001
         up = False
-    if getattr(local, "model", None) != pinned:
+    if switched():
         return _switched(result)
     if not up:
         result["reason"] = "the local model server isn't answering"
@@ -152,7 +157,7 @@ async def run(local: Any, db: Any, data_dir: Path, *, limit: int = LIMIT, system
         return result
     items = []
     for p in found["pairs"]:
-        if getattr(local, "model", None) != pinned:
+        if switched():
             return _switched(result)
         start = clock()
         error = ""
@@ -166,6 +171,8 @@ async def run(local: Any, db: Any, data_dir: Path, *, limit: int = LIMIT, system
         graded = score(p["ref"], answer)
         items.append({"q": p["q"][:160], "ref": p["ref"][:240], "answer": answer[:240], "ms": ms,
                       "ref_ms": p.get("ref_ms"), **graded, **({"error": error} if error else {})})
+    if switched():  # during the last answer
+        return _switched(result)
     result.update(summarize(items))
     result["items"] = items
     result["ran"] = True

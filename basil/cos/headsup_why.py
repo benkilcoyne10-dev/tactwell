@@ -6,11 +6,12 @@ restate the sources in ``headsup.py``: change them there and here together. Plai
 from __future__ import annotations
 
 from ..localpack import L
+from ._extra import extra
 
 from typing import Any
 
 # (key prefix, reason). First match wins, so the longer prefixes come before "wx:".
-BY_KEY: tuple[tuple[str, str], ...] = (
+BY_KEY: tuple[tuple[str, str], ...] = extra("headsup_why.by_key", ()) + (
     ("wx:cold:", "The weather forecast: it feels like 10°F or colder right now."),
     ("wx:wind:", "The weather forecast: wind is 20 mph or more right now."),
     ("wx:plan:", "Your calendar against the hourly forecast: an event in the next 12 hours is outdoors or needs a "
@@ -26,8 +27,6 @@ BY_KEY: tuple[tuple[str, str], ...] = (
                 "nights."),
     ("snow:", "The forecast for your house shows 3 inches or more overnight; I set it against your first thing "
               "in the morning and the drive time you gave me."),
-    ("cmoney:", L("The campaign money you logged, added up for the year against the $2,500 in Franklin Statute "
-                "11.0104 for the report exemption (checked Nov 30, 2026).")),
     ("date:", "Your key dates list: this one is inside the warning window set for it."),
     ("plan:", "Your move plan: a step is due by tomorrow or late, or the move-in day is within two weeks."),
     ("clash:", "Your own records compared: key dates, your calendar, mission deadlines or an email give two different "
@@ -47,8 +46,6 @@ BY_KEY: tuple[tuple[str, str], ...] = (
     ("termcert:", "The first day of a term you gave me and your Gmail: no VA or school email about the enrollment "
                   "certification has turned up, and the term starts within two weeks."),
     ("bluetooth:low:", "This PC's Bluetooth list: a device used in the last day is at 20 percent or less."),
-    ("agenda:", "The school district's public agenda on BoardBook: an item uses words from your campaign issues, and "
-                "the meeting is today or tomorrow."),
     ("anniv:", "A date counted from the day you set me up or the day you moved in."),
     ("caldefense:", "Your calendar: a timed event overlaps a block held for a mission in the next seven days."),
     ("eventsradar:", "A public local calendar or race listing: an event that serves one of your missions and isn't on yours."),

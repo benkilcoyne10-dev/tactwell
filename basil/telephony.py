@@ -61,12 +61,12 @@ PHONELINK_ROOT = Path(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppDa
 UI_SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "phonelink_ui.ps1"
 POWERSHELL = str(Path(os.environ.get("SystemRoot") or r"C:\Windows") / "System32" / "WindowsPowerShell" / "v1.0" /
                  "powershell.exe")
-SETUP_STEPS = ("Phone Link isn't linked to the user's Pixel on DUMMY, so nothing was called or sent. The user links it once, "
-               "at DUMMY: open Phone Link, pick Android, scan the QR code with the Pixel and sign in to Link to "
+SETUP_STEPS = ("Phone Link isn't linked to the user's Pixel on this PC, so nothing was called or sent. The user links it once, "
+               "at this PC: open Phone Link, pick Android, scan the QR code with the Pixel and sign in to Link to "
                "Windows on the phone, allow contacts, messages and calls, and accept the Bluetooth pairing on both.")
-NOTES = ("Calls play on Windows' speaker for calls: the EMEET at the desk when it's plugged in (calls_play_on says "
-         "which, right now). Calls and texts need DUMMY unlocked, because they're typed into Phone Link. US numbers "
-         "only. Every Bluetooth speaker or headset has to be off DUMMY for a call.")
+NOTES = ("Calls play on Windows' speaker for calls: the desk mic at the desk when it's plugged in (calls_play_on says "
+         "which, right now). Calls and texts need this PC unlocked, because they're typed into Phone Link. US numbers "
+         "only. Every Bluetooth speaker or headset has to be off this PC for a call.")
 # what the user says -> the start of a relation in Basil's people table
 RELATION_WORDS = {
     "mom": "mom", "mother": "mom", "mum": "mom", "mama": "mom", "ma": "mom", "mommy": "mom", "momma": "mom",
@@ -127,14 +127,16 @@ def _label(text: Any) -> str:
 
 def where_calls_play(speaker: str) -> str:
     """The readback's word on where the call will be heard, from Windows' communications speaker."""
+    from basil.devices import desk_mic_name, desk_speaker_name
     low = speaker.lower()
-    if "emeet" in low:
-        return "It'll be on the EMEET at your desk."
-    if "edifier" in low:
-        return "Heads up: the EMEET isn't plugged in, so the call would play on the Edifier, with DUMMY's own mic."
+    mic, spk = desk_mic_name(), desk_speaker_name()
+    if mic.lower() in low:
+        return f"It'll be on the {mic} at your desk."
+    if spk.lower() in low:
+        return f"Heads up: the {mic} isn't plugged in, so the call would play on the {spk}, with this PC's own mic."
     if speaker:
-        return f"Heads up: the EMEET isn't plugged in, so the call would play on {speaker}."
-    return "It'll play on DUMMY's speaker for calls."
+        return f"Heads up: the {mic} isn't plugged in, so the call would play on {speaker}."
+    return "It'll play on this PC's speaker for calls."
 
 
 def _merge(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -614,7 +616,7 @@ class Telephony:
                    "status": r.get("status"), **({"why": r["why"]} if r.get("why") else {})}
                   for r in self.history(10)]
         audio = await self._call_audio() if linked else {"speaker": "", "mic": ""}
-        return {"set_up": linked, "how": "Phone Link on DUMMY with the user's Pixel: his own number", "notes": NOTES,
+        return {"set_up": linked, "how": "Phone Link on this PC with the user's Pixel: his own number", "notes": NOTES,
                 "calls_play_on": audio, "where": where_calls_play(audio["speaker"]) if linked else "",
                 "call_on": self.call_on, "call_with": self._call_with or None, "saved_numbers": len(self.saved()),
                 "recent": recent, **({} if linked else {"setup": SETUP_STEPS})}
@@ -644,8 +646,8 @@ def register_phone_tools(registry: Any, phone: Telephony) -> None:
               "description": "which number when a contact has several: mobile, home, work, or its last digits"}
     registry.register(Tool(
         "phone_call",
-        "Call someone from the user's own number, through Phone Link on DUMMY. The call plays on Windows' speaker for "
-        "calls, which is the EMEET at the desk when it's plugged in (if the user is at another station, add that it's at "
+        "Call someone from the user's own number, through Phone Link on this PC. The call plays on Windows' speaker for "
+        "calls, which is the call mic at the desk when it's plugged in (if the user is at another station, add that it's at "
         "the desk). Names come from his phone's contacts. Every call only asks: reply with the result's say line and "
         "nothing else (no instructions on how to confirm), then wait for his yes (confirm_action, Confirm in the "
         "HUD, or his PIN). Use this the moment the user asks; never first ask whether "
@@ -656,7 +658,7 @@ def register_phone_tools(registry: Any, phone: Telephony) -> None:
         phone_call, category="phone", skill_callable=False, timeout_s=60))
     registry.register(Tool(
         "phone_text",
-        "Text someone from the user's own number, through Phone Link on DUMMY (DUMMY has to be unlocked). message is "
+        "Text someone from the user's own number, through Phone Link on this PC (this PC has to be unlocked). message is "
         "exactly what the user wants sent, in his words; fix an obvious mishearing only when you're sure, and ask when "
         "you're not. Every text only asks: reply with the result's say line (it reads the text back word for word) "
         "and nothing else, then wait for his yes (confirm_action, Confirm in the HUD, or his PIN). Use this the "
@@ -675,7 +677,7 @@ def register_phone_tools(registry: Any, phone: Telephony) -> None:
         phone_contact_save, category="phone", skill_callable=False, timeout_s=10))
     registry.register(Tool(
         "phone_status",
-        "Calls and texts: whether they're set up (Phone Link linked to the user's Pixel), what they need (texts need DUMMY "
+        "Calls and texts: whether they're set up (Phone Link linked to the user's Pixel), what they need (texts need this PC "
         "unlocked; US numbers only), whether a call is on and with whom, and the last calls and texts Basil placed. "
         "Read-only.",
         obj_schema({}), phone_status, category="phone", skill_callable=False, timeout_s=20))

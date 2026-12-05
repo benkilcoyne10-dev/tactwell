@@ -61,7 +61,7 @@ class SimulatedHome(SmartHomeProvider):
     def _room(self, room: str) -> str:
         key = normalize_key(room)
         aliases = {"living": "living_room", "lounge": "living_room", "front_porch": "porch",
-                   "garage_gym": "gym", "garage": "gym", "home_gym": "gym"}
+                   "garage": "gym", "home_gym": "gym"}
         key = aliases.get(key, key)
         if key not in self.rooms:
             raise ValueError(f"unknown room '{room}'. Rooms: {', '.join(self.rooms)}")
@@ -272,14 +272,14 @@ class SimulatedSpeakers(SpeakerProvider):
         # him, so the PC mic doesn't stop him for it (barge-in)
         self.conv_texts: list[str] = []
         # A two-way speakerphone for conversation, another speaker for music and announcements.
-# A name ("EMEET"): answers to the PC mic play on that device, one sentence
+# A name ("desk mic"): answers to the PC mic play on that device, one sentence
         # after another; "" plays them like everything else (Windows' default output).
         self.conversation_device = ""
         self._play_on = play_on_device  # tests swap it
         # Basil's own voice (announcements and answers alike) plays on the speakerphone and nowhere else, so the main
         # speaker stays free for music and games. While on and a conversation device is named, nothing goes to
-        # Windows' default output or another desk speaker; no EMEET means silence and a notice, never a fallback.
-        self.emeet_only = EMEET_ONLY
+        # Windows' default output or another desk speaker; no desk mic means silence and a notice, never a fallback.
+        self.desk_mic_only = DESK_MIC_ONLY
         self._conv: Any = None  # one player thread, so streamed sentences keep their order
         self.playing: dict[str, dict[str, Any]] = {}
         self.history: list[dict[str, Any]] = []
@@ -312,7 +312,7 @@ class SimulatedSpeakers(SpeakerProvider):
         for target in targets:
             self.playing[target] = entry
         volume = max(0.0, min(1.0, float(volume)))
-        pinned = self.emeet_only and bool(self.conversation_device)
+        pinned = self.desk_mic_only and bool(self.conversation_device)
         pc_voice = client == PC_MIC_CLIENT or ASKED_AT_PC.get() or (
             pinned and (client is None or self.local_playback))
         if audio and self.conversation_device and pc_voice:
@@ -348,8 +348,8 @@ class SimulatedSpeakers(SpeakerProvider):
         return {"spoken": True, "rooms": targets, **({"local": True} if local else {})}
 
     def _pin(self) -> tuple[bool, ...]:
-        """Extra play_on_device argument: strict (EMEET only, no fallback) while the pin is on."""
-        return (True,) if self.emeet_only else ()
+        """Extra play_on_device argument: strict (desk mic only, no fallback) while the pin is on."""
+        return (True,) if self.desk_mic_only else ()
 
     def chime(self) -> bool:
         """A short two-note tone on the conversation speaker (the speakerphone) the moment "hey basil" is heard, like the
@@ -572,7 +572,7 @@ def close_standing_streams() -> None:
                 pass
 
 
-# () -> the names of the Bluetooth audio devices connected to this PC ("EDIFIER D12", "EMEET OfficeCore Luna"), from
+# () -> the names of the Bluetooth audio devices connected to this PC ("desk speaker D12", "desk mic OfficeCore Luna"), from
 # Basil's Bluetooth scan (app.py); and (text) -> a notice for the user when his desk answers change speaker
 BLUETOOTH_NAMES: Any = None
 DESK_NOTE: Any = None
@@ -593,7 +593,7 @@ def _endpoint_muted(name: str) -> bool:
         return False
 
 
-EMEET_ONLY = os.environ.get("BASIL_EMEET_ONLY", "true").strip().lower() not in ("0", "false", "no", "off")
+DESK_MIC_ONLY = os.environ.get("BASIL_DESK_MIC_ONLY", "true").strip().lower() not in ("0", "false", "no", "off")
 
 
 def desk_speakers(devices: list[dict[str, Any]], want: str, bluetooth: list[str], muted: Any = None,
@@ -604,7 +604,7 @@ def desk_speakers(devices: list[dict[str, Any]], want: str, bluetooth: list[str]
     desk answers would go to the Windows default, which may be in
 another room. Muted speakers are left out."""
     want = want.lower()
-    base = want.replace("speakers (", "").strip(" (")  # "emeet"
+    base = want.replace("speakers (", "").strip(" (")  # "desk mic"
     bt = [b.lower() for b in bluetooth if b]
     host = next((d.get("hostapi") for d in devices if d.get("max_output_channels", 0) > 0), None)
     outs = [(i, str(d.get("name", ""))) for i, d in enumerate(devices)
@@ -635,7 +635,7 @@ def desk_label(name: str, want: str) -> str:
     "the PC's own speakers (Senary Audio)", "LG ULTRAGEAR+"."""
     low, base = name.lower(), want.lower().replace("speakers (", "").strip(" (")
     if base and base in low and want.lower() not in low:
-        return f"the {base.upper()} over Bluetooth"
+        return f"the {base} over Bluetooth"
     if low.startswith("speakers ("):
         return f"the PC's own speakers ({name[len('Speakers ('):].rstrip(' )')})"
     return name.split(" (")[0].strip()
@@ -648,17 +648,17 @@ def _tell_desk_route(name: str, want: str, strict: bool = False) -> None:
     if name and want in name.lower():
         if not first:
             log.info("desk answers: back on %s", name)
-            _note(f"My answers at the desk are back on the {want.replace('speakers (', '').strip(' (').upper()}.")
+            _note(f"My answers at the desk are back on the {want.replace('speakers (', '').strip(' (')}.")
         return
     if strict and not name:
-        log.warning("desk answers: %r isn't connected; staying silent (EMEET-only)", want)
-        _note("The EMEET isn't connected (or is muted), so I'm staying silent: my voice only plays on the EMEET.")
+        log.warning("desk answers: %r isn't connected; staying silent (desk mic-only)", want)
+        _note("The desk mic isn't connected (or is muted), so I'm staying silent: my voice only plays on the desk mic.")
     elif name:
         log.warning("desk answers: %r isn't connected; playing on %s", want, name)
-        _note(f"The desk EMEET isn't on the PC's USB, so I'm answering at the desk through {desk_label(name, want)}.")
+        _note(f"The desk mic isn't on the PC's USB, so I'm answering at the desk through {desk_label(name, want)}.")
     else:
         log.warning("desk answers: no speaker at the desk can play (%r missing, the rest muted or elsewhere)", want)
-        _note("No speaker at the desk can play my answers: plug the EMEET's USB in, or unmute the laptop's speakers.")
+        _note("No speaker at the desk can play my answers: plug the desk mic's USB in, or unmute the laptop's speakers.")
 
 
 def _note(text: str) -> None:

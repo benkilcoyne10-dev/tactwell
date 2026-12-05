@@ -40,7 +40,7 @@ class Plan:
         return self.p
 
 
-HOLD = {"id": "mission-school-board-2026-12-02", "kind": "mission", "title": "Signature outing",
+HOLD = {"id": "mission-garden-club-2026-12-02", "kind": "mission", "title": "Signature outing",
         "start": at(2, 9), "end": at(2, 11), "state": "accepted"}
 
 
@@ -62,14 +62,14 @@ def test_next_slot_skips_busy_time_and_keeps_the_length() -> None:
 
 @pytest.mark.asyncio
 async def test_an_event_on_a_block_is_flagged_with_the_next_slot() -> None:
-    events = [{"title": "Greenheck interview", "start": at(2, 10), "end": at(2, 11, 30)}]
+    events = [{"title": "Acmeco interview", "start": at(2, 10), "end": at(2, 11, 30)}]
     d = CalendarDefense(Clock(), Google(events), Plan([HOLD]))
     rep = await d.scan()
     assert rep["blocks"] == 1 and len(rep["clashes"]) == 1
     c = rep["clashes"][0]
-    assert c["by"] == ["Greenheck interview"] and c["minutes_lost"] == 60
+    assert c["by"] == ["Acmeco interview"] and c["minutes_lost"] == 60
     assert c["offer"]["label"] == "today, 11:30 AM to 1:30 PM"
-    assert '"Greenheck interview" landed on your Signature outing block (today 9 AM), taking 1 h' in rep["say"]
+    assert '"Acmeco interview" landed on your Signature outing block (today 9 AM), taking 1 h' in rep["say"]
     assert "?" not in rep["say"]  # an offer, not a question nothing answers
 
 
@@ -90,7 +90,7 @@ async def test_a_demo_calendar_is_never_read() -> None:
 
 @pytest.mark.asyncio
 async def test_heads_up_reads_the_cached_scan() -> None:
-    events = [{"title": "Greenheck interview", "start": at(2, 10), "end": at(2, 11)}]
+    events = [{"title": "Acmeco interview", "start": at(2, 10), "end": at(2, 11)}]
     d = CalendarDefense(Clock(), Google(events), Plan([HOLD]))
     assert d.heads_up(NOW) == []  # nothing cached yet: the first call only schedules a background scan
     await d.scan()

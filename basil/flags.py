@@ -14,13 +14,14 @@ import json
 from typing import Any
 
 from . import generic
+from .cos._extra import extra
 from . import paid
 from .hal.offline import CHOICE_KEY
 
 KEY = "flags.off"
 OFF_IN_FRESH_STORE = ["23-local-events-radar", "23-news-radar", "23-price-watch", "23-program-radar", "23-connectivity-probe",
                      "23-google-workspace", "23-spotify", "23-phone-link", "23-bluetooth-presence", "23-house-automations",
-                     "23-package-check", "23-agenda-radar"]  # polls the web, so a clean/demo profile starts without it
+                     "23-package-check"] + extra("flags.off_in_fresh", [])  # polls the web, so a clean/demo profile starts without it
 
 # id → what turning it off does (shown under the button), plus the API path prefixes it gates
 SWITCHES: dict[str, dict[str, Any]] = {
@@ -39,7 +40,6 @@ SWITCHES: dict[str, dict[str, Any]] = {
     "23-bluetooth-presence": {"label": "Bluetooth and presence (optional)", "off": "Basil stops scanning Bluetooth, so it can't tell your phone is near or which speaker is connected. New installs start with this off.", "routes": []},
     "23-house-automations": {"label": "House automations (optional)", "off": "Basil makes no call to Home Assistant: no house reads or device commands. New installs start with this off.", "routes": []},
     "23-package-check": {"label": "Package vulnerability check (optional)", "off": "When on, once a week the name and version of every installed Python package and of the screen's npm packages is sent to api.osv.dev. Off: nothing is sent. New installs start with this off.", "routes": []},
-    "23-agenda-radar": {"label": "School board agenda radar (optional)", "off": "When on, Basil reads one school district's public meeting list on meetings.boardbook.org every 6 hours. Off: no request. New installs start with this off.", "routes": []},
     "23-watch-any-page": {"label": "Page watches", "off": "Basil stops checking the pages you asked him to watch. "
                           "The watches are kept and pick up again when it's back on.", "routes": ["/api/page-watches"]},
     "23-project-files": {"label": "Project files", "off": "Hides the Project files card. The folders and Basil's "
@@ -58,10 +58,6 @@ SWITCHES: dict[str, dict[str, Any]] = {
                                    "routes": ["/api/client-report"]},
     "23-skill-writer": {"label": "Skill writer", "off": "Basil stops writing skills from what you do by hand. Skills already written stay.",
                         "routes": []},
-    "23-campaign-war-room": {"label": "Campaign war room", "off": "\"War room\" goes back to the brain and the "
-                             "readout route is refused. The campaign data stays.", "routes": ["/api/warroom"]},
-    "23-forum-and-debate-prep": {"label": "Forum and debate prep", "off": "\"Forum prep\" goes back to the brain and "
-                                 "the practice panel hides. Saved practice answers stay.", "routes": ["/api/forumprep"]},
     "23-network-map-for-the-missions": {"label": "Network map", "off": "Hides the network card on Missions and "
                                         "\"who can help with…\" goes back to the brain. Nobody's record changes.",
                                         "routes": ["/api/network"]},
@@ -86,6 +82,7 @@ SWITCHES: dict[str, dict[str, Any]] = {
     "23-guest-protocol": {"label": "Guest mode", "off": "Takes the guest curtain down and \"guest mode\" goes "
                           "back to the brain.", "routes": ["/api/guest"]},
 }
+SWITCHES.update(extra("flags.flags", {}))
 
 
 def seed_fresh_store(db: Any) -> None:

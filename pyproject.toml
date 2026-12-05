@@ -30,6 +30,8 @@ voice = [
     "sounddevice>=0.4",
     "onnx-asr[hub]>=0.12",
 ]
+# the downloaded Supertonic voice ("python -m basil voice-download")
+voice-natural = ["onnxruntime>=1.20"]
 # GPL voices (Piper, Kokoro via espeak-ng). Not part of "voice" or "all": see requirements-voice-gpl.txt and NOTICE.md.
 voice-gpl = [
     "piper-tts>=1.2",

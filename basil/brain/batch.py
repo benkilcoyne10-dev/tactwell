@@ -42,11 +42,15 @@ def _get(obj: Any, name: str, default: Any = None) -> Any:
     return obj.get(name, default) if isinstance(obj, dict) else getattr(obj, name, default)
 
 
+class BatchPending(Exception):
+    """An accepted batch isn't finished: it may still be billed, so don't pay for a live call. Ask again later."""
+
+
 async def run_batched(client: Any, params: dict[str, Any], key: str, db: Any = None, *,
                       poll_s: float = 60.0, timeout_s: float = 3 * 3600,
                       sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
                       time_fn: Callable[[], float] = time.time) -> Any | None:
-    """Submit ``params`` as a one-request batch and wait for its message. None means "make the live call"."""
+    """Submit ``params`` as a one-request batch and wait for its message. None means "make the live call"; BatchPending means don't."""
     batches = getattr(getattr(client, "messages", None), "batches", None)
     if batches is None:
         return None
@@ -84,18 +88,42 @@ async def run_batched(client: Any, params: dict[str, Any], key: str, db: Any = N
                     raise
                 log.warning("could not check batch %s for %s; trying again", batch_id, key, exc_info=True)
             if time_fn() - started > timeout_s:
-                log.warning("batch %s for %s not back after %ss; making the live call", batch_id, key, timeout_s)
+                log.warning("batch %s for %s not back after %ss; cancelling", batch_id, key, timeout_s)
                 try:
-                    await batches.cancel(batch_id)
-                except Exception:  # noqa: BLE001  (still running or finished: the next run for this key collects it)
-                    return None
-                _forget(db, setting)
-                return None
+                    await batches.cancel(batch_id)  # only starts: the id is kept until the batch has ended
+                except Exception:  # noqa: BLE001
+                    log.warning("could not cancel batch %s for %s", batch_id, key, exc_info=True)
+                raise BatchPending(batch_id)
             await sleep(poll_s)
+    except BatchPending:
+        raise
     except Exception:  # noqa: BLE001  (no batch access, the batch is gone): the live call still works
         log.warning("batched call for %s failed; making the live call", key, exc_info=True)
         _forget(db, setting)
         return None
+
+
+async def collect_batched(client: Any, key: str, db: Any) -> Any | None:
+    """Look once at a batch nobody is waiting on any more; never submits. Its message once it has ended with
+    one, else None. The id is forgotten only when asking again can't change the answer."""
+    setting = PENDING_PREFIX + key
+    try:
+        batch_id = str(json.loads(db.get_setting(setting, "") or "{}").get("id") or "")
+        batches = client.messages.batches
+        if not batch_id or _get(await batches.retrieve(batch_id), "processing_status") != "ended":
+            return None
+        message = None
+        async for item in await batches.results(batch_id):
+            result = _get(item, "result")
+            if _get(result, "type") == "succeeded":
+                message = _get(result, "message")
+    except Exception as exc:  # noqa: BLE001
+        if _final(exc):
+            _forget(db, setting)
+        log.warning("could not collect the batch for %s", key, exc_info=True)
+        return None
+    _forget(db, setting)
+    return message
 
 
 def _final(exc: Exception) -> bool:

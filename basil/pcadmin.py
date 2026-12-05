@@ -88,9 +88,9 @@ UPDATE_MODES = ("scan", "install")
 DEVICE = re.compile(r"^(?:[^\W_]|[ .,()&+'®™-]){2,120}$")
 
 _SERVICE_NOTES = {
-    "Audiosrv": "Sound stops for a few seconds, Basil's voice and the EMEET mic included.",
-    "AudioEndpointBuilder": "Sound stops for a few seconds, Basil's voice and the EMEET mic included.",
-    "bthserv": "The Edifier and your phone may drop off Bluetooth for a few seconds.",
+    "Audiosrv": "Sound stops for a few seconds, Basil's voice and the desk mic mic included.",
+    "AudioEndpointBuilder": "Sound stops for a few seconds, Basil's voice and the desk mic mic included.",
+    "bthserv": "The desk speaker and your phone may drop off Bluetooth for a few seconds.",
     "BTAGService": "Bluetooth audio may drop for a few seconds.",
     "Spooler": "Anything printing right now is interrupted.",
     "Tailscale": "Your phone and tablet lose Basil for a few seconds, and so does a remote session.",
@@ -197,7 +197,7 @@ def describe(action: str, params: dict[str, Any]) -> tuple[str, str]:
     if action == "defender_update":
         return "update Microsoft Defender's virus definitions", ""
     if action == "bluetooth_reset":
-        return "reset the Bluetooth adapter", ("The Edifier and your phone drop off Bluetooth for a few seconds, "
+        return "reset the Bluetooth adapter", ("The desk speaker and your phone drop off Bluetooth for a few seconds, "
                                                "then reconnect on their own.")
     if action == "audio_device_reset":
         return f"turn the sound device \"{p['device']}\" off and on again", "It cuts out for a few seconds."

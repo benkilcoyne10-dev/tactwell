@@ -1,4 +1,4 @@
-"""Thermostat check (rules slice): terminals → system, C-wire, T6 Pro fit; saved to house facts."""
+"""Thermostat check (rules slice): terminals → system, C-wire, the thermostat fit; saved to house facts."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -18,7 +18,7 @@ def test_normalize() -> None:
 def test_furnace_with_ac_and_c_wire() -> None:
     out = assess(["R", "C", "W", "Y", "G"])
     assert out["system"] == "furnace with central AC" and out["c_wire"] and out["fits"]
-    assert "T6 Pro Z-Wave (TH6320ZW2007) fits" in out["text"]
+    assert "The thermostat fits" in out["text"]
 
 
 def test_no_c_wire_runs_on_batteries() -> None:

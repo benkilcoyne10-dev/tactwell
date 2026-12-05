@@ -40,6 +40,15 @@ class Workspace:
     def rel(self, path: Path) -> str:
         return path.resolve().relative_to(self.root).as_posix() or "."
 
+    def inside(self, path: Path) -> bool:
+        """A listed or searched entry that really is in the workspace: a link inside it that points elsewhere on the
+        PC (a symlink, or a junction on Windows) is skipped, never read or described."""
+        try:
+            real = path.resolve()
+        except (OSError, RuntimeError):
+            return False
+        return real == self.root or self.root in real.parents
+
     def list(self, rel: str = "", recursive: bool = False, limit: int = 500) -> list[dict[str, Any]]:
         base = self.path(rel)
         if not base.exists():
@@ -47,7 +56,7 @@ class Workspace:
         items = base.rglob("*") if recursive else base.iterdir()
         out = []
         for item in sorted(items):
-            if item.name.startswith("."):
+            if item.name.startswith(".") or not self.inside(item):
                 continue
             stat = item.stat()
             out.append({"path": self.rel(item), "type": "dir" if item.is_dir() else "file",
@@ -100,7 +109,7 @@ class Workspace:
         needle = query.lower()
         hits = []
         for path in sorted(self.path(rel).rglob("*")):
-            if not path.is_file() or path.name.startswith("."):
+            if not path.is_file() or path.name.startswith(".") or not self.inside(path):
                 continue
             entry: dict[str, Any] | None = None
             if needle in path.name.lower():
@@ -122,7 +131,7 @@ class Workspace:
         base = self.path(rel)
         moves = []
         for item in sorted(base.iterdir()):
-            if not item.is_file() or item.name.startswith("."):
+            if not item.is_file() or item.name.startswith(".") or not self.inside(item):
                 continue
             category = next((c for c, exts in CATEGORIES.items() if item.suffix.lower() in exts), "Other")
             target = base / category / item.name

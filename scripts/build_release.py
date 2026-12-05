@@ -56,9 +56,31 @@ DASHBOARD_DIR = "hud"
 PY_TAG = "314"                                  # the Python the app is tested on
 APP_DIRS = [APP_MODULE, DASHBOARD_DIR + "/dist", "config", "data", "samples", "voices", "scripts", "beta", "LICENSES"]
 APP_FILES = ["pyproject.toml", ".env.example", "README.md", "start.ps1", "LICENSE", "NOTICE.md", "PRIVACY.md",
-             "SECURITY.md", "CHANGELOG.md", "CHANGELOG_AUTO.md", "BACKLOG.md", "ADDING-A-SERVICE.md"]
-SKIP_PARTS = {"__pycache__", ".git", ".venv", "node_modules", "tests", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
-SKIP_NAMES = {".env", ".DS_Store", "Thumbs.db"}
+             "SECURITY.md", "CHANGELOG.md", "ADDING-A-SERVICE.md",
+             "HOSTING.md", "PHONE.md", "LINUX.md"]
+SKIP_PARTS = {"__pycache__", ".git", ".venv", "node_modules", "tests", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+              "supertonic"}  # voices/supertonic is the user's own download (Open RAIL-M), never shipped
+SKIP_NAMES = {".env", ".DS_Store", "Thumbs.db",
+              # the owner's own work notes: personal names and paths, never in a release (tests/test_public_clean.py)
+              "BACKLOG.md", "CHANGELOG_AUTO.md", "RESEARCH_LOG.md", "overnight_prompt.md"}
+# some modules stay in the private build and never ship; the app starts without them. Which ones is listed in
+# scripts/private_modules.py, which is itself left out of the export (an export has none to leave out).
+def _private_modules():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "private_modules.py")
+    if not os.path.isfile(path):
+        return (), ()
+    ns: dict = {}
+    with open(path, encoding="utf-8") as f:
+        exec(compile(f.read(), path, "exec"), ns)
+    return tuple(ns["HIDDEN_MODULES"]), tuple(ns["OWNER_MODULES"])
+
+
+PRIVATE_MODULES, OWNER_MODULES = _private_modules()
+# the optional private words module marks the private build; the overnight builder's prompt names the owner and his
+# PC folders; none of these ever shipped publicly
+SKIP_FILES = ({f"{APP_MODULE}/cos/{m}.py" for m in PRIVATE_MODULES + OWNER_MODULES}
+              | {f"{APP_MODULE}/cos/_private.py", f"{APP_MODULE}/_private_routes.py", "scripts/private_modules.py", "scripts/public_export.py",
+                 "scripts/overnight_prompt.md"})
 MANIFEST = "MANIFEST.sha256"
 MANIFEST_PREFIXES = ("runtime/", APP_MODULE + "/", DASHBOARD_DIR + "/dist/", "installer/")
 KEY_PATTERN = re.compile(rb"sk-ant-[A-Za-z0-9_\-]{20,}")
@@ -357,6 +379,8 @@ def stage_app(app, root):
                 if f in SKIP_NAMES or f.endswith((".pyc", ".pyo")):
                     continue
                 rel = os.path.relpath(os.path.join(dp, f), app).replace(os.sep, "/")
+                if rel in SKIP_FILES:
+                    continue
                 copied.append(rel)
     copied += [f for f in APP_FILES if os.path.isfile(os.path.join(app, f))]
     for rel in copied:

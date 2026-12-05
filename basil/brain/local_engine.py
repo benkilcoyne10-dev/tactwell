@@ -20,6 +20,7 @@ import time
 from typing import Any
 
 from ..brand import assistant
+from ..cos._extra import extra
 from ..skills.registry import ToolContext
 from . import taint
 
@@ -33,9 +34,9 @@ CORE_TOOLS = (
     "list_reminders", "set_reminder", "set_timer", "cancel_reminder", "list_tasks", "add_task", "update_task",
     "list_open_loops", "add_open_loop", "remember", "recall", "search_conversations", "people_list", "person_get",
     "email_summary", "awaiting_replies", "packages", "health_summary", "training_today", "habit_list", "habit_log",
-    "key_dates", "coursework_due", "candidacy_kit", "kpi_scorecard", "staff_roster", "assign_task", "write_note",
+    "key_dates", "coursework_due", "kpi_scorecard", "staff_roster", "assign_task", "write_note",
     "get_house_state", "set_light", "set_house_mode", "focus",
-)
+) + extra("local.core_tools", ())
 
 
 # The context the local model runs with: Ollama's OpenAI endpoint defaults to 4,096 tokens, smaller than Basil's
@@ -173,6 +174,7 @@ class LocalEngine:
         self.stall_s = stall_s
         self._session_factory = session_factory
         self._health: tuple[float, bool] = (0.0, False)
+        self._switches = 0  # bumped by use(): the name alone can't show a switch away and back
         self.error = ""
         self.stats = {"turns": 0, "ms_total": 0, "last_at": 0.0}
         self._small: dict[str, bool] = {}
@@ -191,17 +193,23 @@ class LocalEngine:
             return ok
         import aiohttp
 
-        try:
-            async with self._session() as s:
-                async with s.get(f"{self.url}/models", timeout=aiohttp.ClientTimeout(total=2)) as r:
-                    listed = (await r.json(content_type=None)).get("data") if r.status == 200 else None
-                    # by exact id: "demo-local-preview" is not "demo-local"
-                    ok = any(self.is_current(str(m.get("id") or "")) for m in listed or [])
-        except Exception as exc:  # noqa: BLE001
-            self.error = f"{type(exc).__name__}: {exc}"[:200]
-            ok = False
-        self._health = (time.monotonic(), ok)
-        return ok
+        for _ in range(2):  # a use() while we were asking makes the answer the old model's: ask once more
+            model, switches = self.model, self._switches
+            listed = None
+            try:
+                async with self._session() as s:
+                    async with s.get(f"{self.url}/models", timeout=aiohttp.ClientTimeout(total=2)) as r:
+                        listed = (await r.json(content_type=None)).get("data") if r.status == 200 else None
+                        # by exact id: "demo-local-preview" is not "demo-local"
+                        ok = any(self.is_current(str(m.get("id") or ""), model) for m in listed or [])
+            except Exception as exc:  # noqa: BLE001
+                self.error = f"{type(exc).__name__}: {exc}"[:200]
+                ok = False
+            if self._switches == switches:
+                self._health = (time.monotonic(), ok)
+                return ok
+        # switched during both: the last inventory still says whether the model selected now is there (not cached)
+        return any(self.is_current(str(m.get("id") or "")) for m in listed or [])
 
     def _session(self) -> Any:
         if self._session_factory is not None:
@@ -214,8 +222,22 @@ class LocalEngine:
     async def turn(self, convo: Any, ctx: ToolContext, voice: bool = False) -> dict[str, Any]:
         """Run Basil's turn (the user's message is already in ``convo.messages``) on the local model."""
         started = time.perf_counter()
-        if await self.is_small():
-            return await self._plain_turn(convo, ctx, started)
+        up = False
+        for _ in range(2):
+            small = await self.is_small()
+            model, switches = self.model, self._switches
+            # after a use(), the router's ready() may have been for another model (cached, so usually free)
+            up = not switches or await self.ready()
+            if self._switches == switches:
+                break
+            up = False
+        if not up:
+            from .backup import ClaudeUnavailable
+
+            raise ClaudeUnavailable("The local model isn't ready")
+        # pinned with its size and readiness: a use() from here on applies from the next turn
+        if small:
+            return await self._plain_turn(convo, ctx, started, model)
         tools = tools_for(self.registry)
         texts: list[str] = []
         tool_calls: list[dict[str, Any]] = []
@@ -223,7 +245,7 @@ class LocalEngine:
         system = local_system(self.system_fn())  # the short local prompt, not Claude's full one
         for _ in range(MAX_ROUNDS):
             messages = fit_messages(to_openai(system, convo.messages), tools)
-            content, calls = await self._stream(messages, tools, convo.session)
+            content, calls = await self._stream(messages, tools, convo.session, model)
             blocks: list[dict[str, Any]] = []
             if content.strip():
                 blocks.append({"type": "text", "text": content})
@@ -284,14 +306,21 @@ class LocalEngine:
 
     async def is_small(self) -> bool:
         """The model's context is too small for the toolbelt (asked once per model; unknown servers count as big)."""
-        if self.model not in self._small:
+        for _ in range(2):  # a use() during the lookup makes it the old model's size: ask once more
+            if self.model in self._small:
+                return self._small[self.model]
+            model, switches = self.model, self._switches
             try:
-                self._small[self.model] = await self.context_length(self.model) < NUM_CTX
+                small: bool | None = await self.context_length(model) < NUM_CTX
             except Exception:  # noqa: BLE001  (not Ollama, or not answering: keep the full path)
-                return False
-        return self._small[self.model]
+                small = None
+            if self._switches == switches:
+                if small is not None:
+                    self._small[model] = small
+                return bool(small)
+        return False  # switched twice while asking: unknown counts as big
 
-    async def _plain_turn(self, convo: Any, ctx: ToolContext, started: float) -> dict[str, Any]:
+    async def _plain_turn(self, convo: Any, ctx: ToolContext, started: float, model: str) -> dict[str, Any]:
         """One small-model turn: no tools offered, so nothing it says can act. Only the words are sent along."""
         facts = [f"Now: {time.strftime('%A %B %d %Y, %I:%M %p')}"]
         for name, label in SMALL_FACTS:
@@ -307,7 +336,7 @@ class LocalEngine:
                        if m.get("role") in ("user", "assistant") and _text_of(m.get("content")).strip()]
         messages = fit_messages([{"role": "system", "content": system}, *said_so_far], [],
                                 num_ctx=SMALL_PROMPT_TOKENS, reserve=0)
-        content, _ = await self._stream(messages, [], convo.session)
+        content, _ = await self._stream(messages, [], convo.session, model)
         convo.messages.append({"role": "assistant",
                                "content": [{"type": "text", "text": content if content.strip() else "(no answer)"}]})
         self.stats["turns"] += 1
@@ -352,8 +381,9 @@ class LocalEngine:
                  "family": str((m.get("details") or {}).get("family") or "")}
                 for m in (data or {}).get("models") or [] if m.get("name")]
 
-    def is_current(self, name: str) -> bool:
-        return name in (self.model, f"{self.model}:latest") or f"{name}:latest" == self.model
+    def is_current(self, name: str, model: str | None = None) -> bool:
+        model = self.model if model is None else model
+        return name in (model, f"{model}:latest") or f"{name}:latest" == model
 
     async def context_length(self, model: str) -> int:
         """The num_ctx ``model`` was made with (Ollama's /api/show), or Ollama's 4,096 default when it names none."""
@@ -395,6 +425,7 @@ class LocalEngine:
     def use(self, model: str) -> None:
         """Switch the model every local turn uses from now on (the health check starts fresh)."""
         self.model = model
+        self._switches += 1
         self._health = (0.0, False)
         self.error = ""
 
@@ -425,11 +456,11 @@ class LocalEngine:
         return ok
 
     async def _stream(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
-                      session: str) -> tuple[str, list[dict[str, str]]]:
+                      session: str, model: str = "") -> tuple[str, list[dict[str, str]]]:
         """One streamed completion: the words (published as they arrive) and any tool calls, assembled."""
         import aiohttp
 
-        body: dict[str, Any] = {"model": self.model, "messages": messages, "stream": True, "max_tokens": MAX_TOKENS}
+        body: dict[str, Any] = {"model": model or self.model, "messages": messages, "stream": True, "max_tokens": MAX_TOKENS}
         if tools:
             body["tools"] = tools
         text: list[str] = []

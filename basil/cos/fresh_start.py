@@ -43,7 +43,7 @@ CONDITIONAL_USE_FEE = 300
 
 def home_occupation_check(garage_sqft: float, gym_sqft: float | None = None,
                           house_sqft: float = HOUSE_FINISHED_SQFT) -> dict[str, Any]:
-    """Does a garage gym of ``gym_sqft`` (default: the whole garage) fit your town's 25% rule?"""
+    """Does a home gym of ``gym_sqft`` (default: the whole garage) fit your town's 25% rule?"""
     if garage_sqft <= 0 or house_sqft <= 0:
         raise ValueError("square footage must be positive")
     gym = garage_sqft if gym_sqft is None else gym_sqft
@@ -387,7 +387,7 @@ def register_fresh_start_tools(registry: ToolRegistry, fresh: FreshStart) -> Non
                            obj_schema({"item": {"type": "string", "minLength": 2},
                                        "status": {"type": "string", "enum": list(STATUSES)}}, ["item"]),
                            fresh_start_mark, category="tasks"))
-    registry.register(Tool("check_home_occupation", "Check a garage gym against your town's home-occupation rule "
+    registry.register(Tool("check_home_occupation", "Check a home gym against your town's home-occupation rule "
                            "(business use at most 25% of house + garage square footage, else a $300 conditional use "
                            "permit). gym_sqft defaults to the whole garage.",
                            obj_schema({"garage_sqft": {"type": "number", "exclusiveMinimum": 0},

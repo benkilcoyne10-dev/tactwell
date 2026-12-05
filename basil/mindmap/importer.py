@@ -98,7 +98,7 @@ def load_export(path: str | Path) -> tuple[dict[str, dict[str, Any]], dict[str, 
     if path.is_dir():
         meta_file = path / "board" / "meta.json"
         meta = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {}
-        elements = {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in (path / "elements").glob("*.json")}
+        elements = {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in sorted((path / "elements").glob("*.json"))}
         if not elements:
             raise ValueError(f"no elements in {path}")
         return elements, meta

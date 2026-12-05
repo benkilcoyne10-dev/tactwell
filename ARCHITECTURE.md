@@ -182,9 +182,6 @@ and announcements nobody asked for play only there for 20 minutes, then on every
   package with its status and a late flag, and rescans every 30 minutes. It serves
   `/api/packages`, the `arriving` list on `/api/today`, and the `packages` and
   `package_dismiss` tools.
-* `warroom.py`: the campaign war room readout (filing countdown, signatures vs target and pace, volunteers,
-  campaign key dates, next three moves) from candidacy, supporters, key dates and the school-board mission;
-  "Basil, war room" in the fast path, `/api/warroom`, `campaign_war_room` tool. Flag `23-campaign-war-room`.
 * `pipeline.py`: the coaching lead pipeline on top of the CRM: a `channel` column (YMCA, lacrosse, veterans,
   referral, gym, online, other), one-sentence capture in the fast path ("talked to Mike at the YMCA about
   coaching, follow up Tuesday", person only), the trial funnel moving CRM stages (a passed trial never demotes a
@@ -384,13 +381,6 @@ at `/`. It is phone-first: The user mostly uses it on his Android phone.
 * `unblock.py` lists those waits (and needs-you requests) for the "Waiting on you" card in Basil → Roadmap. The user's
   answer (`POST /api/unblock`) replaces the mark in `BACKLOG.md` and stars the item, or queues the request again.
   No Basil tool or voice path writes it: the builder reads that file as instructions.
-* `cos/petition.py` (school board card → "check a page", `POST /api/candidacy/petition-check`): one vision read of
-  a nomination page, then plain rules for the lines to fix. The photo and signer details are never saved or
-  returned; adding the count to the signature tracker is a separate tap.
-* Signature walk (`/?walk`; `hud/src/walk.ts`, `components/WalkScreen.tsx`, `POST /api/candidacy/walk`): the
-  doorstep counter. Taps are stored on the phone first; each walk session syncs its running total and a revision
-  into one tracker sheet, so resends count once and a sheet removed on the card stays removed. The page keeps its
-  own offline copy in the `basil-walk` cache, which `sw.js` serves with no signal (no API data is cached there).
 * `cos/walkthrough.py` (Home → Move-in, `/api/house/walkthrough`): a photo of an appliance label or meter is read
   once and shown as a proposal; saving files the label in the house manual (and an empty House fact) or keeps the
   meter reading, the first per meter being the day-one reading bills are compared with. No photo kept, no model tool.

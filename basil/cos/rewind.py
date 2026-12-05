@@ -249,8 +249,12 @@ class Rewind:
         elif self.brain is None or not getattr(self.brain, "available", False):
             entry = {"text": self.plain(facts), "at": time.time()}
         else:
+            from ..brain.batch import BatchPending
+
             try:
                 entry = {"text": await self._write(facts, batched), "at": time.time()}
+            except BatchPending:
+                entry = {"text": self.plain(facts), "at": time.time(), "pending": True}
             except Exception:  # noqa: BLE001
                 log.exception("writing the Rewind diary failed")
                 entry = {"text": self.plain(facts), "at": time.time()}
@@ -272,6 +276,10 @@ class Rewind:
 
         client = self.brain.client
         model = self.brain.settings.model
+        if batched:
+            from ..brain.jobs import job_model
+
+            model = job_model(self.brain, model)
         # about 400 tokens of diary, plus room for the model to think first (it always does, and that counts)
         params = {"model": model, "max_tokens": room(400), "system": DIARY_PROMPT, "output_config": {"effort": "low"},
                   "messages": [{"role": "user", "content": user}]}
@@ -285,19 +293,49 @@ class Rewind:
         used_batch = resp is not None
         if resp is None:
             resp = await client.messages.create(**params)
-        if getattr(self.brain, "ledger", None) is not None:
-            try:
-                spent = self.brain.ledger.record(getattr(resp, "model", None) or model, getattr(resp, "usage", None),
-                                                 "rewind", batch=used_batch)
-                record_job(self.brain, "rewind", "claude", float(spent or 0.0))
-            except Exception:  # noqa: BLE001
-                pass
+        self._count(resp, model, used_batch)
         # an entry that ran into the cap stops mid-sentence: the plain one from the day's facts is kept instead
         return ("" if cut_off(resp) else text_of(resp, " ")) or self.plain(facts)
+
+    def _count(self, resp: Any, model: str, batched: bool) -> None:
+        from ..brain.jobs import record_job
+
+        if getattr(self.brain, "ledger", None) is None:
+            return
+        usage = resp.get("usage") if isinstance(resp, dict) else getattr(resp, "usage", None)
+        try:
+            spent = self.brain.ledger.record(getattr(resp, "model", None) or model, usage, "rewind", batch=batched)
+            record_job(self.brain, "rewind", "claude", float(spent or 0.0))
+        except Exception:  # noqa: BLE001
+            log.warning("could not record the Rewind diary's cost", exc_info=True)
+
+    async def collect_late(self) -> None:
+        """A batch still unfinished when its day ended: count it when it lands (and use its words)."""
+        from ..brain.batch import PENDING_PREFIX, collect_batched
+        from ..brain.replies import cut_off, text_of
+
+        client = getattr(self.brain, "client", None)
+        if client is None:
+            return
+        prefix = PENDING_PREFIX + "rewind-"
+        today = self.clock.now().date().isoformat()
+        for row in self.db.query("SELECT key FROM settings WHERE key LIKE ? AND value != ''", (prefix + "%",)):
+            day = row["key"][len(prefix):]
+            if day >= today:  # tonight's is nightly()'s to wait for
+                continue
+            message = await collect_batched(client, f"rewind-{day}", self.db)
+            if message is None:
+                continue
+            self._count(message, self.brain.settings.model, True)
+            text = "" if cut_off(message) else text_of(message, " ")
+            kept = json.loads(self.db.get_setting(f"rewind.diary.{day}") or "{}")
+            if text and (not kept or kept.get("pending")):  # never over an entry written since
+                self.db.set_setting(f"rewind.diary.{day}", json.dumps({"text": text, "at": time.time()}))
 
     # ---------------------------------------------------------------- nightly
     async def nightly(self) -> str:
         """Write today's entry once, late in the evening, so Rewind fills itself in day after day."""
+        await self.collect_late()
         now = self.clock.now()
         if not self.write_time:
             return ""
@@ -309,7 +347,8 @@ class Rewind:
             return ""
         entry = await self.diary(now.date(), refresh=True, batched=True)
         # marked only once written: a restart during the batch wait comes back and collects it
-        self.db.set_setting("rewind.nightly_date", today)
+        if not entry.get("pending"):  # an unfinished batch: the next tick asks it again
+            self.db.set_setting("rewind.nightly_date", today)
         return entry.get("text", "")
 
     def start(self, every_s: float = 600.0) -> None:

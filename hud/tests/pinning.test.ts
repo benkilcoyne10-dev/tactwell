@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { pinText, untilWords } from "../src/pinning.ts";
 
 test("a card pins by what it says, not its eyebrow or its count", () => {
-  const card = "NEXT STEP\n11/30 · 37%\nAsk the clerk whether you can file for school board\nCall the district office and ask the deputy clerk\n~10 min\nDone";
+  const card = "NEXT STEP\n11/30 · 37%\nAsk the clerk whether you can file for garden club\nCall the district office and ask the deputy clerk\n~10 min\nDone";
   assert.deepEqual(pinText(card), {
-    text: "Ask the clerk whether you can file for school board",
+    text: "Ask the clerk whether you can file for garden club",
     sub: "Call the district office and ask the deputy clerk",
   });
 });

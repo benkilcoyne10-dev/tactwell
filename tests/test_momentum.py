@@ -9,7 +9,7 @@ from basil.cos.momentum import Momentum, score
 from basil.tools.briefing import BriefingService
 
 TODAY = date(2026, 12, 15)
-SIGS = {"id": "school-board", "name": "School board", "unit": "signatures", "kind": "total", "value": 60,
+SIGS = {"id": "garden-club", "name": "Garden club", "unit": "signatures", "kind": "total", "value": 60,
         "status": "behind", "pace": {"need_per_day": 4.0}}
 
 
@@ -20,11 +20,11 @@ def test_faster_than_last_week_is_up_with_the_share_of_the_needed_pace():
 
 
 def test_inputs_and_hours_vote_too_and_a_split_is_level():
-    talks = [{"name": "voter conversations", "week": 2, "last": 5}, {"name": "signature outings", "week": 0, "last": 0}]
+    talks = [{"name": "member conversations", "week": 2, "last": 5}, {"name": "signature outings", "week": 0, "last": 0}]
     row = {**SIGS, "pace": None}
     down = score(row, {}, talks, (0, 0), TODAY)  # no readings a week old: the inputs alone decide
     assert down["dir"] == "down" and down["pct"] is None
-    assert "voter conversations 2, 5 the week before" in down["line"]
+    assert "member conversations 2, 5 the week before" in down["line"]
     level = score(row, {}, talks, (180, 60), TODAY)
     assert level["dir"] == "flat" and "3.0 focus hours, 1.0 the week before" in level["line"]
 
@@ -51,13 +51,13 @@ class Focus:
 def test_turned_only_on_the_day_the_arrow_changes_and_the_brief_says_it_then(db):
     clock, focus = Clock("America/Chicago"), Focus()
     momentum = Momentum(db, clock, None, focus)
-    mission = {"id": "school-board", "name": "School board", "people": [], "places": []}
+    mission = {"id": "garden-club", "name": "Garden club", "people": [], "places": []}
 
     def run(day, this, last):
         clock.freeze(datetime(2026, 12, day, 8, tzinfo=ZoneInfo("America/Chicago")))
-        focus.blocks = [{"start": f"2026-12-{day - ago:02d}T09:00", "minutes": m, "label": "School board"}
+        focus.blocks = [{"start": f"2026-12-{day - ago:02d}T09:00", "minutes": m, "label": "Garden club"}
                         for ago, m in ((1, this), (8, last)) if m]
-        row = {"id": "school-board", "name": "School board", "status": "behind", "value": None,
+        row = {"id": "garden-club", "name": "Garden club", "status": "behind", "value": None,
                "next_move": {"move": "Get signatures"}}
         momentum.add([row], {}, [mission])
         return row

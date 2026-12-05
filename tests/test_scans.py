@@ -23,7 +23,7 @@ VISA ****
 Thank you for shopping
 """
 
-FORM = """Declaration of Candidacy EL-162
+FORM = """Declaration of Membership EL-162
 Print name ____________
 Signature ____________
 Must be filed by

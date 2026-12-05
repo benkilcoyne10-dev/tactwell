@@ -31,7 +31,7 @@ from typing import Any, Awaitable, Callable
 from ..brain.engine import _get, block_to_dict
 from .followthrough import RULE as FOLLOW_RULE, next_actions
 from ..brain import taint
-from .policy import PRIVATE_READS, SERVER_TOOLS, allowed, tier
+from .policy import PRIVATE_READS, SERVER_TOOLS, allowed, reaches, tier
 from .roster import Employee, Roster
 
 log = logging.getLogger(__name__)
@@ -381,7 +381,7 @@ class Staff:
             if tier(name, self.registry) is None:
                 continue  # out of reach, or a skill still waiting for the user's approval
             if name in SERVER_TOOLS:
-                if getattr(self.settings, "web_search", False) and not PRIVATE_READS & set(emp.tools):
+                if getattr(self.settings, "web_search", False) and not PRIVATE_READS & reaches(emp.tools, self.registry):
                     tools.append(dict(SERVER_TOOLS[name]))
                 continue
             tool = self.registry.get(name)
@@ -843,8 +843,8 @@ def register_staff_tools(registry: Any, staff: Staff) -> None:
                          "effort": effort, "standing": standing}, ["name", "title", "brief", "tools"]),
              hire_employee),
         Tool("assign_task", "Give one of your staff a job; they work in the background with their own tools (who "
-             "does what: staff_roster). Research, scheduling, inbox follow-ups, training and clients, the school "
-             "board campaign, or some mischief from the troublemaker. wait_seconds (0 to 90, default 45) waits for "
+             "does what: staff_roster). Research, scheduling, inbox follow-ups, training and clients, "
+             "or some mischief from the troublemaker. wait_seconds (0 to 90, default 45) waits for "
              "the report so you can answer now. kind 'hunt' runs one round of a hunt right away (a hunter's standing "
              "job runs the rest).",
              obj_schema({"employee": {"type": "string"}, "task": {"type": "string", "minLength": 3},

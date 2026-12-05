@@ -229,8 +229,15 @@ def doctor_report(settings: Settings) -> dict[str, Any]:
             warn.append("Live mode without HA_URL and HA_TOKEN: smart-home control will fail.")
         if settings.host not in ("127.0.0.1", "localhost") and not settings.api_token:
             warn.append("Listening beyond this machine needs BASIL_API_TOKEN.")
-    if settings.tts_backend == "piper" and not Path(settings.piper_voice).is_file():
-        warn.append(f"Piper voice {settings.piper_voice} not found: {NAME} will speak through the browser instead.")
+    from .voice import supertonic
+
+    if (settings.tts_backend == "piper" and not Path(settings.piper_voice).is_file()
+            and not supertonic.ready(settings.supertonic_dir)):
+        warn.append(f"Piper voice {settings.piper_voice} not found: {NAME} will speak through the browser instead. "
+                    "For a better free voice, run 'python -m basil voice-download'.")
+    if settings.tts_backend == "supertonic" and not supertonic.ready(settings.supertonic_dir):
+        warn.append("TTS is Supertonic but it isn't ready: run 'python -m basil voice-download' and "
+                    "'pip install onnxruntime'.")
     if settings.tts_backend == "elevenlabs" and not settings.elevenlabs_api_key:
         warn.append("TTS is ElevenLabs but ELEVENLABS_API_KEY is empty.")
     return report
@@ -412,6 +419,63 @@ def cmd_google_auth(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_hue_pair(settings: Settings, args: argparse.Namespace) -> int:
+    from .hal import hue
+
+    try:
+        hue._local(args.bridge)
+        print("Press the round button on top of the Hue bridge now. Waiting up to 30 seconds...")
+        asyncio.run(hue.pair(args.bridge, settings.data_dir))
+    except hue.HueError as exc:
+        print(exc)
+        return 1
+    except Exception as exc:  # noqa: BLE001 - not reachable, not a bridge
+        print(f"No Hue bridge answered at that address ({type(exc).__name__}).")
+        return 1
+    print("Paired. Put HARDWARE_MODE=live in .env (and no HA_URL), then restart.")
+    return 0
+
+
+def cmd_kasa_add(settings: Settings, args: argparse.Namespace) -> int:
+    from .hal import tplink
+
+    try:
+        names = asyncio.run(tplink.add(args.device, settings.data_dir))
+    except tplink.KasaError as exc:
+        print(exc)
+        return 1
+    except Exception as exc:  # noqa: BLE001 - not reachable, wrong account, not a TP-Link device
+        print(f"No device could be read at that address ({type(exc).__name__}). A Tapo or newer Kasa device also "
+              "needs KASA_USERNAME and KASA_PASSWORD in .env.")
+        return 1
+    print(f"Added: {', '.join(names)}. A plug counts as a light, so \"all lights\" switches it too. "
+          "Put HARDWARE_MODE=live in .env (and no HA_URL), then restart.")
+    return 0
+
+
+def cmd_voice_download(settings: Settings, args: argparse.Namespace) -> int:
+    from .voice import supertonic
+
+    print(supertonic.TERMS)
+    try:
+        answer = input("Type yes to accept the license and download: ")
+    except EOFError:
+        answer = ""
+    if answer.strip().lower() != "yes":
+        print("Nothing was downloaded.")
+        return 1
+    try:
+        supertonic.download(settings.supertonic_dir, progress=lambda name: print(f"  {name}"))
+    except Exception as exc:  # noqa: BLE001 - offline, disk full, a file that didn't check out
+        print(f"The download stopped ({exc}). Run this again to continue.")
+        return 1
+    if not supertonic.ready(settings.supertonic_dir):
+        print("Downloaded. One more step: pip install onnxruntime")
+        return 0
+    print("Done. Restart to use the new voice.")
+    return 0
+
+
 # ---------------------------------------------------------------------------- parser
 def cmd_install_startup(settings: Settings, args: argparse.Namespace) -> int:
     from .supervise import install
@@ -472,6 +536,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("google-auth", help="sign in to Google (read-only)").set_defaults(func=cmd_google_auth)
     sub.add_parser("garmin-login", help="sign in to Garmin once; tokens are saved, the password isn't").set_defaults(
         func=cmd_garmin_login)
+    pair = sub.add_parser("hue-pair", help="connect a Philips Hue bridge (press its button first)")
+    pair.add_argument("bridge", help="the bridge's home-network address, e.g. 192.168.1.20")
+    pair.set_defaults(func=cmd_hue_pair)
+    kasa = sub.add_parser("kasa-add", help="add a TP-Link Kasa or Tapo device (needs: pip install python-kasa)")
+    kasa.add_argument("device", help="the device's home-network address, e.g. 192.168.1.30")
+    kasa.set_defaults(func=cmd_kasa_add)
+    sub.add_parser("voice-download", help="get the free Supertonic voice (shows its license first)").set_defaults(
+        func=cmd_voice_download)
     startup = sub.add_parser("install-startup", help="start Tactwell at Windows sign-in (Startup folder shortcut)")
     startup.add_argument("--remove", action="store_true", help="stop starting Tactwell at sign-in")
     startup.set_defaults(func=cmd_install_startup)

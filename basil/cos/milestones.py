@@ -1,12 +1,14 @@
 """Milestone moments: when something big completes, Basil marks it once.
 
-A whole plan phase done, a milestone step (the LLC filed, the keys, the license), move-in day, every candidacy
-form filed, or a lift PR (the latest day's top set heavier than any before it). Each is marked exactly once: a
+A whole plan phase done, a milestone step (the LLC filed, the keys, the license), move-in day, a filing
+checklist done, or a lift PR (the latest day's top set heavier than any before it). Each is marked exactly once: a
 brief "Milestone logged" moment across the HUD (no confetti), a line in Moments on Us, and one spoken sentence
 if the user's home and it isn't quiet hours. On first run everything already true is recorded silently, so a new
 install never floods him with old news.
 """
 from __future__ import annotations
+
+from ._extra import extra
 
 import asyncio
 import json
@@ -41,13 +43,13 @@ def lift_prs(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 class Milestones:
     def __init__(self, db: Any, clock: Any, bus: Any = None, bond: Any = None, fresh: Any = None,
-                 candidacy: Any = None, speak: Callable[[str], Awaitable[Any]] | None = None) -> None:
+                 filing: Any = None, speak: Callable[[str], Awaitable[Any]] | None = None) -> None:
         self.db = db
         self.clock = clock
         self.bus = bus
         self.bond = bond
         self.fresh = fresh
-        self.candidacy = candidacy
+        self.filing = filing
         self.speak = speak  # says one sentence when the user's home and it isn't quiet hours (set by the app)
         self._task: asyncio.Task[Any] | None = None
         self._lock = asyncio.Lock()
@@ -70,14 +72,11 @@ class Milestones:
                     out.append({"key": f"move_in:{moved[:10]}", "text": text, "moment": "You moved in"})
             except Exception:  # noqa: BLE001
                 log.debug("milestones: move-in failed", exc_info=True)
-        if self.candidacy is not None:
+        if self.filing is not None:
             try:
-                forms = self.candidacy.kit()["forms"]
-                if forms["total"] and forms["filed"] >= forms["total"]:
-                    out.append({"key": "candidacy:filed", "text": "Every school board form is filed.",
-                                "moment": "You filed every school board form"})
+                out += extra("milestones.filing", lambda filing: [])(self.filing)
             except Exception:  # noqa: BLE001
-                log.debug("milestones: candidacy failed", exc_info=True)
+                log.debug("milestones: filing failed", exc_info=True)
         try:
             rows = self.db.query("SELECT day, exercise, weight, reps FROM lift_sets")
         except Exception:  # noqa: BLE001

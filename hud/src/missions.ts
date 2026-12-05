@@ -118,7 +118,7 @@ export function tallyTiles(counts: Partial<Record<MissionStatus, number>>): { st
 }
 
 /** Blockers the user hasn't already read on the card: one whose words already sit in the detail or the move's "why"
- *  (the school board's "the clerk's required range…" said three times) is left out. */
+ *  (the garden club's "the clerk's required range…" said three times) is left out. */
 export function freshBlockers(m: Pick<Mission, "blockers" | "detail" | "next_move">): string[] {
   const seen = `${m.detail ?? ""} ${m.next_move?.why ?? ""}`.toLowerCase();
   return m.blockers.filter((b) => {

@@ -187,7 +187,7 @@ def _device_id(dev: _Com) -> str:
 
 
 PKEY_Device_EnumeratorName = PROPERTYKEY(_guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 24)  # USB, BTHENUM, HDAUDIO…
-PKEY_DeviceInterface_FriendlyName = PROPERTYKEY(_guid("026E516E-B814-414B-83CD-856D6FEF4822"), 2)  # "EMEET OfficeCore Luna"
+PKEY_DeviceInterface_FriendlyName = PROPERTYKEY(_guid("026E516E-B814-414B-83CD-856D6FEF4822"), 2)  # "desk mic OfficeCore Luna"
 
 
 def _props(dev: _Com, *keys: PROPERTYKEY) -> list[str]:
@@ -225,7 +225,7 @@ class Endpoint:
     # how it's connected, as Windows has it: "USB", "BTHENUM" (Bluetooth), "HDAUDIO" (a monitor), "INTELAUDIO"… The
     # desk speakerphone shows up twice when it's on USB and Bluetooth at once; only this tells the two apart
     bus: str = ""
-    device: str = ""  # the device's own name, without "Speakers (…)": "EMEET OfficeCore Luna", "2- EMEET OfficeCore Luna"
+    device: str = ""  # the device's own name, without "Speakers (…)": "desk mic OfficeCore Luna", "2- desk mic OfficeCore Luna"
 
 
 def endpoints(flow: int = E_RENDER) -> list[Endpoint]:

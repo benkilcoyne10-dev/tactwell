@@ -152,8 +152,8 @@ class KeyDates:
                 or (any(h.get("routine") for h in hits) and len({h["date"] for h in hits}) > 1))
 
     def remove(self, title: str, day: str = "") -> int:
-        """Remove one date by name. A name that fits several different dates removes none ("school board" is the
-        papers, the deadline, the primary and the election): the caller asks which."""
+        """Remove one date by name. A name that fits several different dates removes none (one project can have
+        several): the caller asks which."""
         hits = [h for h in self.matching(title) if not day or h["date"] == day]
         gone = set() if self.several(hits) else {(h["title"].lower(), h["date"]) for h in hits}
         items = self.all()
@@ -191,8 +191,8 @@ def register_keydate_tools(registry: Any, keydates: KeyDates) -> None:
                             "remove it by its full title and date."}
         return {"removed": keydates.remove(str(a["title"]), day)}
 
-    registry.register(Tool("key_dates", "Upcoming deadlines Basil counts down (school board filing, election dates, "
-                                        "anything the user added).", obj_schema({"days": {"type": "integer"}}), listing,
+    registry.register(Tool("key_dates", "Upcoming deadlines Basil counts down (anything "
+                                        "the user added).", obj_schema({"days": {"type": "integer"}}), listing,
                            category="reminders"))
     registry.register(Tool("key_date_add", "Save a deadline so Basil counts it down: when the user mentions a due date that "
                                            "matters (forms, filings, renewals, events). Not for routine reminders.",

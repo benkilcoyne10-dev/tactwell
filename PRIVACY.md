@@ -18,8 +18,8 @@ Setup also downloads Python and npm packages from their registries.
 | spotify.com | Playback control | Only after you connect it |
 | open-meteo.com | A location, to get its forecast | Only after you set home coordinates |
 | api.osv.dev | Names and versions of installed Python and npm packages | Weekly, only if you turn on the package vulnerability check |
-| meetings.boardbook.org | A request for one school district's public agendas | Only if you turn on the agenda radar and name your district: no district ships with the app |
 | homeassistant.local (your own network) | One request, to see whether Home Assistant is there | Only when you press the button that looks for it |
+| Your own network (multicast 224.0.0.251) | A question asking which Google Cast speakers are there | Only when you press the same button |
 | huggingface.co | Speech-model downloads and update checks (see below) | Speech to text |
 | Your browser's push service (Google, Mozilla or Apple) | Encrypted notifications | Only after you turn on phone notifications |
 | gstatic.com, cloudflare.com | An empty request, to see whether the internet is up | Only if you turn on the connectivity check |

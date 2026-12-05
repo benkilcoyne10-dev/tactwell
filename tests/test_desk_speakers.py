@@ -8,22 +8,22 @@ from basil.hal import simulator
 from basil.hal.simulator import desk_label, desk_speakers
 
 
-def dummy(usb_emeet: bool = False) -> list[dict[str, Any]]:
+def dummy(usb_desk_mic: bool = False) -> list[dict[str, Any]]:
     """this PC's output list as sounddevice gives it (MME names cut at 31 characters)."""
-    names = ["Microsoft Sound Mapper - Output", "Speakers (EDIFIER D12)", "LG ULTRAGEAR+ (HD Audio Driver ",
-             "Speakers (Senary Audio)", "Headphones (2- EMEET OfficeCore"]
-    if usb_emeet:
-        names.append("Speakers (EMEET OfficeCore Luna")
+    names = ["Microsoft Sound Mapper - Output", "Speakers (desk speaker D12)", "LG ULTRAGEAR+ (HD Audio Driver ",
+             "Speakers (Senary Audio)", "Headphones (2- desk mic OfficeCore"]
+    if usb_desk_mic:
+        names.append("Speakers (desk mic OfficeCore Luna")
     return [{"name": n, "max_output_channels": 2, "hostapi": 0} for n in names] + [
-        {"name": "Speakers (EDIFIER D12)", "max_output_channels": 2, "hostapi": 1}]  # DirectSound's copy
+        {"name": "Speakers (desk speaker D12)", "max_output_channels": 2, "hostapi": 1}]  # DirectSound's copy
 
 
-BLUETOOTH = ["EDIFIER D12", "EMEET OfficeCore Luna", "Pixel 10", "HARPOON RGB Wireless"]
-WANT = "speakers (emeet"
+BLUETOOTH = ["desk speaker D12", "desk mic OfficeCore Luna", "Pixel 10", "HARPOON RGB Wireless"]
+WANT = "speakers (desk mic"
 
 
-def test_the_usb_emeet_first_whenever_its_there() -> None:
-    devices = dummy(usb_emeet=True)
+def test_the_usb_desk_mic_first_whenever_its_there() -> None:
+    devices = dummy(usb_desk_mic=True)
     assert desk_speakers(devices, WANT, BLUETOOTH)[0] == 5
 
 
@@ -31,14 +31,14 @@ def test_without_it_the_desk_never_hears_the_kitchen() -> None:
     devices = dummy()
     laptop_muted = lambda name: "senary" in name.lower()  # noqa: E731 - as Windows has it on this PC
     order = desk_speakers(devices, WANT, BLUETOOTH, muted=laptop_muted)
-    assert [devices[i]["name"] for i in order] == ["Headphones (2- EMEET OfficeCore", "LG ULTRAGEAR+ (HD Audio Driver "]
+    assert [devices[i]["name"] for i in order] == ["Headphones (2- desk mic OfficeCore", "LG ULTRAGEAR+ (HD Audio Driver "]
     order = desk_speakers(devices, WANT, BLUETOOTH)  # the laptop's speakers unmuted: they're wired and at the desk
     assert devices[order[0]]["name"] == "Speakers (Senary Audio)"
-    assert all("EDIFIER" not in devices[i]["name"] for i in order)  # never the main speaker, a floor down
+    assert all("desk speaker" not in devices[i]["name"] for i in order)  # never the main speaker, a floor down
 
 
 def test_the_notice_names_the_speaker_the_way_owner_would() -> None:
-    assert desk_label("Headphones (2- EMEET OfficeCore", WANT) == "the EMEET over Bluetooth"
+    assert desk_label("Headphones (2- desk mic OfficeCore", WANT) == "the desk mic over Bluetooth"
     assert desk_label("Speakers (Senary Audio)", WANT) == "the PC's own speakers (Senary Audio)"
     assert desk_label("LG ULTRAGEAR+ (HD Audio Driver ", WANT) == "LG ULTRAGEAR+"
 
@@ -96,9 +96,9 @@ def test_a_change_of_desk_speaker_is_said_once(monkeypatch: Any) -> None:
     notes: list[str] = []
     monkeypatch.setattr(simulator, "DESK_NOTE", notes.append)
     monkeypatch.setattr(simulator, "_desk_route", {"name": ""})
-    simulator._tell_desk_route("Speakers (EMEET OfficeCore Luna", WANT)  # as it should be: nothing to say
-    simulator._tell_desk_route("Headphones (2- EMEET OfficeCore", WANT)
-    simulator._tell_desk_route("Headphones (2- EMEET OfficeCore", WANT)  # the next answer: no second notice
-    simulator._tell_desk_route("Speakers (EMEET OfficeCore Luna", WANT)
-    assert notes == ["The desk EMEET isn't on the PC's USB, so I'm answering at the desk through the EMEET over "
-                     "Bluetooth.", "My answers at the desk are back on the EMEET."]
+    simulator._tell_desk_route("Speakers (desk mic OfficeCore Luna", WANT)  # as it should be: nothing to say
+    simulator._tell_desk_route("Headphones (2- desk mic OfficeCore", WANT)
+    simulator._tell_desk_route("Headphones (2- desk mic OfficeCore", WANT)  # the next answer: no second notice
+    simulator._tell_desk_route("Speakers (desk mic OfficeCore Luna", WANT)
+    assert notes == ["The desk mic isn't on the PC's USB, so I'm answering at the desk through the desk mic over "
+                     "Bluetooth.", "My answers at the desk are back on the desk mic."]

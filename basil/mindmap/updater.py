@@ -67,7 +67,7 @@ class MindMapUpdater:
 
     # ------------------------------------------------------------------ filing
     def _learned_keywords(self, branches: list[dict[str, Any]]) -> dict[str, set[str]]:
-        """Distinctive words from each branch's own top-level items ("Maple", "Greenheck")."""
+        """Distinctive words from each branch's own top-level items ("Maple", "Acmeco")."""
         out: dict[str, set[str]] = {}
         for branch in branches:
             words: set[str] = set()

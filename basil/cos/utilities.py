@@ -62,7 +62,7 @@ def _sent(value: Any, tz: Any) -> datetime | None:
 
 
 def _when(text: str, sent: date) -> str | None:
-    """The first future-ish date in the text (Dec 2, 12/02), placed in the right year."""
+    """The first future-ish date in the text (May 2, 5/02), placed in the right year."""
     m = MONTH.search(text)
     if m:
         month, day = MONTHS[m[1].lower()[:3]], int(m[2])

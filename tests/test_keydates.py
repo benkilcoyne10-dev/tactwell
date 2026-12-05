@@ -1,4 +1,4 @@
-"""Key dates: seeded with the STEC school board dates, counted down in heads-up, editable by Basil."""
+"""Key dates: seeded with the STEC garden club dates, counted down in heads-up, editable by Basil."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -14,12 +14,12 @@ from basil.skills.registry import ToolContext, ToolRegistry
 CHI = ZoneInfo("America/Chicago")
 
 
-def test_seeded_with_school_board_dates_and_counted_down(tmp_path, clock):
+def test_seeded_with_garden_club_dates_and_counted_down(tmp_path, clock):
     kd = KeyDates(tmp_path / "key_dates.yaml", clock)
     titles = [i["title"] for i in kd.all()]
-    assert "School board nomination papers due" in titles and (tmp_path / "key_dates.yaml").is_file()
-    due = next(i for i in kd.upcoming(60) if i["title"] == "School board nomination papers due")
-    assert due["days_left"] == 40 and countdown_text(due) == ("School board nomination papers due in 40 days "
+    assert "Garden club application papers due" in titles and (tmp_path / "key_dates.yaml").is_file()
+    due = next(i for i in kd.upcoming(60) if i["title"] == "Garden club application papers due")
+    assert due["days_left"] == 40 and countdown_text(due) == ("Garden club application papers due in 40 days "
                                                               "(Tue Jan 5 5 PM)")
 
 
@@ -59,10 +59,10 @@ async def test_heads_up_shows_it_in_the_window_and_says_it_the_day_before(tmp_pa
     texts = [i["text"] for i in await hu.items()]
     assert not any("papers due" in t for t in texts)  # 40 days out: outside its 21-day window
     clock.freeze(datetime(2026, 12, 20, 9, tzinfo=CHI))
-    assert any(t.startswith("School board nomination papers due in 16 days") for t in [i["text"] for i in await hu.items()])
+    assert any(t.startswith("Garden club application papers due in 16 days") for t in [i["text"] for i in await hu.items()])
     clock.freeze(datetime(2027, 1, 4, 9, tzinfo=CHI))
     await hu.tick()
-    assert Notes.said == ["Heads up: School board nomination papers due tomorrow (Tue Jan 5 5 PM)."]
+    assert Notes.said == ["Heads up: Garden club application papers due tomorrow (Tue Jan 5 5 PM)."]
 
 
 async def test_basil_can_add_and_remove_dates(tmp_path, clock):

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Basil } from "../useBasil";
 import { serviceLayout, timeAgo } from "../lib";
-import { LeafMark } from "./Orb";
+import Avatar from "./Avatar";
 import { useData } from "./useData";
 
 type Node = { key: string; label: string; status: "green" | "amber" | "red"; detail: string; last_ok: number | null; error: string };
@@ -40,7 +40,7 @@ export default function ServiceMap({ basil }: { basil: Basil }) {
             strokeDasharray={n.status === "green" ? undefined : "3 4"} />
         ))}
         <circle cx={W / 2} cy={H / 2} r={20} fill="rgba(134,214,176,0.08)" stroke="rgba(134,214,176,0.35)" />
-        <foreignObject x={W / 2 - 11} y={H / 2 - 11} width={22} height={22}><LeafMark size={22} /></foreignObject>
+        <foreignObject x={W / 2 - 11} y={H / 2 - 11} width={22} height={22}><Avatar size={22} /></foreignObject>
         {data.nodes.map((n, i) => (
           <g key={n.key} role="button" tabIndex={0} className="cursor-pointer outline-none"
             onClick={() => setSel(sel === n.key ? null : n.key)}

@@ -19,7 +19,7 @@ class Missions:
 
 BOARD = [
     {"id": "done", "name": "Old", "status": "done", "next_move": {"move": "x", "why": ""}},
-    {"id": "school-board", "name": "School board seat", "status": "at_risk", "status_label": "At risk",
+    {"id": "garden-club", "name": "Garden club seat", "status": "at_risk", "status_label": "At risk",
      "next_move": {"move": "Get the signature range from the district clerk.", "why": "papers start Dec 1"}},
     {"id": "coaching", "name": "Coaching", "status": "behind", "next_move": {"move": "Write the one-pager", "why": ""}},
 ]
@@ -41,14 +41,14 @@ async def test_the_one_thing_by_voice_and_its_focus_start() -> None:
     f = Focus()
     one = OneThing(Missions(BOARD), f)
     said = await one.answer("Basil, what's the one thing?")
-    assert said == ("The one thing: Get the signature range from the district clerk, for School board seat. Why: "
+    assert said == ("The one thing: Get the signature range from the district clerk, for Garden club seat. Why: "
                     "papers start Dec 1. Say \"start the one thing\" for a 25-minute focus block.")
     assert await one.answer("what's the most important thing right now") == said
     assert await one.answer("start the one thing", person=False) is None and f.started == []  # never in the background
     started = await one.answer("start the one thing", person=True)
     assert started == "Focus: Get the signature range from the district clerk, for 25 minutes. Everything else waits."
     assert f.started == [(25, "Get the signature range from the district clerk.")]
-    assert one.card()["focus"]["active"] is True and one.card()["one"]["mission_id"] == "school-board"
+    assert one.card()["focus"]["active"] is True and one.card()["one"]["mission_id"] == "garden-club"
     assert await one.answer("one thing at a time please") is None and await one.answer("what's next?") is None
 
 

@@ -8,21 +8,21 @@ from typing import Any
 from basil.cos.contradictions import Contradictions, find, find_mail, moved_to
 
 TODAY = date(2026, 11, 30)
-DUE = {"date": "2027-01-05", "time": "17:00", "title": "School board nomination papers due", "tag": "school board"}
-START = {"date": "2026-12-01", "title": "School board nomination papers can start circulating",
-         "tag": "school board"}
+DUE = {"date": "2027-01-05", "time": "17:00", "title": "Garden club application papers due", "tag": "garden club"}
+START = {"date": "2026-12-01", "title": "Garden club application papers can start circulating",
+         "tag": "garden club"}
 
 
-def event(start: str, title: str = "School board nomination papers due") -> dict[str, Any]:
+def event(start: str, title: str = "Garden club application papers due") -> dict[str, Any]:
     return {"start": start, "title": title}
 
 
 def mission(deadline: str) -> dict[str, Any]:
-    return {"id": "school_board", "name": "School board seat", "deadline": deadline}
+    return {"id": "garden_club", "name": "Garden club seat", "deadline": deadline}
 
 
 def test_agreement_says_nothing() -> None:
-    events = [event("2027-01-05T17:00:00-06:00"), event("2026-12-08T18:00:00-06:00", "School board meeting")]
+    events = [event("2027-01-05T17:00:00-06:00"), event("2026-12-08T18:00:00-06:00", "Garden club meeting")]
     assert find([START, DUE], events, [mission("2027-01-05")], TODAY) == []
 
 
@@ -33,7 +33,7 @@ def test_each_disagreement_shows_both_sources() -> None:
     later = find([DUE], [event("2027-01-05T16:00:00-06:00")], [], TODAY)
     assert "5:00 PM" in later[0]["text"] and "4:00 PM" in later[0]["text"]
     other = find([START, DUE], [], [mission("2027-01-12")], TODAY)
-    assert len(other) == 1 and "School board seat mission deadline says Tue Jan 12" in other[0]["text"]
+    assert len(other) == 1 and "Garden club seat mission deadline says Tue Jan 12" in other[0]["text"]
     twice = find([DUE, {**DUE, "date": "2027-01-07"}], [], [], TODAY)
     assert "another key date" in twice[0]["text"]
 
@@ -58,7 +58,7 @@ async def test_shown_the_day_it_is_found_once_and_demo_calendar_ignored(db) -> N
     assert await Contradictions(db, Dates(), google=fixture).check(now) == []
 
 
-def mail(text: str, subject: str = "Moved: School board nomination papers due") -> dict[str, Any]:
+def mail(text: str, subject: str = "Moved: Garden club application papers due") -> dict[str, Any]:
     return {"id": "m1", "from": "City Clerk", "subject": subject, "text": text, "sent": TODAY}
 
 

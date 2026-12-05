@@ -48,18 +48,18 @@ EVERYDAY = [
 OWNER = [
     ("Mostly my mom. Let's get a ride to work.", None),
     ("Just keep Claude busy.", None),
-    ("I'm talking into the EMEET device.", "I'm talking into the E-Meet device."),
+    ("I'm talking into the desk mic device.", "I'm talking into the E-Meet device."),
     ("What time are my packages coming today?", None),
     ("I overslept church because of the air mattress, and that was only my first night, you silly goose.", None),
     ("Hey Basil, tell Claude to fix the mic.", None),
-    ("Play some music on the Edifier.", None),
-    ("Is the EMEET connected to the tablet?", "Is the E-Meet connected to the tablet?"),
+    ("Play some music on the desk speaker.", None),
+    ("Is the desk mic connected to the tablet?", "Is the E-Meet connected to the tablet?"),
     ("How long is the drive from Maple Avenue to work?", None),
-    ("Turn the Edifier down a little.", None),
+    ("Turn the desk speaker down a little.", None),
     ("Ask Claude what changed overnight.", None),
     ("Hey Basil, is Maple ready for the move?", None),
 ]
-NAMES = ["basil", "claude", "emeet", "edifier", "maple"]
+NAMES = ["basil", "claude", "desk mic", "desk speaker", "maple"]
 LYRICS = ("I keep driving down this road at night, the city lights are calling out my name, "
           "and every time I close my eyes I see you standing in the rain")
 owner = "--owner" in sys.argv

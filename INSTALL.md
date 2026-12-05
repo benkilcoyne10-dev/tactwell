@@ -20,7 +20,7 @@ What it does:
 - **Keeps your mind map current**: seeded from a mind-map board you export (optional), then updated
   from your calendar, mail, tasks and memories.
 - **Knows your training**: Garmin and food-log imports feed a health summary, and gym
-  mode times client sessions in the garage gym.
+  mode times client sessions in the home gym.
 - **Writes its own skills**, which only run after you read and approve the code.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit.
@@ -117,7 +117,9 @@ Set a PIN for unlocking doors, opening the garage and approving skills:
 .venv\Scripts\python -m basil set-pin --write .env
 ```
 
-On macOS or Linux, use `./start.sh` the same way.
+On macOS or Linux, use `./start.sh` the same way (`bash start.sh` if it came from a zip). On Debian and Ubuntu,
+install `python3-venv` first. Linux is checked in a container, from source and with Docker; a Mac is not checked. Linux steps, from
+source and with Docker: [LINUX.md](LINUX.md).
 
 ### Free local chat (no key)
 
@@ -164,10 +166,15 @@ Install only what you'll use, inside the venv:
 | live     | Frigate over MQTT, Google Cast speakers   | `pip install -e ".[live]"`             |
 | google   | Google Calendar and Gmail (read-only)     | `pip install -e ".[google]"`           |
 | system   | CPU, memory and disk in the system tool   | `pip install -e ".[system]"`           |
+| voice-natural | the free Supertonic voice (below)    | `pip install -e ".[voice-natural]"`    |
 | voice-gpl| Piper and Kokoro voices (GPL, see NOTICE) | `pip install -r requirements-voice-gpl.txt` |
 | all      | everything above except voice-gpl         | `pip install -e ".[all]"`              |
 
-**Voice.** Without the GPL extra, Tactwell speaks with your browser's built-in voice. For a local voice, install `requirements-voice-gpl.txt` (GPL, read NOTICE.md first), then download a piper voice into `voices\`:
+**Voice.** Out of the box Tactwell speaks with your browser's built-in voice. For a better free voice that runs on
+this PC (English), run `pip install onnxruntime` and `python -m basil voice-download`, then restart. It is
+Supertone's Supertonic model: a 267 MB download from Hugging Face under the Open RAIL-M license, which the command
+shows and asks you to accept (it forbids some uses). `BASIL_SUPERTONIC_VOICE` picks one of ten voices (`M1` to `M5`,
+`F1` to `F5`). For a Piper voice instead, install `requirements-voice-gpl.txt` (GPL, read NOTICE.md first), then download a piper voice into `voices\`:
 `en_US-lessac-medium.onnx` and `en_US-lessac-medium.onnx.json` from the
 rhasspy/piper-voices repository on Hugging Face (folder `en/en_US/lessac/medium`).
 Then set `BASIL_LOCAL_MIC=true` and `BASIL_LOCAL_PLAYBACK=true` to use this computer's
@@ -276,13 +283,13 @@ avatars. Change both later in Assistant, then Settings. The product stays Tactwe
 
 ## Your home
 
-A new install asks once whether you use Home Assistant. You can skip it and change the answer later under
-Assistant, then Settings. Through Home Assistant, Tactwell controls lights, door locks, a thermostat and a garage
+A new install offers the demo house once. The Home Assistant question is under Assistant, then Settings. Through Home Assistant, Tactwell controls lights, door locks, a thermostat and a garage
 door; it has no general switch for smart plugs. Controlling a real house has not been verified on a clean install.
 The house stays off unless you ask for the demo house, a simulator that appears after a restart. Tactwell looks for
-Home Assistant only when you press the button, at `homeassistant.local:8123`. Cameras work only through Frigate or
-RTSP, not through Home Assistant. Google Cast speakers need the live house and `CAST_SPEAKERS` in `.env`, and are
-not verified either. Alexa is not supported. A `HARDWARE_MODE` line in `.env` wins over the answer. An install that
+devices only when you press the button: Home Assistant at `homeassistant.local:8123`, and Google Cast speakers by
+name. Cameras work only through Frigate or
+RTSP, not through Home Assistant. Speaking through Google Cast speakers needs the live house, `CAST_SPEAKERS` in
+`.env` and the optional `pychromecast` package, which the one-zip download does not include; it is not verified. Alexa is not supported. A `HARDWARE_MODE` line in `.env` wins over the answer. An install that
 already has data is not asked and keeps its house mode.
 
 ## Moving to your real house (live mode)
@@ -296,7 +303,7 @@ Do this one piece at a time, checking each with `python -m basil doctor`.
    `config\ha_entities.json` and replace the entity IDs with yours (Settings, Devices &
    services, Entities in Home Assistant). Rooms take a `light` and a `motion` sensor; then
    `locks`, `garage`, `thermostat` and an optional `house_mode` input select. Name the
-   garage gym room `gym`, or set `BASIL_GYM_ROOM`.
+   home gym room `gym`, or set `BASIL_GYM_ROOM`.
 3. **Optional: Home Assistant's own tools.** Add the "Model Context Protocol Server"
    integration in Home Assistant and set `HA_MCP=true`. Its tools join Tactwell's, and its
    unlock and open actions still go through Tactwell's confirmation.
@@ -315,6 +322,18 @@ Do this one piece at a time, checking each with `python -m basil doctor`.
    says the house isn't connected, and picks Home Assistant up when it answers. After
    adding or editing the map, restart.
 
+**Philips Hue without Home Assistant.** Run `python -m basil hue-pair <bridge address>` (the Hue app shows the
+address), press the button on the bridge when asked, then set `HARDWARE_MODE=live` and restart. Lights only.
+Written against Hue's local API v2 and checked with a pretend bridge; not yet tried on a real one.
+
+**TP-Link Kasa or Tapo without Home Assistant.** An add-on you install yourself: `pip install python-kasa` (it is
+GPL-3.0-or-later, so Tactwell doesn't ship it). Then run `python -m basil kasa-add <device address>` once per device
+(the Kasa or Tapo app shows the address), set `HARDWARE_MODE=live` and restart. Tapo and newer Kasa devices also need
+the TP-Link account they are registered to, as `KASA_USERNAME` and `KASA_PASSWORD` in `.env`. Lamps and plugs only,
+and a plug counts as a light, so "all lights" switches it: add only plugs that run lamps. To remove one, delete its
+address from `data/kasa.json`. A paired Hue bridge takes priority over this. Checked with a pretend device; not yet
+tried on a real one.
+
 To go back, set `HARDWARE_MODE=simulator` or `off`. Your memories, tasks and mind map stay put.
 
 ## Docker
@@ -323,10 +342,43 @@ To go back, set `HARDWARE_MODE=simulator` or `off`. Your memories, tasks and min
 docker compose up --build
 ```
 
-Set `BASIL_API_TOKEN` in `.env` first, because the container listens on its own network.
+Before the first start, copy `.env.example` to `.env` and set two things in it:
+
+- `BASIL_API_TOKEN`, a long random string, because the container listens on its own network.
+- `BASIL_TIMEZONE`, such as `America/New_York`. A container has no time zone, so without it
+  reminders and briefings run on UTC. More in [LINUX.md](LINUX.md).
+
 The port is published on 127.0.0.1 only. Open `http://127.0.0.1:8765/?token=YOUR_TOKEN`.
-`data/`, `config/` and `voices/` are mounted from this folder. Voice from a local mic
-doesn't work inside Docker; use the HUD's mic button.
+`data/`, `config/` and `voices/` are mounted from this folder, and the container runs as user id 1000
+so the files it writes there stay yours. On Linux, if `id -u` prints another number, also set
+`BASIL_UID` and `BASIL_GID` in `.env` to what `id -u` and `id -g` print.
+If you ran an earlier image, which ran as root, give the folders back to yourself once before you start
+this one, or it stops with "attempt to write a readonly database":
+`sudo chown -R "$(id -u):$(id -g)" data config voices`
+
+What works differently in Docker, because the browser reaches the container over Docker's network
+and not as "this PC":
+
+- Put your Anthropic key in `.env` as `ANTHROPIC_API_KEY`. The key box in Settings won't save it.
+- The phone pairing page and its QR code don't open. The port is on 127.0.0.1 only, so a phone
+  can't reach this install anyway.
+- After choosing the demo house, restart with `docker compose restart`. After changing `.env`, run
+  `docker compose up -d --force-recreate`.
+- Free local chat: run Ollama on this computer and set
+  `BASIL_LOCAL_LLM_URL=http://host.docker.internal:11434/v1` in `.env`. On Linux, Ollama must also listen
+  on Docker's bridge address, which `ip -4 addr show docker0` prints (usually `172.17.0.1`): start it with
+  `OLLAMA_HOST=172.17.0.1`. Don't use `0.0.0.0`: Ollama has no sign-in, so that opens it to your whole
+  network. Ollama then answers only on that address, so point other apps on this computer at it too.
+  Not yet tried with a real model.
+- Voice from a local mic doesn't work inside Docker; use the HUD's mic button.
+
+## On your phone
+
+The screens install on Android and iPhone from the browser. See [PHONE.md](PHONE.md).
+
+## Hosting it on a server
+
+See [HOSTING.md](HOSTING.md) (weeny.cloud). Read what goes to that server before you do it.
 
 ## Tests
 
@@ -341,7 +393,7 @@ stands in for Claude, the clock is frozen, and the house is simulated.
 
 ## Known limitations
 
-This is an early beta (0.1.1). What to expect:
+This is an early beta (0.1.2). What to expect:
 
 - **Setup needs developer tools.** Python 3.11 or newer and Node.js 22 LTS, and an internet connection for the
   first start. The latest clean install was tried on Windows 11 with Python 3.14 and Node 26 only.

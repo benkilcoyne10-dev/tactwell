@@ -26,8 +26,8 @@ _KEYWORDS: dict[str, tuple[str, ...]] = {
     "health": ("sleep", "slept", "readiness", "recovery", "hrv", "resting heart", "body battery", "training",
                "workout", "lift", "run ", "steps", "health"),
     "house": ("house", "garage", "door", "lock", "thermostat", "furnace", "porch", "maple", "lights", "degrees inside"),
-    "plan": ("next step", "fresh start", "the plan", "start with", "first action", "mission", "campaign",
-             "signatures", "nomination", "acme coaching", "focus"),
+    "plan": ("next step", "fresh start", "the plan", "start with", "first action", "mission",
+             "acme coaching", "focus"),
 }
 CHARS_PER_S = 14.0  # Basil's speaking rate, near enough for "which chapter was playing"
 ACTIVE_S = 600.0

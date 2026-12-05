@@ -24,7 +24,7 @@ class FakeMissions:
 
 
 def row(status, value=41, **kw):
-    r = {"id": "school-board", "name": "Campaign", "status": status, "value": value, "target": 150,
+    r = {"id": "garden-club", "name": "Project", "status": status, "value": value, "target": 150,
          "unit": "signatures", "days_left": 12, "pace": {"line": "at this pace 96 by Dec 10; about 9 more a day"}}
     r.update(kw)
     return r
@@ -41,21 +41,21 @@ def test_cause_carries_the_numbers():
 
 def test_first_sighting_is_only_a_baseline():
     flips, seen = detect({}, [row("behind")])
-    assert flips == [] and seen == {"school-board": "behind"}
+    assert flips == [] and seen == {"garden-club": "behind"}
 
 
 def test_flip_worse_and_back():
-    flips, seen = detect({"school-board": "on_track"}, [row("behind")])
+    flips, seen = detect({"garden-club": "on_track"}, [row("behind")])
     assert [(f["from"], f["to"], f["worse"]) for f in flips] == [("on_track", "behind", True)]
-    assert line(flips[0]).startswith("Campaign went behind: 41 of 150 signatures")
-    flips, _ = detect({"school-board": "at_risk"}, [row("on_track")])
-    assert line(flips[0]).startswith("Campaign is back to on track:")
+    assert line(flips[0]).startswith("Project went behind: 41 of 150 signatures")
+    flips, _ = detect({"garden-club": "at_risk"}, [row("on_track")])
+    assert line(flips[0]).startswith("Project is back to on track:")
 
 
 def test_unknown_done_and_proposed_never_flip_or_reset_the_baseline():
     for r in (row("unknown"), row("done"), row("at_risk", proposed=True)):
-        flips, seen = detect({"school-board": "on_track"}, [r])
-        assert flips == [] and seen == {"school-board": "on_track"}
+        flips, seen = detect({"garden-club": "on_track"}, [r])
+        assert flips == [] and seen == {"garden-club": "on_track"}
 
 
 def test_heads_up_once_per_flip_no_repeats():
@@ -66,7 +66,7 @@ def test_heads_up_once_per_flip_no_repeats():
     m.rows = [row("behind")]
     first = s.heads_up(NIGHT)
     assert len(first) == 1 and first[0]["kind"] == "mission" and first[0]["tone"] == "warn"
-    assert first[0]["key"] == "missionflip:school-board:behind:2026-11-28"
+    assert first[0]["key"] == "missionflip:garden-club:behind:2026-11-28"
     assert "41 of 150 signatures" in first[0]["text"]
     # the same status again later: the same one line (same key), never a second flip
     again = s.heads_up(NIGHT.replace(hour=23))
@@ -82,7 +82,7 @@ def test_two_flips_in_a_day_show_where_it_ended():
     for st in ("on_track", "behind", "at_risk"):
         m.rows = [row(st)]
         items = s.heads_up(NIGHT)
-    assert [i["key"] for i in items] == ["missionflip:school-board:at_risk:2026-11-28"]
+    assert [i["key"] for i in items] == ["missionflip:garden-club:at_risk:2026-11-28"]
 
 
 def test_broken_board_never_breaks_heads_up():

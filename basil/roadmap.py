@@ -15,6 +15,7 @@ import re
 from collections import Counter
 from datetime import date, datetime, timedelta
 
+from .cos._extra import extra
 from .second_person import to_you
 from pathlib import Path
 from typing import Any, Iterable
@@ -319,10 +320,10 @@ AREAS: list[tuple[re.Pattern[str], str]] = [
                 r"station|wall (?:display|tablet)|kiosk|\bdoor|presence|away mode|frigate|reolink|\bpoe\b", re.I), "House"),
     (re.compile(r"health|sleep|garmin|recovery|\btrain|\blifts?\b|\bgym\b|workout|readiness|meditat|habit|\bpain\b|"
                 r"bedtime|watch-off", re.I), "Health"),
-    (re.compile(r"\bplan\b|fresh start|school board|candidac|signature|clerk|\bllc\b|coursework|course calendar|"
-                r"assignment|\bweek\b|focus|milestone|capacity|session prep|client|board meeting|voter|volunteer|"
-                r"supporter|forms checklist|license|compliance|\btax\b|\bva\b|two-minute|make it smaller|overwhelm|"
-                r"brain dump|dated records|launch list|arrival at", re.I), "Plan"),
+    (re.compile(r"\bplan\b|fresh start|\bllc\b|coursework|course calendar|"
+                r"assignment|\bweek\b|focus|milestone|capacity|session prep|client|volunteer|"
+                r"forms checklist|license|compliance|\btax\b|\bva\b|two-minute|make it smaller|overwhelm|"
+                r"brain dump|dated records|launch list|arrival at" + extra("roadmap.plan_words", ""), re.I), "Plan"),
     (re.compile(r"inbox|e-?mail|\bmail\b|gmail|package|usps|amazon|\breply|draft|outreach|unsubscribe|shipment",
                 re.I), "Inbox"),
     (re.compile(r"character|personality|noticed|decision log|pending questions|how we've been|\bmood\b|anniversar|"

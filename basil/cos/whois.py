@@ -1,10 +1,12 @@
 """Who an email sender is to the user ("mom", "coaching lead", "VA"), shown beside the email's summary.
 
 Only exact matches against his own records: a wrong label is worse than none, so a shared first name never counts.
-People, clients and supporters match on the sender's display name, which anyone can type: the label says what the
+People and clients match on the sender's display name, which anyone can type: the label says what the
 name matches, not that the mail is really theirs. "VA" comes from the address alone.
 """
 from __future__ import annotations
+
+from ._extra import extra
 
 import logging
 import re
@@ -44,8 +46,9 @@ class WhoIs:
             row = self._one("SELECT stage FROM clients WHERE name=? COLLATE NOCASE", name)
             if row and row["stage"] in CLIENT_WORDS:
                 return CLIENT_WORDS[row["stage"]]
-            if self._one("SELECT 1 AS x FROM supporters WHERE name=? COLLATE NOCASE AND status != 'declined'", name):
-                return "campaign supporter"
+            label = extra("whois.label", lambda one, name: "")(self._one, name)
+            if label:
+                return label
         domain = addr.rpartition("@")[2].lower()
         return "VA" if domain == "va.gov" or domain.endswith(".va.gov") else ""
 

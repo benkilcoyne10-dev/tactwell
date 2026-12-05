@@ -46,13 +46,6 @@ def _brain(text: str) -> Any:
                            client=SimpleNamespace(messages=client), background_mode=lambda: "claude"), client
 
 
-def test_parse_request() -> None:
-    assert parse_request("Basil, draft a campaign flyer about safer school routes") == ("flyer", "safer school routes")
-    assert parse_request("write me talking points for the Dec 9 board meeting.") == \
-        ("talking_points", "the Dec 9 board meeting")
-    assert parse_request("make an onboarding packet for new lacrosse clients")[0] == "onboarding"  # type: ignore[index]
-    assert parse_request("draft a reply to Dana about Tuesday") is None  # not a factory kind
-    assert parse_request("what's the weather") is None
 
 
 async def test_make_writes_a_finished_draft_with_every_section(tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -103,7 +96,3 @@ async def test_no_model_gives_a_labelled_outline_and_tool_validates(tmp_path) ->
     assert "error" in await tool.handler({"kind": "flyer", "brief": ""}, SimpleNamespace(source="chat"))
 
 
-def test_complete_keeps_order_and_title() -> None:
-    text, missing = complete("flyer", "safer routes", "## Headline\nVote the user\n\n## Call to action\n[date]")
-    assert text.startswith("# Campaign flyer copy: safer routes") and missing == ["Why I'm running", "Priorities",
-                                                                                  "About me"]

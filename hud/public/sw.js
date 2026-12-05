@@ -10,7 +10,7 @@ const OFFLINE = `<!doctype html><meta name=viewport content="width=device-width,
 <p style="color:#a8b2b8;margin:0 0 14px">Today needs the laptop to open, so nothing from your day is shown here and nothing here can be out of date. Messages you typed before losing the connection stay queued and go once it's back.</p>
 <p id=s style="color:#8e989f;font-size:13px">Checking again in a few seconds…</p>
 <button onclick="location.reload()" style="margin-top:4px;padding:12px 20px;border-radius:12px;border:0;background:#7e9fd9;color:#0b1220;font-weight:600;font-size:15px">Try again now</button>
-<p><a id=k hidden href="/?walk" style="color:#7e9fd9;font-weight:600">Count signatures (works with no signal)</a></p></main>
+</main>
 <script>
 const where = () => {
   const off = navigator.onLine === false;
@@ -20,7 +20,7 @@ const where = () => {
 };
 where();
 // offered only where the counter was opened before and stored itself for no signal
-caches.open("basil-walk").then((c) => c.match("/walk-shell", { ignoreVary: true })).then((hit) => { if (hit) document.getElementById("k").hidden = false; }).catch(() => {});
+
 addEventListener("online", () => { where(); location.reload(); });
 addEventListener("offline", where);
 // restarts for updates take a few seconds; come back by ourselves as soon as it answers.
@@ -126,7 +126,7 @@ async function takeShare(req) {
   return Response.redirect(`/?${params}`, 303);
 }
 
-// The doorstep signature counter (/?walk) opens with no signal: the page itself stores its start page and files
+// A stand-alone phone counter (/?walk) opens with no signal: the page itself stores its start page and files
 // in WALK_CACHE (components/WalkScreen.tsx); this only serves them back. Still no API data or camera frames.
 const WALK_CACHE = "basil-walk";
 const outOfReach = () => new Response(OFFLINE, { headers: { "Content-Type": "text/html; charset=utf-8" } });

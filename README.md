@@ -15,12 +15,12 @@
 <p align="center">
   <img alt="Status: early beta" src="https://img.shields.io/badge/status-early%20beta-d7a769?style=flat-square&labelColor=101d1b">
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-9db59a?style=flat-square&labelColor=101d1b">
-  <img alt="Version: 0.1.1 beta" src="https://img.shields.io/badge/version-0.1.1%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
+  <img alt="Version: 0.1.2 beta" src="https://img.shields.io/badge/version-0.1.2%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/benkilcoyne10-dev/tactwell?style=flat-square&labelColor=101d1b&color=9db59a"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1">
+  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/cta-dark.svg">
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/cta-light.svg">
@@ -40,7 +40,7 @@
 </p>
 
 > [!IMPORTANT]
-> **The Tactwell 0.1.1 early beta is out**, now with Garmin sign-in and twelve looks. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1), then follow [Install](#install).
+> **The Tactwell 0.1.2 early beta is out**, now with Hue and TP-Link lamps, a phone view and a better free voice. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1), then follow [Install](#install).
 > It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**. A ⭐ helps others find it too.
 
 > [!WARNING]
@@ -73,7 +73,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
     <td valign="top"><b>🎵 Music (optional)</b><br>Control Spotify by voice or chat. Playback control needs Spotify Premium and your own Spotify app Client ID. Off until you turn it on, and set to "none" it makes no music calls at all.</td>
   </tr>
   <tr>
-    <td valign="top"><b>🏠 Smart home</b><br>Works through Home Assistant, with a demo house to try first. Not yet tried with a real Home Assistant.</td>
+    <td valign="top"><b>🏠 Smart home</b><br>Works through Home Assistant, or directly with Philips Hue lights and TP-Link Kasa and Tapo lamps and plugs, with a demo house to try first. The Home Assistant connection was checked read-only on one real setup; Hue and TP-Link only with stand-ins.</td>
     <td valign="top"><b>❤️ Health import (early)</b><br>Bring in an Apple Health export, WHOOP files, or Garmin CSV and `.fit` files, or sign in to Garmin in Settings. You see what it found before anything is saved, importing the same file twice adds nothing, and damaged files are refused. Apple Health was tried on one public sample export, WHOOP and Garmin files only on made-up ones, and Garmin sign-in with a stand-in, not a real account.</td>
   </tr>
   <tr>
@@ -106,7 +106,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 ## Install
 
 > [!NOTE]
-> Get both zips from the [v0.1.1-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
+> Get both zips from the [v0.1.2-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
 
 **You'll need**
 
@@ -116,7 +116,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 
 **The one-click way**
 
-1. Download **tactwell-beta-oneclick-3fa217f1.zip** (about 49 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1).
+1. Download **tactwell-beta-oneclick-547748df.zip** (about 49 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1).
 2. Right-click the zip, choose **Extract All**, and pick a folder inside your user folder.
 3. Open the extracted folder and double-click **Install Tactwell.cmd**.
 4. If Windows shows "Windows protected your PC", click **More info**, check the file name, then **Run anyway**. Do this only for the zip from this repo's Releases page.
@@ -124,12 +124,12 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 
 No Python or Node.js needed for this zip. With no API key, the app shows **Claude** selected: choose **Local** for free chat.
 
-**Already on 0.1.0?** Close Tactwell, extract the new zip over the same folder (replace files), then run **Install Tactwell.cmd** again. Your name, look, tasks, reminders and health data stay. Extracting into a new folder gives an empty install. This upgrade was tested by script in a clean Windows Sandbox.
+**Already on 0.1.0 or 0.1.1?** Close Tactwell, extract the new zip over the same folder (replace files), then run **Install Tactwell.cmd** again. Your name, look, tasks, reminders and health data stay. Extracting into a new folder gives an empty install. The upgrade from 0.1.1 was tested by script in a clean Windows Sandbox.
 
 <details>
 <summary><b>The PowerShell way</b></summary>
 
-Download **tactwell-beta-test-3fa217f1.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
+Download **tactwell-beta-test-547748df.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
 
 1. Right-click the zip, choose **Properties**, tick **Unblock** if it's there, then unzip it into a new folder of your own.
 2. Open PowerShell in that folder and run:
@@ -163,11 +163,11 @@ Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.
 - **The install terms haven't been reviewed by a lawyer**, and the name Tactwell hasn't been trademark-cleared.
 - **A Claude.ai plan (Free, Pro or Max) doesn't work as an API key.** Claude chat needs a separate key, billed per use.
 - **Free local chat is weak.** It answered in the test, but the small model's answers were poor. It doesn't use tools and can be wrong, especially at math.
-- **Real devices are untested:** microphone, speakers, cameras, a live Home Assistant and Garmin. Expect small fixes the first time you connect one.
+- **Real devices are mostly untested:** microphone, speakers, cameras, Hue, TP-Link and Garmin. Home Assistant was only read, not controlled. Expect small fixes the first time you connect one.
 - **The wake word hasn't been tried with real voices.** Voice is off by default.
 - **Health import:** WHOOP has been tested on made-up data only, and Apple Health on one public sample export.
 - **Garmin is unofficial.** Sync uses garminconnect, a community library, not a Garmin API. Garmin can change or block it at any time. No real Garmin sign-in, sync or export file has been tested on this build.
-- **No phone app yet.** Use the browser on the PC that runs Tactwell.
+- **The phone view is new.** It runs in your phone's browser and needs your access token; see [PHONE.md](PHONE.md). It hasn't been tried on a real phone.
 - **Nothing runs while the PC is asleep or off**, reminders included.
 - **Keep your own backup** of anything you care about.
 
@@ -256,7 +256,8 @@ To remove Ollama's model too, run `ollama rm llama3.2`. Remove Ollama itself fro
 
 - **Nothing, until you add a key or turn a feature on.**
 - **With a key:** the messages you send, plus the context Tactwell adds to answer them, go to Anthropic. That context can include your notes, tasks or health numbers when they help answer you. Anthropic's terms cover what happens next.
-- **Home Assistant** is contacted only if you connect it.
+- **Home Assistant, Hue and TP-Link devices** are contacted only if you connect them.
+- **The better free voice** is downloaded only when you ask for it.
 - **Music** talks to Spotify only if you connect it. Set the music service to "none" and no music calls are made.
 - **Garmin** is contacted only after you connect it, to sign in and download your health data. Those requests may not appear in the app's outbound log.
 - **Google** mail and calendar are contacted only after you sign in to Google.
@@ -303,14 +304,6 @@ Please don't post the details in public. [Open an issue](../../issues/new) that 
 
 Plans, not promises.
 
-**In progress for the next version.** Being built now. None of it is in a download yet, none of it has been tried on real devices, and there is no date.
-
-- Linux and Docker, from source
-- Philips Hue lights, and TP-Link Kasa and Tapo lamps and plugs, without Home Assistant
-- A phone view in the browser, for Android and iPhone
-- A cheaper model for scheduled write-ups, off by default
-- A better free voice that runs on your PC
-
 **Later**
 
 - [ ] Repeating reminders, like "every weekday at 7", that keep their time when the clocks change
@@ -355,7 +348,7 @@ Yes. Give it a name and it answers when a sentence starts with that name. A name
 <details>
 <summary><b>Does it run on Mac or Linux?</b></summary>
 
-The beta is for Windows. Developers can run it from source with `start.sh`, as [INSTALL.md](INSTALL.md) describes, but that route isn't part of the beta.
+The downloads are for Windows. Linux and Docker work from source; see [LINUX.md](LINUX.md). They were checked in a container, not on a desktop Linux install. A Mac is not checked.
 </details>
 
 <details>
@@ -367,7 +360,7 @@ Tactwell itself is free. Anthropic bills you for chat on your own account, and y
 <details>
 <summary><b>Where's the download?</b></summary>
 
-On the [v0.1.1-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.1-beta.1). Most people want the one-click zip; see [Install](#install).
+On the [v0.1.2-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1). Most people want the one-click zip; see [Install](#install).
 </details>
 
 ## Contributing

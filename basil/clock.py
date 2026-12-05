@@ -62,3 +62,19 @@ class Clock:
     def is_night(self, start: int = 22, end: int = 6) -> bool:
         hour = self.now().hour
         return hour >= start or hour < end
+
+
+def container_time_zone_note(timezone: str, env: dict[str, str] | None = None,
+                             in_container: bool | None = None) -> str:
+    """What to tell a Docker user whose clock fell back to UTC: a container has no time zone of its own,
+    so without BASIL_TIMEZONE (or TZ) every reminder and briefing would land hours off. Empty otherwise."""
+    import os
+    from pathlib import Path
+
+    env = os.environ if env is None else env
+    if in_container is None:
+        in_container = Path("/.dockerenv").exists() or bool(env.get("container"))
+    if not in_container or timezone or env.get("TZ"):
+        return ""
+    return ("No time zone is set in this container, so times are in UTC. Add BASIL_TIMEZONE to .env "
+            "(for example America/New_York) and run docker compose up -d --force-recreate.")

@@ -151,7 +151,7 @@ class MissionThreads:
         return next((r for r in rep["missions"] if r["id"] == mission_id), None)
 
     async def answer(self, text: str, find: Any) -> str | None:
-        """ "Basil, campaign threads" / "what's in my inbox for coaching?" -> that mission's line."""
+        """ "Basil, coaching threads" / "what's in my inbox for coaching?" -> that mission's line."""
         t = re.sub(r"\s+", " ", str(text or "").strip().lower().rstrip("!.?"))
         m = _ASK.match(t)
         if not m:
@@ -181,5 +181,5 @@ def register_mission_threads_tools(registry: Any, threads: MissionThreads) -> No
 
     registry.register(Tool(
         "mission_threads", "Mail threads, upcoming events and people filed under each of the user's missions (read-only). "
-                           "mission: optional id (school-board, coaching, maple-ave, strength).",
+                           "mission: optional id.",
         obj_schema({"mission": {"type": "string"}}), show, category="info", timeout_s=15))

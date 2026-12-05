@@ -5,6 +5,8 @@ code. Nothing here changes anything, and everything is private to the user's own
 """
 from __future__ import annotations
 
+from ._extra import extra
+
 import json
 import re
 from typing import Any
@@ -32,12 +34,12 @@ class Demos:
             (_rx(r"what are my odds(?: on (?:each|every) mission| on my missions)?"), self._odds),
             (_rx(r"how am i doing with my family"), self._family),
             (_rx(r"clean slate"), self._clean_slate),
-            (_rx(r"(?:are there )?any (?:upcoming )?school board meetings(?: coming up)?"), self._meetings),
-            (_rx(r"how(?:'s| is| has) (?:the |my )?(?P<mission>school board campaign|campaign|coaching(?: business)?|"
+            (_rx(r"how(?:'s| is| has) (?:the |my )?(?P<mission>coaching(?: business)?|"
                  r"maple ave|strength(?: training)?) (?:been )?going"), self._journal),
             (_rx(r"what did i promise (?:people |anyone )?(?:in|over) (?:my )?e-?mail"), self._promises),
             (_rx(r"are (?:calls and texts|texts and calls) set up"), self._phone),
         ]
+        self.routes += extra("demos.routes", lambda demos: [])(self)
 
     async def instant(self, t: str, person: bool) -> tuple[str, str] | None:
         if not person:
@@ -94,13 +96,6 @@ class Demos:
         line = self.app.cleanslate.plan()["line"]
         return line if line.startswith("Already") else f"{line} Say \"apply the clean slate\" and I'll do it."
 
-    async def _meetings(self, m: re.Match[str]) -> str:
-        out = self.app.agenda_radar.upcoming()
-        if not out["meetings"]:
-            checked = "" if out["last_check"] else " I haven't checked BoardBook yet."
-            return f"I have no upcoming school board meeting with an agenda.{checked}"
-        return " ".join(f"{r['title']}, {r['when']}: {r['line']}" for r in out["meetings"][:3])
-
     async def _journal(self, m: re.Match[str]) -> str:
         out = self.app.journal.entries(m.group("mission"), 4)
         if not out["entries"]:
@@ -119,5 +114,5 @@ class Demos:
 
     async def _phone(self, m: re.Match[str]) -> str:
         if self.app.telephony.driver.linked():
-            return "Yes: calls and texts go through Phone Link on DUMMY, from your own number. Each one waits for your yes."
-        return "Not yet: Phone Link on DUMMY isn't linked to your phone."
+            return "Yes: calls and texts go through Phone Link on this PC, from your own number. Each one waits for your yes."
+        return "Not yet: Phone Link on this PC isn't linked to your phone."

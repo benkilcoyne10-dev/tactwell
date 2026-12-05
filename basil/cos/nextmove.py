@@ -9,6 +9,8 @@ move names its time. The missions engine passes it from a cached read of today's
 """
 from __future__ import annotations
 
+from ._extra import extra
+
 from datetime import date, datetime
 from typing import Any
 
@@ -35,7 +37,7 @@ def candidates(row: dict[str, Any], today: date, facts: dict[str, Any] | None = 
     name, unit = row.get("name", ""), row.get("unit", "")
     value, target = row.get("value"), row.get("target")
 
-    # a dated step coming up (nomination papers, move-in day)
+    # a dated step coming up (filing papers, move-in day)
     for d in row.get("dates") or []:
         try:
             when = date.fromisoformat(str(d.get("date")))
@@ -99,8 +101,7 @@ def candidates(row: dict[str, Any], today: date, facts: dict[str, Any] | None = 
     # no target: the mission can't be judged until it has one
     if value is not None and not target:
         note = str(row.get("target_note") or "")
-        move = ("Get the signature range from the district clerk" if row.get("metric") == "signatures"
-                else f"Set a target for {name}")
+        move = extra("nextmove.moves", {}).get(row.get("metric"), f"Set a target for {name}")
         out.append((70, {"move": move,
                          "why": f"At {value:g} {unit} with no target, Basil can't tell if it's on track"
                                 + (f" ({note})." if note else "."),

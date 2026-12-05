@@ -6,7 +6,9 @@ import json
 from types import SimpleNamespace
 from typing import Any
 
-from basil.brain.batch import PENDING_PREFIX, run_batched, with_hour_cache
+import pytest
+
+from basil.brain.batch import PENDING_PREFIX, BatchPending, run_batched, with_hour_cache
 from basil.usage import UsageLedger, cost
 
 MSG = {"content": [{"type": "text", "text": "Quiet Tuesday."}], "stop_reason": "end_turn",
@@ -90,15 +92,16 @@ async def test_a_day_old_pending_batch_is_not_reused(db) -> None:  # type: ignor
     assert len(fake.created) == 1
 
 
-async def test_too_slow_cancels_and_falls_back(db) -> None:  # type: ignore[no-untyped-def]
+async def test_too_slow_cancels_and_makes_no_live_call_yet(db) -> None:  # type: ignore[no-untyped-def]
     fake = FakeBatches(polls_until_done=10_000)
     clock = [0.0]
 
     async def tick(s: float) -> None:
         clock[0] += s
 
-    msg = await run_batched(client_with(fake), PARAMS, "k", db, sleep=tick, time_fn=lambda: clock[0], timeout_s=600)
-    assert msg is None and fake.cancelled == ["msgbatch_1"]
+    with pytest.raises(BatchPending):
+        await run_batched(client_with(fake), PARAMS, "k", db, sleep=tick, time_fn=lambda: clock[0], timeout_s=600)
+    assert fake.cancelled == ["msgbatch_1"] and "msgbatch_1" in db.get_setting(PENDING_PREFIX + "k")
 
 
 async def test_errors_and_no_batch_access_fall_back(db) -> None:  # type: ignore[no-untyped-def]
@@ -205,8 +208,8 @@ async def test_a_batch_that_cannot_be_cancelled_is_kept_for_next_time(db) -> Non
         raise ConnectionError("offline")
 
     fake.cancel = cancel  # type: ignore[method-assign]
-    assert await run_batched(client_with(fake), PARAMS, "k", db, sleep=tick, time_fn=lambda: clock[0],
-                             timeout_s=600) is None
+    with pytest.raises(BatchPending):
+        await run_batched(client_with(fake), PARAMS, "k", db, sleep=tick, time_fn=lambda: clock[0], timeout_s=600)
     assert "msgbatch_1" in db.get_setting(PENDING_PREFIX + "k")
 
 

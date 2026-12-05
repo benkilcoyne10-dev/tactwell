@@ -160,7 +160,7 @@ async def test_background_services_start_and_stop(settings, clock, monkeypatch) 
     import sys
 
     settings.local_mic = True
-    # no sound device: tests never open a real mic, even on the PC whose EMEET Basil listens through
+    # no sound device: tests never open a real mic, even on the PC whose desk mic Basil listens through
     monkeypatch.setitem(sys.modules, "sounddevice", None)
     basil = BasilApp(settings, FakeAnthropic(), clock=clock, background=True, mcp_config={})
     await basil.start()

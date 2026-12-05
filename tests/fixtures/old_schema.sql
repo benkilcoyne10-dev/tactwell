@@ -29,9 +29,6 @@ CREATE TABLE call_notes(
     body TEXT NOT NULL,
     created_at REAL NOT NULL
 );
-CREATE TABLE campaign_money(
-  id INTEGER PRIMARY KEY, day TEXT NOT NULL, kind TEXT NOT NULL, cents INTEGER NOT NULL,
-  who TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL);
 CREATE TABLE captains_log(
     day TEXT PRIMARY KEY,
     lines TEXT NOT NULL DEFAULT '[]',
@@ -376,18 +373,6 @@ CREATE TABLE staff_work (
     cost_usd REAL NOT NULL DEFAULT 0,
     response TEXT NOT NULL DEFAULT ''
 );
-CREATE TABLE supporters(
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    helps TEXT NOT NULL DEFAULT '',        -- comma list from HELPS
-    contact TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'offered',
-    note TEXT NOT NULL DEFAULT '',
-    offered_on TEXT NOT NULL,
-    last_contact TEXT NOT NULL DEFAULT '',
-    created_at REAL NOT NULL,
-    updated_at REAL NOT NULL
-);
 CREATE TABLE tasks(
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL,
@@ -446,17 +431,6 @@ CREATE TABLE va_items(
     ref TEXT NOT NULL DEFAULT '',       -- mail id for email entries (dedupe)
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL
-);
-CREATE TABLE voter_talks(
-    id INTEGER PRIMARY KEY,
-    day TEXT NOT NULL,
-    who TEXT NOT NULL DEFAULT '',
-    place TEXT NOT NULL DEFAULT '',
-    note TEXT NOT NULL,
-    issues TEXT NOT NULL DEFAULT '',       -- comma list from ISSUES
-    follow_up INTEGER NOT NULL DEFAULT 0,  -- 1 = the user owes them a call back, 2 = done
-    followed_up_on TEXT NOT NULL DEFAULT '',
-    created_at REAL NOT NULL
 );
 CREATE TABLE workouts(
     id INTEGER PRIMARY KEY,

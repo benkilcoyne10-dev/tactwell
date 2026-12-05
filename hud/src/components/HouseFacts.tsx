@@ -76,14 +76,14 @@ export default function HouseFacts({ basil }: { basil: Basil }) {
               <div className="mb-1 flex flex-wrap gap-1">
                 <span className="chip">{thermo.system}</span>
                 <span className="chip">{thermo.c_wire ? "C-wire" : "no C-wire"}</span>
-                <span className="chip">{thermo.fits ? "T6 Pro fits" : "T6 Pro doesn't fit"}</span>
+                <span className="chip">{thermo.fits ? "the thermostat fits" : "the thermostat doesn't fit"}</span>
               </div>
             )}
             <div className="text-dim">{thermo.text}</div>
             {thermo.saved && <div className="mt-1 text-[11px] text-faint">Saved to Furnace above.</div>}
           </div>
         ) : (
-          <div className="mt-1 text-[11px] text-faint">Cover off, letters readable: {NAME} names the system and whether the T6 Pro fits.</div>
+          <div className="mt-1 text-[11px] text-faint">Cover off, letters readable: {NAME} names the system and whether the the thermostat fits.</div>
         )}
       </div>}
       <div className="mt-2 text-[11px] text-faint">No passwords or codes: {NAME} reads these aloud.</div>

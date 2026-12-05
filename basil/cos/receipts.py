@@ -1,14 +1,15 @@
 """Accountability with receipts: The user commits to a number in his own words
-("50 signatures by Sunday", "4 training days this week") and Basil asks once, under the reply: Hold you to it?
+("10 pages by Sunday", "4 training days this week") and Basil asks once, under the reply: Hold you to it?
 The morning after the deadline Basil checks the real number, the same one the mission tracks, and reports it
 plainly: what the user said, what happened, the difference, what came in since he said it. No guilt, no lecture.
 
-Only numbers Basil can check are caught. Each unit maps to a mission's metric: signatures to the school board
-seat, paying clients to the coaching launch, training days (workouts, lifts) to strength, list items to the move.
+Only numbers Basil can check are caught. Each unit maps to a mission's metric: paying clients to the coaching launch, training days (workouts, lifts) to strength, list items to the move.
 A commitment with no real count behind it is left alone, because a receipt Basil can't back up isn't one. Rules only
 (no model call), person sources only, and nothing is held without his yes.
 """
 from __future__ import annotations
+
+from ._extra import extra
 
 import asyncio
 import json
@@ -25,8 +26,7 @@ _ASK, _HELD, _NO = "receipts.pending", "receipts.held", "receipts.declined"
 ASK_TTL_S = 2 * 86400
 REPORT_HOUR = 8  # the morning after the deadline, so the whole day counts
 # unit words -> the mission whose real metric checks them
-UNITS: tuple[tuple[re.Pattern[str], str, str], ...] = (
-    (re.compile(r"signatures?", re.I), "school-board", "signatures"),
+UNITS: tuple[tuple[re.Pattern[str], str, str], ...] = extra("receipts.units", ()) + (
     (re.compile(r"(?:paying )?clients?", re.I), "coaching", "paying clients"),
     (re.compile(r"(?:training days?|workouts?|lifts?|gym (?:days?|sessions?)|training sessions?)", re.I), "strength",
      "training days"),
@@ -228,7 +228,7 @@ def register_receipt_tools(registry: Any, receipts: Receipts) -> None:
         return {"commitments": receipts.board()}
 
     registry.register(Tool("hold_me_to_it", "When Basil asked \"hold you to it?\" about a number the user committed to "
-                           "(\"50 signatures by Sunday\"), record his answer: hold=true keeps it, and the morning after "
+                           "(\"10 pages by Sunday\"), record his answer: hold=true keeps it, and the morning after "
                            "the deadline Basil reports the real count; hold=false drops it for good.",
                            obj_schema({"hold": {"type": "boolean"}, "id": {"type": "string"}}, ["hold"]),
                            hold_me_to_it, category="tasks", timeout_s=10))

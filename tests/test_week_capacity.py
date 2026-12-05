@@ -54,7 +54,7 @@ class Fresh:
 
 class Dates:
     def upcoming(self, days: int) -> list[dict[str, Any]]:
-        return [{"date": "2026-12-01", "title": "Nomination papers can circulate"}]
+        return [{"date": "2026-12-01", "title": "Application papers can circulate"}]
 
 
 async def test_the_week_with_deadlines_and_never_the_demo() -> None:
@@ -63,7 +63,7 @@ async def test_the_week_with_deadlines_and_never_the_demo() -> None:
     week = await WeekCapacity(c, Cal(), Fresh(), None, Dates()).week()
     assert week["available"] and len(week["days"]) == 7
     tue = week["days"][4]
-    assert tue["label"] == "Tue" and [d["title"] for d in tue["deadlines"]] == ["Ask the clerk", "Nomination papers can circulate"]
+    assert tue["label"] == "Tue" and [d["title"] for d in tue["deadlines"]] == ["Ask the clerk", "Application papers can circulate"]
     assert week["roomiest"] != "2026-11-27"  # today never counts as "the roomiest day ahead"
 
     class Demo(Cal):

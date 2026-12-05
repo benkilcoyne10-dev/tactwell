@@ -1,7 +1,7 @@
 """KPIs for the user and for Basil: one scorecard from real data, each with a target and a status.
 
 Three groups:
-* The user's: sleep, training days, habits, the school board signatures, Acme Coaching clients,
+* The user's: sleep, training days, habits, Acme Coaching clients,
   coursework, promises he owes, the move-and-launch list.
 * Basil's own: answer time, spend against the daily cap, errors, the nudges the user acts on, what's waiting
   on the user, and the overnight self-check.
@@ -14,6 +14,8 @@ rows never count. The user can set his own targets ("my training goal is 4 days 
 are kept in kpi_history for the trend lines.
 """
 from __future__ import annotations
+
+from ._extra import extra
 
 import asyncio
 import json
@@ -72,13 +74,13 @@ def kpi(key: str, group: str, label: str, value: float | None, display: str, *, 
 class KPIs:
     skip: tuple[str, ...] = ()  # tiles a new install does not show
 
-    def __init__(self, db: Any, clock: Any, *, health: Any = None, habits: Any = None, candidacy: Any = None,
+    def __init__(self, db: Any, clock: Any, *, health: Any = None, habits: Any = None, filing: Any = None,
                  crm: Any = None, coursework: Any = None, loops: Any = None, fresh: Any = None, tasks: Any = None,
                  usage: Any = None, budget: Callable[[], float] = lambda: 0.0, selfcheck: Any = None,
                  log_path: Path | None = None) -> None:
         self.db = db
         self.clock = clock
-        self.health, self.habits, self.candidacy, self.crm = health, habits, candidacy, crm
+        self.health, self.habits, self.filing, self.crm = health, habits, filing, crm
         self.coursework, self.loops, self.fresh, self.tasks = coursework, loops, fresh, tasks
         self.usage, self.budget, self.selfcheck, self.log_path = usage, budget, selfcheck, log_path
         db.conn.executescript(HISTORY_SCHEMA)
@@ -186,29 +188,10 @@ class KPIs:
                    note=f"{done} of {7 * len(listed)} check-offs across {len(listed)} habits, last 7 days",
                    delta=float(pct - last), delta_text=f"{pct - last:+d} pts vs the week before")
 
-    def signatures(self) -> dict[str, Any] | None:
-        if self.candidacy is None:
+    def filing_kpi(self) -> dict[str, Any] | None:
+        if self.filing is None:
             return None
-        kit = self.candidacy.kit()
-        collected, target = kit["collected"], kit["target"]
-        if not kit.get("show") and not collected:
-            return None
-        if target is None:
-            return kpi("signatures", "owner", "Signatures", collected, str(collected), kind="meter", note=kit["status"])
-        today = self._today()
-        cut = (today - timedelta(days=6)).isoformat()
-        pace7 = sum(int(s.get("count") or 0) for s in kit["sheets"] if s.get("date", "") >= cut) / 7
-        need = kit["per_day"]
-        if collected >= target or not need:
-            status = "good"
-        elif today.isoformat() < kit.get("collect_from", ""):
-            status = "none"
-        else:
-            status = "good" if pace7 >= need else "watch" if pace7 >= 0.6 * need else "off"
-        pace = f"; {_fmt(round(pace7, 1))} a day this week, {need} a day needed" if need else ""
-        return kpi("signatures", "owner", "Signatures", collected, f"{collected} of {target}", status=status,
-                   target=float(target), target_text=f"{target} by {kit['collect_by']}", kind="meter",
-                   progress=collected / target if target else None, note=f"{kit['left']}{pace}")
+        return extra("kpis.filing", lambda kp: None)(self)
 
     def clients(self) -> dict[str, Any] | None:
         if self.crm is None:
@@ -402,7 +385,7 @@ class KPIs:
     # ------------------------------------------------------------------ the scorecard
     async def scorecard(self) -> dict[str, Any]:
         items: list[dict[str, Any]] = []
-        sync: list[Callable[[], Any]] = [self.sleep, self.training, self.habits_kpi, self.signatures, self.clients,
+        sync: list[Callable[[], Any]] = [self.sleep, self.training, self.habits_kpi, self.filing_kpi, self.clients,
                                          self.promises, self.move_and_launch]
         for fn in sync:
             items.append(self._safe(fn))
@@ -491,7 +474,7 @@ def register_kpi_tools(registry: Any, kpis: KPIs) -> None:
             return {"error": str(exc)}
 
     registry.register(Tool(
-        "kpi_scorecard", "The scorecard: KPIs for the user (sleep, training, habits, signatures, clients, coursework, "
+        "kpi_scorecard", "The scorecard: KPIs for the user (sleep, training, habits, clients, coursework, "
         "promises, the move and launch list), for you, Basil (answer time, spend, errors, nudges he acts on, what's "
         "waiting on him) and your staff (jobs done, cost, approvals, Cayenne's spice). Each has a target and a status. "
         "Use for 'how am I doing', 'my KPIs', 'how are you doing at your job'.",

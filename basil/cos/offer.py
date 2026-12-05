@@ -31,12 +31,12 @@ TITLES = {"audience": "Who it's for", "promise": "What changes for them", "packa
 GOAL_GROUPS = (
     ("strength", r"strong|strength|lift|squat|deadlift|bench|powerlift|muscle"),
     ("fat loss", r"fat|weight|lean|cut|lose|loss"),
-    ("sport performance", r"lacrosse|sport|speed|athlet|season|agility|team"),
+    ("sport performance", r"sport|speed|athlet|season|agility|team"),
     ("coming back from injury", r"injur|rehab|pain|knee|back|shoulder|surgery|recover"),
     ("general fitness", r"fit|health|energy|cardio|conditioning|move|mobility"),
 )
 INCLUDED = [
-    "Coached sessions in the garage gym, each with a plan made from last time's numbers",
+    "Coached sessions in the home gym, each with a plan made from last time's numbers",
     "Every lift logged, so progress is measured, not guessed",
     "A check-in between sessions and a clear next step after each one",
 ]
@@ -125,7 +125,7 @@ class OfferBuilder:
                         + f" (the goals of the {ev['clients']} people on your client board).")
             a_src = "your data"
         else:
-            audience = "Who you coach, in your words: [the people you want to coach, e.g. veterans, lacrosse players, YMCA members]."
+            audience = "Who you coach, in your words: [the people you want to coach, e.g. veterans, youth athletes, YMCA members]."
             a_src = "starting point"
         if ev["his_words"]:
             audience += " You've said: " + " / ".join(f"\"{w}\"" for w in ev["his_words"][:2])

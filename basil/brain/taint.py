@@ -18,11 +18,13 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ..cos._extra import extra
+
 # tools whose results carry text someone other than the user wrote
 UNTRUSTED_TOOLS = frozenset({
     "email_summary", "unopened_newsletters", "what_did_i_miss", "daily_briefing", "how_is_my_day",
     "calendar_events", "move_in_utilities", "utility_bills", "packages", "tax_documents", "awaiting_replies", "follow_up_drafts",
-    "inbox_actions", "inbox_scan", "board_digest", "board_digests", "github_scout_report", "github_scout_run",
+    "inbox_actions", "inbox_scan", "github_scout_report", "github_scout_run",
     "staff_reports", "read_file", "search_files", "flight_status", "price_watch",
     "web_search", "web_fetch", "dossier", "spotify_now", "mission_news", "search_documents",
     # window titles, mail snippets and public calendar or course pages
@@ -33,23 +35,23 @@ UNTRUSTED_TOOLS = frozenset({
     "list_memories", "mindmap_view",
     # a scanned page's first line, and the subject lines behind the user's sent promises
     "scan_extract", "email_promises",
-})
+}) | extra("taint.untrusted_tools", frozenset())
 # these bring in outside text *and* can change something: they taint the turn and are still held like any change
-UNTRUSTED_ACTORS = frozenset({"pc_run", "agenda_radar", "program_radar", "analyze_camera", "staff_answer"})
+UNTRUSTED_ACTORS = frozenset({"pc_run", "program_radar", "analyze_camera", "staff_answer"}) | extra("taint.untrusted_actors", frozenset())
 # reads that hand back Basil's own records or the user's own words and nothing other people wrote. Every other read says
 # so above: tests/test_untrusted_content.py fails on a new read that is in neither list.
 OWN_READS = frozenset({
-    "anniversaries", "basil_costs", "basil_report_card", "bedtime_target", "business_compliance", "candidacy_kit",
-    "chain_status", "check_home_occupation", "clerk_questions", "clients", "coaching_trials", "commitments",
+    "anniversaries", "basil_costs", "basil_report_card", "bedtime_target", "business_compliance",
+    "chain_status", "check_home_occupation", "clients", "coaching_trials", "commitments",
     "curiosity_state", "find_decisions", "focus", "fresh_start_list", "get_house_state", "gift_timing", "glossary",
     "green_setup_next", "gym_sessions", "habit_list", "health_long_term", "health_summary", "home_maintenance",
     "house_census", "house_facts", "house_fund", "how_basil_feels", "how_you_do_things", "kpi_scorecard",
     "last_undoable", "launch_list", "learned_today", "lift_history", "lift_next", "list_devices", "list_files",
     "list_guesses", "list_pending_actions", "list_place_reminders", "list_reminders", "list_routines",
     "list_skills", "local_weather", "mission_draft", "missions", "pain_patterns", "people_list", "person_get",
-    "phone_status", "security_sweep", "staff_roster", "staff_tools", "supporters", "system_status",
-    "thermostat_check", "training_today", "vboc_brief", "voter_issues", "what_basil_noticed", "why_heads_up",
-})
+    "phone_status", "security_sweep", "staff_roster", "staff_tools", "system_status",
+    "thermostat_check", "training_today", "vboc_brief", "what_basil_noticed", "why_heads_up",
+}) | extra("taint.own_reads", frozenset())
 PC_READS = frozenset({"pc_run", "pc_windows"})
 SERVER_TOOLS = frozenset({"web_search", "web_fetch"})
 
@@ -58,11 +60,11 @@ ALWAYS_OK = frozenset({"cancel_action", "confirm_action", "claude_code_confirm",
                        "last_undoable", "list_skills",
                        "staff_roster", "staff_tools", "missions", "key_dates", "list_reminders", "list_tasks",
                        "focus", "thermostat_check", "green_setup_next", "house_census", "curiosity_state", "how_basil_feels",
-                       "list_guesses", "chain_status", "clients", "supporters", "va_hub", "launch_list",
-                       "coaching_trials", "voter_issues", "candidacy_kit", "clerk_questions", "basil_costs", "glossary",
+                       "list_guesses", "chain_status", "clients", "va_hub", "launch_list",
+                       "coaching_trials", "basil_costs", "glossary",
                        "what_basil_noticed", "commitments", "phone_status",
                        "how_you_do_things", "why_heads_up",
-                       "basil_report_card", "mission_draft","house_fund", "health_long_term", "vboc_brief"})
+                       "basil_report_card", "mission_draft","house_fund", "health_long_term", "vboc_brief"}) | extra("taint.always_ok", frozenset())
 
 PERSON_SOURCES = frozenset({"chat", "voice", "hud", "hud_button", "user", "cli", "console"})
 
@@ -90,7 +92,6 @@ FAMILIES: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
         (r"^draft_email$", r"\b(draft|reply|respond|write (back|an? email)|email (him|her|them|back|the \w+|\w+ back))"),
         (r"^inbox_decide$", r"\b(approve|dismiss|accept|decline|reject|go ahead|do it|add (it|that|this|them))"),
         (r"^package_dismiss$", r"\b(dismiss|hide|not mine|isn'?t mine|not my|misread|wrong package|ignore (it|that))"),
-        (r"^clerk_answer$", r"\b(clerk (said|says|told)|(she|he|they) said|log (it|that|this|what)|answer)"),
         (r"^hold_me_to_it$", r"\b(hold me|keep me honest|hold (it|that)|yes,? hold)"),
         # control only: "what's playing?" asks, it doesn't play (a song title can't turn the volume up)
         (r"^spotify$", r"\b(play (some|my|the|a|an|me|it|that|this|[a-z]+)|pause|resume|unpause|skip|next (song|track)|"
@@ -124,11 +125,11 @@ FAMILIES: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
         (r"^glossary_define$", r"\b(means|stands for|short for|acronym|pronounce|say it|said as|glossary)"),
         # a change handed to Claude Code: only when the user himself names Claude ("tell Claude to ...")
         (r"^claude_code_(request|cancel)$", r"\bclaude\b"),
-    ))
+    ) + extra("taint.families", ()))
 
 
 # The fallback for tools no family covers: The user asked for one only if he said its *action* word. A noun he asked
-# about ("any packages coming?" for package_dismiss, "anything from the clerk?" for clerk_answer) or a question word
+# about ("any packages coming?" for package_dismiss, "anything from the landlord?" for a reply tool) or a question word
 # ("what" in what_basil_noticed) never counts; red-team night found exactly those getting through.
 VERBS = frozenset({
     "add", "set", "log", "run", "mark", "done", "start", "stop", "make", "send", "draft", "post", "save", "update",

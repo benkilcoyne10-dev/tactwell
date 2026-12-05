@@ -226,7 +226,7 @@ def register_premortem_tools(registry: Any, pms: PreMortems) -> None:
                         "Every number is from his missions board. Facts, not advice: the decision stays the user's."}
 
     registry.register(Tool(
-        "pre_mortem", "Before a big decision the user is weighing ('taking the Greenheck second shift'), how it could fail "
+        "pre_mortem", "Before a big decision the user is weighing ('taking the Acmeco second shift'), how it could fail "
                       "across the missions it touches, dated early-warning tripwires on their own numbers, fixed dates "
                       "it collides with, what to check first, and what he already decided on it. Saves the tripwires; "
                       "check=true says which past ones have tripped. missions: optional mission ids.",

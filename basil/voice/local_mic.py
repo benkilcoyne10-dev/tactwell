@@ -97,7 +97,7 @@ def windows_outputs() -> list[str] | None:
 
 def outputs_shifted(sd: Any) -> list[str] | None:
     """Windows' speaker list when it's no longer the one PortAudio read at its start, else None. PortAudio opens an
-    MME speaker by its place in that list, so once a speaker comes or goes a name plays on its neighbour ("Speakers (EMEET" opened the speakerphone's Bluetooth "Headphones", which had connected after the list was
+    MME speaker by its place in that list, so once a speaker comes or goes a name plays on its neighbour ("Speakers (desk mic" opened the speakerphone's Bluetooth "Headphones", which had connected after the list was
     read; the LG's sound comes and goes with every display sleep)."""
     if getattr(sd, "__name__", "") != "sounddevice":
         return None  # a test's fake
@@ -508,7 +508,7 @@ must not cut him off mid-answer)."""
         self._loop.create_task(go())
 
     def _music_near(self) -> bool:
-        """Is the main speaker in this mic's room (Basil → Settings, "Edifier's room")? If not, its song plays on."""
+        """Is the main speaker in this mic's room (Basil → Settings, "desk speaker's room")? If not, its song plays on."""
         near = getattr(self.pipeline, "music_near_station", None)
         return True if not callable(near) else bool(near(self.STATION))
 
@@ -556,7 +556,7 @@ must not cut him off mid-answer)."""
     _chimed_at = 0.0
 
     def _chime(self) -> None:
-        """The tone that says "I heard you" on the PC's EMEET, once per wake (the speakers do the playing)."""
+        """The tone that says "I heard you" on the PC's desk mic, once per wake (the speakers do the playing)."""
         speakers = getattr(self.pipeline, "speakers", None)
         chime = getattr(speakers, "chime", None)
         now = time.monotonic()
@@ -869,7 +869,7 @@ must not cut him off mid-answer)."""
 
     async def _send(self, utterance: np.ndarray, wake_needed: bool, implicit: bool,
                     hold: bool = False, wake_check: bool = False, sure_voice: bool = False) -> dict[str, Any]:
-        """Hand one utterance to the pipeline; the answer plays where it was heard (the PC's EMEET)."""
+        """Hand one utterance to the pipeline; the answer plays where it was heard (the PC's desk mic)."""
         self._sent_at = time.monotonic()
         from ..hal.simulator import PC_MIC_CLIENT
         from .pipeline import CURRENT_CLIENT, DETACH_ANSWER
@@ -965,7 +965,7 @@ must not cut him off mid-answer)."""
         if want:
             for i, d in enumerate(devices):
                 name = str(d.get("name", ""))
-                # the speakerphone's own (USB) mic, never a Bluetooth hands-free one: Nov 29 it was on this PC's Bluetooth too,
+                # the speakerphone's own (USB) mic, never a Bluetooth hands-free one: it was once on this PC's Bluetooth too,
                 # and a hands-free link is a narrow phone-call mic that also cuts the speaker's sound to phone quality
                 if (d.get("max_input_channels", 0) > 0 and want in name.lower()
                         and not re.search(r"hands-?free|headset", name, re.I)):
@@ -1034,12 +1034,12 @@ must not cut him off mid-answer)."""
                 log.warning("pc mic: the microphone stopped sending sound %.0f s ago", now - stalled_at)
             if not session_on_screen():
                 if not told:
-                    log.info("pc mic: this session is off DUMMY's screen (Remote Desktop, another sign-in): the mic "
+                    log.info("pc mic: this session is off this PC's screen (Remote Desktop, another sign-in): the mic "
                              "reopens when it's back")
                     told = True
                 continue
             if told:  # back on the screen: try now, not at the end of a backoff (31 s back at the desk)
-                log.info("pc mic: the session is back on DUMMY's screen: reopening the microphone")
+                log.info("pc mic: the session is back on this PC's screen: reopening the microphone")
                 tries, next_try, told = 0, 0.0, False
             if now < next_try:
                 continue

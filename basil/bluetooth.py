@@ -69,7 +69,7 @@ foreach ($d in (Get-PnpDevice -Class Bluetooth | Where-Object { $_.InstanceId -m
     last = $(if ($last) { ([datetime]$last).ToUniversalTime().ToString('o') } else { $null })
   }
 }
-# every working sound endpoint ("Speakers (EDIFIER D12)"; a Bluetooth one carries no BTHENUM in its id, so Basil
+# every working sound endpoint ("Speakers (desk speaker D12)"; a Bluetooth one carries no BTHENUM in its id, so Basil
 # matches names), and the one Windows plays through by default
 $endpoints = @(Get-PnpDevice -Class AudioEndpoint -PresentOnly | Where-Object { $_.Status -eq 'OK' })
 $audio = @($endpoints | ForEach-Object { $_.FriendlyName })
@@ -94,9 +94,15 @@ $want = [Windows.Devices.Radios.RadioState]::%s
 
 # class of device: major classes (bits 8-12) that matter here
 _MAJOR = {1: "computer", 2: "phone", 4: "audio", 5: "input", 7: "wearable", 9: "health"}
+def _configured_names() -> list[str]:
+    """The desk mic and desk speaker names from .env (BASIL_DESK_MIC / BASIL_DESK_SPEAKER), read when this loads."""
+    from basil.devices import desk_mic_name, desk_speaker_name
+    return [n for n in (desk_mic_name(), desk_speaker_name()) if n]
+
+
 _NAME_KINDS = [
     (re.compile(r"\b(mouse|keyboard|controller|gamepad|trackpad|harpoon|mx master|xbox|dualsense|joy-?con)\b", re.I), "input"),
-    (re.compile(r"\b(buds?|pods|headphones?|headset|earbuds?|speaker|soundbar|edifier|bose|jbl|sony|beats|anker|soundcore|luna|emeet)\b", re.I), "audio"),
+    (re.compile(r"\b(buds?|pods|headphones?|headset|earbuds?|speaker|soundbar|bose|jbl|sony|beats|anker|soundcore|luna|desk mic|desk speaker)\b|" + "|".join(re.escape(n) for n in _configured_names()), re.I), "audio"),
     (re.compile(r"\b(pixel|iphone|galaxy|phone|oneplus|moto)\b", re.I), "phone"),
     (re.compile(r"\b(watch|garmin|forerunner|fenix|venu|instinct|band|ring|whoop)\b", re.I), "wearable"),
     (re.compile(r"\b(car|truck|ford|chevy|toyota|ram|sync|uconnect|carplay|android auto)\b", re.I), "car"),
@@ -153,7 +159,7 @@ def parse(raw: dict[str, Any] | None) -> dict[str, Any]:
     devices.sort(key=lambda d: (not d["connected"], -(d["last"] or 0)))
     endpoints = raw.get("audio") or []
     endpoints = [str(a) for a in (endpoints if isinstance(endpoints, list) else [endpoints]) if a]
-    # the Bluetooth ones: endpoints named after a connected Bluetooth speaker or headset ("Speakers (EDIFIER D12)")
+    # the Bluetooth ones: endpoints named after a connected Bluetooth speaker or headset ("Speakers (desk speaker D12)")
     on_air = [d["name"].lower() for d in devices if d["connected"] and d["kind"] == "audio"]
     audio = [e for e in endpoints if any(n in e.lower() for n in on_air)]
     radio = str(raw.get("radio") or "none").lower()

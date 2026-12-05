@@ -24,7 +24,7 @@ Act = Callable[[], Awaitable[Any]]
 
 
 def liberty_line(past: str, because: str, undoable: bool) -> str:
-    """ "I moved the training block to 4 PM since the clerk call ran long. Undo?" """
+    """ "I moved the training block to 4 PM since the last meeting ran long. Undo?" """
     past = " ".join(str(past).split()).rstrip(".")
     because = " ".join(str(because).split()).rstrip(".")
     line = f"I {past}" + (f" since {because[0].lower() + because[1:]}" if because else "") + "."
@@ -93,8 +93,8 @@ def register_liberty_tools(registry: Any, liberty: Liberty, journal: Any) -> Non
 
     registry.register(Tool(
         "took_liberty", "After doing something unasked in a category the user set to do-and-tell (or just-do), report it: "
-        "past = what you did ('moved the training block to 4 PM'), because = why, with the data behind it ('the clerk "
-        "call ran long'). The user "
+        "past = what you did ('moved the training block to 4 PM'), because = why, with the data behind it ('the last "
+        "meeting ran long'). The user "
         "gets one line ending in 'Undo?' when it can be undone. Refused for categories set to ask.",
         obj_schema({"category": {"type": "string", "enum": ["calendar_holds", "reminders", "drafts", "house_scenes",
                                                              "safe_house_steps", "staff_work"]},

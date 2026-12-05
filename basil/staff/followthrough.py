@@ -1,7 +1,7 @@
 """Follow-through: every staff report ends in concrete next actions, each one tap from a task.
 
 Staff are told to close their report with a line starting "Next:" listing up to three actions separated by
-semicolons ("Next: call the clerk about the signature range; book the library room for Dec 12"). This module
+semicolons ("Next: call the landlord about the move-in date; book the library room for Dec 12"). This module
 reads that line back out in plain code. A report written before the rule (or one that forgot) falls back to its
 sentences that read as an action for the user ("You could…", "Worth calling…", "Decide whether…", an imperative
 first word), so older reports get actions too. Nothing is invented: an action is always the report's own words.
@@ -23,7 +23,7 @@ CUE = re.compile(r"^(?:you could|you might|you may want to|worth (?:\w+ing)|deci
                  r"(?:call|email|text|book|reply|ask|check|confirm|schedule|visit|pick|order|sign up|follow up|"
                  r"compare|bring|print|file|send|set up|register|reach out)\b)", re.I)
 RULE = ('- Close with one last line starting "Next:" with up to three concrete actions for the user, separated by '
-        'semicolons ("Next: call the clerk about the signature range; book the library room for Dec 12"). Leave '
+        'semicolons ("Next: call the landlord about the move-in date; book the library room for Dec 12"). Leave '
         'it out if there is truly nothing to do.')
 
 

@@ -3,6 +3,7 @@ import ast
 import re
 import shutil
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -121,7 +122,7 @@ def test_terms_need_agreement(tmp_path, flag, answer, accepted):
 
 
 @pytest.mark.real_powershell
-@pytest.mark.skipif(shutil.which("powershell") is None, reason="needs Windows PowerShell")
+@pytest.mark.skipif(sys.platform != "win32" or shutil.which("powershell") is None, reason="needs Windows PowerShell")
 def test_launchers_wait_for_the_terms(tmp_path):
     # a stand-in release folder: empty Python, and a port that reads as busy so that nothing can ever start
     for rel in ("installer", "runtime/python", ".venv", "hud/dist"):
@@ -144,3 +145,19 @@ def test_launchers_wait_for_the_terms(tmp_path):
         assert "agree to the terms" in run(script, *args), script
     (tmp_path / "installer/terms-accepted.txt").write_text("accepted", encoding="ascii")
     assert "Another program" in run("installer/launch.ps1", "-FromInstaller")
+
+
+def test_release_zip_leaves_out_the_owners_work_notes(tmp_path):
+    """BACKLOG.md, CHANGELOG_AUTO.md and the overnight prompt name the owner and his folders; a zip built straight
+    from a git archive must still leave them out (the scanned public export already does)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_release", ROOT / "scripts" / "build_release.py")
+    br = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(br)
+    app = tmp_path / "app"
+    for rel in ("basil/__init__.py", "hud/dist/index.html", "README.md", "BACKLOG.md", "CHANGELOG_AUTO.md",
+                "RESEARCH_LOG.md", "scripts/overnight_prompt.md", "scripts/release_scan.py"):
+        (app / rel).parent.mkdir(parents=True, exist_ok=True)
+        (app / rel).write_text("x\n", encoding="utf-8")
+    copied = br.stage_app(str(app), str(tmp_path / "out"))
+    assert sorted(copied) == ["README.md", "basil/__init__.py", "hud/dist/index.html", "scripts/release_scan.py"]

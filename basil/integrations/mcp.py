@@ -247,8 +247,12 @@ class MCPHub:
             try:
                 await self._connect(name, cfg)
             except Exception as exc:  # noqa: BLE001 - one bad server must not stop Basil
+                from ..redact import redact
+
                 log.warning("MCP server %s failed: %s", name, exc)
-                self.status[name] = {"name": name, "connected": False, "error": f"{type(exc).__name__}: {exc}",
+                # the status goes to every screen, read-only tickets included, and the error can quote the server's
+                # address with a ${TOKEN} from .env already filled in
+                self.status[name] = {"name": name, "connected": False, "error": redact(f"{type(exc).__name__}: {exc}"),
                                      "read_tools": [], "write_tools": [], "skipped_writes": [], "blocked_money": [],
                                      "writes": cfg.get("writes", "off"),
                                      "transport": "http" if "url" in cfg else "stdio"}

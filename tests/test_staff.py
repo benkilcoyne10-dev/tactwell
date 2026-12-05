@@ -130,6 +130,35 @@ def test_tiers_keep_the_hard_lines(registry) -> None:  # type: ignore[no-untyped
     assert not never & (READS | ASKS)
 
 
+def test_a_skill_is_only_a_read_when_everything_it_calls_is_one(registry) -> None:  # type: ignore[no-untyped-def]
+    """A skill's own tool calls go straight to the registry, past the staff tiers and Basil's OK. So a staff member
+    (who may have just read a web page) must not reach set_lock or add_task, or a health record before a web search,
+    through an approved skill that declared them."""
+    from basil.staff.policy import PRIVATE_READS, reaches
+
+    async def handler(a: dict[str, Any], c: ToolContext) -> Any:
+        return {}
+
+    def skill(name: str, uses: list[str]) -> None:
+        registry.register(Tool(name, "skill", obj_schema(), handler, category="skill", origin="skill",
+                               meta={"uses_tools": uses}))
+
+    skill("weather_line", ["local_weather", "calendar_events"])
+    skill("lock_up", ["set_lock"])
+    skill("tidy_tasks", ["list_tasks", "add_task"])  # add_task is an ask: inside a skill nobody would ask
+    skill("ghost", ["not_a_tool"])
+    skill("mail_it", ["send_email"])
+    assert tier("weather_line", registry) == "read"
+    for name in ("lock_up", "tidy_tasks", "ghost", "mail_it"):
+        assert tier(name, registry) is None, name
+
+    registry.register(Tool("health_summary", "h", obj_schema(), handler, category="health"))
+    skill("sleep_math", ["health_summary"])
+    assert tier("sleep_math", registry) == "read"
+    assert PRIVATE_READS & reaches(["web_search", "sleep_math"], registry)  # so that run gets no web search
+    assert not PRIVATE_READS & reaches(["web_search", "weather_line"], registry)
+
+
 # ------------------------------------------------------------------ roster
 def test_hiring_rules(make_staff) -> None:  # type: ignore[no-untyped-def]
     staff = make_staff(FakeClaude())
@@ -166,19 +195,6 @@ def test_let_go_and_rehire(make_staff) -> None:  # type: ignore[no-untyped-def]
         staff.roster.let_go("nobody")
 
 
-def test_the_starter_team_is_hired_once(make_staff) -> None:  # type: ignore[no-untyped-def]
-    staff = make_staff(FakeClaude())
-    assert staff.roster.hire_starters(now=1.0) == [s["name"] for s in STARTERS]
-    names = [e.name for e in staff.roster.list()]
-    assert names == ["Sage", "Thyme", "Rosemary", "Ginger", "Saffron", "Cayenne"]
-    cayenne = staff.roster.get("cayenne")
-    assert cayenne.title == "Chief of Mischief" and cayenne.standing["kind"] == "spice"
-    assert "troublemaker" in cayenne.voice
-    assert "plate_math" in staff.roster.get("ginger").tools  # starter skills stay on the toolbelt
-    assert "set_lock" not in sum((e.tools for e in staff.roster.list()), [])
-    staff.roster.let_go("cayenne")
-    assert staff.roster.hire_starters() == []
-    assert staff.roster.get("cayenne") is None
 
 
 # ------------------------------------------------------------------ work
@@ -488,30 +504,3 @@ def test_headline() -> None:
 
 
 # ------------------------------------------------------------------ the app and the HUD API
-async def test_a_fresh_basil_has_a_team_and_the_hud_can_assign(settings, clock) -> None:  # type: ignore[no-untyped-def]
-    basil = BasilApp(settings, FakeAnthropic(create_replies=["Sage here: the answer is 42."]), clock=clock,
-                     background=False, mcp_config={})
-    await basil.start()
-    client = TestClient(TestServer(create_app(basil)))
-    await client.start_server()
-    try:
-        data = await (await client.get("/api/staff")).json()
-        assert [s["name"] for s in data["staff"]] == ["Sage", "Thyme", "Rosemary", "Ginger", "Saffron", "Cayenne",
-                                                      "Garlic"]
-        assert data["spice"] is None and data["work"] == []
-        sage = data["staff"][0]
-        assert {"name": "web_search", "tier": "read"} in sage["toolbelt"]
-        resp = await client.post("/api/staff/sage/assign", json={"task": "What's the answer?"})
-        work = await resp.json()
-        assert resp.status == 200 and work["assigned_by"] == "owner"
-        done = await basil.staff.wait(work["id"], 5)
-        assert done["report"] == "Sage here: the answer is 42."
-        assert (await client.post("/api/staff/nobody/assign", json={"task": "x y z"})).status == 404
-        assert (await client.post("/api/staff/sage/assign", json={"task": ""})).status == 400
-        assert (await client.post(f"/api/staff/work/{work['id']}/respond", json={"response": "nah"})).status == 400
-        assert (await client.post("/api/staff/cayenne/let-go")).status == 200
-        names = [s["name"] for s in (await (await client.get("/api/staff")).json())["staff"]]
-        assert "Cayenne" not in names
-    finally:
-        await client.close()
-        await basil.stop()

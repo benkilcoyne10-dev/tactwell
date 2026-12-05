@@ -119,9 +119,9 @@ async def test_add_task(db, clock) -> None:  # type: ignore[no-untyped-def]
     inst, _, board, _ = make(db, clock)
     assert await inst.answer("add buy salt for the driveway to my tasks", person=True) == \
         "Added to your tasks: Buy salt for the driveway."
-    assert await inst.answer("new task: print nomination papers", person=True) == \
-        "Added to your tasks: Print nomination papers."
-    assert board.added == ["Buy salt for the driveway", "Print nomination papers"]
+    assert await inst.answer("new task: print application papers", person=True) == \
+        "Added to your tasks: Print application papers."
+    assert board.added == ["Buy salt for the driveway", "Print application papers"]
 
 
 async def test_writes_are_for_people_only(db, clock) -> None:  # type: ignore[no-untyped-def]

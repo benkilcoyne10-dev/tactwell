@@ -1,4 +1,4 @@
-"""The wake-word matcher against Gemini's R6 corpus as text (data/gemini/inbox/R6-corpus.jsonl, data only): how many
+"""The wake-word matcher against the R6 corpus as text (data/wake-corpus/r-set/R6-corpus.jsonl, data only): how many
 near misses it would wake on and how many real wakes it would miss. Text only: hearing errors are on top of this."""
 import json
 import sys
@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from basil.voice.stt import basil_spelled  # noqa: E402
 from basil.voice.wakeword import WakeWordMatcher  # noqa: E402
 
-rows = [json.loads(line) for line in open(Path(__file__).resolve().parents[1] / "data/gemini/inbox/R6-corpus.jsonl",
+rows = [json.loads(line) for line in open(Path(__file__).resolve().parents[1] / "data/wake-corpus/r-set/R6-corpus.jsonl",
                                            encoding="utf-8")]
 m = WakeWordMatcher()
 for lang in ("en", "es"):

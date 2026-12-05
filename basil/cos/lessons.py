@@ -11,6 +11,8 @@ Later slices: offering "note a lesson?" once on each milestone moment, and a les
 """
 from __future__ import annotations
 
+from ._extra import extra
+
 import json
 import re
 import time
@@ -96,7 +98,7 @@ class Lessons:
         return self.db.execute("DELETE FROM lessons WHERE id=?", (int(lesson_id),)).rowcount > 0
 
     def awaiting(self, days: int = AWAIT_DAYS) -> list[dict[str, str]]:
-        """Milestones from the last two weeks (a plan step, move-in, every candidacy form filed) with no lesson filed
+        """Milestones from the last two weeks (a plan step, move-in) with no lesson filed
         since that shares a word with them: what Basil can offer to capture while it's fresh. Lift PRs aren't
         situations, so they're left out."""
         try:
@@ -127,13 +129,11 @@ def _milestone_label(key: str) -> str:
         return key[5:].strip()[:120]
     if key.startswith("move_in:"):
         return "the move into Maple Ave"
-    if key == "candidacy:filed":
-        return "filing every school board form"
-    return ""
+    return extra("lessons.milestones", {}).get(key, "")
 
 
 def line(r: dict[str, Any]) -> str:
-    """One lesson as a sentence: 'From the move (Nov 2026): booking the truck early worked; packing last didn't.'"""
+    """One lesson as a sentence: 'From the move (last spring): booking the truck early worked; packing last didn't.'"""
     bits = []
     if r.get("worked"):
         bits.append(f"{r['worked'].rstrip('.')} worked")
@@ -195,7 +195,7 @@ def register_lesson_tools(registry: Any, lessons: Lessons) -> None:
     registry.register(Tool(
         "lessons",
         "The user's own lessons that match a situation he's starting ('what did I learn last time I moved?', 'any lessons "
-        "for collecting signatures?'), best match first; no situation lists the latest. Check this when he starts "
+        "for the repaint?'), best match first; no situation lists the latest. Check this when he starts "
         "something he's done before.",
         obj_schema({"situation": {"type": "string", "maxLength": 200}}), recall, category="memory"))
     registry.register(Tool(

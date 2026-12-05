@@ -17,8 +17,6 @@ import { toast } from "./Toasts";
 import { useData } from "./useData";
 import { useFlags } from "./FlagSwitch";
 
-// the campaign war room: its own chunk, fetched only when the user opens it from the school board mission
-const WarRoom = lazy(() => import("./WarRoom"));
 const MissionJournal = lazy(() => import("./MissionJournal"));
 const MissionReplay = lazy(() => import("./MissionReplay"));
 
@@ -194,8 +192,8 @@ function Threads({ r }: { r?: MThreadRow }) {
   );
 }
 
-function Card({ m, onSaved, onWarRoom, inputs, onLogged, threads, version }: { m: Mission; onSaved: () => void;
-  onWarRoom?: () => void; inputs?: LeadGroup; onLogged: () => void; threads?: MThreadRow; version: number }) {
+function Card({ m, onSaved, inputs, onLogged, threads, version }: { m: Mission; onSaved: () => void;
+  inputs?: LeadGroup; onLogged: () => void; threads?: MThreadRow; version: number }) {
   const [busy, setBusy] = useState(false);
   const [journal, setJournal] = useState(false);
   const [replay, setReplay] = useState(false);
@@ -269,7 +267,6 @@ function Card({ m, onSaved, onWarRoom, inputs, onLogged, threads, version }: { m
       )}
 
       <div className="flex flex-wrap gap-2">
-        {onWarRoom && <button className="btn" onClick={onWarRoom}>Open the war room</button>}
         <button className="btn btn-ghost" aria-expanded={journal} onClick={() => setJournal((v) => !v)}>Journal</button>
         {m.replay && <button className="btn btn-ghost" aria-expanded={replay} onClick={() => setReplay((v) => !v)}>Replay</button>}
       </div>
@@ -411,12 +408,10 @@ function QuarterCard({ version, onSaved }: { version: number; onSaved: () => voi
 export default function MissionControl({ basil }: { basil: Basil }) {
   const { data, reload } = useData<MissionBoard>("/api/missions", basil.version, 5 * 60000);
   const flags = useFlags(basil.version);
-  const [room, setRoom] = useState(false);
   const leading = useData<Leading>("/api/leading", basil.version, 5 * 60000);
   const inputs = leading.data;
   const mail = useData<MThreadBoard>("/api/mission-threads", basil.version, 10 * 60000).data;
   if (!data) return <div className="deck-card h-64 animate-pulse" />;
-  const roomOn = flags.on("23-campaign-war-room");
   const ms = data.missions;
   const lead = focalMission(ms);
   return (
@@ -448,17 +443,10 @@ export default function MissionControl({ basil }: { basil: Basil }) {
 
       <SinceSlept version={basil.version} />
 
-      {room && roomOn && (
-        <Suspense fallback={<div className="deck-card h-48 animate-pulse" />}>
-          <WarRoom basil={basil} onClose={() => setRoom(false)} />
-        </Suspense>
-      )}
-
       <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {ms.map((m) => <Card key={m.id} m={m} version={basil.version} onSaved={() => void reload()} onLogged={() => void leading.reload()}
           inputs={inputs?.missions.find((g) => g.mission === m.id)}
-          threads={flags.on("23-inbox-into-missions") ? mail?.missions.find((r) => r.id === m.id) : undefined}
-          onWarRoom={m.id === "school-board" && roomOn && !room ? () => { setRoom(true); window.scrollTo({ top: 0 }); } : undefined} />)}
+          threads={flags.on("23-inbox-into-missions") ? mail?.missions.find((r) => r.id === m.id) : undefined} />)}
       </ul>
 
       {flags.on("23-hours-into-missions") && <MissionHours version={basil.version} />}
@@ -480,7 +468,7 @@ export default function MissionControl({ basil }: { basil: Basil }) {
         <div className="mt-3"><AutonomyLadder version={basil.version} /></div>
       </details>
 
-      {flags.owner && <p className="text-[11px] text-faint">From the signature tracker, the coaching CRM, the move list and your workouts. Say "full report" to hear it.</p>}
+      {flags.owner && <p className="text-[11px] text-faint">From the coaching CRM, the move list and your workouts. Say "full report" to hear it.</p>}
     </div>
   );
 }

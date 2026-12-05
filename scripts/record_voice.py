@@ -1,6 +1,6 @@
 """Record a microphone to a WAV for voice tests (a "hey basil" in your own voice).
 
-    .venv\\Scripts\\python.exe scripts\\record_voice.py --seconds 900 --device "Microphone (EMEET"
+    .venv\\Scripts\\python.exe scripts\\record_voice.py --seconds 900 --device "Microphone (desk mic"
 
 Writes data/voice_tests/<name>_<time>.wav (16 kHz mono, written as it goes: a run that's stopped early still leaves a
 file scripts/analyze_voice.py can read) and a .json beside it with the start time, to line it up with
@@ -37,7 +37,7 @@ def find_input(name: str) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seconds", type=float, default=900.0)
-    ap.add_argument("--device", default="Microphone (EMEET")
+    ap.add_argument("--device", default="Microphone (desk mic")
     ap.add_argument("--name", default="owner")
     ap.add_argument("--rate", type=int, default=16000)
     args = ap.parse_args()

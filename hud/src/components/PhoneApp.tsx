@@ -1,11 +1,15 @@
 import { NAME } from "../brand";
 import { phoneAppPairLink } from "../api";
+import { isIosDevice, onHomeScreen } from "../ios";
 import { isAndroidDevice } from "../lib";
 
 /** On an Android phone or tablet: get the Basil app ("Hey Basil" with the screen locked) and connect it with one tap. */
 export default function PhoneApp() {
   if (typeof navigator === "undefined") return null;
   const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? "";
+  // Apple offers no install button to a page: the user does it from the Share menu
+  if (isIosDevice(navigator.userAgent, navigator.maxTouchPoints ?? 0))
+    return onHomeScreen() ? null : <p className="mt-2 text-[12px] text-dim">To install on this iPhone or iPad: tap Share, then Add to Home Screen.</p>;
   if (!isAndroidDevice(navigator.userAgent, navigator.maxTouchPoints ?? 0, platform)) return null;
   const pair = phoneAppPairLink();
   // "Connect it" came back here: the app isn't installed yet (downloading it doesn't install it)

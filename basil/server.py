@@ -33,6 +33,7 @@ import aiohttp.web_fileresponse as _fileresponse
 from . import generic
 from .app import BasilApp
 from .brand import NAME, said
+from .cos._extra import extra
 from . import assistant_choice, garmin_link, house_choice, keybox
 
 # Big files (the 54 MB Android app, briefing audio) went out with Windows' TransmitFile, and Tailscale's proxy on this
@@ -41,9 +42,8 @@ from . import assistant_choice, garmin_link, house_choice, keybox
 if sys.platform == "win32":
     _fileresponse.NOSENDFILE = True  # type: ignore[misc]
 from .brain import governor
-from .brain.jobs import job_costs
+from .brain.jobs import JOB_MODEL_KEY, job_costs
 from .brain.local_engine import NUM_CTX
-from .cos.petition import PetitionCheck
 from .doors import push_act_path, skips_token
 from .events import Event
 from .hal import sunrise_lamp
@@ -112,6 +112,8 @@ def is_local_request(request: web.Request) -> bool:
     token (Garlic)."""
     if request.remote not in ("127.0.0.1", "::1"):
         return False
+    if os.environ.get("BASIL_BEHIND_PROXY") == "1":  # a hosting proxy whose headers we can't count on
+        return False
     if any(h in request.headers for h in PROXY_HEADERS):
         return False
     if from_another_site(request):
@@ -150,9 +152,15 @@ def tokenless_refusal(request: web.Request) -> str | None:
     sites. Two tricks would let one of them use Basil's API with no token at all (threat model, SECURITY.md
     T2/T3): a cross-site POST or WebSocket (CSRF), and DNS rebinding, where evil.example re-points at
     127.0.0.1 so its page reads Basil as "same origin" (the Host header still says evil.example). Refuse
-    both. Basil's own pages (Origin matching Host, on this PC or a Tailscale name) are unaffected."""
+    both. Basil's own pages on this PC are unaffected. Another device (a Tailscale name) always needs a token."""
     host = _host_name(request.headers.get("Host", ""))
-    if host not in LOCAL_HOSTS and not host.endswith(".ts.net"):
+    if host.endswith(".ts.net"):
+        return "set BASIL_API_TOKEN in .env to use Tactwell from another device"
+    # a proxy on this PC (Tailscale serve, a reverse proxy) connects from 127.0.0.1 and may pass a local Host,
+    # but its own headers say another device sent the request
+    if os.environ.get("BASIL_BEHIND_PROXY") == "1" or any(h in request.headers for h in PROXY_HEADERS):
+        return "came through a proxy: set BASIL_API_TOKEN in .env to use Tactwell from another device"
+    if host not in LOCAL_HOSTS:
         return "unknown host (DNS rebinding?)"
     origin = (request.headers.get("Origin") or "").strip()
     if origin:
@@ -721,7 +729,7 @@ def create_app(basil: BasilApp) -> web.Application:
         from .hal.simulator import ASKED_AT_PC
 
         token = CURRENT_CLIENT.set(request.query.get("client") or None)  # reply plays only on the asking HUD
-        at_pc = ASKED_AT_PC.set(here and not station)  # ...and on the HUD here, out of this PC's EMEET
+        at_pc = ASKED_AT_PC.set(here and not station)  # ...and on the HUD here, out of this PC's desk mic
         # a clip from the HUD's follow-up mic (opened by itself after a spoken answer): answered only if it was
         # meant for Basil, not someone else in the room
         follow = request.query.get("follow", "0") in ("1", "true", "yes")
@@ -1106,7 +1114,11 @@ def create_app(basil: BasilApp) -> web.Application:
         return web.FileResponse(path)
 
     async def push_key(request: web.Request) -> web.Response:
-        return _json({"public_key": basil.push.public_key(), "subscribed": len(basil.push.subscriptions())})
+        try:
+            key = basil.push.public_key()
+        except ImportError:  # the Mac test package leaves out cryptography and pywebpush
+            return _error("Phone notifications aren't part of this install (it has no cryptography package)", 503)
+        return _json({"public_key": key, "subscribed": len(basil.push.subscriptions())})
 
     async def push_subscribe(request: web.Request) -> web.Response:
         data = await _body(request)
@@ -1530,7 +1542,7 @@ def create_app(basil: BasilApp) -> web.Application:
         try:
             body = await request.json()
         except Exception:  # noqa: BLE001
-            return _error("send JSON: {\"mission\": \"school-board\"}")
+            return _error("send JSON: {\"mission\": \"coaching\"}")
         try:
             return _json(await basil.hourtrade.choose(str((body or {}).get("mission") or "")))
         except ValueError as exc:
@@ -2341,32 +2353,6 @@ def create_app(basil: BasilApp) -> web.Application:
         except ValueError as exc:
             return _error(str(exc), 400)
 
-    async def warroom_get(request: web.Request) -> web.Response:
-        """The campaign war room: filing, signatures, volunteers, dates and the next three moves, plus the spoken line."""
-        if (off := switched_off(request)) is not None:
-            return off
-        return _json({**basil.warroom.readout(), "said": basil.warroom.spoken()})
-
-    async def forumprep_get(request: web.Request) -> web.Response:
-        """Forum prep: likely questions ranked from the user's voter talks, plus how his practice is going."""
-        if (off := switched_off(request)) is not None:
-            return off
-        return _json({"questions": basil.forumprep.questions(8), "history": basil.forumprep.history()})
-
-    async def forumprep_answer(request: web.Request) -> web.Response:
-        """One practice answer: timed by the HUD's stopwatch, critiqued in code, saved to the practice log."""
-        if (off := switched_off(request)) is not None:
-            return off
-        data = await _body(request)
-        secs = data.get("seconds")
-        try:
-            out = basil.forumprep.record(str(data.get("question", "")), str(data.get("answer", "")),
-                                         float(secs) if isinstance(secs, (int, float)) else None,
-                                         str(data.get("issue", "")))
-        except ValueError as exc:
-            return _error(str(exc), 400)
-        return _json({**out, "history": basil.forumprep.history()})
-
     async def network_get(request: web.Request) -> web.Response:
         """Who can help each mission, when the user last talked to them, and the next ask (?mission= narrows it)."""
         if (off := switched_off(request)) is not None:
@@ -2377,9 +2363,6 @@ def create_app(basil: BasilApp) -> web.Application:
         return _json(basil.network.view(mid if mid in MISSION_NAMES else None))
 
     r.add_get("/api/network", network_get)
-    r.add_get("/api/warroom", warroom_get)
-    r.add_get("/api/forumprep", forumprep_get)
-    r.add_post("/api/forumprep/answer", forumprep_answer)
     r.add_get("/api/pipeline", pipeline_get)
     r.add_post("/api/pipeline/capture", pipeline_capture)
     r.add_post("/api/pipeline/{cid}/channel", pipeline_channel)
@@ -2906,6 +2889,7 @@ def create_app(basil: BasilApp) -> web.Application:
             "mode": basil.brain.mode(),
             "background": basil.brain.background_mode(),
             "claude_fallback": basil.brain.claude_fallback(),
+            "haiku_jobs": basil.db.get_setting(JOB_MODEL_KEY, "") == "haiku",
             "claude": basil.brain.available,
             "local": ({**local.status(), "ready": ready} if local is not None
                       else {"configured": False, "ready": False}),
@@ -2945,13 +2929,17 @@ def create_app(basil: BasilApp) -> web.Application:
         """{"mode": "claude"|"local"} picks the first mind for the user's own turns; {"background": ...} the first
         mind for background jobs (check-ins, autonomous rounds, staff). Either or both."""
         data = await _body(request)
-        if "mode" not in data and "background" not in data and "claude_fallback" not in data:
+        if not {"mode", "background", "claude_fallback", "haiku_jobs"} & set(data):
             return _error("mode is claude or local", 400)
         for key in ("mode", "background"):  # check everything before saving anything: a 400 changes nothing
             if key in data and str(data[key]) not in ("claude", "local"):
                 return _error(f"{key} is claude or local", 400)
         if "claude_fallback" in data and not isinstance(data["claude_fallback"], bool):
             return _error("claude_fallback is true or false", 400)
+        if "haiku_jobs" in data and not isinstance(data["haiku_jobs"], bool):
+            return _error("haiku_jobs is true or false", 400)
+        if "haiku_jobs" in data:
+            basil.db.set_setting(JOB_MODEL_KEY, "haiku" if data["haiku_jobs"] else "")
         if "claude_fallback" in data:  # true lets a turn meant for the local mind fall back to a paid Claude call
             basil.db.set_setting("brain.claude_fallback", "on" if data["claude_fallback"] else "")
         for key, setting in (("mode", "brain.mode"), ("background", "brain.background")):
@@ -2960,6 +2948,8 @@ def create_app(basil: BasilApp) -> web.Application:
         out = {"mode": basil.brain.mode(), "background": basil.brain.background_mode()}
         if "claude_fallback" in data:
             out["claude_fallback"] = basil.brain.claude_fallback()
+        if "haiku_jobs" in data:
+            out["haiku_jobs"] = data["haiku_jobs"]
         await basil.bus.publish("brain.mode", out)
         return _json(out)
 
@@ -3119,30 +3109,6 @@ def create_app(basil: BasilApp) -> web.Application:
         evo = getattr(basil, "evolution", None)
         return _json(evo.view() if evo is not None else {"nights": [], "line": "", "first": ""})
 
-    async def leading_get(request: web.Request) -> web.Response:
-        """Each mission's leading inputs, last 7 days against the 7 before (read-only), plus what "+1" can log."""
-        lead = getattr(basil, "leading", None)
-        if lead is None:
-            return _json({"since": "", "missions": [], "line": ""})
-        await lead.refresh_meetings()
-        return _json(lead.view())
-
-    async def leading_log(request: web.Request) -> web.Response:
-        """A "+1" tap on a mission card (the user's own tap, never an automation). {mission, name, n?, undo?}; undo takes
-        back today's latest tap of that input."""
-        lead = getattr(basil, "leading", None)
-        if lead is None:
-            return _error("leading indicators are off", 404)
-        body = await _body(request)
-        try:
-            if body.get("undo"):
-                out = lead.undo(str(body.get("mission") or ""), str(body.get("name") or ""))
-            else:
-                out = lead.log(str(body.get("mission") or ""), str(body.get("name") or ""), int(body.get("n", 1)))
-        except (ValueError, TypeError) as exc:
-            return _error(str(exc))
-        return _json(out)
-
     async def capabilities_get(request: web.Request) -> web.Response:
         """The capability map: everything Basil can do, grouped by mission, with the words to ask for each
         (read-only; the command palette lists it). ?mission= narrows it like the voice answer does."""
@@ -3286,33 +3252,6 @@ def create_app(basil: BasilApp) -> web.Application:
         out = await basil.focus.stop()
         if out.get("summary"):
             out["summary"] = out["summary"]["text"]
-        return _json(out)
-
-    # ------------------------------------------------------------------ clerk call sheet (school board filing)
-    async def clerk_get(request: web.Request) -> web.Response:
-        return _json(basil.clerk.sheet())
-
-    async def clerk_answer(request: web.Request) -> web.Response:
-        body = await _body(request)
-        try:
-            out = basil.clerk.answer(request.match_info["key"], str(body.get("answer") or ""))
-        except KeyError:
-            return _error("no such question", 404)
-        await basil.bus.publish("freshstart.clerk", {"open": out["open"]})
-        return _json(out)
-
-    async def clerk_form(request: web.Request) -> web.Response:
-        body = await _body(request)
-        try:
-            if request.match_info.get("key"):
-                out = basil.clerk.set_form(request.match_info["key"], body.get("status"), body.get("where"))
-            else:
-                out = basil.clerk.add_form(str(body.get("name") or ""), str(body.get("what") or ""))
-        except KeyError:
-            return _error("no such form", 404)
-        except ValueError as exc:
-            return _error(str(exc))
-        await basil.bus.publish("freshstart.forms", {"filed": out["filed"]})
         return _json(out)
 
     async def missions_get(request: web.Request) -> web.Response:
@@ -3512,94 +3451,6 @@ def create_app(basil: BasilApp) -> web.Application:
         await basil.bus.publish("weekplan.changed", {"monday": plan.get("monday")})
         return _json({"plan": plan})
 
-    async def candidacy_get(request: web.Request) -> web.Response:
-        return _json(basil.candidacy.kit())
-
-    async def candidacy_away(request: web.Request) -> web.Response:
-        """Days the real calendar says the user is away in the filing window (for the signature what-if)."""
-        return _json(await basil.candidacy.away(basil.google))
-
-    async def candidacy_log(request: web.Request) -> web.Response:
-        body = await _body(request)
-        try:
-            out = basil.candidacy.log(int(body.get("count") or 0), str(body.get("where") or ""),
-                                      body.get("date") or None, str(body.get("note") or ""))
-        except (ValueError, TypeError) as exc:
-            return _error(str(exc))
-        await basil.bus.publish("freshstart.signatures", {"collected": out["collected"]})
-        return _json(out)
-
-    async def candidacy_walk(request: web.Request) -> web.Response:
-        """The doorstep counter's sync (idempotent: each walk session sends its running total and revision)."""
-        body = await _body(request)
-        try:
-            out = basil.candidacy.walk(body.get("entries") or [])
-        except ValueError as exc:
-            return _error(str(exc))
-        if out["saved"]:
-            await basil.bus.publish("freshstart.signatures", {"collected": out["kit"]["collected"]})
-        return _json(out)
-
-    async def candidacy_remove(request: web.Request) -> web.Response:
-        if not basil.candidacy.remove(request.match_info["sid"]):
-            return _error("no such sheet", 404)
-        await basil.bus.publish("freshstart.signatures", {})
-        return _json(basil.candidacy.kit())
-
-    async def supporters_get(request: web.Request) -> web.Response:
-        return _json(basil.supporters.summary())
-
-    async def supporters_add(request: web.Request) -> web.Response:
-        body = await _body(request)
-        try:
-            basil.supporters.add(str(body.get("name") or ""), body.get("helps") or "", str(body.get("contact") or ""),
-                                 str(body.get("note") or ""), str(body.get("status") or "offered"))
-        except ValueError as exc:
-            return _error(str(exc))
-        await basil.bus.publish("supporters.changed", {})
-        return _json(basil.supporters.summary())
-
-    async def supporters_update(request: web.Request) -> web.Response:
-        body = await _body(request)
-        try:
-            basil.supporters.update(int(request.match_info["sid"]), status=body.get("status"), helps=body.get("helps"),
-                                    contact=body.get("contact"), note=body.get("note"),
-                                    contacted=bool(body.get("contacted")))
-        except KeyError:
-            return _error("no such supporter", 404)
-        except ValueError as exc:
-            return _error(str(exc))
-        await basil.bus.publish("supporters.changed", {})
-        return _json(basil.supporters.summary())
-
-    async def supporters_remove(request: web.Request) -> web.Response:
-        if not basil.supporters.remove(int(request.match_info["sid"])):
-            return _error("no such supporter", 404)
-        await basil.bus.publish("supporters.changed", {})
-        return _json(basil.supporters.summary())
-
-    async def board_get(request: web.Request) -> web.Response:
-        topic = request.query.get("topic", "")
-        return _json({"digests": basil.board_digests.list(12),
-                      "topic": topic, "items": basil.board_digests.search(topic)[:20] if topic else []})
-
-    async def board_add(request: web.Request) -> web.Response:
-        body = await _body(request)
-        try:
-            out = await basil.board_digests.digest(str(body.get("text") or ""), str(body.get("meeting") or ""),
-                                                   str(body.get("kind") or "minutes"), str(body.get("title") or ""))
-        except ValueError as exc:
-            return _error(str(exc))
-        except RuntimeError as exc:
-            return _error(str(exc), 503)
-        await basil.bus.publish("freshstart.board", {})
-        return _json(out)
-
-    async def board_remove(request: web.Request) -> web.Response:
-        if not basil.board_digests.remove(int(request.match_info["did"])):
-            return _error("no such digest", 404)
-        return _json({"digests": basil.board_digests.list(12)})
-
     def crm_board() -> web.Response:
         return _json(basil.clientcheckins.decorate(basil.crm.board()))
 
@@ -3707,45 +3558,6 @@ def create_app(basil: BasilApp) -> web.Application:
         basil.coursework.mark(uid, bool(body.get("done", True)))
         return _json(await basil.coursework.plan())
 
-    async def voter_talks_get(request: web.Request) -> web.Response:
-        out = basil.voter_talks.brief()
-        issue = request.query.get("issue")
-        if issue:
-            out["talks"] = basil.voter_talks.list(issue=issue)[:30]
-        return _json(out)
-
-    async def voter_talks_markdown(request: web.Request) -> web.Response:
-        return _json({"markdown": basil.voter_talks.markdown()})
-
-    async def voter_talks_add(request: web.Request) -> web.Response:
-        body = await _body(request)
-        try:
-            basil.voter_talks.add(str(body.get("note") or ""), str(body.get("who") or ""),
-                                  str(body.get("place") or ""), body.get("issues"), bool(body.get("follow_up")),
-                                  body.get("day"))
-        except ValueError as exc:
-            return _error(str(exc))
-        await basil.bus.publish("voter_talks.changed", {})
-        return _json(basil.voter_talks.brief())
-
-    async def voter_talks_update(request: web.Request) -> web.Response:
-        body = await _body(request)
-        try:
-            basil.voter_talks.update(int(request.match_info["tid"]), issues=body.get("issues"), note=body.get("note"),
-                                     follow_up=body.get("follow_up"), followed_up=bool(body.get("followed_up")))
-        except KeyError:
-            return _error("no such conversation", 404)
-        except ValueError as exc:
-            return _error(str(exc))
-        await basil.bus.publish("voter_talks.changed", {})
-        return _json(basil.voter_talks.brief())
-
-    async def voter_talks_remove(request: web.Request) -> web.Response:
-        if not basil.voter_talks.remove(int(request.match_info["tid"])):
-            return _error("no such conversation", 404)
-        await basil.bus.publish("voter_talks.changed", {})
-        return _json(basil.voter_talks.brief())
-
     async def utilities_get(request: web.Request) -> web.Response:
         return _json(basil.utilities.runway())
 
@@ -3833,19 +3645,9 @@ def create_app(basil: BasilApp) -> web.Application:
 
     r.add_post("/api/house/thermostat-photo", thermostat_photo)
 
-    petition = PetitionCheck(basil.thermostat.analyzer, basil.clock)
+    # routes of features that only the private build has (nothing is added in the public export)
+    extra("server.routes", lambda router, app_, off: None)(r, basil, switched_off)
 
-    async def petition_check(request: web.Request) -> web.Response:
-        """The user's photo of a filled nomination page → the lines to fix (cos/petition.py). Nothing is saved."""
-        data = await request.read()
-        if not data:
-            return _error("send the photo as the request body")
-        try:
-            return _json(await petition.check(data))
-        except ValueError as exc:
-            return _error(str(exc))
-
-    r.add_post("/api/candidacy/petition-check", petition_check)
 
     async def walkthrough_get(request: web.Request) -> web.Response:
         """Home → Move-in walkthrough (cos/walkthrough.py)."""
@@ -4042,18 +3844,6 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_get("/api/weekplan", weekplan_get)
     r.add_post("/api/weekplan", weekplan_make)
     r.add_post("/api/weekplan/holds/{hid}", weekplan_hold)
-    r.add_get("/api/candidacy", candidacy_get)
-    r.add_get("/api/candidacy/away", candidacy_away)
-    r.add_post("/api/candidacy/sheets", candidacy_log)
-    r.add_post("/api/candidacy/walk", candidacy_walk)
-    r.add_post("/api/candidacy/sheets/{sid}/remove", candidacy_remove)
-    r.add_get("/api/supporters", supporters_get)
-    r.add_post("/api/supporters", supporters_add)
-    r.add_post("/api/supporters/{sid:\\d+}", supporters_update)
-    r.add_post("/api/supporters/{sid:\\d+}/remove", supporters_remove)
-    r.add_get("/api/board-digests", board_get)
-    r.add_post("/api/board-digests", board_add)
-    r.add_post("/api/board-digests/{did:\\d+}/remove", board_remove)
     r.add_get("/api/crm", crm_get)
     r.add_post("/api/crm", crm_add)
     r.add_post("/api/crm/{cid:\\d+}", crm_update)
@@ -4066,15 +3856,6 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/va/{vid:\\d+}/remove", vahub_remove)
     r.add_get("/api/coursework", coursework_get)
     r.add_post("/api/coursework/mark", coursework_mark)
-    r.add_get("/api/voter-talks", voter_talks_get)
-    r.add_get("/api/voter-talks/brief.md", voter_talks_markdown)
-    r.add_post("/api/voter-talks", voter_talks_add)
-    r.add_post("/api/voter-talks/{tid:\\d+}", voter_talks_update)
-    r.add_post("/api/voter-talks/{tid:\\d+}/remove", voter_talks_remove)
-    r.add_post("/api/clerk/forms", clerk_form)
-    r.add_post("/api/clerk/forms/{key}", clerk_form)
-    r.add_get("/api/clerk", clerk_get)
-    r.add_post("/api/clerk/{key}/answer", clerk_answer)
     r.add_get("/api/focus", focus_get)
     r.add_post("/api/focus", focus_start)
     r.add_post("/api/focus/stop", focus_stop)
@@ -4101,8 +3882,6 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_get("/api/feature-of-the-day", feature_day)
     r.add_get("/api/roadmap/nights", roadmap_nights)
     r.add_get("/api/roadmap/evolution", roadmap_evolution)
-    r.add_get("/api/leading", leading_get)
-    r.add_post("/api/leading/log", leading_log)
     r.add_get("/api/capabilities", capabilities_get)
     r.add_post("/api/errors/client", errors_client)
     r.add_get("/api/pc", pc_get)
@@ -4716,7 +4495,7 @@ def create_app(basil: BasilApp) -> web.Application:
 
     r.add_get("/media/{name}", media)
 
-    # surround on the tablet station's EMEET downstairs: its stream and its clock (both behind the token, under /api)
+    # surround on the tablet station's desk mic downstairs: its stream and its clock (both behind the token, under /api)
     from .surround_tablet import add_routes as surround_tablet_routes
 
     surround_tablet_routes(r, basil)

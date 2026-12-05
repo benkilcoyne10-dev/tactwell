@@ -37,7 +37,7 @@ def crunch_reason(today: date, keydates: list[dict[str, Any]], events: list[dict
         k = close[0]
         left = int(k["days_left"])
         when = "today" if left == 0 else "tomorrow" if left == 1 else f"in {left} days"
-        # a key date isn't always a deadline ("nomination papers can start circulating"), so never "is due"
+        # a key date isn't always a deadline ("papers can start circulating"), so never "is due"
         return f"the date “{k['title']}” is {when}"
     from .flying import FLIGHT_RE
 

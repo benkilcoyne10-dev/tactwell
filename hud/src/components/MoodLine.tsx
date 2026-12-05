@@ -1,6 +1,6 @@
 import { NAME } from "../brand";
 import type { Basil } from "../useBasil";
-import { LeafMark } from "./Orb";
+import Avatar from "./Avatar";
 import { useData } from "./useData";
 
 // Today's one mood line lives on its own so Today doesn't pull the whole Us page (17 KB) into the entry bundle the
@@ -23,7 +23,7 @@ export function MoodLine({ basil, onOpen }: { basil: Basil; onOpen: () => void }
   if (!m) return null;
   return (
     <button onClick={onOpen} className="mt-1.5 flex max-w-full items-center gap-2 text-left text-[13px] text-dim hover:text-text" title={`How ${NAME}'s doing`}>
-      <LeafMark size={13} />
+      <Avatar size={13} />
       <span className="truncate">{NAME}'s feeling <span style={{ color: m.color }}>{m.feeling}</span> · {m.why}</span>
     </button>
   );

@@ -4,7 +4,9 @@ The morning reveal runs these as live demos. A phrase that fails here stopped wo
 the phrase out of its changelog entry."""
 from __future__ import annotations
 
+from basil.app import has_private
 import re
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -40,6 +42,10 @@ def try_phrases(text: str, days: int = 14) -> list[str]:
     return list(dict.fromkeys(p for d, p in found if d >= since))
 
 
+# surround and Bluetooth drive Windows itself; elsewhere there is nothing to answer them from
+WINDOWS_ONLY = re.compile(r"surround|bluetooth", re.I)
+
+
 def test_reading_the_try_lines():
     log = ('    - Try: "Basil, …" (the format note, above every entry)\n'
            '### 2026-11-29 10:00 · BUILD · A (a) · shipped\n- Try: "Basil, house." (read-only)\n'
@@ -48,8 +54,12 @@ def test_reading_the_try_lines():
     assert try_phrases(log) == ["Basil, house."]
 
 
+PROJECT = re.compile(r"project|leading indicators|garden club|talk prep|plan room|signatures", re.I)
+
+
 async def test_every_try_phrase_is_still_instant(settings, clock):
-    phrases = [p for p in try_phrases(LOG.read_text(encoding="utf-8")) if not SPOTIFY.search(p)]
+    phrases = [p for p in try_phrases(LOG.read_text(encoding="utf-8")) if not SPOTIFY.search(p) and (has_private() or not PROJECT.search(p))
+               and (sys.platform == "win32" or not WINDOWS_ONLY.search(p))]
     assert phrases
     client = FakeAnthropic()
     basil = BasilApp(settings, client, clock=clock, background=False, mcp_config={})

@@ -8,13 +8,14 @@ from __future__ import annotations
 from . import paid
 
 import asyncio
-
+import importlib.util
 import json
 import logging
 import time
 from pathlib import Path
 from typing import Any
 
+from .cos._extra import extra
 from . import generic
 from .autonomy import AnomalyRules, Reactor
 from .brain import Brain
@@ -62,6 +63,19 @@ NO_MODEL_REPLY = ("I can't answer that without an AI model. Without one I can st
                   "model on this PC with Ollama: see \"Free local chat\" in the README.")
 
 
+# Some modules stay in the private build and are left out of the public export (scripts/private_modules.py lists
+# them). The private build has ``cos/_private.py``; they are wired only when it is there.
+async def _no_chat(app: Any, text: str) -> str | None:
+    return None
+
+
+def has_private() -> bool:
+    return importlib.util.find_spec(f"{__package__}.cos._private") is not None
+
+
+has_season = has_private
+
+
 class BasilApp:
     def __init__(self, settings: Settings, client: Any = None, *, stt: Any = None, tts: Any = None,
                  mcp_client_factory: Any = None, mcp_config: dict[str, Any] | None = None,
@@ -73,8 +87,13 @@ class BasilApp:
         self.profile = load_profile(settings.seed_profile)
         tz = settings.timezone or timezone(self.profile)
         self.clock = clock or Clock(tz)
-        self.bus = EventBus()
+        from .clock import container_time_zone_note
+
         self.startup_notes: list[str] = []  # what start() tells the user once: a restored database, a config it skipped
+        if clock is None and (note := container_time_zone_note(tz)):
+            self.startup_notes.append(note)
+            log.warning(note)
+        self.bus = EventBus()
         from .backup import recover_database
 
         if note := recover_database(settings.db_path, Path(settings.data_dir) / "backups"):
@@ -338,44 +357,16 @@ class BasilApp:
 
         self.launch = LaunchList(self.db, self.clock, self.brain)
         register_launch_tools(self.registry, self.launch)
-        from .cos.clerk import ClerkPrep, register_clerk_tools
-
-        self.clerk = ClerkPrep(self.db, self.clock)
-        register_clerk_tools(self.registry, self.clerk)
-        from .cos.candidacy import Candidacy, register_candidacy_tools
-
-        self.candidacy = Candidacy(self.db, self.clock, self.clerk)
-        register_candidacy_tools(self.registry, self.candidacy)
-        from .cos.supporters import Supporters, register_supporter_tools
-
-        self.supporters = Supporters(self.db, self.clock)  # who offered to help the run, and where each stands
-        register_supporter_tools(self.registry, self.supporters)
-        from .cos.voter_talks import VoterTalks, register_voter_talk_tools
-
-        self.voter_talks = VoterTalks(self.db, self.clock)  # what voters said, rolled up into a top-issues brief
-        register_voter_talk_tools(self.registry, self.voter_talks)
-        from .cos.boarddigest import BoardDigests, register_board_tools
-
-        self.board_digests = BoardDigests(self.db, self.brain, self.clock)  # agendas/minutes -> what changed, why
-        register_board_tools(self.registry, self.board_digests)
-        from .cos.boardrecord import BoardRecord, register_board_record_tools
-
-        # board record tracker: members' votes (parsed from the minutes) and attributed statements, with sources
-        self.board_record = BoardRecord(self.board_digests)
-        register_board_record_tools(self.registry, self.board_record)
-        from .cos.agendaradar import AgendaRadar, register_agenda_radar_tools
-
-        # board agenda radar: the agenda items that touch his issues and what voters raised, before the meeting
-        self.agenda_radar = AgendaRadar(self.db, self.voter_talks, self.board_digests, self.clock)
-        self.agenda_radar.enabled = lambda: self.flags.is_on("23-agenda-radar")
-        register_agenda_radar_tools(self.registry, self.agenda_radar)
-        self.headsup.extras.append(self.agenda_radar.heads_up)  # the day before and of a meeting that touches his issues
+        self.filing = None  # the filing records of a feature only the private build has
+        for _name in extra("app.attrs", ()):  # what the private-only features hang on the app; None without them
+            setattr(self, _name, None)
+        extra("app.wire0", lambda app: None)(self)  # features only the private build has
         from .cos.records import Records
 
         self.records = Records(settings.data_dir, self.clock)  # dated photos of sheets and filed forms
         from .cos.inactivity import InactivityCheck
 
-        self.headsup.inactivity = InactivityCheck(self.clock, self.fresh, self.candidacy, self.smaller)
+        self.headsup.inactivity = InactivityCheck(self.clock, self.fresh, None if self.generic else self.filing, self.smaller)
         from .cos.twominute import TwoMinute, register_two_minute_tools
 
         self.two_minute = TwoMinute(self.db, self.clock, self.fresh, self.smaller, self.bus)
@@ -619,7 +610,7 @@ class BasilApp:
             uptime_min=lambda: (time.time() - self.vitals.started) / 60, backups=lambda: getattr(self, "backups", None))
         from .cos.mailwatch import MailWatch
 
-        self.mailwatch = MailWatch(self.db, self.notifier)  # "tell me when the Frontier email comes in"
+        self.mailwatch = MailWatch(self.db, self.notifier)  # "tell me when the internet bill email comes in"
         self.inbox.watcher = self.mailwatch  # type: ignore[attr-defined]
         from .cos.waiting import WaitingOn
 
@@ -980,9 +971,9 @@ class BasilApp:
                 "flight", "utilities", "utilitybills", "subscriptions", "awaiting", "lockpin", "lockincl", "habackup",
                 # every other loop whose start() is safe to call again (not the voice or audio ones)
                 "conditional", "presence", "garmin_sync", "vahub", "taxdocs", "usps", "power", "screens", "milestones",
-                "leaveby", "travelcard", "pricewatch", "pagewatch", "missionteams", "programradar", "agenda_radar",
+                "leaveby", "travelcard", "pricewatch", "pagewatch", "missionteams", "programradar",
                 "nightshift", "flightwatch", "receipts", "netwatch", "claude_watch", "selfcheck", "letters",
-                "quarterly", "reportcard", "jobradar")
+                "quarterly", "reportcard", "jobradar") + extra("app.jobs", ())
         # 4 AM: check himself, restart a crashed loop, repair an unreadable setting, report only if something's off
         self.selfcheck = SelfCheck(self.db, self.clock, Path(cfg.data_dir),
                                    services=lambda: service_map(self, self.beats),
@@ -1013,7 +1004,7 @@ class BasilApp:
                 await self.voice.say(text)
 
         # a phase done, the LLC filed, move-in day, a lift PR: marked once on the HUD, in Moments, and out loud
-        self.milestones = Milestones(self.db, self.clock, self.bus, self.bond, self.fresh, self.candidacy,
+        self.milestones = Milestones(self.db, self.clock, self.bus, self.bond, self.fresh, self.filing,
                                      speak=_say_if_home)
 
         async def _plan_changed(event: Any) -> None:
@@ -1137,11 +1128,13 @@ class BasilApp:
         # who's at a milestone, the ask drafted for the user to send, and each testimonial with its permission
         self.testimonials = Testimonials(self.db, self.clock, self.clientreports)
         register_testimonial_tools(self.registry, self.testimonials)
-        from .cos.season import Season, register_season_tools
+        self.season = None
+        if has_season() and not self.generic:
+            from .cos.season import Season, register_season_tools
 
-        # lacrosse practices and games on the key dates; district paperwork as open loops
-        self.season = Season(self.keydates, self.loops, self.clock)
-        register_season_tools(self.registry, self.season)
+            # a team's practices and games on the key dates; paperwork as open loops
+            self.season = Season(self.keydates, self.loops, self.clock)
+            register_season_tools(self.registry, self.season)
         from .cos.terms import Terms, register_term_tools
 
         # the coming school term: certification email seen or not, books, the first week's due dates
@@ -1187,7 +1180,7 @@ class BasilApp:
         from .cos.kpis import KPIs, register_kpi_tools
 
         # the scorecard: The user's KPIs, Basil's own and his staff's, from real data with a target and a status each
-        self.kpis = KPIs(self.db, self.clock, health=self.health, habits=self.habits, candidacy=self.candidacy,
+        self.kpis = KPIs(self.db, self.clock, health=self.health, habits=self.habits, filing=self.filing,
                          crm=self.crm, coursework=self.coursework, loops=self.loops, fresh=self.fresh, tasks=self.board,
                          usage=self.usage, budget=lambda: float(getattr(self.settings, "daily_budget_usd", 0) or 0),
                          selfcheck=self.selfcheck, log_path=Path(self.settings.data_dir) / "logs" / "basil.log")
@@ -1200,7 +1193,7 @@ class BasilApp:
         from .cos.missions import Missions, register_mission_tools
 
         # The user's ambitions as missions, each with a status computed from the same real data as the scorecard
-        self.missions = Missions(self.db, self.clock, candidacy=self.candidacy, crm=self.crm, fresh=self.fresh,
+        self.missions = Missions(self.db, self.clock, filing=self.filing, crm=self.crm, fresh=self.fresh,
                                  kpis=self.kpis, google=self.google,
                                  seeds=None if self.settings.sample_data else [])
         if self.flags.is_on("23-strength-targets"):
@@ -1230,10 +1223,7 @@ class BasilApp:
 
         # house repair spending against his set-aside: a running total from his own figures
         register_housefund_tools(self.registry, HouseFund(self.db, self.clock))
-        from .cos.endorsements import Endorsements, register_endorsement_tools
-
-        # school board endorsements: who could, who was asked and when, who answered; drafts only
-        register_endorsement_tools(self.registry, Endorsements(self.db, self.clock))
+        extra("app.wire1", lambda app: None)(self)  # features only the private build has
         from .cos.reportcard import WeeklyCard
 
         self.reportcard = WeeklyCard(self.db, self.clock, Path(self.settings.data_dir) / "logs" / "basil.log",
@@ -1252,7 +1242,7 @@ class BasilApp:
         self.horizon = Horizon(self.missions, self.keydates, self.google, self.clock)
         from .cos.receipts import Receipts, register_receipt_tools
 
-        # "50 signatures by Sunday": after his yes, the real count the morning after the deadline, no guilt
+        # "10 pages by Sunday": after his yes, the real count the morning after the deadline, no guilt
         self.receipts = Receipts(self.db, self.clock, self.missions,
                                  notify=lambda text: self.notifier.notify("receipt", text), bus=self.bus)
         register_receipt_tools(self.registry, self.receipts)
@@ -1316,26 +1306,11 @@ class BasilApp:
         register_family_rhythm_tools(self.registry, FamilyRhythm(self.people))
         self.headsup.people = self.people
         self.briefing.missions = self.missions  # the morning brief opens with today's one move per mission
-        from .cos.sigsprint import SignatureSprint, register_sprint_tools
-
-        register_sprint_tools(self.registry, self.candidacy, self.clock)  # where/when signatures come fastest
-        self.sigsprint = SignatureSprint(self.candidacy, self.clock)  # "where should I get signatures?" by voice
-        from .cos.warroom import WarRoom, register_warroom_tools
-
-        # the campaign on one readout: filing, signatures, volunteers, issues, dates, the next three moves
-        self.warroom = WarRoom(self.candidacy, self.supporters, self.keydates, self.missions,
-                               getattr(self, "voter_talks", None))
-        register_warroom_tools(self.registry, self.warroom)
-        from .cos.forumprep import ForumPrep, register_forum_tools
-
-        # forum and debate prep: likely questions from his voter talks, answers timed and tightened, no model call
-        self.forumprep = ForumPrep(self.db, self.clock, getattr(self, "voter_talks", None),
-                                   busy_fn=lambda: bool(self.confirmations.list_pending()))
-        register_forum_tools(self.registry, self.forumprep)
+        extra("app.wire2", lambda app: None)(self)  # features only the private build has
         from .cos.network import NetworkMap, register_network_tools
 
         # who can help each mission, when he last talked to them, the next ask: from records he already keeps
-        self.network = NetworkMap(self.clock, self.supporters, getattr(self, "voter_talks", None),
+        self.network = NetworkMap(self.clock, getattr(self, "helpers", None), getattr(self, "callbacks", None),
                                   getattr(self, "crm", None), getattr(self, "people", None))
         register_network_tools(self.registry, self.network)
         from .cos.scans import register_scan_tools
@@ -1381,7 +1356,7 @@ class BasilApp:
         register_hourtrade_tools(self.registry, self.hourtrade)
         from .cos.missionthreads import MissionThreads, register_mission_threads_tools
 
-        # "campaign threads": mail, upcoming events and people filed under the mission they serve (read-only)
+        # "coaching threads": mail, upcoming events and people filed under the mission they serve (read-only)
         self.missionthreads = MissionThreads(self.inbox, self.clock, self.missionhours._active, google=self.google)
         register_mission_threads_tools(self.registry, self.missionthreads)
         from .cos.missionteams import MissionTeams, register_mission_teams_tools
@@ -1404,7 +1379,7 @@ class BasilApp:
         register_weekwent_tools(self.registry, self.weekwent)
         from .cos.eventsradar import EventsRadar, register_events_radar_tools
 
-        # "local events": public local iCal feeds matched to missions (where clients or voters gather)
+        # "local events": public local iCal feeds matched to missions (where clients gather)
         self.eventsradar = EventsRadar(self.db, self.clock, google=self.google)
         register_events_radar_tools(self.registry, self.eventsradar)
         self.headsup.extras.append(
@@ -1440,7 +1415,7 @@ class BasilApp:
         register_house_status_tools(self.registry, self.hardware)
         from .cos.capmap import CapabilityMap, register_capability_map_tools
 
-        # "what can you do for the campaign?": shipped features with their Try phrases, grouped by mission
+        # "what can you do for coaching?": shipped features with their Try phrases, grouped by mission
         self.capmap = CapabilityMap(Path(__file__).resolve().parent.parent / "CHANGELOG_AUTO.md")
         register_capability_map_tools(self.registry, self.capmap)
         from .cos.evolution import Evolution, register_evolution_tools
@@ -1449,18 +1424,13 @@ class BasilApp:
         self.evolution = Evolution(Path(__file__).resolve().parent.parent / "CHANGELOG_AUTO.md",
                                    nightly_fn=self.roadmap._nightly)
         register_evolution_tools(self.registry, self.evolution)
-        from .cos.leading import Leading, register_leading_tools
-
-        # "leading indicators": each mission's inputs (talks, outings, trials, sets) this week vs last, facts only
-        # plus meetings per mission from the real calendar, filed like "where did my hours go?"
-        self.leading = Leading(self.db, self.clock, google=self.google, missions=self.missionhours._active)
-        register_leading_tools(self.registry, self.leading)
+        extra("app.wire3", lambda app: None)(self)  # features only the private build has
         from .cos.momentum import Momentum
 
-        self.missions.momentum = Momentum(self.db, self.clock, self.leading, self.focus)  # the cards' trend arrows
+        self.missions.momentum = Momentum(self.db, self.clock, extra("app.leading", lambda app: None)(self), self.focus)  # the cards' trend arrows
         from .cos.whatif import WhatIf, register_whatif_tools
 
-        # "Greenheck 2nd shift vs YMCA plus coaching": both options side by side from the user's numbers (facts, no pick)
+        # "Acmeco 2nd shift vs YMCA plus coaching": both options side by side from the user's numbers (facts, no pick)
         self.whatif = WhatIf(self.db, self.missionhours, self.clock)  # sleep rows aim at his usual Garmin night
         register_whatif_tools(self.registry, self.whatif)
         from .cos.captainslog import CaptainsLog
@@ -1575,10 +1545,7 @@ class BasilApp:
 
         self.instant.extras.append(archive_instant)
 
-        async def board_record_instant(t: str, person: bool) -> Any:  # "how did Jones vote on the budget?"
-            return await self.board_record.instant(t, person) if self.flags.is_on("23-board-record-tracker") else None
-
-        self.instant.extras.append(board_record_instant)
+        extra("app.instants", lambda app: None)(self)  # answers only the private build has
 
         async def strength_instant(t: str, person: bool) -> Any:  # "how's my bench target?"
             return await self.strength_targets.instant(t, person) if self.flags.is_on("23-strength-targets") else None
@@ -1588,7 +1555,8 @@ class BasilApp:
         self.instant.extras.append(self.testimonials.instant)  # "who should I ask for a testimonial?"
         self.instant.extras.append(self.taxwatch.instant)  # "how's my insurance renewal?", "my property taxes"
         self.instant.extras.append(self.terms.instant)  # "term checklist", "I got my books"
-        self.instant.extras.append(self.season.instant)  # "what's the lacrosse schedule?", "lacrosse paperwork"
+        if self.season is not None:
+            self.instant.extras.append(self.season.instant)
         self.instant.extras.append(self.house_manual.instant)  # "the furnace filter is 16x25x1", "where's the shutoff?"
         self.instant.extras.append(self.walkthrough.instant)  # "what were the move-in meter readings?"
         from .cos.endofday import EndOfDay
@@ -1601,16 +1569,9 @@ class BasilApp:
         from .cos.housestatus import house_instant
 
         self.instant.extras.append(house_instant(self.hardware))  # "Basil, house": read-only, one breath, no model
-        self.instant.extras.append(self.capmap.instant)  # "what can you do for the campaign?": the map, in code
+        self.instant.extras.append(self.capmap.instant)  # "what can you do for coaching?": the map, in code
         self.instant.extras.append(self.evolution.instant)  # "how have you changed?": before and after, in code
-        self.instant.extras.append(self.leading.instant)  # "leading indicators", "log 3 doors knocked"
-        from .cos.campaignmoney import CampaignMoney, register_campaign_money_tools
-
-        self.campaignmoney = CampaignMoney(self.db, self.clock)  # the race's money, against the $2,500 exemption
-        register_campaign_money_tools(self.registry, self.campaignmoney)
-        self.campaignmoney.scans = self.scans.store  # "log that receipt for the campaign"
-        self.instant.extras.append(self.campaignmoney.instant)  # "log a $50 campaign donation from Pat"
-        self.headsup.extras.append(self.campaignmoney.heads_up)  # one line, only once the total is near it
+        extra("app.wire4", lambda app: None)(self)  # features only the private build has
         from .cos.demos import Demos
 
         self.instant.extras.append(Demos(self).instant)  # "my operating manual", "my odds": read-only, in code
@@ -1656,13 +1617,6 @@ class BasilApp:
                 counciled = await cwalk.answer(text, _council_source.get())
                 if counciled:
                     return counciled
-            prep = getattr(self, "forumprep", None)
-            if prep is not None and self.flags.is_on("23-forum-and-debate-prep"):  # "Basil, forum prep": a drill
-                from .cos.hold import REQUEST_SOURCE as _prep_source
-
-                drilled = prep.answer(text, _prep_source.get())
-                if drilled:
-                    return drilled
             player = getattr(self, "briefing_player", None)
             if player is not None:  # after a spoken briefing: "next", "skip to health", "back"
                 from .cos.hold import REQUEST_SOURCE
@@ -1771,7 +1725,7 @@ class BasilApp:
                 if taught:
                     return taught
             missions = getattr(self, "missions", None)
-            if missions is not None:  # "how's the campaign?", "full report": numbers first, offline, no model call
+            if missions is not None:  # "how's coaching?", "full report": numbers first, offline, no model call
                 from .cos.missions import voice_request
                 if voice_request(text) is not None:
                     await missions.refresh_calendar()  # cached; lets a training move name today's free time
@@ -1794,7 +1748,7 @@ class BasilApp:
                 if trade_said:
                     return trade_said
             threads = getattr(self, "missionthreads", None)
-            if threads is not None and self.flags.is_on("23-inbox-into-missions"):  # "campaign threads"
+            if threads is not None and self.flags.is_on("23-inbox-into-missions"):  # "coaching threads"
                 threads_said = await threads.answer(text, self.missions.find)
                 if threads_said:
                     return threads_said
@@ -1873,12 +1827,9 @@ class BasilApp:
                 from .cos.warcouncil import is_council_request
                 if is_council_request(text):
                     return council.spoken(await council.hold())
-            room = getattr(self, "warroom", None)
-            if room is not None and self.flags.is_on("23-campaign-war-room"):  # "Basil, war room": instant, offline
-                from .cos.warroom import is_request as _war_room_request
-
-                if _war_room_request(text):
-                    return room.spoken()
+            private_said = await extra("app.chat", _no_chat)(self, text)  # answers only the private build has
+            if private_said:
+                return private_said
             net = getattr(self, "network", None)
             if net is not None and self.flags.is_on("23-network-map-for-the-missions"):  # "who can help with coaching?"
                 from .cos.network import parse_request as _network_request
@@ -1894,11 +1845,6 @@ class BasilApp:
                     drafted = _say_draft(net, asked_draft)
                     if drafted:
                         return drafted
-            sigsprint = getattr(self, "sigsprint", None)
-            if sigsprint is not None:  # "where should I get signatures?": his own log, instant, no model call
-                sprint_said = sigsprint.answer(text)
-                if sprint_said:
-                    return sprint_said
             shift = getattr(self, "nightshift", None)
             if shift is not None:  # "night shift: <job>" queues; "what did the night shift do?": instant, no model
                 from .cos.hold import PERSON as _shift_person, REQUEST_SOURCE as _shift_source
@@ -1907,7 +1853,7 @@ class BasilApp:
                 if shift_said:
                     return shift_said
             factory = getattr(self, "draftfactory", None)
-            if factory is not None:  # "draft a campaign flyer about …": one model call, saved to the workspace
+            if factory is not None:  # "draft a flyer about …": one model call, saved to the workspace
                 from .cos.draftfactory import parse_request as _draft_request, spoken as _draft_spoken
                 from .cos.hold import PERSON as _draft_person, REQUEST_SOURCE as _draft_source
 
@@ -2597,7 +2543,7 @@ class BasilApp:
                                         str(data.get("session") or "console"))
         except Exception:  # noqa: BLE001
             log.debug("promise check failed", exc_info=True)
-        try:  # "50 signatures by Sunday": the HUD asks "hold you to it?"
+        try:  # "10 pages by Sunday": the HUD asks "hold you to it?"
             await self.receipts.observe(str(data.get("text") or ""), str(data.get("source") or ""),
                                         str(data.get("session") or "console"))
         except Exception:  # noqa: BLE001
@@ -2862,7 +2808,7 @@ class BasilApp:
             if self.flags.is_on("23-program-radar"):  # polls grant/program sites: off in a fresh store
                 self.programradar.start()
             self.jobradar.start()  # looks hourly; searches once a week, 9 AM-7 PM
-            self.agenda_radar.start()  # reads BoardBook's public meeting list every 6 h (not midnight-5 AM)
+            extra("app.start", lambda app: None)(self)
             self.nightshift.start()
             self.claude_watch.start()  # every minute: tells the user once when Claude closes one of his requests
             self.flightwatch.start()
@@ -2900,7 +2846,7 @@ class BasilApp:
                                             wake_gate=build_wake_gate(self.settings.wake_model,
                                                                       self.settings.wake_threshold))
                 self.mic.arbiter = self.stations  # the tablet heard the same "hey basil" louder: it answers
-                # the mic to use whenever it's connected: the conversation speaker's own ("Speakers (EMEET" -> "EMEET")
+                # the mic to use whenever it's connected: the conversation speaker's own ("Speakers (desk mic" -> "desk mic")
                 self.mic.preferred = self.settings.conversation_speaker.replace("Speakers (", "").strip(" ()")
                 # the newest clips it sends Basil, kept on this PC to see what it really heard
                 self.mic.clip_dir = Path(self.settings.data_dir) / "voice_tests" / "live"
@@ -3014,11 +2960,12 @@ class BasilApp:
                         self.mindmap_updater, self.headsup, self.rewind, self.backups, self.packages, self.flight,
                         self.utilities, self.utilitybills, self.subscriptions, self.vahub, self.taxdocs, self.usps, self.lockpin, self.lockincl, self.habackup, self.awaiting, self.selfcheck,
                         self.station_health, self.power, self.screens, self.milestones, self.leaveby, self.travelcard, self.staff,
-                        self.pricewatch, self.pagewatch, self.missionteams, self.programradar, self.agenda_radar, self.nightshift, self.flightwatch, self.conditional,
+                        self.pricewatch, self.pagewatch, self.missionteams, self.programradar, self.nightshift, self.flightwatch, self.conditional,
                         self.bluetooth, self.garmin_sync, self.receipts, self.netwatch, self.claude_watch, self.surround,
-                        self.localeval, self.jobradar, self.skillwriter):
+                        self.localeval, self.jobradar, self.skillwriter, *extra("app.services", lambda app: ())(self)):
             try:
-                await service.stop()
+                if service is not None:
+                    await service.stop()
             except Exception:  # noqa: BLE001
                 log.exception("stopping %s failed", type(service).__name__)
         await self.focus.shutdown()

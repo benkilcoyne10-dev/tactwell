@@ -30,6 +30,13 @@ legal conclusion about how any license applies to a particular use or distributi
   (https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx), also marked CC BY 4.0.
 - It runs through `onnx-asr` (MIT, copyright Ilya Stupakov).
 
+## Optional voice you download yourself
+
+- The Supertonic model (version 1) by Supertone Inc., BigScience Open RAIL-M license, with use restrictions. It is
+  not part of this software or its zip: `python -m basil voice-download` fetches it from
+  https://huggingface.co/Supertone/supertonic after showing the terms. `basil/voice/supertonic.py` runs it following
+  Supertone's sample code (MIT, https://github.com/supertone-inc/supertonic).
+
 ## Python packages with a copyleft or unusual declared license
 
 - **Not installed by default.** `piper-tts` (GPL-3.0-or-later), `phonemizer-fork` (GPL) and `espeakng-loader` (the
@@ -38,6 +45,8 @@ legal conclusion about how any license applies to a particular use or distributi
   three). They are left out of `requirements.lock`, the `voice` extra and the `all` extra so the default install
   carries no GPL code. If you install them you combine Basil with GPL software; check what that means for how you
   distribute your copy. Without them the voice is the browser's built-in speech.
+- **Not installed by default.** `python-kasa` (GPL-3.0-or-later), for TP-Link Kasa and Tapo devices. It is in no
+  requirements file or extra and is not shipped; you install it yourself with `pip install python-kasa`.
 - **Optional `voice` and `all` extras.** `faster-whisper` depends on `av` (PyAV, declares BSD-3-Clause). Its
   Windows wheel (19.0.2) ships FFmpeg libraries that include `libx264` and `libx265`, which their projects publish
   under the GPL. Tactwell does not redistribute them; pip downloads them to your PC. Check what that means before

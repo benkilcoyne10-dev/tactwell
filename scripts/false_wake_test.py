@@ -236,7 +236,7 @@ def clip(kind: str, text: str, voice: str, speed: float = 1.0, gain: float = 0.5
 
 
 def r6_sample(n_near: int, n_wake: int, n_es: int) -> list[tuple[str, str, Path]]:
-    rows = [json.loads(line) for line in open(BASE / "data/gemini/inbox/R6-corpus.jsonl", encoding="utf-8")]
+    rows = [json.loads(line) for line in open(BASE / "data/wake-corpus/r-set/R6-corpus.jsonl", encoding="utf-8")]
     # the house is live: real wakes ask questions only, never for an action, a message, a call or the music
     rows = [r for r in rows if r["label"] != "wake" or ("?" in r["text"] or re.fullmatch(r"\W*hey basil\W*", r["text"],
                                                                                          re.I)) and not ACTS.search(r["text"])]
@@ -252,9 +252,9 @@ def r6_sample(n_near: int, n_wake: int, n_es: int) -> list[tuple[str, str, Path]
 
 
 def c1_sample(n: int) -> list[tuple[str, str, Path]]:
-    """ChatGPT's C1 near misses (data/chatgpt/inbox/C1.jsonl, untrusted text, data only): n no_wake lines and every
+    """the C1 near misses (data/wake-corpus/c-set/C1.jsonl, untrusted text, data only): n no_wake lines and every
     hard_addressee one, counted apart as c1_hard."""
-    rows = [json.loads(line) for line in open(BASE / "data/chatgpt/inbox/C1.jsonl", encoding="utf-8-sig")
+    rows = [json.loads(line) for line in open(BASE / "data/wake-corpus/c-set/C1.jsonl", encoding="utf-8-sig")
             if line.strip()]
     rows = [r for r in rows if isinstance(r.get("text"), str) and 0 < len(r["text"]) <= 200]
     pick = random.Random(1202).sample([r for r in rows if r.get("expected") == "no_wake"], n) \
@@ -264,14 +264,14 @@ def c1_sample(n: int) -> list[tuple[str, str, Path]]:
 
 
 # ------------------------------------------------------------------ playing
-def edifier() -> int:
+def desk_speaker() -> int:
     import sounddevice as sd
 
     for i, d in enumerate(sd.query_devices()):
-        if d["max_output_channels"] > 0 and "edifier" in d["name"].lower() and \
+        if d["max_output_channels"] > 0 and "desk speaker" in d["name"].lower() and \
                 sd.query_hostapis(d["hostapi"])["name"] == "MME":
             return i
-    raise SystemExit("no Edifier output")
+    raise SystemExit("no desk speaker output")
 
 
 def seconds_of(path: Path) -> float:
@@ -279,7 +279,7 @@ def seconds_of(path: Path) -> float:
         return w.getnframes() / w.getframerate()
 
 
-def play_edifier(path: Path, dev: int) -> float:
+def play_desk_speaker(path: Path, dev: int) -> float:
     import sounddevice as sd
 
     with wave.open(str(path)) as w:
@@ -314,8 +314,8 @@ def play_tablet(path: Path) -> float:
 def write_report(note: str) -> None:
     rows = [json.loads(line) for line in RECORD.open(encoding="utf-8")] if RECORD.exists() else []
     lines = ["# False-wake test, empty house, 2026-12-01", "",
-             "Local Kokoro clips (no downloads, no paid voices) from the Edifier upstairs by the desk EMEET, or from the "
-             "tablet's speaker downstairs (\"tablet_\" rows: DUMMY hearing a voice a floor away). A gap after each clip "
+             "Local Kokoro clips (no downloads, no paid voices) from the desk speaker upstairs by the desk mic, or from the "
+             "tablet's speaker downstairs (\"tablet_\" rows: this PC hearing a voice a floor away). A gap after each clip "
              "lets Basil's answer land and his follow-up window close.", "",
              "- Answered: a voice turn Basil acted on (episode log) or an instant answer.",
              "- Said aloud: a \"that wasn't for me\" reply spoken out loud (should be 0).",
@@ -346,7 +346,7 @@ def write_report(note: str) -> None:
 
 def run_one(kind: str, text: str, path: Path, where: str, dev: int, phase: str, gap: float = GAP_S) -> None:
     before, d0 = snapshot(), datetime.now()
-    seconds = play_tablet(path) if where == "tablet" else play_edifier(path, dev)
+    seconds = play_tablet(path) if where == "tablet" else play_desk_speaker(path, dev)
     time.sleep(gap)
     row = {"phase": phase, "at": f"{d0:%H:%M:%S}", "kind": ("tablet_" if where == "tablet" else "") + kind,
            "text": text, "seconds": round(seconds, 1), **outcome(before, d0)}
@@ -360,7 +360,7 @@ def ambient(minutes: float, dev: int, phase: str) -> None:
     end, i = time.time() + minutes * 60, 0
     while time.time() < end and house_ok():
         kind, text = pool[i % len(pool)]
-        run_one(f"ambient_{kind}", text, clip(kind, text, VOICES[i % len(VOICES)]), "edifier", dev, phase, gap=1.0)
+        run_one(f"ambient_{kind}", text, clip(kind, text, VOICES[i % len(VOICES)]), "desk speaker", dev, phase, gap=1.0)
         i += 1
 
 
@@ -383,7 +383,7 @@ def main() -> int:
     ap.add_argument("--until", default="16:15", help="stop at this time (HH:MM)")
     args = ap.parse_args()
     _now_mode = args.now
-    dev = edifier()
+    dev = desk_speaker()
     everyday = [(k, t, clip(k, t, VOICES[i % len(VOICES)])) for k, lines in NEGATIVE.items()
                 for i, t in enumerate(lines)] + [("positive", t, clip("positive", t, "am_michael")) for t in POSITIVE]
     stress = [(f"stress_{label}", t, clip(f"stress_{label}", t, STRESS_VOICES[i % len(STRESS_VOICES)], sp, g, over))
@@ -419,7 +419,7 @@ def main() -> int:
             for kind, text, path in items:
                 if not house_ok() or datetime.now() >= stop_at:
                     break
-                run_one(kind, text, path, "tablet" if name == "tablet" else "edifier", dev, args.phase)
+                run_one(kind, text, path, "tablet" if name == "tablet" else "desk speaker", dev, args.phase)
         write_report(f"{args.phase} running, round {r} ({name}) done {datetime.now():%H:%M}")
     write_report(f"done at {datetime.now():%H:%M}")
     print(REPORT)

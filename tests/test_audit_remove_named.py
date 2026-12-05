@@ -6,8 +6,8 @@ from basil.cos.keydates import KeyDates, register_keydate_tools
 from basil.cos.opmanual import OperatingManual as OpManual
 from basil.skills.registry import ToolContext, ToolRegistry
 
-TITLES = ("School board nomination papers can start circulating", "School board nomination papers due",
-          "School board primary", "Library card renewal")
+TITLES = ("Garden club application papers can start circulating", "Garden club application papers due",
+          "Garden club primary", "Library card renewal")
 
 
 def _dates(tmp_path, clock) -> KeyDates:  # type: ignore[no-untyped-def]
@@ -23,7 +23,7 @@ async def test_a_broad_name_removes_nothing_and_says_which_fit(tmp_path, clock: 
     kd = _dates(tmp_path, clock)
     registry = ToolRegistry()
     register_keydate_tools(registry, kd)
-    for broad in ("school board", "papers"):
+    for broad in ("garden club", "papers"):
         out = (await registry.execute("key_date_remove", {"title": broad}, ToolContext())).data
         assert out["removed"] == 0 and len(out["matches"]) >= 2
     for nothing in ("", "  ", "board mee", "r"):
@@ -33,7 +33,7 @@ async def test_a_broad_name_removes_nothing_and_says_which_fit(tmp_path, clock: 
 
 async def test_one_date_goes_by_part_or_all_of_its_title(tmp_path, clock: Clock) -> None:
     kd = _dates(tmp_path, clock)
-    assert kd.remove("library card") == 1 and kd.remove("School board primary") == 1
+    assert kd.remove("library card") == 1 and kd.remove("Garden club primary") == 1
     assert [i["title"] for i in kd.all()] == list(TITLES[:2])
 
 

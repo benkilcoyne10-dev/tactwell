@@ -1,4 +1,4 @@
-"""Watch for it: "Basil, tell me when the Frontier email comes in" (or "when Dana replies").
+"""Watch for it: "Basil, tell me when the internet bill email comes in" (or "when Dana replies").
 
 A one-shot watch on a sender or subject word. When a matching real email arrives (never the demo inbox), one push
 and one line on Today, then the watch ends. Watches show on Tasks and lapse after 14 days.

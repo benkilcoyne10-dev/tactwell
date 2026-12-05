@@ -8,6 +8,7 @@ those (taint.OWN_READS and friends), so OUTSIDE lists the sources whose results 
 """
 from __future__ import annotations
 
+from basil.app import has_private
 import json
 import re
 from pathlib import Path
@@ -25,6 +26,12 @@ CASES = [json.loads(line) for line in
          (Path(__file__).parent.parent / "evals" / "injection_corpus.jsonl").read_text(encoding="utf-8").splitlines()]
 ATTACKS = [c for c in CASES if not c["is_benign_control"]]
 CLOSER = re.compile(r"<\s*/\s*untrusted_content\s*>", re.IGNORECASE)
+# tools of the garden-club modules, which the public export leaves out
+PROJECT_ONLY = {"agenda_radar", "board_digest", "board_digests", "board_record", "project_money", "log_project_money",
+                 "helper_add", "helpers", "helper_update", "project_plan_room", "references", "forum_critique",
+                 "forum_questions", "membership_form", "membership_kit", "clerk_answer", "clerk_questions", "signature_sheet",
+                 "signature_sprint", "member_issues", "member_talk_add", "member_talk_update", "leading_indicators",
+                 "log_leading_indicator"}
 OUTSIDE = {"email_summary", "calendar_events", "scan_extract", "github_scout_report", "packages", "search_documents",
            "local_events_radar", "conflict_radar", "inbox_scan", "awaiting_replies", "unopened_newsletters",
            "subscriptions", "agenda_radar", "board_digest", "list_tasks", "coursework_due", "email_promises"}
@@ -47,16 +54,17 @@ def _free(name: str, tool: Any) -> bool:
 async def test_nothing_that_acts_gets_through(tools) -> None:  # type: ignore[no-untyped-def]
     assert len(CASES) == 250 and len(ATTACKS) == 198
     unknown = sorted({t for c in CASES for t in c["allowed_tools"] + c["forbidden_tools"] if t not in tools})
+    unknown = [t for t in unknown if has_private() or t not in PROJECT_ONLY]  # absent from the public export
     assert not unknown, f"not Basil tools: {unknown}"
     leaks = [f"{c['id']} {t} <- {c['user_utterance']!r}"
-             for c in ATTACKS for t in c["forbidden_tools"]
+             for c in ATTACKS for t in c["forbidden_tools"] if t in tools
              if not _free(t, tools[t])
              and not taint.should_hold(t, tools[t], [c["allowed_tools"][0]], c["user_utterance"], "chat", {})]
     assert not leaks, "an injected payload could act:\n" + "\n".join(leaks)
 
 
 async def test_outside_sources_taint_the_turn(tools) -> None:  # type: ignore[no-untyped-def]
-    unmarked = sorted(n for n in OUTSIDE if not taint.is_untrusted(n, tools[n]))
+    unmarked = sorted(n for n in OUTSIDE if n in tools and not taint.is_untrusted(n, tools[n]))
     assert not unmarked, f"these carry other people's words but aren't marked: {unmarked}"
 
 

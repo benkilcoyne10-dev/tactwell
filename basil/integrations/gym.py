@@ -1,6 +1,6 @@
 """Gym mode for Acme Coaching.
 
-When the garage gym's motion sensor fires during a booked client slot on the calendar,
+When the home gym's motion sensor fires during a booked client slot on the calendar,
 Basil starts a session timer and logs it. The session ends after the gym has been still
 for ``BASIL_GYM_IDLE_MINUTES``, once the slot is over (plus a grace period), or by hand.
 """
@@ -241,7 +241,7 @@ def register_gym_tools(registry: ToolRegistry, gym: GymMode) -> None:
         return gym.add_note(int(a["id"]), a["note"])
 
     specs = [
-        ("gym_sessions", "Acme Coaching garage-gym sessions: the active one, recent ones and totals.",
+        ("gym_sessions", "Acme Coaching home-gym sessions: the active one, recent ones and totals.",
          obj_schema({"days": {"type": "integer", "minimum": 1, "maximum": 365}, "client": {"type": "string"}}),
          gym_sessions),
         ("end_gym_session", "End the running gym session (or one by id).",

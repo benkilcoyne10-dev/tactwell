@@ -27,11 +27,11 @@ test("the first screen opens from cache", () => {
 test("Today's below-the-fold cards are lazy and inside NearView", () => {
   const near = today.slice(today.indexOf("<NearView"), today.indexOf("</NearView>"));
   assert.ok(near.length > 0, "Today has a NearView block");
-  for (const card of ["WeekendCard", "MoveInCard", "CandidacyCard", "ChainCard", "KeyDatesHorizon", "Dock", "NeedsYou"]) {
+  for (const card of ["WeekendCard", "MoveInCard", "ChainCard", "KeyDatesHorizon", "Dock", "NeedsYou"]) {
     assert.ok(near.includes(`<${card} `), `${card} is mounted near view`);
   }
-  for (const card of ["WeekendCard", "MoveInCard", "CandidacyCard", "ChainCard", "KeyDatesHorizon", "Dock", "NeedsYou"]) {
-    assert.match(today, new RegExp(`const ${card} = lazy\\(`), `${card} is split out of the entry bundle`);
+  for (const card of ["WeekendCard", "MoveInCard", "ChainCard", "KeyDatesHorizon", "Dock", "NeedsYou"]) {
+    assert.match(today, new RegExp(`const ${card} = (__PRIVATE__ \\? )?lazy\\(`), `${card} is split out of the entry bundle`);
     assert.doesNotMatch(today, new RegExp(`^import ${card}\\b`, "m"), `${card} isn't imported eagerly`);
   }
 });

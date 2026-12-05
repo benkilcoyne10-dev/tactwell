@@ -55,7 +55,7 @@ class Anniversaries:
 
     # ---------------------------------------------------------------- dates
     def met(self) -> date:
-        return datetime.fromtimestamp(float(self.bond.met())).date()
+        return datetime.fromtimestamp(float(self.bond.met()), self.clock.tz).date()
 
     def move_in(self) -> date | None:  # None until the Fresh Start plan has a moved_in date
         if self.fresh is not None and getattr(self.fresh, "available", False):
@@ -115,7 +115,7 @@ class Anniversaries:
 
     # ---------------------------------------------------------------- what happened in between
     def _talks(self, since: date) -> int:
-        start = datetime.combine(since, datetime.min.time()).timestamp()
+        start = datetime.combine(since, datetime.min.time(), self.clock.tz).timestamp()
         try:
             return int(self.bond.talks_since(start))
         except Exception:  # noqa: BLE001
@@ -124,7 +124,7 @@ class Anniversaries:
     def _steps_done(self, since: date) -> list[str]:
         if self.fresh is None or not getattr(self.fresh, "available", False):
             return []
-        start = datetime.combine(since, datetime.min.time()).timestamp()
+        start = datetime.combine(since, datetime.min.time(), self.clock.tz).timestamp()
         try:
             titles = {i["key"]: i["title"] for i in self.fresh.items()}
             status = self.fresh._status()

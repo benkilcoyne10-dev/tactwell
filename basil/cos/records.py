@@ -1,11 +1,13 @@
-"""Dated records: every signature sheet and filed form photographed into one folder, named by date.
+"""Dated records: every sheet and filed form photographed into one folder, named by date.
 
-The user snaps a sheet or a stamped form from his phone; Basil saves it under data/records/candidacy as
-"2026-12-05_sheet-s1733_1.jpg" or "2027-01-04_form-declaration_1.pdf", so if the clerk ever questions a
-filing there's a dated copy of each page. Only images and PDFs are accepted (checked by their first bytes,
+The user snaps a sheet or a stamped form from his phone; Basil saves it under data/records/filed as
+"2026-12-05_sheet-s1733_1.jpg" or "2027-01-04_form-declaration_1.pdf", so if a filing is ever questioned
+there's a dated copy of each page. Only images and PDFs are accepted (checked by their first bytes,
 not the name), 15 MB at most, and file names are built by Basil, never taken from the upload.
 """
 from __future__ import annotations
+
+from ._extra import extra
 
 import re
 from pathlib import Path
@@ -36,7 +38,7 @@ def sniff(data: bytes) -> str | None:
 
 class Records:
     def __init__(self, data_dir: str | Path, clock: Any) -> None:
-        self.folder = Path(data_dir) / "records" / "candidacy"
+        self.folder = Path(data_dir) / "records" / extra("records.folder", "filed")
         self.clock = clock
 
     def save(self, kind: str, ref: str, data: bytes, day: str = "") -> dict[str, Any]:

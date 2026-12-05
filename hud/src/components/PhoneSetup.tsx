@@ -48,7 +48,7 @@ export default function PhoneSetup({ basil }: { basil: Basil }) {
         {ready ? (
           <div className="flex flex-col items-center gap-2">
             <img src="/api/phone/qr.svg" alt={`QR code to open ${NAME} on your phone`} className="h-44 w-44 rounded-xl bg-white p-2" />
-            <span className="max-w-44 text-center text-[11px] leading-snug text-faint">Scan with your phone's camera, then Share → Add to Home Screen.</span>
+            <span className="max-w-44 text-center text-[11px] leading-snug text-faint">Scan with your phone's camera. iPhone: Share, Add to Home Screen. Android: Chrome menu, Install app.</span>
           </div>
         ) : (
           <div className="flex h-44 w-44 items-center justify-center rounded-xl border border-dashed border-edge-strong text-center text-xs text-faint">

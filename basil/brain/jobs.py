@@ -29,6 +29,16 @@ def _db(brain: Any) -> Any:
     return getattr(getattr(brain, "ledger", None), "db", None)
 
 
+JOB_MODEL_KEY = "brain.background_model"  # "haiku" or "" (the same model as conversations)
+HAIKU = "claude-haiku-5-5"
+
+
+def job_model(brain: Any, default: str) -> str:
+    """The Claude model for a write-up nobody is waiting on: Haiku when the user picked it, else ``default``."""
+    db = _db(brain)
+    return HAIKU if db is not None and db.get_setting(JOB_MODEL_KEY, "") == "haiku" else default
+
+
 def record_job(brain: Any, purpose: str, mind: str, cost_usd: float = 0.0) -> None:
     """Count one run of a background job: which mind ran it and what it cost."""
     db = _db(brain)

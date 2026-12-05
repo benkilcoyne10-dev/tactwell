@@ -9,7 +9,9 @@ import { jsxDirect } from "./scripts/jsxdirect.mjs";
 declare const process: { env: Record<string, string | undefined> };
 const target = process.env.BASIL_URL ?? "http://127.0.0.1:8765";
 
+// TACTWELL_PUBLIC=1 builds the public screen: the features only the private build has are left out of the bundle
 export default defineConfig({
+  define: { __PRIVATE__: JSON.stringify(false) },
   // cssSlim drops Tailwind's fallbacks for browsers without color-mix/@property (scripts/cssslim.mjs)
   // jsxDirect lets Basil's elements call React's JSX functions without a wrapper (scripts/jsxdirect.mjs)
   plugins: [jsxDirect(), react(), tailwindcss(), cssSlim()],

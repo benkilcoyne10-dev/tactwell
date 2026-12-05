@@ -2,7 +2,7 @@
 the system, whether there's a C-wire, and whether the planned Z-Wave thermostat fits. Pure rules, so the
 answer is the same every time and testable. The photo → terminals step (vision) is a separate slice.
 
-The fit check is about the Honeywell T6 Pro Z-Wave (TH6320ZW2007), the one on the user's list: it handles
+The fit check is about the thermostat, the one on the user's list: it handles
 conventional systems up to 2 heat / 1 cool (W, W2, Y), heat pumps (O/B), and runs on batteries when
 there's no C-wire. Line-voltage (120/240 V, two thick wires) is a different thermostat altogether.
 """
@@ -32,7 +32,7 @@ def assess(terminals: list[str] | str, line_voltage: bool = False) -> dict[str, 
     t = set(normalize(terminals))
     if line_voltage:
         return {"terminals": sorted(t), "system": "line-voltage (baseboard)", "c_wire": False, "fits": False,
-                "text": "This is line voltage (two thick wires, 120/240 V): the T6 Pro Z-Wave doesn't fit. "
+                "text": "This is line voltage (two thick wires, 120/240 V): the thermostat doesn't fit. "
                         "It needs a line-voltage thermostat, and the breaker off before anyone touches it."}
     if not t or not (t & {"R", "RC", "RH"}):
         return {"terminals": sorted(t), "system": "unknown", "c_wire": "C" in t, "fits": None,
@@ -51,9 +51,9 @@ def assess(terminals: list[str] | str, line_voltage: bool = False) -> dict[str, 
     fits = not (("W3" in t) or ("Y2" in t and "W2" in t and not heat_pump))
     c = "C" in t
     parts = [f"Terminals: {', '.join(sorted(t))}.", f"System: {system}.",
-             "C-wire: yes." if c else "C-wire: no, so the T6 Pro would run on its AA batteries (it supports that)."]
-    parts.append("The Honeywell T6 Pro Z-Wave (TH6320ZW2007) fits." if fits else
-                 "That's more stages than the T6 Pro handles; it needs a thermostat rated for this many stages.")
+             "C-wire: yes." if c else "C-wire: no, so the thermostat would run on its AA batteries (it supports that)."]
+    parts.append("The thermostat fits." if fits else
+                 "That's more stages than the thermostat handles; it needs a thermostat rated for this many stages.")
     if stages and fits:
         parts.append(f"Set its installer menu for {'2-stage ' if stages else ''}{'heat pump' if heat_pump else 'conventional'}.")
     return {"terminals": sorted(t), "system": system, "c_wire": c, "heat_pump": heat_pump, "stages": stages,
@@ -229,7 +229,7 @@ def register_thermostat_tools(registry: Any, facts: Any) -> None:
     registry.register(Tool(
         "thermostat_check",
         "From the terminals with wires on the user's old thermostat (e.g. R, C, W, Y, G or O/B), say the system type, "
-        "whether there's a C-wire, and whether the Honeywell T6 Pro Z-Wave fits. save=true stores it in house facts. "
+        "whether there's a C-wire, and whether the thermostat fits. save=true stores it in house facts. "
         "For a photo of the wiring, the user uses Home → Facts → Thermostat wiring → Check from a photo.",
         obj_schema({"terminals": {"type": "array", "items": {"type": "string"}},
                     "line_voltage": {"type": "boolean"}, "save": {"type": "boolean"}}, ["terminals"]),

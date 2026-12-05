@@ -75,6 +75,20 @@ def _live_home(settings: Settings, bus: EventBus) -> SmartHomeProvider:
     from .offline import NoHome, unreachable_note
 
     path = Path(settings.ha_entity_map)
+    if not settings.ha_url:  # no Home Assistant: a paired Hue bridge, else added Kasa/Tapo devices
+        from . import hue
+
+        saved = hue.load(settings.data_dir)
+        if saved:
+            try:
+                return hue.HueHome(bus, saved)
+            except (hue.HueError, ValueError):
+                log.warning("the saved Hue pairing couldn't be used", exc_info=True)
+        from . import tplink
+
+        hosts = tplink.load(settings.data_dir)
+        if hosts:
+            return tplink.KasaHome(bus, hosts)
     if not settings.ha_url or not settings.ha_token:
         why = "HA_URL or HA_TOKEN isn't set in .env"
     elif not path.is_file():

@@ -148,6 +148,8 @@ class Settings:
     whisper_device: str = "cpu"
     tts_backend: str = "piper"
     piper_voice: str = "voices/en_US-lessac-medium.onnx"
+    supertonic_dir: str = "voices/supertonic"  # fetched by "voice-download", never shipped
+    supertonic_voice: str = "M1"  # F1 to F5, M1 to M5
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = ""
     elevenlabs_model: str = "eleven_multilingual_v2"
@@ -163,7 +165,7 @@ class Settings:
     local_llm_model: str = ""  # the model it serves (from_env: "basil", gpt-oss:20b at a 16k context)
     local_playback: bool = False
     local_mic: bool = False
-    conversation_speaker: str = ""  # a device name ("EMEET"): answers to the PC mic play there; "" = the default
+    conversation_speaker: str = ""  # a device name ("desk mic"): answers to the PC mic play there; "" = the default
     music_service: str = "spotify"  # which music service (basil/music.py); "none" turns music off
     music_near: str = "pc"  # the mic that shares a room with the music speaker: pc, tablet, both or none (Settings)
     local_webcam: bool = False
@@ -315,6 +317,8 @@ class Settings:
             whisper_device=env.get("BASIL_WHISPER_DEVICE", "cpu"),
             tts_backend=env.get("BASIL_TTS", "piper"),
             piper_voice=env.get("BASIL_PIPER_VOICE", "voices/en_US-lessac-medium.onnx"),
+            supertonic_dir=env.get("BASIL_SUPERTONIC_DIR", "voices/supertonic"),
+            supertonic_voice=env.get("BASIL_SUPERTONIC_VOICE", "M1"),
             elevenlabs_api_key=env.get("ELEVENLABS_API_KEY", ""),
             elevenlabs_voice_id=env.get("ELEVENLABS_VOICE_ID", ""),
             elevenlabs_model=env.get("ELEVENLABS_MODEL", "eleven_multilingual_v2"),

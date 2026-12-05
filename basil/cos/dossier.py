@@ -230,5 +230,5 @@ def register_dossier_tools(registry: Any, dossier: Dossier) -> None:
         L("Everything Basil already knows about a person, organization or topic, gathered from his own records "
         "(people card, memories, open loops, tasks, decisions, mind map) plus the latest mail and calendar events "
         "that mention them, each with its source. Use for 'what do "
-        "you know about Dana?', 'brief me on MSBC', 'what's the story with the school board run?'."),
+        "you know about Dana?', 'brief me on MSBC', 'what's the story with the coaching launch?'."),
         obj_schema({"subject": {"type": "string"}}, ["subject"]), handle, category="memory"))

@@ -1,11 +1,17 @@
 # docker compose up --build
 # The container listens on all its interfaces, so Basil needs BASIL_API_TOKEN set in .env.
 # The port is published on 127.0.0.1 only; open the HUD at http://127.0.0.1:8765/?token=YOUR_TOKEN
+# Also set BASIL_TIMEZONE in .env (for example America/New_York): a container has no time zone, so it would use UTC.
 services:
   basil:
     build: .
     image: basil:latest
     restart: unless-stopped
+    # Runs as your user id so data/ stays yours. On Linux, if `id -u` isn't 1000, set BASIL_UID and BASIL_GID in .env.
+    user: "${BASIL_UID:-1000}:${BASIL_GID:-1000}"
+    # Lets the container reach Ollama on this computer for free local chat (README, "Docker")
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     env_file: .env
     environment:
       BASIL_HOST: 0.0.0.0

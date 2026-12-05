@@ -17,6 +17,7 @@ from typing import Any
 import aiohttp
 
 from ..brand import said
+from . import supertonic
 
 log = logging.getLogger(__name__)
 
@@ -472,6 +473,9 @@ def build_tts(settings: Any) -> SpeechEngine:
             fallback = _PiperThenBrowser(PiperTTS(settings.piper_voice))
     elif settings.tts_backend == "piper" and _piper_ready(settings.piper_voice):
         backend = PiperTTS(settings.piper_voice)
+    elif settings.tts_backend in ("piper", "supertonic") and supertonic.ready(
+            getattr(settings, "supertonic_dir", "voices/supertonic")):  # "piper" is the default: no Piper, use this
+        backend = supertonic.SupertonicTTS(settings.supertonic_dir, settings.supertonic_voice)
     else:
         backend = BrowserTTS()
     engine = SpeechEngine(backend, fallback)

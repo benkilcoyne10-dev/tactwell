@@ -89,8 +89,8 @@ def real_speakers(bus: EventBus, t0: list[float]) -> tuple[object, list[str]]:
 
     said: list[str] = []
     spk = SimulatedSpeakers(bus)
-    spk.conversation_device = "EMEET"
-    spk.local_fn = lambda: {"name": "EDIFIER D12"}
+    spk.conversation_device = "desk mic"
+    spk.local_fn = lambda: {"name": "desk speaker D12"}
     spk._play_on = lambda clip, name: time.sleep(wav_seconds(clip))  # type: ignore[assignment]
     spk._play = lambda clip: None  # type: ignore[assignment]
     spk._stop_play = lambda: None  # type: ignore[assignment]
@@ -150,7 +150,7 @@ STT.warm()
 
 
 async def run(name: str, signal: np.ndarray, with_music: bool, near: str = "pc") -> None:
-    """``near``: Settings' "Edifier's room" (pc: the song is by the desk, as with surround on)."""
+    """``near``: Settings' "desk speaker's room" (pc: the song is by the desk, as with surround on)."""
     log_lines.clear()
     full = np.concatenate([silence(2.0), signal, silence(7.0)])
     if with_music:
@@ -184,7 +184,7 @@ async def run(name: str, signal: np.ndarray, with_music: bool, near: str = "pc")
         await asyncio.sleep(0.1)
     await asyncio.sleep(0.5)
     consumer.cancel()
-    print(f"\n=== {name} {'(with music)' if with_music else '(quiet room)'} [Edifier's room: {near}]")
+    print(f"\n=== {name} {'(with music)' if with_music else '(quiet room)'} [desk speaker's room: {near}]")
     for line in said + brain.asked:
         print("   ", line)
     for line in log_lines:

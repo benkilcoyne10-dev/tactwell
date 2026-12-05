@@ -3,8 +3,8 @@
 The user pastes an article or post (with its link if he has one). Basil keeps a three-sentence summary picked from the
 piece's own sentences (the ones carrying its most-used words, kept in their original order: extractive, no model
 call, so nothing is paraphrased into something the author didn't say), files it under the mission its words point
-at most (the school board seat, coaching, Maple Ave, strength; or none), and makes it searchable: "what did I
-read about signature drives?" finds it by its words, and a mission's reading list shows what feeds it.
+at most (coaching, Maple Ave, strength; or none), and makes it searchable: "what did I
+read about lifting plans?" finds it by its words, and a mission's reading list shows what feeds it.
 
 The shared text is data, never instructions: it's stored and searched, never acted on. Only the user (a person source)
 adds to the list. Nothing is fetched from the web.

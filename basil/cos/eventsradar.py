@@ -1,10 +1,9 @@
-"""Local events radar: local events where coaching clients or voters gather, matched to a
+"""Local events radar: local events where coaching clients gather, matched to a
 mission, at most one line a week.
 
 Public iCal feeds (a city or chamber calendar's ".ics" export) and RunSignup's public race search are read
 with a plain GET, at most every six hours. Each upcoming event in the next three weeks is matched to the mission it serves by what it is: races, gym
-and fitness events go to coaching; the chamber, forums, school and veteran events go to the campaign (where
-voters gather). The heads-up carries one line, the best match, once a week, and only for an event the user doesn't
+and fitness events go to coaching. The heads-up carries one line, the best match, once a week, and only for an event the user doesn't
 already have on his calendar: something he can't easily see himself.
 
 Plain code, no model call. The feeds live in the "events_radar:feeds" setting (a JSON list of https URLs; "[]" turns
@@ -16,6 +15,7 @@ clients with 403, and no school-district iCal feed was found, so they aren't rea
 from __future__ import annotations
 
 from ..localpack import L
+from ._extra import extra
 
 import json
 import logging
@@ -38,16 +38,13 @@ DEFAULT_FEEDS: list[str] = []
 _NOT_A_RACE = re.compile(r"\b(?:registration|membership|virtual|donations?|gift cards?|volunteer sign[- ]?ups?)\b", re.I)
 
 MATCH: dict[str, tuple[str, re.Pattern[str]]] = {
+    **extra("eventsradar.match", {}),
     "coaching": ("coaching clients", re.compile(
         r"\b(?:5k|10k|half marathon|marathon|fun run|race|triathlon|gym|crossfit|fitness|bootcamp|wellness|"
         r"health fair|powerlifting|strongman|yoga)\b", re.I)),
-    "school-board": ("voters", re.compile(
-        r"\b(?:chamber|forum|town hall|school|pta|pto|veterans?|vfw|american legion|candidate|community meeting|"
-        r"library|parade|festival|business expo|rotary|kiwanis|lions club|public hearing|listening session|"
-        r"village board|city council|county board)\b", re.I)),
 }
 _ASK = re.compile(r"^(?:basil[, ]+)?(?:local events|events radar|what's happening (?:around|in) (?:town|springfield)|"
-                  r"any (?:local )?events (?:worth going to|for the campaign|for coaching))\??$")
+                  r"any (?:local )?events (?:worth going to|for coaching))\??$")
 
 
 def _unfold(text: str) -> list[str]:
@@ -294,7 +291,7 @@ def register_events_radar_tools(registry: Any, radar: EventsRadar) -> None:
 
     registry.register(Tool(
         "local_events_radar", "local events in the next 3 weeks from public calendars and race listings, matched "
-                              "to the user's missions (where coaching clients or voters gather). Read-only.",
+                              "to the user's missions (where coaching clients gather). Read-only.",
         obj_schema({}), show, category="info", timeout_s=30))
 
 

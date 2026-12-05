@@ -3,7 +3,7 @@
     "Basil, draft a coaching offer one-pager for veteran strength coaching"
     → workspace/drafts/<date>-offer-one-pager-veteran-strength-coaching.md
 
-Four kinds, each with the sections a finished piece needs: a coaching offer one-pager, campaign flyer copy, a
+Four kinds, each with the sections a finished piece needs: a coaching offer one-pager, flyer copy, a
 client onboarding packet and talking points. One model call per draft (the local brain first when the background
 switch says so, else Claude at medium effort), and the cost is shown. The model is told never to invent facts:
 prices, dates, phone numbers, stats and quotes it wasn't given become [brackets] for the user to fill. A draft missing
@@ -11,6 +11,8 @@ any required section is completed with labelled placeholders rather than passed 
 reachable the user gets the labelled skeleton, never fake copy. It writes only inside the workspace and sends nothing.
 """
 from __future__ import annotations
+
+from ._extra import extra
 
 import logging
 import re
@@ -27,8 +29,8 @@ KINDS: dict[str, dict[str, Any]] = {
               "words": r"(coaching )?offer( one[- ]pager)?|one[- ]pager",
               "sections": ["Who it's for", "The promise", "What's included", "How it works", "Investment",
                            "Next step"]},
-    "flyer": {"title": "Campaign flyer copy", "slug": "campaign-flyer", "words": r"(campaign )?flyer( copy)?",
-              "sections": ["Headline", "Why I'm running", "Priorities", "About me", "Call to action"]},
+    "flyer": {"title": "Flyer copy", "slug": "flyer", "words": r"flyer( copy)?",
+              "sections": ["Headline", "Why it matters", "Highlights", "About me", "Call to action"]},
     "onboarding": {"title": "Client onboarding packet", "slug": "onboarding-packet",
                    "words": r"(client )?onboarding( packet)?|welcome packet",
                    "sections": ["Welcome", "What to expect", "First two weeks", "Intake questions",
@@ -36,6 +38,7 @@ KINDS: dict[str, dict[str, Any]] = {
     "talking_points": {"title": "Talking points", "slug": "talking-points", "words": r"talking points",
                        "sections": ["Core message", "Three points", "Likely questions", "Close"]},
 }
+KINDS["flyer"].update(extra("draftfactory.flyer", {}))
 
 PROMPT = """You draft finished deliverables for the user. Their goals and projects are in the profile you are given.
 Write the piece in Markdown, in the user's plain, direct voice, ready for them to edit and use.
@@ -56,7 +59,7 @@ def kind_from(words: str) -> str | None:
 
 
 def parse_request(text: str) -> tuple[str, str] | None:
-    """ "draft a campaign flyer about safer school routes" → ("flyer", "safer school routes")."""
+    """ "draft a flyer about safer school routes" → ("flyer", "safer school routes")."""
     m = VOICE.match(str(text or "").strip().rstrip(".!?"))
     if not m:
         return None
@@ -97,7 +100,7 @@ class DraftFactory:
     async def _model(self, kind: str, brief: str) -> tuple[str | None, float, str]:
         if self.brain is None:
             return None, 0.0, "none"
-        from ..brain.jobs import record_job, try_local
+        from ..brain.jobs import job_model, record_job, try_local
 
         system = PROMPT.format(sections=", ".join(KINDS[kind]["sections"]))
         user = f"<kind>{KINDS[kind]['title']}</kind>\n<brief>{brief[:600]}</brief>"
@@ -108,7 +111,7 @@ class DraftFactory:
             return None, 0.0, "none"
         from ..brain.replies import cut_off, room, text_of
 
-        model = self.brain.settings.model
+        model = job_model(self.brain, self.brain.settings.model)
         resp = await self.brain.client.messages.create(  # about 1,800 tokens of draft, plus room to think first
             model=model, max_tokens=room(1800, "medium"), system=system, output_config={"effort": "medium"},
             messages=[{"role": "user", "content": user}])
@@ -177,7 +180,7 @@ def register_draft_tools(registry: Any, factory: DraftFactory) -> None:
 
     registry.register(Tool(
         "draft_factory", "Write one finished deliverable into the workspace's drafts folder, formatted and ready for "
-        "the user's edits: offer (coaching offer one-pager), flyer (campaign flyer copy), onboarding (client onboarding "
+        "the user's edits: offer (coaching offer one-pager), flyer (flyer copy), onboarding (client onboarding "
         "packet) or talking_points. brief = what it's for. Unknown facts come back as [brackets]; nothing is sent.",
         obj_schema({"kind": {"type": "string", "enum": list(KINDS)}, "brief": {"type": "string"}}, ["kind", "brief"]),
         draft_factory, category="info", timeout_s=180))

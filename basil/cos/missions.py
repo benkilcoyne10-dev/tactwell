@@ -1,18 +1,19 @@
 """Missions: each of the user's ambitions as a living mission with an outcome, a metric, a target, a deadline, the
 why, and the people, places and dates it touches. Its status (on track, behind, at risk) is computed from real
-data (signatures, coaching clients, the move-and-launch list, training days), never guessed: a mission whose
+data (coaching clients, the move-and-launch list, training days), never guessed: a mission whose
 metric has no real data yet, or no target, says so and has no status.
 
-Basil seeds four *proposed* missions (the school board seat, the Acme Coaching launch, Maple Ave as home
-base, strength). They stay proposed until the user confirms or edits them; proposed targets are marked as Basil's
+Basil seeds no missions in a new install; the user adds his own. A seeded mission stays proposed until the user confirms or edits them; proposed targets are marked as Basil's
 suggestion, not the user's.
 
 Two kinds of metric:
-* "total": a count toward a target by a deadline (signatures, paying clients, list items). Status compares the
+* "total": a count toward a target by a deadline (paying clients, list items). Status compares the
   share of the target reached with the share of the time used since the mission started.
 * "rate": a weekly habit with no end (training days a week). Status compares this week's value with the target.
 """
 from __future__ import annotations
+
+from ._extra import extra
 
 import asyncio
 import json
@@ -110,7 +111,7 @@ def fit_pace(samples: list[tuple[date, float]], today: date, window: int = PACE_
 
 def project(samples: list[tuple[date, float]], value: float, target: float | None, deadline: date | None,
             today: date, unit: str) -> dict[str, Any]:
-    """The plain forecast for a count toward a target: "at this pace, 112 signatures by Jan 5; you need 150,
+    """The plain forecast for a count toward a target: "at this pace, 112 pages by Jan 5; you need 150,
     about 4 more a day". Built only from real daily readings; with too few it says it's too early."""
     out: dict[str, Any] = {"per_day": None, "projected": None, "need_per_day": None, "reach": None,
                            "basis_days": 0, "line": ""}
@@ -176,19 +177,19 @@ def blockers(row: dict[str, Any], reading: dict[str, Any] | None) -> list[str]:
 
 
 # the words that name a mission besides its own name
-ALIASES = {"campaign": "school-board", "board": "school-board", "election": "school-board",
+ALIASES = {**extra("missions.aliases", {}),
            "business": "coaching", "clients": "coaching", "move": "maple-ave", "house": "maple-ave",
            "home": "maple-ave", "training": "strength", "gym": "strength", "lifting": "strength",
            "vr&e": "va", "veteran": "va", "benefits": "va"}
 
 
 class Missions:
-    def __init__(self, db: Any, clock: Any, *, candidacy: Any = None, crm: Any = None, fresh: Any = None,
+    def __init__(self, db: Any, clock: Any, *, filing: Any = None, crm: Any = None, fresh: Any = None,
                  kpis: Any = None, google: Any = None, seeds: list[dict[str, Any]] | None = None) -> None:
         self.seeds = SEEDS if seeds is None else seeds
         self.db = db
         self.clock = clock
-        self.candidacy, self.crm, self.fresh, self.kpis = candidacy, crm, fresh, kpis
+        self.filing, self.crm, self.fresh, self.kpis = filing, crm, fresh, kpis
         self.google = google
         self.strength_targets: Any = None  # set by the app: lift targets and their pace for the Strength card
         self.va: Any = None                # set by the app: the VA hub, for the VA benefits mission
@@ -196,9 +197,11 @@ class Missions:
         # today's timed events, read async by refresh_calendar() so the sync status() can find free time
         self._cal: dict[str, Any] = {"day": None, "events": [], "at": None}
         self.metrics: dict[str, Callable[[], dict[str, Any] | None]] = {
-            "signatures": self._signatures, "paying_clients": self._clients, "move_list": self._move_list,
+            "paying_clients": self._clients, "move_list": self._move_list,
             "training_days": self._training, "va_steps": self._va,
         }
+        for key, fn in extra("missions.metrics", {}).items():
+            self.metrics[key] = (lambda fn=fn: fn(self))
 
     # ------------------------------------------------------------------ storage
     def _load(self) -> list[dict[str, Any]]:
@@ -237,7 +240,7 @@ class Missions:
         return next((m for m in self._load() if m.get("id") == mission_id), None)
 
     def find(self, text: str) -> dict[str, Any] | None:
-        """A mission by id or by a word in its name ("campaign" and "school" both find the school board)."""
+        """A mission by id or by a word in its name ."""
         t = (text or "").strip().lower()
         if not t:
             return None
@@ -346,17 +349,6 @@ class Missions:
     # ------------------------------------------------------------------ metrics from real data
     def _today(self) -> date:
         return self.clock.now().date()
-
-    def _signatures(self) -> dict[str, Any] | None:
-        if self.candidacy is None:
-            return None
-        kit = self.candidacy.kit()
-        detail = kit["status"]
-        margin = kit.get("margin")
-        if margin and not kit["passed"]:
-            detail += f" {margin['line']}"
-        return {"value": kit["collected"], "target": kit["target"],
-                "detail": detail, "source": "the signature tracker"}
 
     def _clients(self) -> dict[str, Any] | None:
         if self.crm is None:
@@ -536,7 +528,7 @@ class Missions:
             except Exception:  # noqa: BLE001 - a broken source leaves the mission unrated, never guessed
                 log.debug("missions: %s failed", m.get("metric"), exc_info=True)
                 reading = None
-        # The user's own target wins; otherwise the data's (the clerk's range, the list length); otherwise Basil's
+        # The user's own target wins; otherwise the data's (the list length); otherwise Basil's
         target = m.get("target") if m.get("target_by") not in (None, "data", "basil") else None
         if target is None and reading and reading.get("target") is not None:
             target = reading["target"]
@@ -648,7 +640,7 @@ class Missions:
                         "time put in. Say it that way, and leave the choice to the user."}
 
     def answer(self, text: str) -> str | None:
-        """"How's the campaign?" or "full report": the spoken answer from real data, no model call; None when
+        """"How's coaching going?" or "full report": the spoken answer from real data, no model call; None when
         the words aren't about missions (the model takes them as usual)."""
         req = voice_request(text)
         if req is None:
@@ -684,8 +676,7 @@ class Missions:
 # words that name a mission when spoken. "house", "home" and "gym" are left out on purpose: "how's the house" is
 # the house's status (locks, garage), not the move.
 _VOICE_TOPICS = {
-    "campaign": "school-board", "school board": "school-board", "election": "school-board", "race": "school-board",
-    "signatures": "school-board", "board seat": "school-board",
+    **extra("missions.voice", {}),
     "coaching": "coaching", "acme coaching": "coaching", "coaching launch": "coaching",
     "acme coaching launch": "coaching", "coaching business": "coaching", "business": "coaching", "launch": "coaching",
     "clients": "coaching",
@@ -822,10 +813,10 @@ def register_mission_tools(registry: Any, missions: Missions) -> None:
 
     registry.register(Tool(
         "missions",
-        "The user's missions (the school board seat, Acme Coaching, Maple Ave as home base, strength, and any he "
+        "The user's missions (Acme Coaching, Maple Ave as home base, strength, and any he "
         "adds): each one's outcome, metric against target, deadline and status (on track, behind, at risk) "
         "computed from real data. Pass a mission name for just that one.",
-        obj_schema({"mission": {"type": "string", "description": "a name or word, e.g. 'campaign'"}}),
+        obj_schema({"mission": {"type": "string", "description": "a name or word, e.g. 'coaching'"}}),
         show, category="cos"))
     registry.register(Tool(
         "mission_update",

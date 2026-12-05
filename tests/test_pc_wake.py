@@ -294,7 +294,7 @@ async def test_a_tone_says_hey_basil_was_heard() -> None:
     assert 0.1 < wav_seconds(wake_chime()) < 0.3
     spk = SimulatedSpeakers(EventBus())
     assert spk.chime() is False  # no conversation speaker: nothing to play it on
-    spk.conversation_device = "EMEET"
+    spk.conversation_device = "desk mic"
     played: list[str] = []
     spk._play_on = lambda clip, name, *a: played.append(name)  # type: ignore[assignment]
     assert spk.chime() is True and spk.conv_until > time.monotonic()
@@ -302,7 +302,7 @@ async def test_a_tone_says_hey_basil_was_heard() -> None:
         if played:
             break
         await asyncio.sleep(0.02)
-    assert played == ["EMEET"]
+    assert played == ["desk mic"]
 
     class Fired(SureGate):
         def feed(self, chunk: np.ndarray) -> bool:
@@ -325,9 +325,9 @@ async def test_stopping_when_nothing_plays_never_hides_owners_question() -> None
     from basil.hal.simulator import SimulatedSpeakers
 
     spk = SimulatedSpeakers(EventBus())
-    spk.local_fn = lambda: {"name": "EDIFIER D12"}  # the main speaker on Bluetooth, as on this PC
+    spk.local_fn = lambda: {"name": "desk speaker D12"}  # the main speaker on Bluetooth, as on this PC
     spk._stop_play = lambda: None  # type: ignore[assignment]
-    spk.conversation_device = "EMEET"
+    spk.conversation_device = "desk mic"
     spk._play_on = lambda clip, name, *a: None  # type: ignore[assignment]
     await spk.stop(None)  # "Hey Basil": nothing was playing
     assert spk.busy_until < time.monotonic() - 1 and spk.conv_until < time.monotonic() - 1
@@ -390,23 +390,23 @@ def _wav(seconds: float, rate: int = 16000) -> bytes:
 
 @pytest.mark.asyncio
 async def test_answers_to_the_pc_mic_play_on_its_own_speakerphone() -> None:
-    """The PC's EMEET is two-way (its mic and its speaker); the main speaker is music and announcements."""
+    """The PC's desk mic is two-way (its mic and its speaker); the main speaker is music and announcements."""
     from basil.events import EventBus
     from basil.hal.simulator import PC_MIC_CLIENT, SimulatedSpeakers
 
     spk = SimulatedSpeakers(EventBus())
-    spk.conversation_device = "EMEET"
+    spk.conversation_device = "desk mic"
     played: list[tuple[int, str]] = []
     spk._play_on = lambda clip, name, *a: played.append((len(clip), name))  # type: ignore[assignment]
     spk._play = lambda clip: played.append((len(clip), "default"))  # type: ignore[assignment]
-    spk.local_fn = lambda: {"name": "EDIFIER D12"}
+    spk.local_fn = lambda: {"name": "desk speaker D12"}
     await spk.speak("living_room", "It's 8:47.", audio=_wav(1.0), client=PC_MIC_CLIENT)
     await spk.speak(None, "Dinner's ready.", audio=_wav(1.0))  # an announcement: the speakerphone too
     for _ in range(50):
         if len(played) == 2:
             break
         await asyncio.sleep(0.02)
-    assert sorted(name for _, name in played) == ["EMEET", "EMEET"]
+    assert sorted(name for _, name in played) == ["desk mic", "desk mic"]
     assert spk.conv_until > time.monotonic()  # the PC mic knows he's talking (the speakerphone cancels its echo)
 
 
@@ -528,7 +528,7 @@ async def test_with_a_song_on_the_tone_waits_for_parakeet() -> None:
 
 @pytest.mark.asyncio
 async def test_the_pc_mic_leaves_a_wake_to_the_station_that_heard_it_louder() -> None:
-    """The user at the tablet, and the PC's EMEET in the office answered him. The PC's own wakes go to the
+    """The user at the tablet, and the PC's desk mic in the office answered him. The PC's own wakes go to the
     station arbiter with how loud they were, and a wake the tablet heard louder is left to the tablet."""
     from basil.voice.stations import StationArbiter
 

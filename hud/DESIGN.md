@@ -113,10 +113,11 @@ No arbitrary `rounded-[Npx]`, no bare `rounded` (`tests/tokens.test.ts`).
 
 ## The mark
 
-`AppMark` (`src/components/Orb.tsx`) is Basil's logo: the leaf on a deep tile lit from above in basil (`LEAF.tile`
-to ink), inside a thin ring whose bright arc covers 72% of it from the top, clockwise. `scripts/make_icons.py` draws
+`AppMark` (`src/components/Orb.tsx`) is the logo: the Tactwell mark (`TactwellMark`) on a deep tile lit from above
+(`LEAF.tile` to ink), inside a thin ring whose bright arc covers 72% of it from the top, clockwise. `scripts/make_icons.py` draws
 the same icon for the phone (`public/apple-touch-icon.png`, `icon-192/512.png`, the maskable one) and writes
-`public/favicon.svg`; change the two together. The bare leaf (`LeafMark`) is only for the round talk button.
+`public/favicon.svg`; change the two together. Where the assistant itself is meant (chat header, chat buttons), the
+picked face (`Avatar`) is shown; the leaf is only one of the faces to pick.
 The start-up (`Boot.tsx`) is the mark on the page's sky: its ring fills as each real system checks in as a chip
 (from `/api/systems`), lands on exactly the icon's 72% arc, holds the finished icon with "All systems online" for
 about 0.4 s, then fades out faster than it arrived. Once an hour at most; a tap or reduced motion skips it.
@@ -139,7 +140,7 @@ about 0.4 s, then fades out faster than it arrived. Once an hour at most; a tap 
 5. Small action tiles: try saying, the best focus window, when to leave.
 6. Right now, then Your day (Structured's timeline with gap notes), Next on your plan (ring), the Garmin vitals as
    three tiles, travel, deliveries, what's new overnight.
-7. Below the fold, lazy (`TodayMore.tsx`, NearView): the weekend, the move, the campaign, Needs you, key dates, habits
+7. Below the fold, lazy (`TodayMore.tsx`, NearView): the weekend, the move, Needs you, key dates, habits
    as round toggles.
 
 Wider screens keep the big clock and the rings around the orb, and put the tiles in more columns.
@@ -156,7 +157,7 @@ Reference board: `research/plan/patterns.md`.
    the why and the tools.
 4. The burndown, the week's room, then "Plan my week" as an agenda (Calisteniapp): a date block per day, each hold one
    line with its kind's color bar, a tinted tick and a cross, the why on tap; "Yes to all" is the one filled button.
-5. The week in review, the campaign, then the clerk call sheet and filing forms as numbered single lines with the why
+5. The week in review and the filing forms as numbered single lines with the why
    and the answer box on tap.
 
 ## Never (the cheap-AI tells)

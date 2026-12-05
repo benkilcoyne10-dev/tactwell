@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..cos._extra import extra
+
 SERVER_TOOLS: dict[str, dict[str, str]] = {
     "web_search": {"type": "web_search_20260209", "name": "web_search"},
     "web_fetch": {"type": "web_fetch_20260209", "name": "web_fetch"},
@@ -28,7 +30,7 @@ READS = frozenset({
     "how_is_my_day", "unopened_newsletters", "what_did_i_miss", "heads_up", "conflict_radar", "local_weather",
     "rewind_day", "bedtime_target",
     # chief-of-staff records
-    "board_digests", "candidacy_kit", "clerk_questions", "clients", "supporters", "va_hub", "voter_issues",
+    "clients", "va_hub",
     "coursework_due", "coursework_plan", "awaiting_replies", "follow_up_drafts",
     "chain_status", "cold_outreach", "find_decisions", "fresh_start_list", "github_scout_report", "inbox_actions",
     "list_open_loops", "list_tasks", "check_home_occupation", "business_compliance", "key_dates",
@@ -48,7 +50,7 @@ READS = frozenset({
     "kpi_scorecard",
     # the workspace: staff keep their deliverables here
     "list_files", "read_file", "search_files", "write_note", "append_to_file",
-})
+}) | extra("policy.reads", frozenset())
 
 ASKS = frozenset({
     "add_task", "update_task", "add_open_loop", "make_it_smaller", "set_reminder", "key_date_add",
@@ -64,6 +66,27 @@ PRIVATE_READS = frozenset({
 })
 
 
+def skill_uses(tool: Any) -> list[str]:
+    """The tools a self-written skill declared in uses_tools (kept on its Tool by the skill manager)."""
+    return [str(u) for u in (getattr(tool, "meta", None) or {}).get("uses_tools", [])]
+
+
+def _plain_read(name: str, registry: Any) -> bool:
+    tool = registry.get(name)
+    return tool is not None and tool.origin == "builtin" and name in READS
+
+
+def reaches(names: Any, registry: Any) -> set[str]:
+    """The tool names a toolbelt reaches, a skill's own uses_tools included (for the PRIVATE_READS rule)."""
+    out: set[str] = set()
+    for name in names:
+        out.add(name)
+        tool = registry.get(name)
+        if tool is not None and tool.origin == "skill":
+            out.update(skill_uses(tool))
+    return out
+
+
 def tier(name: str, registry: Any) -> str | None:
     """'read', 'ask' or None (out of reach) for one tool name."""
     if name in SERVER_TOOLS:
@@ -72,7 +95,9 @@ def tier(name: str, registry: Any) -> str | None:
     if tool is None:
         return None
     if tool.origin == "skill":
-        return "read"  # an approved skill: code the user read and approved, run in its sandbox
+        # an approved skill: code the user read and approved, run in its sandbox. Its own tool calls skip the staff
+        # tiers (they go straight to the registry), so a skill is a read only when everything it may call is one
+        return "read" if all(_plain_read(u, registry) for u in skill_uses(tool)) else None
     if tool.origin != "builtin":
         return None  # MCP tools (Home Assistant and the like) stay with Basil
     if name in READS:

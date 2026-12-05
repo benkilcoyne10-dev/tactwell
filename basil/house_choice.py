@@ -6,11 +6,13 @@ answer. Nothing here touches the network except :func:`find`, which the user has
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
 import aiohttp
 
+from . import discover
 from .hal.offline import ANSWERED_KEY, CHOICE_KEY, MODE_KEY, chosen_mode
 
 DEVICES_KEY = "house.devices"
@@ -71,12 +73,24 @@ def save(app: Any, data: dict[str, Any]) -> dict[str, Any]:
     return read(app)
 
 
+NOTHING_FOUND = ("Nothing found on this network. Check that your devices are on and on the same network as this PC, "
+                 "then look again.")
+
+
 async def find() -> dict[str, Any]:
-    """One request, to Home Assistant's standard address. No scan, no token."""
+    """One request to Home Assistant's standard address and one question for Cast speakers. No token, no port scan."""
+    ha, speakers = await asyncio.gather(_home_assistant(), asyncio.to_thread(discover.cast_speakers))
+    lines = [f"Found Home Assistant at {HA_ADDRESS}."] if ha else []
+    if speakers:
+        lines.append(f"Found Google Cast: {', '.join(speakers)}. Speaking through them isn't in this download yet.")
+    return {"found": ha, "address": HA_ADDRESS, "speakers": speakers, "line": " ".join(lines) or NOTHING_FOUND}
+
+
+async def _home_assistant() -> bool:
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4)) as session:
             async with session.get(f"{HA_ADDRESS}/manifest.json", allow_redirects=False) as resp:
                 found = resp.status == 200 and (await resp.json(content_type=None)).get("name") == "Home Assistant"
     except Exception:  # noqa: BLE001 - nothing there, or something that isn't Home Assistant
         found = False
-    return {"found": found, "address": HA_ADDRESS}
+    return found

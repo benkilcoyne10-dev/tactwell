@@ -342,6 +342,10 @@ class Curiosity:
         if self._over_budget():
             return {"status": "skipped", "reason": "over budget"}
         model = self.model or getattr(getattr(self.brain, "settings", None), "model", "") or "claude-opus-5-5"
+        if reason == "nightly":
+            from ..brain.jobs import job_model
+
+            model = job_model(self.brain, model)
 
         async def request() -> dict[str, Any]:
             calendar = await self._calendar_block()
@@ -368,7 +372,9 @@ class Curiosity:
             if ledger is not None:
                 usage = message.get("usage") if isinstance(message, dict) else getattr(message, "usage", None)
                 try:
-                    ledger.record(model, usage, "curiosity", batch=batched)
+                    # a batch picked up after a restart ran on the model it was sent with, whatever the switch says
+                    ran_on = message.get("model") if isinstance(message, dict) else getattr(message, "model", None)
+                    ledger.record(ran_on or model, usage, "curiosity", batch=batched)
                 except Exception:  # noqa: BLE001
                     log.debug("usage ledger record failed", exc_info=True)
             stop = message.get("stop_reason") if isinstance(message, dict) else getattr(message, "stop_reason", "")

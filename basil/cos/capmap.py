@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ._extra import extra
 from .network import MISSION_NAMES
 from .reading import mission_of
 
@@ -21,11 +22,11 @@ EVERYDAY = "Everyday"
 
 # Sound, speakers and stations are everyday plumbing, whatever the entry's words lean on ("lifting playlist" isn't
 # Coaching). Checked against the item id and name before the keyword matching.
-_PLUMBING = re.compile(r"spotify|bluetooth|edifier|music|playlist|speaker|audio|emeet|station|net-watch|wake", re.I)
+_PLUMBING = re.compile(r"spotify|bluetooth|music|playlist|speaker|audio|station|net-watch|wake|desk mic|desk speaker", re.I)
 # Items the keyword rules file oddly, pinned by id (an id that no longer ships is simply never seen).
 MISSION_PINS = {
     "23-capability-map": "", "23-night-shift": "", "23-accountability-with-receipts": "",
-    "23-draft-factory": "school-board", "5-bodyweight-progression": "strength",
+    "5-bodyweight-progression": "strength", **extra("capmap.pins", {}),
 }
 
 # Abilities older than the changelog's Try lines: the instant commands (basil/cos/instant.py), answered in code.
@@ -35,7 +36,7 @@ BUILTINS: tuple[dict[str, str], ...] = (
      "what": "The time or the date, answered instantly with no model call.", "mission": ""},
     {"id": "builtin-timers", "name": "Timers", "say": "Basil, set a timer for 10 minutes",
      "what": "Set, check (\"how long left?\") or cancel timers, by name if you like.", "mission": ""},
-    {"id": "builtin-reminders", "name": "Reminders", "say": "Basil, remind me at 4 to call the clerk",
+    {"id": "builtin-reminders", "name": "Reminders", "say": "Basil, remind me at 4 to call the plumber",
      "what": "\"Remind me in/at … to …\": Basil tells you when it's time, on whichever screen you're near.",
      "mission": ""},
     {"id": "builtin-tasks", "name": "Tasks", "say": "Basil, add order the furnace filter to my tasks",
@@ -128,11 +129,11 @@ class CapabilityMap:
                 if groups else "Nothing on the map for that yet.")
         return {"groups": groups, "total": total, "line": line}
 
-    # "what can you do?" / "what can you do for the campaign?": answered in code, one breath, no model call.
+    # "what can you do?" / "what can you do for coaching?": answered in code, one breath, no model call.
     # "what can you do on your own?" is the autonomy ladder's question and is left alone.
     _ASK = re.compile(r"^what (?:else )?can you do(?: for (?:me(?: with)?|my|the) ?(?P<about>[\w' -]{0,40}))?\??$",
                       re.I)
-    _ABOUT = {"campaign": "school", "election": "school", "board": "school", "school": "school",
+    _ABOUT = {**extra("capmap.about", {}),
               "business": "coaching", "coaching": "coaching", "clients": "coaching", "house": "maple",
               "home": "maple", "maple": "maple", "move": "maple", "gym": "strength", "training": "strength",
               "lifting": "strength", "strength": "strength", "workouts": "strength"}
@@ -166,6 +167,6 @@ def register_capability_map_tools(registry: Any, cmap: CapabilityMap) -> None:
         return cmap.view(str(a.get("mission") or ""))
 
     registry.register(Tool(
-        "capability_map", "Everything Basil can do, grouped by mission (school board, coaching, Maple Ave, "
+        "capability_map", "Everything Basil can do, grouped by mission (coaching, Maple Ave, "
                           "strength, everyday), each with the words to ask for it. Optional mission filters.",
         obj_schema({"mission": {"type": "string"}}), capability_map, category="info", timeout_s=10))

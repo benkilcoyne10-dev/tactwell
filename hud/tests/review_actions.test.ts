@@ -41,7 +41,6 @@ test("signatures short after the collecting window never read as on pace", () =>
   assert.equal(signaturePace({ collected: 40, per_day: 0, under: true }, 55), "15 short");
   assert.equal(signaturePace({ collected: 40, per_day: 3, under: true }, 55), "3 a day to stay on pace");
   assert.equal(signaturePace({ collected: 60, per_day: 0, under: false }, 55), "Target met");
-  assert.match(src("WarRoom"), /signaturePace\(s, goal\)/);
 });
 
 test("Rewind only shows the day that is picked", () => {

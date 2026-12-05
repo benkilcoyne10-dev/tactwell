@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, lazy } from "react";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App";
@@ -32,12 +32,8 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
   window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
 }
 
-// the doorstep signature counter (?walk) stands alone, so it opens fast and works with no signal
-const Walk = lazy(() => import("./components/WalkScreen"));
-const walking = new URLSearchParams(location.search).has("walk");
-
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {walking ? <Suspense fallback={null}><Walk /></Suspense> : <App />}
+    <App />
   </StrictMode>,
 );

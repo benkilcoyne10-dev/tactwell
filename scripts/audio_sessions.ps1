@@ -2,7 +2,7 @@
 # the speakerphone; Windows' own audio sessions show where Basil's python is actually playing, with no one listening.
 #   powershell -ExecutionPolicy Bypass -File scripts\audio_sessions.ps1
 # Basil's conversation speaker keeps a stream open on the speakerphone once he has spoken there ("python ACTIVE" under
-# "Speakers (EMEET ..."); announcements and Spotify play on the main speaker.
+# "Speakers (desk mic ..."); announcements and Spotify play on the main speaker.
 $cs = @'
 using System;
 using System.Runtime.InteropServices;

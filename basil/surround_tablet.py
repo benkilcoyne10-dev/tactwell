@@ -1,4 +1,4 @@
-"""Surround on the tablet station downstairs: what the main speaker plays, on the tablet's EMEET Luna, in time with it.
+"""Surround on the tablet station downstairs: what the main speaker plays, on the tablet's desk mic Luna, in time with it.
 
 The tablet's speakerphone is paired to the tablet alone, so
 this PC can't play on it the way it plays on the LG. The sound goes over the network instead:
@@ -50,7 +50,7 @@ GAP = struct.Struct("<qqI")
 QPC = struct.Struct("<q")
 VERSION = 1
 KEY = "tablet"                     # the speaker key in surround's plan and trims
-NAME = "EMEET (tablet station, Bluetooth)"
+NAME = "desk mic (tablet station, Bluetooth)"
 QUEUE_S = 1.0          # a connection this far behind loses its oldest sound (too late to play by then anyway)
 IDLE_S = 1.0           # the feed's heartbeat while nothing plays
 HEARTBEAT_S = 2.0      # Basil's, while surround is off

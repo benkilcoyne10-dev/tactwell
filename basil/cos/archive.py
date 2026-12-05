@@ -6,7 +6,7 @@ store for notes and facts, conversation search for what was said, the reading sh
 decision log), the best hits from each are interleaved so one noisy source can't crowd out the rest, and every hit
 carries its citation: [1] Decision · date … The brain can call the same search as a tool and quote the citations.
 
-"search everything for the ZWA-2", "what do I have on Dana?", "ask the archive about the nomination papers"
+"search everything for the ZWA-2", "what do I have on Dana?", "ask the archive about the lease"
 are answered instantly.
 """
 from __future__ import annotations

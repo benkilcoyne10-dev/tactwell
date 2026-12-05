@@ -349,6 +349,6 @@ def register_lifegraph_tools(registry: Any, graph: LifeGraph) -> None:
     registry.register(Tool(
         "life_graph",
         "How a person, client, mission, project, room at home, open loop or decision is connected to the rest of the user's life: what links to it "
-        "(and why) and what's one step further. Use for 'how is Dana connected?', 'what's connected to the school "
-        "board run?', 'show me the connections for Nia'. For the facts about someone, use dossier.",
+        "(and why) and what's one step further. Use for 'how is Dana connected?', 'what's connected to the coaching "
+        "launch?', 'show me the connections for Nia'. For the facts about someone, use dossier.",
         obj_schema({"subject": {"type": "string"}}, ["subject"]), handle, category="memory"))

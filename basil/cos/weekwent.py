@@ -1,6 +1,6 @@
 """Where the week went: The user's hours this week by area, against what he intended.
 
-The areas: each mission (campaign, coaching, home, training) from "where did my hours go?" (cos/missionhours,
+The areas: each mission (coaching, home, training) from "where did my hours go?" (cos/missionhours,
 against the hours "plan my week" set aside), work and family from the rest of this week's real calendar events,
 and sleep from his real Garmin nights since Monday, against his own usual night (the four-week median,
 cos/bedtime.usual_sleep). Work and family have no plan to compare with, so they're just hours.
@@ -8,6 +8,8 @@ cos/bedtime.usual_sleep). Work and family have no plan to compare with, so they'
 Plain code, no model call. A demo calendar is never read and demo health rows never count.
 """
 from __future__ import annotations
+
+from ._extra import extra
 
 import asyncio
 import logging
@@ -21,8 +23,8 @@ from .missionhours import MAX_EVENT_MIN, classify
 log = logging.getLogger(__name__)
 
 CAL_TIMEOUT_S = 8.0
-AREA = {"school-board": "Campaign", "coaching": "Coaching", "maple-ave": "Home", "strength": "Training"}
-WORK = re.compile(r"\b(?:work|shift|greenheck|ymca|job|interview|meeting with (?:hr|recruiter)|onboarding call)\b", re.I)
+AREA = {**extra("weekwent.area", {}), "coaching": "Coaching", "maple-ave": "Home", "strength": "Training"}
+WORK = re.compile(r"\b(?:work|shift|acmeco|ymca|job|interview|meeting with (?:hr|recruiter)|onboarding call)\b", re.I)
 FAMILY = re.compile(r"\b(?:mom|dad|family|sister|brother|date night)\b", re.I)
 _ASK = re.compile(r"^(?:basil[, ]+)?(?:where (?:did|has) (?:my|the) week go(?:ne)?|where's (?:my|the) week gone|"
                   r"(?:my )?week in hours|hours by area(?: this week)?|how did i spend (?:my|the|this) week)\??$")
@@ -164,6 +166,6 @@ def register_weekwent_tools(registry: Any, went: WeekWent) -> None:
         return await went.week()
 
     registry.register(Tool(
-        "where_the_week_went", "the user's hours this week by area (campaign, coaching, home, training, work, family, "
+        "where_the_week_went", "the user's hours this week by area (coaching, home, training, work, family, "
                                "sleep) from the real calendar, focus blocks and Garmin sleep, against the week plan "
                                "and his usual night.", obj_schema({}), show, category="info", timeout_s=15))

@@ -72,7 +72,7 @@ class SecretFilter(logging.Filter):
 
 
 # The user's street address stays out of what Basil says and stores. A calendar title can carry a house number and
-# street ("Frontier Fiber install - 100200 Maple Ave"); a chat answer or notification quoting it drops them.
+# street ("Acme Fiber install - 100 Main St"); a chat answer or notification quoting it drops them.
 _SUFFIX = (r"Ave(?:nue)?|St(?:reet)?|Rd|Road|Dr(?:ive)?|Ln|Lane|Blvd|Boulevard|Ct|Court|Way|Pl(?:ace)?|"
            r"Cir(?:cle)?|Ter(?:race)?|Pkwy|Parkway|Hwy|Highway|Trl|Trail")
 STREET_ADDRESS = re.compile(
@@ -80,7 +80,7 @@ STREET_ADDRESS = re.compile(
 
 
 def strip_street_address(text: str, keep_if_empty: bool = True) -> str:
-    """'Frontier Fiber install - 100200 Maple Ave' -> 'Frontier Fiber install'. A title that is nothing but an
+    """'Acme Fiber install - 100 Main St' -> 'Acme Fiber install'. A title that is nothing but an
     address is kept (an empty title helps no one) unless ``keep_if_empty`` is False, as for a location field."""
     if not text:
         return text

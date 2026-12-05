@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Basil } from "../useBasil";
-import { LeafMark } from "./Orb";
+import Avatar from "./Avatar";
 
 /** A milestone completes (a phase, the LLC filed, move-in day, a lift PR): a brief full-width moment across the
  *  top of the HUD, once, then it's in Moments on Us. No confetti. */
@@ -29,7 +29,7 @@ export default function MilestoneMoment({ basil }: { basil: Basil }) {
     <div role="status" aria-live="polite" onClick={() => setShown(null)}
       className="fixed inset-x-0 top-0 z-[70] flex justify-center px-3 pt-[max(12px,env(safe-area-inset-top))] motion-safe:animate-rise">
       <div className="flex w-full max-w-2xl items-center gap-3 rounded-2xl border border-glow/30 bg-panel/95 px-4 py-3 shadow-2xl backdrop-blur">
-        <LeafMark size={26} />
+        <Avatar size={26} />
         <div className="min-w-0">
           <div className="deck-eyebrow text-glow">Milestone logged</div>
           <div className="mt-0.5 text-[14.5px] leading-snug">{shown}</div>

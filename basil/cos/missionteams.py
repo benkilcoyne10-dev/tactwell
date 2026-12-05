@@ -1,7 +1,7 @@
 """Mission teams: each mission gets a staff lead, a weekly deliverable and a hard monthly budget.
 
 A team is {lead, deliverable, budget_usd} per mission, kept in the "missionteams" setting. The lead's mission work is
-tagged in its task ("[School board] ...") so its spend is read straight from the staff work ledger (staff_work.cost_usd)
+tagged in its task ("[Coaching] ...") so its spend is read straight from the staff work ledger (staff_work.cost_usd)
 for this calendar month. The budget is hard: once a mission's work has spent it, Basil won't hand that lead another
 mission job until the month turns, and says so. The user can still assign anyone anything himself.
 

@@ -11,6 +11,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from ..cos._extra import extra
 from .policy import tier
 
 MAX_ACTIVE = 12
@@ -319,19 +320,6 @@ STARTERS: list[dict[str, Any]] = [
                   "add_task", "write_note"],
     },
     {
-        "name": "Saffron", "emoji": "\U0001F5F3️", "title": "Campaign manager", "effort": "medium",
-        "brief": (
-            "Run point on the user's the school district board campaign. Know the filing status cold (the Jan 5, "
-            "5 PM deadline, signatures against the target, forms, the clerk's answers), who's volunteering for "
-            "what, and what voters keep raising. Turn that into the next moves: a signature plan for the week, a "
-            "door-knocking route and script, talking points built on what parents actually said, prep for a board "
-            "meeting. You may add a task or a deadline countdown (Basil approves). The user speaks for himself: never "
-            "put words in his mouth publicly, never contact anyone."),
-        "tools": ["candidacy_kit", "clerk_questions", "supporters", "voter_issues", "board_digests", "key_dates",
-                  "calendar_events", "local_weather", "web_search", "web_fetch", "add_task", "key_date_add",
-                  "write_note"],
-    },
-    {
         "name": "Cayenne", "emoji": "\U0001F336️", "title": "Chief of Mischief", "effort": "low",
         "voice": (
             "You're the troublemaker the user asked for, here to add some spice to his life. Playful, quick, a little "
@@ -353,6 +341,10 @@ STARTERS: list[dict[str, Any]] = [
                      "at": "12:30", "days": "daily", "kind": "spice"},
     },
 ]
+for _i, _s in enumerate(STARTERS):  # optional extra starters sit after one name
+    if _s["name"] == "Ginger":
+        STARTERS[_i + 1:_i + 1] = extra("roster.after_ginger", [])
+        break
 
 # ---------------------------------------------------------------------- hired later, each once
 ADDED: list[dict[str, Any]] = [

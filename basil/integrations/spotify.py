@@ -30,6 +30,7 @@ import os
 import random
 import re
 import secrets
+import socket
 import sys
 import time
 from datetime import datetime
@@ -38,6 +39,8 @@ from urllib.parse import urlencode
 
 from .. import vault
 from ..music import MusicError
+
+_PC_NAME = socket.gethostname().split(".")[0].lower()  # "play it on <this computer's name>" means this PC
 
 log = logging.getLogger(__name__)
 
@@ -61,7 +64,7 @@ DUCK_TO, DUCK_TAIL_S = 0.3, 1.0  # music at about a third while Basil talks, bac
 LISTEN_TO = 0.1
 RESTORE_MEMORY_S = 120.0  # a dip that starts this soon after the last one, at that one's level, keeps its saved volume
 # words that mean "the phone": the main speaker and the truck both play through it
-PHONE_HINT = re.compile(r"phone|pixel|speaker|edifier|truck|\bcar\b", re.I)
+PHONE_HINT = re.compile(r"phone|pixel|speaker|desk speaker|truck|\bcar\b", re.I)
 HINT_STOP = {"the", "and", "for", "your", "our", "this", "that", "music", "spotify"}  # never a device name on their own
 
 
@@ -99,7 +102,7 @@ class Spotify:
         self._pending: dict[str, dict[str, Any]] = {}  # state -> {verifier, redirect, at}: single use, 10 minutes
         self._player: tuple[float, dict[str, Any] | None] = (0.0, None)
         self._waiter: asyncio.Task[None] | None = None  # a request waiting for the phone's Spotify to wake
-        # () -> the Bluetooth speaker on this PC that Windows plays through ({"name": "EDIFIER D12"}) or None (app.py)
+        # () -> the Bluetooth speaker on this PC that Windows plays through ({"name": "desk speaker D12"}) or None (app.py)
         self.speaker_fn: Any = None
         # () -> that speaker's name while it's off the PC's Bluetooth for a few minutes only, else "" (app.py)
         self.recent_speaker_fn: Any = None
@@ -328,7 +331,7 @@ class Spotify:
             return "Computer"
         if PHONE_HINT.search(h):
             return "Smartphone"
-        if re.search(r"\b(pc|computer|laptop|desktop|dummy)\b", h):
+        if re.search(r"\b(pc|computer|laptop|desktop)\b", h) or (_PC_NAME and re.search(rf"\b{re.escape(_PC_NAME)}\b", h)):
             return "Computer"
         return "Tablet" if "tablet" in h else ""
 
@@ -336,10 +339,10 @@ class Spotify:
         """How a reply names where the music is: the speaker it comes out of ("the main speaker") when that's this PC's."""
         spk = self._speaker_on_pc()
         if device.get("type") == "Computer" and spk:
-            return "the Edifier" if "edifier" in spk.lower() else f"the {spk}"
+            return "the desk speaker" if "desk speaker" in spk.lower() else f"the {spk}"
         gone = self._speaker_was_on_pc() if device.get("type") == "Computer" else ""
         if gone:
-            name = "the Edifier" if "edifier" in gone.lower() else f"the {gone}"
+            name = "the desk speaker" if "desk speaker" in gone.lower() else f"the {gone}"
             return f"the PC, and {name} as soon as it's back on the PC's Bluetooth"
         return str(device.get("name") or "")
 
@@ -422,7 +425,7 @@ class Spotify:
             body = pick
         if asleep:
             self._wait_for_phone(lambda phone: self._api("PUT", "/me/player/play", {"device_id": phone}, body or None))
-            where = {"the Edifier": " on the Edifier", "the truck": " in the truck"}.get(self._place(device), " there")
+            where = {"the desk speaker": " on the desk speaker", "the truck": " in the truck"}.get(self._place(device), " there")
             return f"Spotify's asleep on your Pixel. Open Spotify on your phone and I'll start {label or 'the music'}{where}."
         if not body:  # "play music" on the device that's already playing: nothing to do (Spotify refuses a resume then)
             p = await self.player(fresh=True) or {}
@@ -463,7 +466,7 @@ class Spotify:
     def _place(hint: str) -> str:
         """What plays through the phone, by the user's words: the main speaker, the truck, or just the phone ("")."""
         h = hint.lower()
-        return "the Edifier" if re.search(r"speaker|edifier", h) else "the truck" if re.search(r"truck|\bcar\b", h) else ""
+        return "the desk speaker" if re.search(r"speaker|desk speaker", h) else "the truck" if re.search(r"truck|\bcar\b", h) else ""
 
     def _wait_for_phone(self, act: Any) -> None:
         """Keep one request for the sleeping phone (a newer one replaces it) and run it when the Pixel shows up."""
@@ -719,7 +722,7 @@ class Spotify:
                   r"(?:briefing|debrief|recap|episode|summary|update|news|messages?|voicemail|again|back|it again|"
                   r"that again|it back|that back|timer|alarm)\b)")
     _PLAY = re.compile(r"^play " + _NOT_MUSIC + r"(?P<q>.+?)(?: (?:on|through|in) (?P<dev>spotify|(?:my |the )?(?:phone|"
-                       r"pixel|speaker|edifier(?: speaker)?|pc|computer|laptop|tablet|truck)))?$", re.I)
+                       r"pixel|speaker|desk speaker(?: speaker)?|pc|computer|laptop|tablet|truck)))?$", re.I)
     _MOVE = re.compile(r"^(?:play (?:it|this|the music|that) on|move (?:the music|it|this) to|switch (?:the music|it) to) "
                        r"(?P<dev>.+)$", re.I)
     # every control names the music: a bare "next", "skip", "back" or "pause" belongs to the inbox walk, the spoken
@@ -812,8 +815,8 @@ def register_spotify_tools(registry: Any, sp: Spotify) -> None:
         obj_schema({"what": {"type": "string", "enum": ["playing", "devices"]}}), spotify_now, category="media"))
     registry.register(Tool(
         "spotify", "Control the user's Spotify, only when he asks: play a song / artist / playlist (query; his own playlists "
-        "match first; 'liked songs' plays his Liked Songs), pause, resume, next, previous, volume (0-100), or move the music to a device. 'The Edifier' "
-        "or 'the speaker' means wherever his Edifier is connected (this PC while it's on the PC's Bluetooth).",
+        "match first; 'liked songs' plays his Liked Songs), pause, resume, next, previous, volume (0-100), or move the music to a device. 'The speaker' "
+        "means wherever his main speaker is connected (this PC while it's on the PC's Bluetooth).",
         obj_schema({"action": {"type": "string", "enum": ["play", "pause", "resume", "next", "previous", "volume",
                                                            "transfer"]},
                     "query": {"type": "string"}, "device": {"type": "string"},

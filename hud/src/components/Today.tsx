@@ -36,7 +36,6 @@ import { toast } from "./Toasts";
 import Sparkline, { useTrends, type Trends } from "./Sparkline";
 import RadialMenu, { FocusChip, type FocusState } from "./RadialMenu";
 import FocusTunnel from "./FocusTunnel";
-const CandidacyCard = lazy(() => import("./CandidacyCard"));
 import NearView from "./NearView";
 import { useFlags } from "./FlagSwitch";
 // shown only while a step-by-step chain is running: loaded after first paint
@@ -851,7 +850,6 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
           <NearView minHeight={160} eager={!flags.on("21-today-stays-fast")}>
             <CardBoundary name="Weekend"><WeekendCard version={basil.version} onPlan={() => onTab("Fresh start")} /></CardBoundary>
             {flags.owner && <><CardBoundary name="MoveIn"><MoveInCard basil={basil} onPlan={() => onTab("Fresh start")} /></CardBoundary>
-            <CardBoundary name="Candidacy"><CandidacyCard basil={basil} onPlan={() => onTab("Fresh start")} /></CardBoundary>
             <CardBoundary name="Chain"><ChainCard version={basil.version} /></CardBoundary></>}
             <CardBoundary name="NeedsYou"><NeedsYou feed={data} onOpen={onTab} version={basil.version} onChange={() => void reload()} /></CardBoundary>
             <CardBoundary name="KeyDates"><KeyDatesHorizon version={basil.version} /></CardBoundary>

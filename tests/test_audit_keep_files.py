@@ -9,7 +9,7 @@ from basil.keep import Keep
 
 @pytest.mark.parametrize("kind,path", [("recordings", "voice_tests/live/a.wav"), ("recordings", "voice_samples/b.wav"),
                                        ("pictures", "home_photos/c.jpg"), ("pictures", "scans/d.pdf"),
-                                       ("papers", "records/candidacy/e.pdf"), ("briefings", "briefings/f.mp3")])
+                                       ("papers", "records/membership/e.pdf"), ("briefings", "briefings/f.mp3")])
 def test_files_are_listed_never_deleted_here_and_never_exported_whole(tmp_path, kind: str, path: str) -> None:
     db = Database(tmp_path / "basil.db")
     file = tmp_path / path

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isIosDevice } from "../src/ios.ts";
 import { isAndroidDevice } from "../src/lib.ts";
 
 const PHONE = "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Mobile Safari/537.36";
@@ -20,4 +21,12 @@ test("a Linux desktop, a Chromebook and a Windows touch laptop don't", () => {
   assert.equal(isAndroidDevice(TAB_DESKTOP_SITE, 0), false);
   assert.equal(isAndroidDevice(CHROMEBOOK, 10), false);
   assert.equal(isAndroidDevice(WINDOWS, 10), false);
+});
+
+test("iPhone and iPad are told apart from a Mac and from Android", () => {
+  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15";
+  assert.equal(isIosDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5), true);
+  assert.equal(isIosDevice(mac, 5), true); // an iPad asking for the desktop site
+  assert.equal(isIosDevice(mac, 0), false);
+  assert.equal(isIosDevice(PHONE, 5), false);
 });

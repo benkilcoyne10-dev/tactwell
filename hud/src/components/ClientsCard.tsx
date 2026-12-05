@@ -13,7 +13,7 @@ type Client = { id: number; name: string; stage: string; goal: string; start_dat
 /** The lead pipeline (basil/cos/pipeline.py): by where conversations came from, and the leads going cold. */
 type Pipe = { channels: { channel: string; label: string; lead: number; trial: number; paying: number; alumni: number; lost: number; total: number }[];
   stalled: { id: number; name: string; days: number }[]; line: string; labels: Record<string, string> };
-const CHANNELS = ["ymca", "lacrosse", "veterans", "referral", "gym", "online", "other"];
+const CHANNELS = ["ymca", "team", "veterans", "referral", "gym", "online", "other"];
 type Board = { clients: Client[]; counts: Record<string, number>; due: { id: number; name: string; what: string; late: number }[];
   quiet: { id: number; name: string; days: number }[]; line: string };
 

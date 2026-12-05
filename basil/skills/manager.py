@@ -258,6 +258,7 @@ class SkillManager:
             origin="skill",
             skill_callable=False,
             timeout_s=self.timeout_s + 5,
+            meta={"uses_tools": list(info.uses_tools)},  # staff policy reads it: a skill is only as safe as its calls
         )
 
     async def run_skill(self, name: str, args: dict[str, Any], ctx: ToolContext | None = None) -> dict[str, Any]:

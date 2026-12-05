@@ -1,7 +1,7 @@
 """'Make it smaller': split a task or plan step into 3–6 physical steps with honest time estimates.
 
 One tap in the HUD (or "Basil, make it smaller") sends the title, plus any note, to Claude with a strict
-JSON schema and returns steps like "Open the clerk's email and find the signature range (3 min)". The first
+JSON schema and returns steps like "Open the landlord's email and find the move-in date (3 min)". The first
 step is always tiny, so starting is easy. Results are cached per item, so a second tap is instant and free;
 "again" asks fresh. No generic advice ("take a break", "stay focused") makes it through: only actions.
 """

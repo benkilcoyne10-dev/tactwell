@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { brainFallbackNote, localOnly } from "../src/brainnote.ts";
 
@@ -35,4 +36,9 @@ test("an eval result counts only for the model it graded", async () => {
   assert.match(src, /evalIsFor\(l\.model, model\)/);
   assert.match(src, /l\?\.ready && !other \? "text-glow"/);
   assert.match(src, /disabled=\{m === "local" && !localReady && current !== "local"\}/); // unready: unpicked Local is off
+});
+
+test("the Settings panel never promises that Claude covers for a local model that isn't ready", () => {
+  const panel = readFileSync(new URL("../src/components/BrainChoice.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(panel, /Claude (answers|covers|will answer)[^"`]*until/i);
 });

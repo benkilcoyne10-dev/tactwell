@@ -8,6 +8,8 @@ URLs; "[]" turns it off). Headlines are other people's words: shown as headlines
 """
 from __future__ import annotations
 
+from ._extra import extra
+
 import asyncio
 import json
 import logging
@@ -29,15 +31,13 @@ FRESH = timedelta(hours=48)
 MAX_BYTES = 2_000_000
 
 # in order: a story matching two missions counts for the first
-MATCH: tuple[tuple[str, str, re.Pattern[str]], ...] = (
-    ("school-board", "your school board run", re.compile(
-        r"\b(?:school board|board of education|school district|referend(?:um|a)|nomination papers)\b", re.I)),
+MATCH: tuple[tuple[str, str, re.Pattern[str]], ...] = extra("newsradar.match", ()) + (
     ("coaching", "Acme Coaching", re.compile(
-        r"\b(?:lacrosse|gyms?|fitness|strength training|personal train(?:er|ing)|youth sports)\b", re.I)),
+        r"\b(?:gyms?|fitness|strength training|personal train(?:er|ing)|youth sports)\b", re.I)),
     ("veterans", "veterans programs", re.compile(
         r"\b(?:veteran-owned|veterans?['’]? (?:business(?:es)?|benefits?|programs?|grants?|services?))\b", re.I)),
 )
-_ASK = re.compile(r"^(?:basil[, ]+)?(?:mission news|any (?:local )?news (?:for|on|about) (?:my missions|the campaign|"
+_ASK = re.compile(r"^(?:basil[, ]+)?(?:mission news|any (?:local )?news (?:for|on|about) (?:my missions|"
                   r"coaching))$")
 
 

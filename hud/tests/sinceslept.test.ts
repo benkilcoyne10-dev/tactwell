@@ -6,11 +6,11 @@ const base: SinceSleptBand = { basis: "overnight", since: "2026-11-28T22:00", it
   say: "", moved: true, show: true };
 
 test("since you slept: signs the delta and names the flip", () => {
-  const rows = bandRows({ ...base, items: [{ mission: "school-board", name: "School board seat", from: 41, to: 44,
+  const rows = bandRows({ ...base, items: [{ mission: "garden-club", name: "Garden club seat", from: 41, to: 44,
     delta: 3, unit: "signatures", status_from: "behind", status_to: "on_track", flipped: true, line: "" }] });
   assert.equal(rows[0].delta, "+3");
   assert.equal(rows[0].tone, "up");
-  assert.equal(rows[0].text, "School board seat: 41 → 44 signatures, now on track");
+  assert.equal(rows[0].text, "Garden club seat: 41 → 44 signatures, now on track");
 });
 
 test("since you slept: a status-only flip and the night shift", () => {

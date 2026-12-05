@@ -1,23 +1,27 @@
 """A new install shows nothing from the first owner's life; an install that already has data is unchanged."""
 from __future__ import annotations
 
+from basil.app import has_private
 import json
 import re
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from aiohttp.test_utils import TestClient, TestServer
 
 from basil import generic
 from basil.app import BasilApp
+from basil.clock import Clock
 from basil.config import Settings
 from basil.db import Database
 from basil.flags import Flags
 from basil.server import create_app
 
-# words that only make sense in one person's life (a campaign, a move, coaching, a gym, a course, their hardware)
+# words that only make sense in one person's life (a project, a move, coaching, a gym, a course, their hardware)
 OWNER = re.compile(
-    r"signature|campaign|clerk|ballot|voter|school.board|licen[sc]e step|coaching|\bclient|gym session|flight check|"
-    r"move.in|coursework|\bVA\b|edifier|emeet|\bdummy\b|T6 Pro|sauna|cold plunge|lacrosse", re.I)
+    r"signature|project|clerk|ballot|member|garden.club|licen[sc]e step|coaching|\bclient|gym session|flight check|"
+    r"move.in|coursework|\bVA\b|desk speaker|desk mic|honeywell|sauna|cold plunge|lacrosse", re.I)
 
 
 def settings_for(tmp_path: Path) -> Settings:
@@ -44,7 +48,7 @@ async def test_a_fresh_install_shows_nothing_of_the_owner(tmp_path: Path) -> Non
             assert (await web.get(path)).status == 404, path
         assert not {t.name for t in app.registry.list()} & set(generic.TOOLS)
         for tool in app.registry.list():
-            hit = re.search(r"school.board|edifier|emeet|\bdummy\b|T6 Pro|sauna|lacrosse", tool.description, re.I)
+            hit = re.search(r"garden.club|desk speaker|desk mic|honeywell|sauna|lacrosse", tool.description, re.I)
             assert not hit, (tool.name, hit)
         for path in ("/api/state", "/api/kpis", "/api/setup", "/api/fresh-start", "/api/mind", "/api/waiting",
                      "/api/settings", "/api/rooms", "/api/protocols", "/api/habits", "/api/staff"):
@@ -53,7 +57,7 @@ async def test_a_fresh_install_shows_nothing_of_the_owner(tmp_path: Path) -> Non
                 continue
             hit = OWNER.search(await resp.text())
             assert not hit, (path, hit)
-        for i, phrase in enumerate(("status", "good morning", "full report", "war room", "forum prep",
+        for i, phrase in enumerate(("status", "good morning", "full report", "plan room", "talk prep",
                                     "how are my client check-ins", "what's the lacrosse schedule", "mission news",
                                     "how's the gym", "what can you do", "what am I waiting on")):
             resp = await web.post("/api/chat", json={"text": phrase, "session": f"g{i}"})
@@ -77,8 +81,10 @@ async def test_an_install_that_already_has_data_is_unchanged(tmp_path: Path) -> 
         assert not app.generic
         assert generic.FLAG not in Flags(app.db).off()
         names = {t.name for t in app.registry.list()}
-        assert {"surround", "thermostat_check", "campaign_war_room"} <= names
-        assert (await web.get("/api/warroom")).status != 404
+        assert {"surround", "thermostat_check"} <= names
+        if has_private():  # the garden-club modules are not in the public export
+            assert "project_plan_room" in names
+            assert (await web.get("/api/planroom")).status != 404
         assert app.pain.recovery_log() is not None
     finally:
         await web.close()
@@ -95,6 +101,21 @@ async def test_a_fresh_install_still_gets_heads_ups(tmp_path: Path) -> None:
     app, web = await started(tmp_path)
     try:
         assert app.generic and isinstance(await app.headsup.items(), list)
+    finally:
+        await web.close()
+        await app.stop()
+
+
+async def test_a_fresh_install_gets_no_filing_window_nudge_on_today(tmp_path: Path) -> None:
+    clock = Clock("America/Chicago")
+    clock.freeze(datetime(2026, 12, 8, 10, 30, tzinfo=ZoneInfo("America/Chicago")))  # inside the window, awake hours
+    app = BasilApp(settings_for(tmp_path), clock=clock, background=False, mcp_config={})
+    await app.start()
+    web = TestClient(TestServer(create_app(app)))
+    await web.start_server()
+    try:
+        hit = OWNER.search(await (await web.get("/api/today")).text())
+        assert not hit, hit
     finally:
         await web.close()
         await app.stop()

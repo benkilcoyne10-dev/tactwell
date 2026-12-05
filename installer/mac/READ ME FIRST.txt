@@ -1,0 +1,76 @@
+Tactwell for Mac: test build (experimental)
+
+ONE FILE TO OPEN: "Test Tactwell.command"
+
+  1. Double-click the zip. A "Tactwell-Mac" folder appears.
+  2. In that folder, double-click "Test Tactwell.command". The Mac says it was not opened. Click Done.
+     (Do not click "Move to Trash".)
+  3. Open System Settings, then Privacy & Security. Scroll down and click "Open Anyway". Enter your password,
+     then confirm. On macOS 14 or older: right-click the file, choose Open, then Open.
+  4. If it asks to let Terminal reach a folder (Downloads or Desktop), click Allow.
+  5. If it says the Mac needs Python: install it from the page that opens, then double-click the same file again.
+  6. Wait a few minutes. A report called "Tactwell test report.txt" appears on your Desktop and Tactwell opens
+     in your browser. Email that report to the person who gave you Tactwell.
+
+Only open files like this from someone you trust: they are not signed by Apple.
+Close the Terminal window to stop Tactwell. Double-clicking the same file again is safe.
+
+
+MORE, IF YOU WANT IT
+
+This Mac version was put together on Windows. Something may well not work, and that is useful to hear about.
+Needs a Mac with Apple Silicon or Intel, a recent macOS (11 or newer is expected, not tested), the internet the
+first time, and Python 3.12, 3.13 or 3.14.
+
+
+WHAT IT INSTALLS, AND HOW BIG
+
+  - Python, only if your Mac has none that fits. The test opens python.org for you: download the "macOS 64-bit
+    universal2 installer", run it (about 70 MB download), then double-click the test file again.
+  - The packages Tactwell uses, downloaded from the Python package index and checked against fixed fingerprints:
+    38 packages, about 35 MB to download and roughly 150 MB on disk. They go in a ".venv" folder inside
+    Tactwell-Mac.
+  - Optional: free chat on your Mac. The test never downloads this. If you already installed Ollama
+    (ollama.com), double-click "Install Tactwell.command" and it asks first (about 2 GB).
+
+Tactwell then starts and opens in your browser at http://127.0.0.1:8765. Only your Mac can reach it.
+Next time, double-click "Start Tactwell.command" (macOS asks about it once, the same way as above).
+
+
+WHAT TO TRY
+
+The house in this build is a pretend one: switching things changes nothing real.
+
+  1. In the chat box, type: turn on the kitchen lights   Then look at the Home tab.
+  2. In the chat box, type: remind me to call mom in 10 minutes
+  3. Open the Tasks tab, add a task, then tick it off.
+  4. Close the Terminal window, start Tactwell again, and check your reminder and task are still there.
+  5. If you want real conversation: paste a Claude API key under Assistant, Settings (your own key, billed to
+     you), or set up Ollama as above. Without either, chat only handles simple things like
+     lights, reminders and tasks.
+
+Not in the Mac build: phone notifications, importing .fit workout files, the built-in offline voice and
+microphone listening, and the Windows extras (PC control, start-up with the computer, display and speaker
+features). If you sign in to Google or Spotify, those sign-ins are saved in the Tactwell folder without the
+extra encryption Windows has, so you may prefer to skip them.
+
+
+IF SOMETHING ELSE GOES WRONG
+
+Email the report to the person who gave you Tactwell. If asked, also attach these files from the Tactwell-Mac folder (whichever exist):
+
+  - install-log.txt
+  - tactwell-log.txt
+  - tactwell-log.previous.txt
+
+Say what you did and what you saw. A screenshot helps. Look through the logs first: they can contain your Mac
+user name, folder names and things you typed. Never send the file app/.env, which holds your API key.
+
+
+UNINSTALL
+
+  1. Close the Tactwell Terminal window.
+  2. Drag the Tactwell-Mac folder to the Trash and empty it. That removes Tactwell, its packages, your settings
+     and everything you saved in it. Delete the report on your Desktop too.
+  3. Only if you installed them just for this: remove Python (the "Python 3.x" folder in Applications) and
+     Ollama, with its downloaded models in the hidden folder .ollama in your home folder.

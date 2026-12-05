@@ -14,7 +14,7 @@ def test_small_model_gets_no_tools_and_a_short_prompt():
         async def context_length(self, model):
             return 4096
 
-        async def _stream(self, messages, tools, session):
+        async def _stream(self, messages, tools, session, model):
             sent.update(messages=messages, tools=tools)
             return "391.", []
 

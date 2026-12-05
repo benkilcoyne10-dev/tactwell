@@ -5,15 +5,15 @@ is on.
 
 .DESCRIPTION
 This uses Windows UI Automation on Phone Link's own window (process PhoneExperienceHost). It was worked out against
-Phone Link 1.26101.119.0 on DUMMY on Nov 29, 2026. It never clicks at screen positions.
+Phone Link 1.26101.119.0 on this PC on Nov 29, 2026. It never clicks at screen positions.
 
 * call: the Calls tab's dialpad. It presses Backspace until Call goes grey, types the digits with real key presses
   (pressing the keypad buttons through UI Automation drops digits), and presses Call only when the dialer shows
-  exactly the number. Like a text, this needs DUMMY unlocked. US numbers only.
+  exactly the number. Like a text, this needs this PC unlocked. US numbers only.
 * text: the Messages tab, then New message. Phone Link accepts a recipient only from real key presses, so the digits
   and Enter are typed into the To box once the To box has focus. The text goes into the message box through UI
   Automation. Send is pressed only when there's exactly one recipient, it's the number typed, the box holds exactly
-  the approved text, and Send is enabled. This needs DUMMY unlocked: Phone Link comes to the front for a moment.
+  the approved text, and Send is enabled. This needs this PC unlocked: Phone Link comes to the front for a moment.
 * lookup: the Calls tab's contact search. It returns {name, number, label} for each contact that matches.
 * incall: whether a call is on, meaning Phone Link shows a button that ends one.
 * inspect: Phone Link's buttons, boxes and tabs with their AutomationIds. It shows no message or contact text.
@@ -372,7 +372,7 @@ try {
                 $focus = $AE::FocusedElement
                 if ($focus.Current.ProcessId -ne $win.Current.ProcessId -or [string]$focus.Current.AutomationId -notmatch '^Button') {
                     Clear-Dialpad $win | Out-Null
-                    Write-Result $false "Phone Link couldn't take the keyboard (is DUMMY locked, or something else in front?), so nothing was dialed"
+                    Write-Result $false "Phone Link couldn't take the keyboard (is this PC locked, or something else in front?), so nothing was dialed"
                 }
                 [System.Windows.Forms.SendKeys]::SendWait([string]$d)
                 Start-Sleep -Milliseconds 120
@@ -419,7 +419,7 @@ try {
             $to.SetFocus()
             Start-Sleep -Milliseconds 400
             if ([string]$AE::FocusedElement.Current.Name -ne 'To') {
-                Write-Result $false "Phone Link couldn't take the keyboard (is DUMMY locked?), so nothing was typed"
+                Write-Result $false "Phone Link couldn't take the keyboard (is this PC locked?), so nothing was typed"
             }
             [System.Windows.Forms.SendKeys]::SendWait($digits)
             Start-Sleep -Milliseconds 500

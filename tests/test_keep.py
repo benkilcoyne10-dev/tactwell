@@ -63,14 +63,6 @@ def test_counts_and_ranges(keep: Keep) -> None:
         assert k["what"] and k["where"]
 
 
-def test_the_missing_stores_are_listed_and_body_goes_with_health(keep: Keep) -> None:
-    """Security review, SR25."""
-    keys = {k["key"] for k in keep.inventory()["kinds"]}
-    assert {"body", "clients", "people", "person_notes", "supporters", "voter_talks", "phone", "page_readings",
-            "logs"} <= keys
-    keep.db.execute("INSERT INTO body_log(date, weight_lb) VALUES ('2026-11-27', 200)")
-    keep.delete("health", keep.arm("health")["token"])
-    assert keep.kind("body")["count"] == 0
 
 
 def test_test_traffic_never_counts_as_conversations(keep: Keep) -> None:

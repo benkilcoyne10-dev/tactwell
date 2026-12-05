@@ -180,13 +180,13 @@ class Bond:
             for phase, its in phases.items():
                 if phase and len(its) >= 2 and all(i.get("status") in ("done", "skipped") for i in its):
                     when = max(float((status.get(i["key"]) or {}).get("at") or 0) for i in its)
-                    auto.append({"date": datetime.fromtimestamp(when).date().isoformat(),
+                    auto.append({"date": datetime.fromtimestamp(when, self.clock.tz).date().isoformat(),
                                  "text": f"You finished every step of {phase}", "source": "plan"})
             titles = {i["key"]: i["title"] for i in items}
             for k, v in status.items():
                 title = titles.get(k, k)
                 if v.get("status") == "done" and any(w in f" {title.lower()}" for w in self.MILESTONE_WORDS):
-                    auto.append({"date": datetime.fromtimestamp(float(v.get("at") or 0)).date().isoformat(),
+                    auto.append({"date": datetime.fromtimestamp(float(v.get("at") or 0), self.clock.tz).date().isoformat(),
                                  "text": f"You finished: {title}", "source": "plan"})
         return sorted(saved + auto, key=lambda m: m.get("date", ""))
 
@@ -249,7 +249,7 @@ class Bond:
                                     "AND (session='console' OR session LIKE 'voice%')")["n"])
         except Exception:  # noqa: BLE001
             talks = 0
-        days = max(0, (self.clock.now().date() - datetime.fromtimestamp(met).date()).days)
+        days = max(0, (self.clock.now().date() - datetime.fromtimestamp(met, self.clock.tz).date()).days)
         nxt = None
         if self.anniversaries is not None:
             try:
@@ -257,7 +257,7 @@ class Bond:
                 nxt = ahead[0] if ahead else None
             except Exception:  # noqa: BLE001
                 log.debug("next anniversary unavailable", exc_info=True)
-        return {"met": datetime.fromtimestamp(met).date().isoformat(), "days_together": days,
+        return {"met": datetime.fromtimestamp(met, self.clock.tz).date().isoformat(), "days_together": days,
                 "conversations": talks, "moments": self.moments()[-12:], "next_anniversary": nxt}
 
 

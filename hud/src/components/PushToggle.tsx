@@ -1,4 +1,5 @@
 import { NAME } from "../brand";
+import { isIosDevice, onHomeScreen } from "../ios";
 import { useEffect, useState } from "react";
 import { api, post } from "../api";
 import { Card, TileHead } from "./Tile";
@@ -9,7 +10,7 @@ function urlB64ToBytes(b64: string): Uint8Array {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-type State = "unsupported" | "insecure" | "blocked" | "off" | "on" | "working";
+type State = "unsupported" | "insecure" | "blocked" | "off" | "on" | "working" | "ios";
 
 /** Turn on notifications on this device (alerts, reminders, "when I leave"), even with Basil closed. */
 export default function PushToggle({ compact = false }: { compact?: boolean }) {
@@ -18,7 +19,7 @@ export default function PushToggle({ compact = false }: { compact?: boolean }) {
 
   async function refresh() {
     if (!window.isSecureContext) return setState("insecure");
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setState("unsupported");
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setState(isIosDevice(navigator.userAgent, navigator.maxTouchPoints ?? 0) && !onHomeScreen() ? "ios" : "unsupported");
     if (Notification.permission === "denied") return setState("blocked");
     const reg = await navigator.serviceWorker.getRegistration();
     const sub = await reg?.pushManager.getSubscription();
@@ -54,6 +55,7 @@ export default function PushToggle({ compact = false }: { compact?: boolean }) {
 
   const note: Record<State, string> = {
     unsupported: "This browser can't receive notifications.",
+    ios: `On iPhone and iPad, notifications work only from the home screen: tap Share, Add to Home Screen, then open ${NAME} from there.`,
     insecure: `Notifications need the secure Tailscale address (https). Open ${NAME} from your phone's link.`,
     blocked: `Notifications are blocked for ${NAME}. Allow them in the browser's site settings.`,
     off: `Get alerts and reminders on this device, even with ${NAME} closed.`,

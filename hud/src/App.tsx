@@ -32,7 +32,7 @@ const NamePrompt = lazy(() => import("./components/NamePrompt")); // first run o
 const TokenGate = lazy(() => import("./components/TokenGate")); // a phone with no sign-in only
 import Icon from "./components/Icon";
 import NotificationDrawer from "./components/NotificationDrawer";
-import { LeafMark } from "./components/Orb";
+import Avatar from "./components/Avatar";
 import TactwellMark from "./components/TactwellMark";
 const FirstRun = lazy(() => import("./components/FirstRun"));
 import { CHAT_LABEL, PUBLIC_NAME } from "./brand";
@@ -490,7 +490,7 @@ export default function App() {
             <button className="btn-ghost hidden sm:inline-flex lg:hidden" onClick={() => setAmbient(true)} title="Ambient display"><Icon name="expand" size={16} /></button>
             <button className={`hidden lg:inline-flex ${chatOpen ? "chip chip-glow" : "chip"}`} onClick={() => setChatOpen(!chatOpen)}
               title={chatOpen ? "Hide the chat panel" : "Show the chat panel"}>
-              <LeafMark size={14} /> {chatOpen ? "Hide chat" : `Open ${CHAT_LABEL}`}
+              <Avatar size={14} /> {chatOpen ? "Hide chat" : `Open ${CHAT_LABEL}`}
             </button>
           </div>
         </header>
@@ -583,11 +583,11 @@ export default function App() {
         </div>
       )}
 
-      {/* collapsed chat: a floating leaf brings it back (desktop) */}
+      {/* collapsed chat: a floating face brings it back (desktop) */}
       {!chatOpen && (
         <button onClick={() => setChatOpen(true)} title={`Open ${CHAT_LABEL}`}
           className="fixed bottom-6 right-6 z-20 hidden h-14 w-14 items-center justify-center rounded-full border border-glow/30 bg-ink/80 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.8)] backdrop-blur transition-transform hover:scale-105 lg:flex">
-          <LeafMark size={26} />
+          <Avatar size={26} />
           {basil.busy && <span className="absolute right-1 top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-sky" />}
         </button>
       )}

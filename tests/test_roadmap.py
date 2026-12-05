@@ -10,7 +10,7 @@ Intro text with a fake item:
 - [ ] **Not an item**: before any numbered section.
 
 ## 1. Time-critical: the next six weeks
-- [ ] **School board candidacy kit**: one card that runs Dec 1 → Jan 5. {M, NOW} ★★★ [STEC 2027 timeline](https://news.example/?p=1) · [Ballotpedia](https://ballotpedia.org/x)
+- [ ] **Garden club membership kit**: one card that runs Dec 1 → Jan 5. {M, NOW} ★★★ [STEC 2027 timeline](https://news.example/?p=1) · [Ballotpedia](https://ballotpedia.org/x)
 - [x] Heads-up engine (weather, events).
 - [ ] **Long one**: first part
   continues here. {S, DEC} ★★
@@ -27,7 +27,7 @@ def test_parse_sections_items_tags_and_sources():
     sections = parse(SAMPLE)
     assert [s["title"] for s in sections] == ["Time-critical: the next six weeks", "Home"]
     kit = sections[0]["items"][0]
-    assert kit["name"] == "School board candidacy kit" and kit["effort"] == "M" and kit["when"] == "NOW"
+    assert kit["name"] == "Garden club membership kit" and kit["effort"] == "M" and kit["when"] == "NOW"
     assert kit["stars"] == 3 and [s["url"] for s in kit["sources"]] == ["https://news.example/?p=1", "https://ballotpedia.org/x"]
     assert "Dec 1" in kit["desc"] and "STEC" not in kit["desc"] and "{" not in kit["desc"]
     assert sections[0]["items"][1]["done"] and sections[0]["items"][2]["desc"] == "first part continues here."
@@ -114,7 +114,7 @@ def test_next_item_order_stars_research_cadence_and_failures():
     assert pick_next(sections, runs=three + [research])[0]["id"] == "21-round-5"  # three builds since the last round
     twice = [{"kind": "AUDIT", "result": "failed", "id": "21-unlock-gate"}] * 2
     assert pick_next(sections, runs=twice)[0]["id"] != "21-unlock-gate"  # failed twice: waits for the user
-    assert pick_next(sections, skip=["21-unlock-gate"])[0]["id"] == "1-school-board-candidacy-kit"
+    assert pick_next(sections, skip=["21-unlock-gate"])[0]["id"] == "1-garden-club-membership-kit"
     waiting = parse(QUEUE.replace("prove nothing automated unlocks.", "prove it (needs the user: the HA token)."))
     assert pick_next(waiting)[0]["id"] != "21-unlock-gate"  # marked as waiting for the user: later runs skip it
 

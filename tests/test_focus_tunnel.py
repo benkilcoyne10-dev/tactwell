@@ -29,12 +29,12 @@ async def test_park_and_release(tmp_path) -> None:  # type: ignore[no-untyped-de
     focus.on_parked = on_parked
     with pytest.raises(ValueError):
         await focus.park("call the clerk")  # no block running
-    await focus.start(25, "nomination papers")
+    await focus.start(25, "application papers")
     assert focus.status()["parked"] == 0
     assert (await focus.park("  call the clerk   about notary ")) == {"parked": 1}
     await focus.park("remind me to buy stamps tomorrow")
     st = focus.status()
-    assert st["active"] and st["parked"] == 2 and st["label"] == "nomination papers"
+    assert st["active"] and st["parked"] == 2 and st["label"] == "application papers"
     with pytest.raises(ValueError):
         await focus.park("   ")
     out = await focus.stop()

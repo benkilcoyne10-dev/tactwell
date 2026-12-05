@@ -129,10 +129,10 @@ async def test_back_at_the_desk_the_mic_reopens_at_once(monkeypatch: pytest.Monk
         sd.fail_next = 1  # the first reopen fails: the next one would wait 30 s
         await until(lambda: "reopening the microphone failed" in caplog.text)
         on_screen[0] = False  # on his phone over Remote Desktop
-        await until(lambda: "off DUMMY's screen" in caplog.text)
+        await until(lambda: "off this PC's screen" in caplog.text)
         on_screen[0] = True  # back at the desk
         await until(lambda: len(sd.streams) == 2, timeout=1.0)
-        assert "back on DUMMY's screen" in caplog.text
+        assert "back on this PC's screen" in caplog.text
     finally:
         await mic.stop()
 
@@ -140,18 +140,18 @@ async def test_back_at_the_desk_the_mic_reopens_at_once(monkeypatch: pytest.Monk
 class DevicesSD(FakeSD):
     """PortAudio's list of devices, which only changes when it's re-read (as on Windows)."""
 
-    def __init__(self, emeet: bool = True) -> None:
+    def __init__(self, desk_mic: bool = True) -> None:
         super().__init__()
-        self.plugged = emeet  # the speakerphone on the USB hub, as the next re-read will see it
-        self._listed = emeet
+        self.plugged = desk_mic  # the speakerphone on the USB hub, as the next re-read will see it
+        self._listed = desk_mic
         self.opened_on: list[Any] = []
         self.default = SimpleNamespace(device=[0, 1])
 
     def query_devices(self) -> list[dict[str, Any]]:
         mics = [{"name": "Microphone Array (Intel Smart Sound)", "max_input_channels": 2, "max_output_channels": 0},
-                {"name": "Speakers (EDIFIER D12)", "max_input_channels": 0, "max_output_channels": 2}]
+                {"name": "Speakers (desk speaker D12)", "max_input_channels": 0, "max_output_channels": 2}]
         if self._listed:
-            mics.append({"name": "Microphone (EMEET OfficeCore Luna)", "max_input_channels": 1, "max_output_channels": 0})
+            mics.append({"name": "Microphone (desk mic OfficeCore Luna)", "max_input_channels": 1, "max_output_channels": 0})
         return mics
 
     def InputStream(self, **kw: Any) -> FakeStream:  # noqa: N802 - sounddevice's name
@@ -163,30 +163,30 @@ class DevicesSD(FakeSD):
         self._listed = self.plugged
 
 
-def test_the_emeet_is_the_mic_whenever_its_connected(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_desk_mic_is_the_mic_whenever_its_connected(monkeypatch: pytest.MonkeyPatch) -> None:
     sd = DevicesSD()
     mic = LocalMicListener(Quiet(), sd_module=sd)
-    mic.preferred = "EMEET"
+    mic.preferred = "desk mic"
     mic._open()
-    assert sd.opened_on == [2] and mic.device == "Microphone (EMEET OfficeCore Luna)"  # not Windows' default mic
-    gone = DevicesSD(emeet=False)
+    assert sd.opened_on == [2] and mic.device == "Microphone (desk mic OfficeCore Luna)"  # not Windows' default mic
+    gone = DevicesSD(desk_mic=False)
     mic2 = LocalMicListener(Quiet(), sd_module=gone)
-    mic2.preferred = "EMEET"
+    mic2.preferred = "desk mic"
     mic2._open()
     assert gone.opened_on == [None] and mic2.device == "Microphone Array (Intel Smart Sound)" and not mic2._on_preferred()
 
 
 @pytest.mark.asyncio
-async def test_plugging_the_emeet_back_in_moves_the_mic_back_to_it(monkeypatch: pytest.MonkeyPatch,
+async def test_plugging_the_desk_mic_back_in_moves_the_mic_back_to_it(monkeypatch: pytest.MonkeyPatch,
                                                                      caplog: pytest.LogCaptureFixture) -> None:
     """The speakerphone came off the USB hub, the watchdog reopened on the laptop's own mic (which hears
     nothing), and that stream never stalls, so Basil would have stayed there after the speakerphone came back."""
     caplog.set_level(logging.INFO, logger="basil.voice.local_mic")
-    sd = DevicesSD(emeet=False)
+    sd = DevicesSD(desk_mic=False)
     fast(monkeypatch, [True])
     monkeypatch.setattr(LocalMicListener, "PREFERRED_EVERY_S", 0.05)
     mic = LocalMicListener(Quiet(), sd_module=sd)
-    mic.preferred = "EMEET"
+    mic.preferred = "desk mic"
     mic.start()
     try:
         for _ in range(10):  # the laptop's mic keeps sending silence: no stall
@@ -204,15 +204,15 @@ async def test_plugging_the_emeet_back_in_moves_the_mic_back_to_it(monkeypatch: 
         await mic.stop()
 
 
-def test_no_barge_in_without_the_emeets_echo_cancelling() -> None:
+def test_no_barge_in_without_the_desk_mics_echo_cancelling() -> None:
     import time as _time
 
     speakers = SimpleNamespace(conv_until=_time.monotonic() + 5, conv_since=_time.monotonic() - 1,
                                conv_texts=["Tomorrow's clear."], busy_until=0.0)
     mic = LocalMicListener(SimpleNamespace(speakers=speakers), sd_module=FakeSD())
-    mic.preferred, mic.device = "EMEET", "Microphone Array (Intel Smart Sound)"  # Basil's voice on another speaker
+    mic.preferred, mic.device = "desk mic", "Microphone Array (Intel Smart Sound)"  # Basil's voice on another speaker
     assert not mic._over_basil()
-    mic.device = "Microphone (EMEET OfficeCore Luna)"
+    mic.device = "Microphone (desk mic OfficeCore Luna)"
     assert mic._over_basil()
 
 
@@ -301,25 +301,25 @@ def test_rereading_the_devices_closes_basils_speaker_streams_first(monkeypatch: 
     order: list[str] = []
     s = simulator.StandingStream()
     s._stream = SimpleNamespace(abort=lambda: order.append("abort"), close=lambda: order.append("close"))
-    monkeypatch.setattr(simulator, "_standing", {"speakers (emeet": s})
+    monkeypatch.setattr(simulator, "_standing", {"speakers (desk mic": s})
     sd = SimpleNamespace(_terminate=lambda: order.append("terminate"), _initialize=lambda: order.append("initialize"))
     local_mic.reread_sound_devices(sd)
     assert order == ["abort", "close", "terminate", "initialize"] and not simulator._standing
 
 
 def test_a_speaker_that_came_after_portaudio_read_the_list_is_noticed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """PortAudio's list had the USB EMEET at #8; the speakerphone's Bluetooth "Headphones" connected after,
-    Windows put it first, and "Speakers (EMEET" opened it instead."""
-    read = ["Speakers (EDIFIER D12)", "Speakers (EMEET OfficeCore Luna"]
+    """PortAudio's list had the USB desk mic at #8; the speakerphone's Bluetooth "Headphones" connected after,
+    Windows put it first, and "Speakers (desk mic" opened it instead."""
+    read = ["Speakers (desk speaker D12)", "Speakers (desk mic OfficeCore Luna"]
     sd = SimpleNamespace(
         __name__="sounddevice",
         query_hostapis=lambda: [{"name": "MME"}, {"name": "Windows WASAPI"}],
         query_devices=lambda: [{"name": "Microsoft Sound Mapper - Output", "hostapi": 0, "max_output_channels": 2}]
         + [{"name": n, "hostapi": 0, "max_output_channels": 2} for n in read]
-        + [{"name": "Headphones (2- EMEET OfficeCore Luna)", "hostapi": 1, "max_output_channels": 2}])
+        + [{"name": "Headphones (2- desk mic OfficeCore Luna)", "hostapi": 1, "max_output_channels": 2}])
     monkeypatch.setattr(local_mic, "windows_outputs", lambda: list(read))
     assert local_mic.outputs_shifted(sd) is None
-    now = ["Headphones (2- EMEET OfficeCore", *read]
+    now = ["Headphones (2- desk mic OfficeCore", *read]
     monkeypatch.setattr(local_mic, "windows_outputs", lambda: list(now))
     assert local_mic.outputs_shifted(sd) == now
     monkeypatch.setattr(local_mic, "windows_outputs", lambda: None)  # Windows won't say: leave it

@@ -3,7 +3,7 @@
 Built on the client CRM (``cos/crm.py``) and the trial funnel (``cos/trials.py``); this adds what a pipeline
 needs on top of a client list:
 
-* **Where they came from** (``channel``: YMCA, lacrosse, veterans, referral, gym, online, other), so the user sees
+* **Where they came from** (``channel``: YMCA, team, veterans, referral, gym, online, other), so the user sees
   which of his circles actually turns into trials and clients.
 * **Capture in one sentence**: "talked to Mike at the YMCA about coaching, follow up Tuesday" adds Mike as a
   lead from the YMCA with that note and a next touch on Tuesday (voice or chat, the user only, no model call).
@@ -20,12 +20,12 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-CHANNELS = ("ymca", "lacrosse", "veterans", "referral", "gym", "online", "other")
-LABELS = {"ymca": "YMCA", "lacrosse": "Lacrosse", "veterans": "Veterans", "referral": "Referral", "gym": "Gym",
+CHANNELS = ("ymca", "team", "veterans", "referral", "gym", "online", "other")
+LABELS = {"ymca": "YMCA", "team": "Team", "veterans": "Veterans", "referral": "Referral", "gym": "Gym",
           "online": "Online", "other": "Other", "": "Unknown"}
 _CHANNEL_WORDS = (
     ("ymca", r"\bymca\b|\bthe y\b|\bat the y\b"),
-    ("lacrosse", r"lacrosse|\blax\b|practice|team parent|parents? (?:at|from) (?:the )?(?:game|field)"),
+    ("team", r"\bteam\b|practice|team parent|parents? (?:at|from) (?:the )?(?:game|field)"),
     ("veterans", r"veteran|\bvfw\b|legion|\bva\b|vboc|army|marine|navy|guard"),
     ("referral", r"referr|friend of|sent (?:him|her|them) my way|recommended"),
     ("gym", r"\bgym\b|planet fitness|anytime fitness|crossfit"),
@@ -240,7 +240,7 @@ def register_pipeline_tools(registry: Any, pipeline: Pipeline) -> None:
         return {**out, "said": pipeline.spoken(out)}
 
     registry.register(Tool(
-        "lead_pipeline", "Acme Coaching lead pipeline: conversations by where they came from (YMCA, lacrosse, "
+        "lead_pipeline", "Acme Coaching lead pipeline: conversations by where they came from (YMCA, team, "
         "veterans, referral, gym, online), how many reached a trial and became clients, stalled leads (no next "
         "touch, no contact in a week) and touches due.", obj_schema({}), lead_pipeline))
     registry.register(Tool(

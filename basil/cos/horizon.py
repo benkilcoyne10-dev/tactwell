@@ -1,10 +1,10 @@
 """The ninety-day horizon: missions and their milestones, key dates and trips across
 the next 90 days, as lanes for one timeline on the Plan page.
 
-* Missions: each live mission's deadline and the dated milestones it carries ("move-in day", "nomination papers
-  due", "primary", "election"). A mission at risk or behind shows warm.
+* Missions: each live mission's deadline and the dated milestones it carries ("move-in day", "papers
+  due", "launch"). A mission at risk or behind shows warm.
 * Key dates: The user's list (deadlines, windows). One that's also a mission milestone shows once, on the mission
-  ("Spring primary" and the school board mission's "primary" are the same day and the same thing).
+  ("Spring launch" and the mission's "launch" are the same day and the same thing).
 * Trips: calendar events that read like travel (a flight number, "flight", "hotel", "check-in", the train), with
   street addresses taken out of the title.
 """

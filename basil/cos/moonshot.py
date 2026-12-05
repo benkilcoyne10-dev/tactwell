@@ -113,7 +113,7 @@ class Moonshot:
     async def _model(self, goal: str) -> tuple[dict[str, Any] | None, float, str]:
         if self.brain is None:
             return None, 0.0, "none"
-        from ..brain.jobs import record_job, try_local
+        from ..brain.jobs import job_model, record_job, try_local
 
         board = [{"name": m.get("name"), "outcome": m.get("outcome"), "state": m.get("state")}
                  for m in self.missions._load() if m.get("state") in ("active", "proposed")]
@@ -126,7 +126,7 @@ class Moonshot:
             return None, 0.0, "none"
         from ..brain.replies import room, text_of
 
-        model = self.brain.settings.model
+        model = job_model(self.brain, self.brain.settings.model)
         resp = await self.brain.client.messages.create(  # about 700 tokens of JSON, plus room to think first
             model=model, max_tokens=room(700), system=PROMPT, output_config={"effort": "low"},
             messages=[{"role": "user", "content": user}])

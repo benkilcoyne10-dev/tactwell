@@ -182,8 +182,12 @@ class WeeklyReview:
             # for meanwhile isn't stuck behind the queue
             facts = self.gather()
             facts["calendar_next_7_days"] = await self._calendar()
+            from ..brain.batch import BatchPending
+
             try:
                 early = (facts, await self._ask(facts, batched=True))
+            except BatchPending:
+                return self.latest() or {}  # not marked scheduled: the next tick asks the batch again
             except Exception:  # noqa: BLE001
                 log.exception("batched weekly review failed; making the live call")
                 early = (facts, None)
@@ -196,7 +200,7 @@ class WeeklyReview:
                 data = None
             if data is None and self._can_ask():
                 try:
-                    data = await self._ask(facts)
+                    data = await self._ask(facts, background=reason == "scheduled")
                 except Exception:  # noqa: BLE001
                     log.exception("weekly review model call failed; writing a plain one")
             data = data or self._plain(facts)
@@ -247,11 +251,16 @@ class WeeklyReview:
             log.debug("how-we've-been line failed", exc_info=True)
             return ""
 
-    async def _ask(self, facts: dict[str, Any], batched: bool = False) -> dict[str, Any] | None:
+    async def _ask(self, facts: dict[str, Any], batched: bool = False,
+                   background: bool = False) -> dict[str, Any] | None:
         """The model's review. With ``batched``, None when the batch didn't come back (make the live call)."""
         from ..brain.replies import room
 
         model = self.model or getattr(getattr(self.brain, "settings", None), "model", "") or "claude-opus-5-5"
+        if batched or background:
+            from ..brain.jobs import job_model
+
+            model = job_model(self.brain, model)
         # the review as JSON, plus room for the thinking in front of it (it counts toward the cap)
         kwargs = {"model": model, "max_tokens": room(4000, "medium"), "system": SYSTEM,
                   "messages": [{"role": "user", "content": f"<week>\n{json.dumps(facts, default=str)[:30000]}\n</week>"}],
@@ -269,7 +278,9 @@ class WeeklyReview:
         if ledger is not None:
             usage = message.get("usage") if isinstance(message, dict) else getattr(message, "usage", None)
             try:
-                ledger.record(model, usage, "review", batch=batched)
+                # a batch picked up after a restart ran on the model it was sent with, whatever the switch says now
+                ran_on = message.get("model") if isinstance(message, dict) else getattr(message, "model", None)
+                ledger.record(ran_on or model, usage, "review", batch=batched)
             except Exception:  # noqa: BLE001
                 pass
         data = json.loads(_text_of(message) or "{}")

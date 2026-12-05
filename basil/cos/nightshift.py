@@ -1,7 +1,7 @@
 """Night shift: work the user queues during the day runs overnight on the local brain, for free, and is waiting in the
 morning.
 
-    "Basil, night shift: talking points for the December board meeting"   (a Draft factory kind)
+    "Basil, night shift: talking points for the December meeting"   (a Draft factory kind)
     "Basil, night shift: summarize what I know about VBOC and MSBC"      (a written note)
 
 Between 1 and 5 AM, while the local brain answers, each queued job runs in turn, local only: the night shift

@@ -11,6 +11,7 @@ type BrainState = {
   mode: Mind;
   background?: Mind;
   claude_fallback?: boolean;
+  haiku_jobs?: boolean;
   claude: boolean;
   local: { configured: boolean; ready: boolean; model?: string; error?: string; turns?: number; avg_ms?: number | null };
   backup: { ready: boolean; model?: string };
@@ -141,6 +142,11 @@ export default function BrainChoice({ version }: { version: number }) {
         <input type="checkbox" checked={!!data.claude_fallback}
           onChange={(e) => { void post("/api/brain", { claude_fallback: e.target.checked }).catch(() => undefined).then(() => reload()); }} />
         Let a local turn fall back to a paid Claude call
+      </label>
+      <label className="mt-1.5 flex items-center gap-2 text-[12px] text-dim">
+        <input type="checkbox" checked={!!data.haiku_jobs}
+          onChange={(e) => { void post("/api/brain", { haiku_jobs: e.target.checked }).catch(() => undefined).then(() => reload()); }} />
+        Use Haiku for scheduled write-ups (much cheaper, plainer writing)
       </label>
       {local.configured && <QualityGate version={version} localReady={local.ready} model={local.model} />}
       {data.governor && (

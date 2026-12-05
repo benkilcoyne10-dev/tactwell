@@ -28,16 +28,6 @@ def make(tmp_path) -> Records:  # type: ignore[no-untyped-def]
     return Records(tmp_path, clock)
 
 
-def test_saves_by_date_and_counts(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    rec = make(tmp_path)
-    a = rec.save("sheet", "s1733", JPEG)
-    b = rec.save("sheet", "s1733", PNG)
-    c = rec.save("form", "declaration", PDF, day="2027-01-04")
-    assert (a["name"], b["name"], c["name"]) == ("2026-12-05_sheet-s1733_1.jpg", "2026-12-05_sheet-s1733_2.png",
-                                                 "2027-01-04_form-declaration_1.pdf")
-    assert (tmp_path / "records" / "candidacy" / a["name"]).read_bytes() == JPEG
-    assert rec.summary()["count"] == 3 and rec.summary()["forms"] == ["declaration"]
-    assert [r["type"] for r in rec.list()] == ["image/jpeg", "image/png", "application/pdf"]
 
 
 def test_names_never_come_from_the_upload(tmp_path) -> None:  # type: ignore[no-untyped-def]

@@ -2,7 +2,7 @@
 ones is ``basil/surround.py``'s plan: the laptop speakers and the LG; the speakerphone only if the user adds it).
 
 It runs as its own process (``python -m basil.surround_relay``), started and stopped by ``basil/surround.py``, so a
-fault in the sound devices or in COM can never take Basil down, and Basil's own PortAudio (his mic, his EMEET voice)
+fault in the sound devices or in COM can never take Basil down, and Basil's own PortAudio (his mic, his desk mic voice)
 is never touched by it.
 
 - It listens to the main speaker through Windows' loopback (``wasapi.Capture``): Spotify, Basil's announcements and any
@@ -317,7 +317,7 @@ def find_lag(ref: np.ndarray, rec: np.ndarray, max_lag: int, phat: bool = True, 
     """Where ``ref`` shows up in ``rec`` (samples, min_lag..max_lag) and how sure: the peak over the typical value
     (about 1 for noise, over 6 is clear). GCC-PHAT: whitened, so music's own beat can't fake a match. ``beta`` < 1
     whitens only partly and ``band`` keeps to where a room mic really hears music: through a speakerphone's noise gate
-    the full-band version locks onto its 10 ms packet edges instead (seen on this PC's EMEET)."""
+    the full-band version locks onto its 10 ms packet edges instead (seen on this PC's desk mic)."""
     ref = np.asarray(ref, dtype=np.float64).reshape(-1)
     rec = np.asarray(rec, dtype=np.float64).reshape(-1)
     n = 1 << int(math.ceil(math.log2(max(2, len(ref) + len(rec)))))
@@ -543,7 +543,7 @@ class Relay:
 
     @property
     def source_part(self) -> str:
-        return str(self.config.get("source") or "EDIFIER")
+        return str(self.config.get("source") or "desk speaker")
 
     # ------------------------------------------------------------------ devices
     def _open_source(self) -> None:
@@ -553,7 +553,7 @@ class Relay:
             if self.ring is None or self.ring.rate != self.capture.format.rate:
                 self.ring = Ring(self.capture.format.rate)
                 for key in list(self.outputs):  # they read at the old rate: reopen them on the next scan
-                    self._drop(key, "the Edifier's format changed")
+                    self._drop(key, "the desk speaker's format changed")
                 self._next_scan = 0.0
                 if self.feed is not None:  # the tablet starts again at the new rate (a fresh HELLO)
                     self.feed.reset(self.ring.rate)
@@ -687,7 +687,7 @@ class Relay:
         except Exception:  # noqa: BLE001 - the main speaker went away; the capture notices too
             self.volume = None
             if other:
-                self.master = 0.0  # no Edifier to follow: never the other speakers at full scale
+                self.master = 0.0  # no desk speaker to follow: never the other speakers at full scale
             return
         if v.get("muted"):
             self.master = 0.0
@@ -733,14 +733,14 @@ class Relay:
                 wait = self.config["wait_ms"] = max(0.0, float(cmd.get("ms", wait)))
             self.source_lag_s = (base + wait) / 1000
             self.config["source_lag_ms"] = self.source_lag_s * 1000
-            if wait and "edifier" in self.outputs:  # upstairs wait: the open Edifier's own delay moves with the lag
-                self.outputs["edifier"].hw_ms = base
+            if wait and "desk speaker" in self.outputs:  # upstairs wait: the open desk speaker's own delay moves with the lag
+                self.outputs["desk speaker"].hw_ms = base
             for out in self.outputs.values():
                 out.resync = True
         elif what == "measure":  # 8 s at least: four 2 s parts that have to agree
-            self._start_measure(str(cmd.get("mic") or "EMEET"), max(MEASURE_MIN_S, float(cmd.get("seconds", 5))))
+            self._start_measure(str(cmd.get("mic") or "desk mic"), max(MEASURE_MIN_S, float(cmd.get("seconds", 5))))
         elif what == "lineup":  # the main speaker, then every speaker that can be heard, by ear
-            self._start_lineup(str(cmd.get("mic") or "EMEET"), max(MEASURE_MIN_S, float(cmd.get("seconds", 8))),
+            self._start_lineup(str(cmd.get("mic") or "desk mic"), max(MEASURE_MIN_S, float(cmd.get("seconds", 8))),
                                max(3.0, float(cmd.get("speaker_seconds", SPEAKER_S))))
         elif what == "levels":  # a soft check through each speaker: how loud each is at the desk
             self._start_levels()
@@ -781,7 +781,7 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
         if mic is None:
             self.emit({"event": "measured", "ok": False, "why": f"no mic: {why}"[:160]})
             return
-        log.info("surround: measuring the Edifier through %s", getattr(mic.endpoint, "name", "?"))
+        log.info("surround: measuring the desk speaker through %s", getattr(mic.endpoint, "name", "?"))
         for out in self.outputs.values():  # only the main speaker for a moment, so it's the one the mic hears
             out.fade_to = 0.0
         now = self.clock()
@@ -814,13 +814,13 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
                 out.resync = True
         self.emit({"event": "measured", "ok": ok, "lag_ms": round(lag, 1) if lag is not None else None,
                    "confidence": round(conf, 1),
-                   "why": "" if ok else ("nothing was playing" if conf == 0 else "the mic couldn't make out the Edifier")})
+                   "why": "" if ok else ("nothing was playing" if conf == 0 else "the mic couldn't make out the desk speaker")})
         if not self.stopping and not self.config.get("quiet"):
             for out in self.outputs.values():
                 out.fade_to = 1.0
 
     # ------------------------------------------------------------------ lining every speaker up by ear
-    def _start_lineup(self, mic_name: str, edifier_s: float, speaker_s: float) -> None:
+    def _start_lineup(self, mic_name: str, desk_speaker_s: float, speaker_s: float) -> None:
         """The main speaker first, with the desk speakers quiet: how late it reaches the mic. Then each speaker that can be
         heard, alone, as early as it can and 6 dB softer: how late its own sound reaches the same mic. The mic's own
         delay is in both readings, so it cancels: each speaker's trim makes its sound land with the main speaker's."""
@@ -834,8 +834,8 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
         for out in self.outputs.values():
             out.fade_to = 0.0
         now = self.clock()
-        self._lineup = {"mic": mic, "mic_name": getattr(mic.endpoint, "name", ""), "phase": "edifier",
-                        "from": now + FADE_OUT_S + 0.1, "until": now + FADE_OUT_S + 0.1 + edifier_s,
+        self._lineup = {"mic": mic, "mic_name": getattr(mic.endpoint, "name", ""), "phase": "desk speaker",
+                        "from": now + FADE_OUT_S + 0.1, "until": now + FADE_OUT_S + 0.1 + desk_speaker_s,
                         "src": [], "rec": [], "speaker_s": speaker_s, "queue": [], "results": {}, "lag": None,
                         "key": None, "loop": None, "tap": [], "saved": None}
 
@@ -861,10 +861,10 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
         if now < L["until"]:
             return
         rate = self.ring.rate if self.ring else 48000
-        if L["phase"] == "edifier":
+        if L["phase"] == "desk speaker":
             lag, conf = source_lag(L["src"], L["rec"], rate)
             if lag is None or not 40 <= lag <= 600:
-                self._end_lineup(False, "nothing was playing" if conf == 0 else "the mic couldn't make out the Edifier")
+                self._end_lineup(False, "nothing was playing" if conf == 0 else "the mic couldn't make out the desk speaker")
                 return
             L["lag"] = lag
             for key, out in self.outputs.items():
@@ -880,7 +880,7 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
             result = {"heard": False, "why": "went away"}
         else:
             # where this speaker's stream sat on the main speaker's while it was timed (digital, exact), so the main speaker's
-            # own arrival can be kept out of the window: it lands at (Edifier's delay - that) after the speaker's
+            # own arrival can be kept out of the window: it lands at (desk speaker's delay - that) after the speaker's
             k, conf = find_lag(timeline(L["src"], rate, float(min(q for _, q in L["src"])), self.config_secs(L)),
                                timeline(L["tap"], rate, float(min(q for _, q in L["src"])), self.config_secs(L) + 0.6),
                                int(0.6 * rate)) if L["src"] and L["tap"] else (0, 0.0)
@@ -891,7 +891,7 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
                 if own is not None:
                     result = {"heard": True, "acoustic_ms": round(own, 1), "delay_ms": round(out.hw_ms - own, 1)}
             else:
-                result = {"heard": False, "why": "too close to the Edifier to tell apart"}
+                result = {"heard": False, "why": "too close to the desk speaker to tell apart"}
         L["results"][key] = result
         self._restore_speaker()
         self._next_speaker(now)
@@ -973,12 +973,12 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
             source = self.io.Render(self.capture.endpoint.id, buffer_s=0.2).open()  # surround's one write to the main speaker
         except Exception as exc:  # noqa: BLE001
             _close(mic)
-            mic, why = None, f"couldn't {'listen on the laptop mics' if mic is None else 'play on the Edifier'}: {exc}"
+            mic, why = None, f"couldn't {'listen on the laptop mics' if mic is None else 'play on the desk speaker'}: {exc}"
         if mic is None:
             self.emit({"event": "levelled", "ok": False, "why": f"{why}"[:160], "speakers": {}})
             return
         log.info("surround: checking the levels through %s", getattr(mic.endpoint, "name", "?"))
-        self._levels = {"mic": mic, "source": source, "queue": ["edifier", *[k for k, o in self.outputs.items()
+        self._levels = {"mic": mic, "source": source, "queue": ["desk speaker", *[k for k, o in self.outputs.items()
                         if not o.muted]], "key": None, "heard": {}, "rec": [], "t0": self.clock(),
                         "qpc": float(self.io.qpc_100ns()), "pos": {}, "ambient": 0.0,
                         "results": {k: {"heard": False, "why": "muted in Windows"} for k, o in self.outputs.items()
@@ -993,7 +993,7 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
             pass
         at = self.clock() - L["t0"]
         source_rate = int(getattr(getattr(L["source"], "format", None), "rate", 0) or self.ring.rate)
-        targets = [("edifier", L["source"], source_rate, 1.0)]  # its own volume knob applies to what it's given
+        targets = [("desk speaker", L["source"], source_rate, 1.0)]  # its own volume knob applies to what it's given
         targets += [(k, o.render, o.dst_rate, o._gain * self.master) for k, o in self.outputs.items()]
         for key, render, rate, gain in targets:
             try:
@@ -1010,8 +1010,8 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
                 if key == L["key"]:
                     L["pos"][key] = L["pos"].get(key, 0) + written
             except Exception as exc:  # noqa: BLE001 - this speaker went away mid-check
-                if key == "edifier":
-                    self._end_levels(False, f"lost the Edifier: {exc}"[:160])
+                if key == "desk speaker":
+                    self._end_levels(False, f"lost the desk speaker: {exc}"[:160])
                     return
                 self._drop(key, why_dropped(exc))
         ambient = L["key"] is None
@@ -1034,9 +1034,9 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
             return
         self._levels = None
         _close(L["mic"], L["source"])
-        ref = L["heard"].get("edifier")
+        ref = L["heard"].get("desk speaker")
         if ok and ref is None:
-            ok, why = False, "the mic couldn't hear the Edifier over the room"
+            ok, why = False, "the mic couldn't hear the desk speaker over the room"
         results = L["results"]
         for key, out in self.outputs.items():
             out.resync, out._after_write = True, None  # back into line; the pause wasn't a stall

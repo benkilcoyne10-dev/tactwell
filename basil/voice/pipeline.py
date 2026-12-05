@@ -218,9 +218,9 @@ room key "living_room" (the default room, kept for the house)."""
     from ..hal.simulator import ASKED_AT_PC, PC_MIC_CLIENT
 
     if CURRENT_CLIENT.get() == PC_MIC_CLIENT or ASKED_AT_PC.get():
-        return "the user's desk upstairs, on DUMMY's EMEET speakerphone (you hear him and answer on it)"
+        return "the user's desk upstairs, on this PC's desk mic speakerphone (you hear him and answer on it)"
     if room == "tablet":
-        return "the tablet station in the downstairs living room, on its EMEET"
+        return "the tablet station in the downstairs living room, on its desk mic"
     if room == "phone":
         return "the user's phone, in the Basil app (he may be away from home)"
     return (room or "").replace("_", " ")
@@ -513,7 +513,7 @@ class VoicePipeline:
         return meant
 
     def song_playing(self) -> bool:
-        """A song playing on this PC right now (Spotify, as last seen: no call out). Not tied to the "Edifier's room"
+        """A song playing on this PC right now (Spotify, as last seen: no call out). Not tied to the "desk speaker's room"
         setting: the main speaker moves, and the setting lagged behind it the one time it mattered."""
         playing = getattr(self.duck, "playing_on_pc", None)
         try:
@@ -884,7 +884,7 @@ class VoicePipeline:
 
     def music_near_station(self, station: str) -> bool:
         """Does this mic ("pc", "tablet") share a room with the main speaker, where Spotify on this PC plays? Set in Basil →
-        Settings ("Edifier's room"), because the speakerphone's own noise filter keeps the song out of what it hears and so
+        Settings ("desk speaker's room"), because the speakerphone's own noise filter keeps the song out of what it hears and so
         can't tell (its background read 0.0000 all morning with music playing). The main speaker moved from the
         office upstairs to the kitchen."""
         near = str(getattr(self, "music_near", "pc") or "none")
@@ -1000,7 +1000,7 @@ class VoicePipeline:
         confirm = re.match(r"^(?:yes )?(?:confirm|confirmed|go ahead|do it)\b(.*)$", norm)
         if confirm and not _only_confirm_words(confirm.group(1), self.confirmations):
             # "Go ahead and cancel that.", "Do it later, not now.", "Confirm nothing.": a sentence that starts like a
-            # yes isn't one (audit, Nov 29, S2). What may follow: an action's code, a PIN, and plain yes words.
+            # yes isn't one (a past review). What may follow: an action's code, a PIN, and plain yes words.
             confirm = None
         if confirm and self.confirmations is not None:
             pending = self.confirmations.list_pending()

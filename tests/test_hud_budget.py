@@ -13,7 +13,7 @@ import pytest
 HUD = Path(__file__).resolve().parents[1] / "hud"
 ENTRY_BUDGET = 475_000  # bytes, minified: 492 KB before the Nov 28 split, 473 KB after, 463 KB once Us left it; raise only on purpose
 # HUD 2.0: Needs you and the habits dock moved into their own lazy chunk (TodayMore.tsx) as well
-LAZY = ("WeekendCard", "MoveInCard", "CandidacyCard", "ChainCard", "KeyDatesHorizon", "NeedsYou", "Dock")
+LAZY = ("WeekendCard", "MoveInCard", "ChainCard", "KeyDatesHorizon", "NeedsYou", "Dock")
 
 
 def _entry() -> Path:
@@ -33,7 +33,7 @@ def test_below_the_fold_cards_are_lazy_and_near_view() -> None:
     src = (HUD / "src" / "components" / "Today.tsx").read_text(encoding="utf-8")
     block = src[src.index("<NearView"):src.index("</NearView>")]
     for card in LAZY:
-        assert re.search(rf"const {card} = lazy\(", src), card
+        assert re.search(rf"const {card} = (__PRIVATE__ \? )?lazy\(", src), card
         assert not re.search(rf"^import {card}\b", src, re.M), card
         assert f"<{card} " in block, card
     # HUD 2.0 (hud/research/today/patterns.md): the day itself is on the first screen; it draws from /api/today,

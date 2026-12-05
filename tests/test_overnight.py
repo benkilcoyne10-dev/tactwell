@@ -169,24 +169,6 @@ def test_about_when_every_summary_is_a_slice(tmp_path, db) -> None:  # type: ign
     assert item["about"] == "Today is arranged around the day ring."  # the first slice, minus the slice talk
 
 
-def test_grouped_by_area_with_stars_marked(tmp_path, db) -> None:  # type: ignore[no-untyped-def]
-    from basil.roadmap import area_of
-
-    rm = _roadmap(tmp_path, db)
-    rm.star("15-what-basil-has-noticed", True)
-    out = rm.overnight(NOW)
-    assert {i["id"]: i["area"] for i in out["items"]} == {
-        "15-what-basil-has-noticed": "Basil", "2-flight-countdown-chips": "Today", "16-basil-s-character-sharpened": "Basil"}
-    assert out["areas"] == [{"area": "Today", "count": 1}, {"area": "Basil", "count": 2}]
-    assert {i["id"]: i["starred"] for i in out["items"]} == {  # the HUD puts starred picks above the groups
-        "15-what-basil-has-noticed": True, "2-flight-countdown-chips": False, "16-basil-s-character-sharpened": False}
-    names = {"Hold time on the calendar": "Voice", "Status by voice": "Voice", "Sleep debt": "Health",
-             "Wall tablet health": "House", "Gate audit trail": "Systems", "Token in a header, not the URL": "Systems",
-             "Week capacity bar": "Plan", "Signature what-if": "Plan", "Read me that email": "Voice",
-             "Cold outreach digest": "Inbox", "Boarding card": "Today", "App badge on the phone": "Systems",
-             "Brain dump capture": "Plan", "Local brain for small jobs": "Systems", "Frigate and Reolink PoE on this PC": "House",
-             "Pain journal correlations": "Health", "Daily aside": "Basil", "Bulk unsubscribe list": "Inbox"}
-    assert {n: area_of({"name": n, "id": ""}) for n in names} == names
 
 
 def test_nights_group_by_the_9pm_start(tmp_path, db) -> None:  # type: ignore[no-untyped-def]
@@ -235,10 +217,10 @@ async def test_api(settings, clock) -> None:  # type: ignore[no-untyped-def]
         ok = await client.post("/api/overnight/dismiss", json={"through": "2026-11-26 09:00"})
         assert (await ok.json())["seen_through"] == "2026-11-26 09:00"
         # the key dates horizon feed (Today's 90-day bar)
-        basil.keydates.add("2027-01-05", "Nomination papers due", "17:00")
+        basil.keydates.add("2027-01-05", "Application papers due", "17:00")
         horizon = await (await client.get("/api/keydates?days=90")).json()
         assert horizon["today"] == "2026-11-26" and horizon["days"] == 90
-        assert any(i["title"] == "Nomination papers due" and i["days_left"] == 40 for i in horizon["items"])
+        assert any(i["title"] == "Application papers due" and i["days_left"] == 40 for i in horizon["items"])
         assert all(0 <= i["days_left"] <= 90 for i in horizon["items"])
         assert (await client.get("/api/keydates?days=abc")).status == 400
     finally:

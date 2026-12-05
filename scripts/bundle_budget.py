@@ -18,7 +18,7 @@ from pathlib import Path
 
 DIST = Path(__file__).resolve().parent.parent / "hud" / "dist"
 # Baseline: entry 439 KB raw / 134 KB gzip, largest lazy chunk 8.7 KB gzip, all JS 621 KB raw.
-# Total_raw 800 -> 820 KB for the lazy campaign war room chunk (805 KB with it). The entry budgets the
+# Total_raw 800 -> 820 KB for a lazy-loaded chunk (805 KB with it). The entry budgets the
 # phone pays on first paint are unchanged; no dead code was left to trim (react-dom alone is 202 KB).
 # HUD 2.0: total_raw 820 -> 840 KB for Today's week strip, glance tiles, vital tiles and timeline (825 KB
 # with them). The entry the phone pays on first paint went DOWN, 149.5 -> 144.9 KB gzip, because Needs you, the habits

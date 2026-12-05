@@ -16,6 +16,7 @@ code (or ``BASIL_BACKUP_MODEL``), loaded on first use.
 """
 from __future__ import annotations
 
+from ..cos._extra import extra
 from ..localpack import L
 
 import asyncio
@@ -125,11 +126,10 @@ LOOKUPS: list[tuple[re.Pattern[str], list[tuple[str, dict[str, Any]]]]] = [
     (re.compile(r"\btasks?\b|to-?do|\bowe\b|promise|follow.?up", re.I), [("list_tasks", {}), ("list_open_loops", {})]),
     (re.compile(r"\bkpis?\b|scorecard|how am i doing|on track|goals?\b", re.I), [("kpi_scorecard", {})]),
     (re.compile(r"sleep|recover|readiness|steps|hrv|heart rate|train|workout|gym|lift", re.I), [("health_summary", {})]),
-    (re.compile(r"signature|campaign|school board|candidac|clerk|filing", re.I), [("candidacy_kit", {})]),
     (re.compile(r"moving|move-?in|fresh start|checklist|launch", re.I), [("fresh_start_list", {})]),
     (re.compile(r"habit|streak", re.I), [("habit_list", {})]),
     (re.compile(r"class|course|assignment|homework|\bdue\b", re.I), [("coursework_due", {})]),
-]
+] + list(extra("backup.rules", ()))
 TRAVEL = re.compile(L(r"flight|fly|plane|land|layover|connection|airport|trip|gate|board|depart|arriv|o'?hare|"
                     r"homecity|springfield|chicago"), re.I)
 FACT_CHARS = 500  # per lookup: enough to answer from, short enough that the CPU reads it quickly

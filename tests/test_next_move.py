@@ -34,11 +34,6 @@ def test_trial_clients_are_the_move_for_coaching():
     assert two["move"] == "Book a trial session with one of your 2 leads"
 
 
-def test_missing_target_for_signatures_asks_the_clerk():
-    mv = next_move(_row(metric="signatures", unit="signatures", value=12, target=None,
-                        target_note="the clerk's required range plus 25%"), TODAY)
-    assert mv["move"] == "Get the signature range from the district clerk"
-    assert "12 signatures" in mv["why"] and "clerk's required range" in mv["why"]
 
 
 def test_strength_well_short_of_the_rolling_target_is_urgent():
@@ -69,11 +64,11 @@ def test_behind_pace_beats_a_date_and_a_proposal():
 
 
 def test_a_close_date_beats_an_on_pace_nudge_and_far_dates_are_ignored():
-    row = _row(pace={"need_per_day": 0.4}, dates=[{"date": "2026-11-30", "what": "nomination papers due, 5 PM"},
+    row = _row(pace={"need_per_day": 0.4}, dates=[{"date": "2026-11-30", "what": "application papers due, 5 PM"},
                                                   {"date": "2027-02-16", "what": "primary"}])
     mv = next_move(row, TODAY)
-    assert mv["move"] == "Get ready for nomination papers due, 5 PM (Mon Nov 30)"
-    assert mv["why"] == "Nomination papers due, 5 PM is in 2 days."
+    assert mv["move"] == "Get ready for application papers due, 5 PM (Mon Nov 30)"
+    assert mv["why"] == "Application papers due, 5 PM is in 2 days."
     assert not any("primary" in c[1]["move"] for c in candidates(row, TODAY))
 
 

@@ -31,7 +31,7 @@ SLICK = ("snow", "freezing", "sleet", "ice", "hail", "thunder")
 def _clock(moment: datetime) -> str:
     """12:16 AM, 8 AM (no :00), 5:33 PM."""
     return moment.strftime("%I:%M %p").lstrip("0").replace(":00 ", " ")
-OUTDOOR = re.compile(r"\b(practice|game|lacrosse|run|running|hike|walk|ride|bike|golf|field|park|outdoors?|yard|"
+OUTDOOR = re.compile(r"\b(practice|game|run|running|hike|walk|ride|bike|golf|field|park|outdoors?|yard|"
                      r"tailgate|market|parade|ski|sledding)\b", re.IGNORECASE)
 PLAN_WIND_MPH = 25  # wind worth knowing about for something outdoors
 VIRTUAL = re.compile(r"zoom|meet\.google|teams|webex|https?://|\bonline\b|\bvirtual\b|\bphone\b|\bcall\b", re.IGNORECASE)
@@ -1037,7 +1037,7 @@ class HeadsUp:
 
     async def landing_brief(self, leg: dict[str, Any]) -> str:
         """The last leg of a trip has landed: where, the weather on the ground now, and the next thing on the
-        calendar. 'Landed in Springfield at 12:16 AM. 26 and overcast on the ground. Next: Frontier install at 8 AM.'"""
+        calendar. 'Landed in Springfield at 12:16 AM. 26 and overcast on the ground. Next: Cable install at 8 AM.'"""
         from ..integrations import airports
 
         now = self.clock.now()
@@ -1063,7 +1063,7 @@ class HeadsUp:
         return " ".join(parts)
 
     async def _next_event_line(self, now: datetime) -> str:
-        """'Next: Frontier install at 8 AM.' The first timed, non-flight event in the next 24 hours."""
+        """'Next: Cable install at 8 AM.' The first timed, non-flight event in the next 24 hours."""
         if self.google is None:
             return ""
         try:

@@ -31,6 +31,8 @@ def read_map(path: str | Path) -> dict[str, Any]:
 def _mapped(value: Any) -> set[str]:
     if isinstance(value, dict):
         return {e for k, v in value.items() if not str(k).startswith("_") for e in _mapped(v)}
+    if isinstance(value, list):
+        return {e for v in value for e in _mapped(v)}
     return {value} if isinstance(value, str) else set()
 
 

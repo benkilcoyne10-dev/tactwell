@@ -45,3 +45,26 @@ def test_example_emails_use_made_up_domains():
             if not MADE_UP.search(m[1].lower()):
                 found.append(f"{path.relative_to(ROOT).as_posix()}: {m[1]}")
     assert found == []
+
+
+# The first owner's PC name, stored only as hashes so this test doesn't publish it: as a word in capitals or title
+# case, or as a tailnet host. Text about "this PC" or the machine's own hostname (socket.gethostname()) is fine.
+PC_NAME_SHA256 = {"b5a2c96250612366"}
+WORD = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
+
+
+def _sha(word):
+    import hashlib
+    return hashlib.sha256(word.lower().encode()).hexdigest()[:16]
+
+
+def test_no_pc_name():
+    found = []
+    for path in published():
+        for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            for m in WORD.finditer(line):
+                w = m[0]
+                named = w.isupper() or w.istitle() or line[m.end():m.end() + 5] == ".tail"
+                if named and _sha(w) in PC_NAME_SHA256:
+                    found.append(f"{path.relative_to(ROOT).as_posix()}:{n}")
+    assert found == []

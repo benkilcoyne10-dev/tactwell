@@ -1,5 +1,62 @@
 # Changelog
 
+## v0.1.2-beta
+
+Every item below has automated tests, which use stand-ins for devices, accounts and servers. Nothing here has been
+tried on real Hue or TP-Link hardware, a real phone, a weeny.cloud server or a Mac, and voice has not been checked
+by ear.
+
+**Windows download: the SmartScreen warning**
+
+- The Windows download is not code-signed, so SmartScreen shows "Windows protected your PC" the first time you run
+  it. That means Windows does not know the publisher. It is not a virus finding.
+- Check the file first: run `Get-FileHash` on the zip in PowerShell and compare it with the SHA-256 published next to
+  the download. If they differ, don't run it.
+- If they match, choose More info, then Run anyway. Don't turn SmartScreen or other Windows protections off for this
+  app.
+
+**New**
+
+- **Linux and Docker.** `./start.sh` sets up and starts Tactwell from source, and `docker compose up --build` runs it
+  in Docker, reachable from this computer only and only with your access token. See [LINUX.md](LINUX.md). Both were
+  run from a clean copy in a Linux container; not yet on a desktop Linux install.
+- **Philips Hue without Home Assistant.** Pair the bridge with `python -m basil hue-pair <bridge address>` and a press
+  of its button. Lights only. Tactwell pins the bridge's certificate and only talks to addresses on your home network.
+- **TP-Link Kasa and Tapo lamps and plugs without Home Assistant**, through `python-kasa`, which you install yourself
+  (it is GPL, so Tactwell doesn't ship it). Add each device with `python -m basil kasa-add <address>`. A plug counts
+  as a light, so add only plugs that run lamps.
+- **Tactwell on your phone** from the browser, on Android and iPhone, with install steps for both in
+  [PHONE.md](PHONE.md). Any device other than this PC now needs your access token, a Tailscale address included.
+- **A better free voice** that runs on your PC: the Supertonic model. `python -m basil voice-download` shows its
+  license (Open RAIL-M, which forbids some uses) and asks before it downloads 267 MB. Tactwell never ships it.
+- **Use Haiku for scheduled write-ups**, a switch under Systems where you choose the brain. Rewind, the weekly review
+  and the other scheduled write-ups get much cheaper and plainer. Your conversations keep the chat model. Off by
+  default.
+- **Hosting on weeny.cloud**, for people who want Tactwell on a server: notes in [HOSTING.md](HOSTING.md) and a script
+  that shows what it would upload and sends nothing without `--push`. It never signs up, pays or handles a key.
+  Read what lives on that server before you do it.
+- **A test package for Mac** (experimental): one double-click file that sets up Tactwell, checks it and saves a report
+  with personal details taken out. It has never run on a Mac: its tests drive the scripts with stand-in tools. Phone notifications
+  and `.fit` import are left out on Mac.
+
+**Fixed**
+
+- Switching the local model while it was being checked could give one model's readiness or size to another, or
+  answer a turn on a model that had not passed its check. A turn now runs only on a model that passed its own check,
+  and stays on one model from start to finish.
+- The nightly Rewind batch could be paid for twice and counted once when it ran late. Tactwell now waits for the batch
+  it already sent instead of asking again, and counts a batch that finishes after its day is over. Rewind follows the
+  paid background jobs switch and the daily cap.
+
+**Also**
+
+- The first run offers the demo house in one press. The Home Assistant question moved to Assistant, then Settings.
+- Home Assistant: when its live connection drops, Tactwell reads the state another way until it is back, then says
+  what changed in the gap. Not tried against a real Home Assistant.
+- Looking for devices on your network also finds Google Cast speakers, and says so in one line when it finds nothing.
+- Dates follow the app's time zone.
+- The Tactwell mark replaces the old leaf logo in the screens.
+
 ## v0.1.1-beta
 
 - Garmin is included in both downloads. Connect it in the app (Settings, Garmin; this PC only), with the emailed code
@@ -27,7 +84,7 @@ First beta, for people who are comfortable installing Python and Node.
   works), and it can be wrong, especially at math.
 - Music service is a setting (`BASIL_MUSIC_SERVICE`, default `spotify`, `none` turns music off). See
   `ADDING-A-SERVICE.md`.
-- A new install starts with no one else's life on it: no campaign, move, licence, coaching, gym or coursework cards,
+- A new install starts with no one else's life on it: no move, licence, coaching, gym or coursework cards,
   tools, staff or answers. An install that already has data keeps what it had.
 - Tasks, reminders, timers, notes, briefings and a mind map, stored on your own computer.
 - Import an Apple Health or WHOOP export from the Health screen, with a preview before anything is saved. It reads comma
@@ -52,7 +109,7 @@ First beta, for people who are comfortable installing Python and Node.
 - `scripts/release_scan.py` looks through a release for secrets and personal data. Tester notes are in `beta/`.
 - Home Assistant, cameras, speakers, Google and Garmin connections exist but are off until you set them up, and
   have not been checked against real devices or accounts for this release.
-- The package vulnerability check and the school board agenda radar are off in a new install; each says what it sends.
+- The package vulnerability check is off in a new install; it says what it sends.
 - Unlocking and opening always need a second confirmation.
 - A fresh install listens on this computer only and caps estimated API spend at $2 a day (see README).
 - In a new install nothing nobody asked for costs money: paid background jobs, a timed briefing included, are off

@@ -35,13 +35,13 @@ async def spoken(words: str, pin_hash: str = "") -> bool:
 async def test_a_confirmed_action_that_failed_says_so_not_done() -> None:
     """With this PC locked a text fails and returns its summary instead of raising; Basil said "Done." anyway."""
     async def send() -> dict:
-        return {"status": "failed", "summary": "I couldn't send it: DUMMY is locked."}
+        return {"status": "failed", "summary": "I couldn't send it: DESKPC is locked."}
 
     confirmations = ConfirmationManager("")
     confirmations.request("phone_text", "text Mom: hi", {}, send, turn_id=3, session="voice:living_room")
     bus = EventBus()
     pipe = VoicePipeline(bus, None, None, None, FakeSpeakers(bus), confirmations=confirmations)
-    assert await pipe._command("confirm", "living_room") == "I couldn't send it: DUMMY is locked."
+    assert await pipe._command("confirm", "living_room") == "I couldn't send it: DESKPC is locked."
 
 
 @pytest.mark.parametrize("words", ["confirm", "Go ahead.", "Do it.", "Yes, confirm."])

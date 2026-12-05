@@ -21,7 +21,7 @@ def test_hush_drops_only_the_sentences_about_the_topic() -> None:
     assert mutes.hush(text, hushed) == "Snow tonight after 9. The Frontier email came in."
     assert mutes.hush("Quiz 4 opens tomorrow.", hushed) == ""
     assert mutes.hush("Homework can wait.", hushed) == ""
-    assert mutes.hush("The school board filing is due Jan 5.", hushed) == "The school board filing is due Jan 5."
+    assert mutes.hush("The garden club filing is due Jan 5.", hushed) == "The garden club filing is due Jan 5."
     plain = [{"id": "kind:coursework", "type": "kind", "label": "coursework"}]  # a plain mute: heads-up only
     assert mutes.hush(text, plain) == text
 

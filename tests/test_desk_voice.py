@@ -1,4 +1,4 @@
-"""Basil at this PC ("Sound coming from this PC to edifer right now not EMEET").
+"""Basil at this PC ("Sound coming from this PC to edifer right now not desk mic").
 
 What the user starts at the PC itself (the HUD here: Talk, "Read it to me", the briefing) comes out of its speakerphone like an
 answer to the PC mic; the main speaker keeps Spotify and the announcements nobody asked for. And Spotify on the main speaker
@@ -95,16 +95,16 @@ class StreamingBrain:
 
 def _desk_speakers(bus: EventBus) -> tuple[SimulatedSpeakers, list[str]]:
     spk = SimulatedSpeakers(bus)
-    spk.conversation_device = "EMEET"
-    spk.local_fn = lambda: {"name": "EDIFIER D12"}  # the main speaker on Bluetooth, as on this PC
+    spk.conversation_device = "desk mic"
+    spk.local_fn = lambda: {"name": "desk speaker D12"}  # the main speaker on Bluetooth, as on this PC
     played: list[str] = []
     spk._play_on = lambda clip, name, *a: played.append(name)  # type: ignore[assignment]
-    spk._play = lambda clip: played.append("edifier")  # type: ignore[assignment]
+    spk._play = lambda clip: played.append("desk speaker")  # type: ignore[assignment]
     return spk, played
 
 
 @pytest.mark.asyncio
-async def test_what_owner_starts_at_this_pc_plays_on_its_emeet() -> None:
+async def test_what_owner_starts_at_this_pc_plays_on_its_desk_mic() -> None:
     bus = EventBus()
     events: list[dict[str, Any]] = []
     bus.subscribe("speaker.play", lambda e: events.append(e.data))  # type: ignore[arg-type,return-value]
@@ -115,15 +115,15 @@ async def test_what_owner_starts_at_this_pc_plays_on_its_emeet() -> None:
     finally:
         ASKED_AT_PC.reset(token)
     await _settle(lambda: played)
-    assert played == ["EMEET"] and spk.conv_until > time.monotonic()  # the PC mic knows he's talking there
+    assert played == ["desk mic"] and spk.conv_until > time.monotonic()  # the PC mic knows he's talking there
     assert events[0]["local"] is True and events[0]["audio_b64"] is None  # no HUD plays it a second time
     await spk.speak(None, "Dinner's ready.", audio=_wav(1.0))  # an announcement nobody asked for: also the speakerphone
     await _settle(lambda: len(played) == 2)
-    assert played == ["EMEET", "EMEET"]
+    assert played == ["desk mic", "desk mic"]
 
 
 @pytest.mark.asyncio
-async def test_read_it_to_me_at_this_pc_comes_out_of_the_emeet(settings, clock) -> None:  # type: ignore[no-untyped-def]
+async def test_read_it_to_me_at_this_pc_comes_out_of_the_desk_mic(settings, clock) -> None:  # type: ignore[no-untyped-def]
     from aiohttp.test_utils import TestClient, TestServer
 
     from basil.app import BasilApp
@@ -141,7 +141,7 @@ async def test_read_it_to_me_at_this_pc_comes_out_of_the_emeet(settings, clock) 
             resp = await client.post("/api/say", json={"text": "Here's the night: 48 upgrades."})
             assert resp.status == 200, await resp.text()
         await _settle(lambda: played)
-        assert played == ["EMEET"] and ASKED_AT_PC.get() is False
+        assert played == ["desk mic"] and ASKED_AT_PC.get() is False
     finally:
         await app.stop()
 

@@ -24,3 +24,6 @@ export const CHAT_LABEL = "Assistant";
 export const CHAT_TAGLINE = "Your supportive co-pilot";
 /** The chat input's resting placeholder. */
 export const CHAT_PLACEHOLDER = `Message ${CHAT_LABEL}`;
+
+/** Where "Request a device" on the first screen goes. Empty: the link is not shown. */
+export const DEVICE_REQUEST_URL: string = "";

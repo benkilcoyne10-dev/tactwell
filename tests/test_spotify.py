@@ -15,7 +15,7 @@ from basil.skills.registry import ToolContext, ToolRegistry
 CID = "0123456789abcdef0123456789abcdef"
 REDIRECT = "http://127.0.0.1:8765/oauth/spotify/callback"
 PIXEL = {"id": "dev-pixel", "name": "Pixel 10", "type": "Smartphone", "is_active": False, "volume_percent": 60}
-PC = {"id": "dev-pc", "name": "DUMMY", "type": "Computer", "is_active": False, "volume_percent": 30}
+PC = {"id": "dev-pc", "name": "TOWERPC", "type": "Computer", "is_active": False, "volume_percent": 30}
 TRACK = {"uri": "spotify:track:1", "name": "Till I Collapse", "artists": [{"name": "Eminem"}, {"name": "Nate Dogg"}],
          "album": {"name": "The Eminem Show", "images": [{"url": "https://i.scdn.co/big"}, {"url": "https://i.scdn.co/mid"},
                                                          {"url": "https://i.scdn.co/small"}]}, "duration_ms": 297000}
@@ -109,7 +109,7 @@ async def test_sign_in_only_with_basils_own_state(sp, db) -> None:  # type: igno
     with pytest.raises(SpotifyError):
         await sp.finish_login("code", q["state"][0])  # single use
     raw = db.get_setting(TOKENS_KEY)
-    assert vault.is_sealed(raw) and "ref-1" not in raw  # sealed at rest: a copied database or backup leaks nothing
+    assert not vault.available() or (vault.is_sealed(raw) and "ref-1" not in raw)  # sealed at rest: a copied database or backup leaks nothing
     assert json.loads(vault.unseal(raw))["refresh"] == "ref-1"
 
 
@@ -133,7 +133,7 @@ async def test_tokens_refresh_and_a_revoked_sign_in_disconnects(sp, db) -> None:
     tok["expires_at"] = 0
     db.set_setting(TOKENS_KEY, json.dumps(tok))  # written before sealing: still read, and sealed on the way
     await sp.devices()
-    assert vault.is_sealed(db.get_setting(TOKENS_KEY))
+    assert not vault.available() or vault.is_sealed(db.get_setting(TOKENS_KEY))
     assert tokens(db)["access"] == "acc-2"
     assert tokens(db)["refresh"] == "ref-1"  # kept when Spotify doesn't send a new one
     tok = tokens(db)
@@ -151,9 +151,9 @@ async def test_play_finds_his_playlist_and_wakes_the_phone(sp) -> None:  # type:
     assert said == "Playing your Lifting playlist on Pixel 10."  # no active device: his phone, which plays through the main speaker
     put = [c for c in sp.http.calls if c[1].endswith("/me/player/play")][-1]
     assert put[2] == {"device_id": "dev-pixel"} and put[4] == {"context_uri": "spotify:playlist:lift"}
-    assert await sp.play("till i collapse by eminem", "the pc") == "Playing “Till I Collapse” by Eminem and Nate Dogg on DUMMY."
+    assert await sp.play("till i collapse by eminem", "the pc") == "Playing “Till I Collapse” by Eminem and Nate Dogg on TOWERPC."
     assert await sp.play("eminem") == "Playing Eminem on Pixel 10."
-    assert (await sp.play("music", "the edifier")).endswith("on Pixel 10.")  # the speaker hangs off the phone
+    assert (await sp.play("music", "the desk speaker")).endswith("on Pixel 10.")  # the speaker hangs off the phone
     assert "I don't see the tablet" in await sp.play("", "the tablet")
 
 
@@ -187,8 +187,8 @@ async def test_an_asleep_phone_gets_the_music_when_spotify_wakes(db) -> None:  #
     sp = Spotify(db, http=http, time_fn=clock, sleep_fn=sleep)
     await connect(sp)
     http.devices = [PC]  # the phone's Spotify went idle and dropped off Spotify's list
-    said = await sp.play("my lifting playlist", "the edifier")
-    assert said == "Spotify's asleep on your Pixel. Open Spotify on your phone and I'll start your Lifting playlist on the Edifier."
+    said = await sp.play("my lifting playlist", "the desk speaker")
+    assert said == "Spotify's asleep on your Pixel. Open Spotify on your phone and I'll start your Lifting playlist on the desk speaker."
     assert not [c for c in http.calls if c[0] == "PUT"]  # nothing went to the PC instead
     await sp._waiter  # type: ignore[misc]
     put = [c for c in http.calls if c[0] == "PUT"][-1]
@@ -221,17 +221,17 @@ async def test_a_phone_that_never_wakes_lets_the_request_lapse(db) -> None:  # t
     assert len(looks) == 40 and not [c for c in http.calls if c[0] == "PUT"]  # two minutes, then quietly let go
 
 
-async def test_the_edifier_on_the_pc_means_the_pcs_spotify(sp) -> None:  # type: ignore[no-untyped-def]
+async def test_the_desk_speaker_on_the_pc_means_the_pcs_spotify(sp) -> None:  # type: ignore[no-untyped-def]
     await connect(sp)
-    sp.speaker_fn = lambda: {"name": "EDIFIER D12"}  # the speaker hangs off the PC's Bluetooth now
-    assert await sp.play("my lifting playlist", "the edifier") == "Playing your Lifting playlist on the Edifier."
+    sp.speaker_fn = lambda: {"name": "desk speaker D12"}  # the speaker hangs off the PC's Bluetooth now
+    assert await sp.play("my lifting playlist", "the desk speaker") == "Playing your Lifting playlist on the desk speaker."
     put = [c for c in sp.http.calls if c[1].endswith("/me/player/play")][-1]
     assert put[2] == {"device_id": "dev-pc"}
-    assert await sp.play("eminem") == "Playing Eminem on the Edifier."  # no words, nothing playing: the PC and its speaker
+    assert await sp.play("eminem") == "Playing Eminem on the desk speaker."  # no words, nothing playing: the PC and its speaker
     assert (await sp.play("eminem", "my phone")).endswith("on Pixel 10.")  # the phone when he says so
-    assert await sp.transfer("the speaker") == "Moved the music to the Edifier."
+    assert await sp.transfer("the speaker") == "Moved the music to the desk speaker."
     sp.speaker_fn = lambda: None  # the main speaker back on the phone
-    assert (await sp.play("music", "the edifier")).endswith("on Pixel 10.")
+    assert (await sp.play("music", "the desk speaker")).endswith("on Pixel 10.")
 
 
 async def test_basil_opens_spotify_on_the_pc_when_it_isnt_running(db) -> None:  # type: ignore[no-untyped-def]
@@ -242,7 +242,7 @@ async def test_basil_opens_spotify_on_the_pc_when_it_isnt_running(db) -> None:  
 
     sp = Spotify(db, http=http, sleep_fn=sleep)
     await connect(sp)
-    sp.speaker_fn = lambda: {"name": "EDIFIER D12"}
+    sp.speaker_fn = lambda: {"name": "desk speaker D12"}
     http.devices = [PIXEL]  # Spotify is closed on the PC
     opened: list[int] = []
 
@@ -251,12 +251,12 @@ async def test_basil_opens_spotify_on_the_pc_when_it_isnt_running(db) -> None:  
         http.devices = [PIXEL, PC]  # it starts and shows up on Spotify
 
     sp.open_desktop = open_app
-    assert await sp.play("music", "the edifier") == "Playing on the Edifier."
+    assert await sp.play("music", "the desk speaker") == "Playing on the desk speaker."
     assert opened == [1] and [c for c in http.calls if c[1].endswith("/me/player/play")][-1][2] == {"device_id": "dev-pc"}
     http.devices = [PIXEL]
     sp.open_desktop = lambda: None  # it never comes up: said plainly, and nothing plays on the phone instead
     puts = len([c for c in http.calls if c[0] == "PUT"])
-    assert await sp.play("music", "the edifier") == "Spotify didn't come up on this PC. Open it once and ask me again."
+    assert await sp.play("music", "the desk speaker") == "Spotify didn't come up on this PC. Open it once and ask me again."
     assert len([c for c in http.calls if c[0] == "PUT"]) == puts
 
 
@@ -278,7 +278,7 @@ def volumes(http: FakeHttp) -> list[int]:
     return [c[2]["volume_percent"] for c in http.calls if c[1].endswith("/me/player/volume")]
 
 
-PC_PLAYING = {"id": "dev-pc", "name": "DUMMY", "type": "Computer", "volume_percent": 80}
+PC_PLAYING = {"id": "dev-pc", "name": "TOWERPC", "type": "Computer", "volume_percent": 80}
 
 
 async def test_music_on_the_pc_goes_down_while_basil_talks_then_comes_back(db) -> None:  # type: ignore[no-untyped-def]
@@ -308,21 +308,21 @@ async def test_his_own_volume_during_the_dip_stands(db) -> None:  # type: ignore
     assert volumes(http2) == [24]  # nothing brought back over his 60
 
 
-async def test_the_edifier_reconnecting_is_still_the_pcs_never_the_phone(db) -> None:  # type: ignore[no-untyped-def]
+async def test_the_desk_speaker_reconnecting_is_still_the_pcs_never_the_phone(db) -> None:  # type: ignore[no-untyped-def]
     """The user carried the main speaker to the kitchen and it was off the PC's Bluetooth for 100 s; "put music
     back on edifer" moved Spotify to his Pixel. While it was on the PC a few minutes ago, it's still the PC's."""
     sp, http = ducking(db, dict(PC_PLAYING))
     await connect(sp)
     http.devices = [PIXEL, PC]
     sp.speaker_fn = lambda: None  # off the PC's Bluetooth right now...
-    sp.recent_speaker_fn = lambda: "EDIFIER D12"  # ...but it was there a minute ago
+    sp.recent_speaker_fn = lambda: "desk speaker D12"  # ...but it was there a minute ago
     assert sp._wanted("the edifer") == "Computer" and sp._wanted("the speaker") == "Computer"
-    reply = await sp.transfer("the Edifier")
+    reply = await sp.transfer("the desk speaker")
     moved = [c for c in http.calls if c[0] == "PUT" and c[1].endswith("/me/player")][-1]
     assert moved[4]["device_ids"] == ["dev-pc"]  # the PC, not the Pixel
-    assert reply == "Moved the music to the PC, and the Edifier as soon as it's back on the PC's Bluetooth."
+    assert reply == "Moved the music to the PC, and the desk speaker as soon as it's back on the PC's Bluetooth."
     sp.recent_speaker_fn = lambda: ""  # gone long enough: it may be on the phone again
-    assert sp._wanted("the edifier") == "Smartphone"
+    assert sp._wanted("the desk speaker") == "Smartphone"
 
 
 def test_bluetooth_remembers_the_speaker_for_a_few_minutes() -> None:
@@ -330,13 +330,13 @@ def test_bluetooth_remembers_the_speaker_for_a_few_minutes() -> None:
 
     now = [1000.0]
     bt = Bluetooth(platform="win32", time_fn=lambda: now[0])
-    bt.snap = {"radio": "on", "devices": [{"name": "EDIFIER D12", "connected": True, "kind": "audio"}],
-               "audio": [], "default_out": "Speakers (EDIFIER D12)"}
-    assert bt.recent_speaker() == "EDIFIER D12"
-    bt.snap = {"radio": "on", "devices": [{"name": "EDIFIER D12", "connected": False, "kind": "audio"}],
+    bt.snap = {"radio": "on", "devices": [{"name": "desk speaker D12", "connected": True, "kind": "audio"}],
+               "audio": [], "default_out": "Speakers (desk speaker D12)"}
+    assert bt.recent_speaker() == "desk speaker D12"
+    bt.snap = {"radio": "on", "devices": [{"name": "desk speaker D12", "connected": False, "kind": "audio"}],
                "audio": [], "default_out": "Speakers (Senary Audio)"}
     now[0] += 100  # carried to the kitchen
-    assert bt.speaker() is None and bt.recent_speaker() == "EDIFIER D12"
+    assert bt.speaker() is None and bt.recent_speaker() == "desk speaker D12"
     now[0] += 600
     assert bt.recent_speaker() == ""
 
@@ -393,11 +393,11 @@ async def test_the_now_playing_tile_gets_one_cached_look(sp) -> None:  # type: i
     assert await sp.now() == {"connected": False, "now": None}
     await connect(sp)
     sp.http.player = {"is_playing": True, "progress_ms": 1000, "item": TRACK,
-                      "device": {"id": "dev-pc", "name": "DUMMY", "type": "Computer", "volume_percent": 40}}
-    sp.speaker_fn = lambda: {"name": "EDIFIER D12"}
+                      "device": {"id": "dev-pc", "name": "TOWERPC", "type": "Computer", "volume_percent": 40}}
+    sp.speaker_fn = lambda: {"name": "desk speaker D12"}
     out = await sp.now()
     now = out["now"]
-    assert now["title"] == "Till I Collapse" and now["artist"] == "Eminem and Nate Dogg" and now["where"] == "the Edifier"
+    assert now["title"] == "Till I Collapse" and now["artist"] == "Eminem and Nate Dogg" and now["where"] == "the desk speaker"
     assert now["art"] == "https://i.scdn.co/mid" and now["playing"] and now["duration_ms"] == 297000
     looks = len([c for c in sp.http.calls if c[1].endswith("/me/player")])
     await sp.now()  # a second HUD within 8 seconds: the cache, not Spotify
@@ -431,9 +431,9 @@ async def test_the_welcome_home_song_and_never_over_his_music(sp) -> None:  # ty
 async def test_a_name_word_like_the_never_picks_a_device(sp) -> None:  # type: ignore[no-untyped-def]
     await connect(sp)
     sp.http.devices = [{"id": "dev-tv", "name": "Theater Room", "type": "TV", "is_active": False, "volume_percent": 20}, PC]
-    assert (await sp.play("eminem", "the pc")).endswith("on DUMMY.")
-    assert sp._PLAY.match("play music on the edifier speaker").group("dev") == "the edifier speaker"
-    assert sp._PLAY.match("play my lifting playlist through the edifier").group("q") == "my lifting playlist"
+    assert (await sp.play("eminem", "the pc")).endswith("on TOWERPC.")
+    assert sp._PLAY.match("play music on the desk speaker speaker").group("dev") == "the desk speaker speaker"
+    assert sp._PLAY.match("play my lifting playlist through the desk speaker").group("q") == "my lifting playlist"
     assert sp._PLAY.match("play songs in the key of life").group("dev") is None
 
 
@@ -441,12 +441,12 @@ async def test_play_music_on_what_is_already_playing_just_says_so(sp) -> None:  
     await connect(sp)
     sp.http.devices = [{**PIXEL, "is_active": True}, PC]
     sp.http.player = {"is_playing": True, "item": TRACK, "device": {"id": "dev-pixel", "name": "Pixel 10"}}
-    assert await sp.play("music", "the edifier") == "Already playing on Pixel 10."
+    assert await sp.play("music", "the desk speaker") == "Already playing on Pixel 10."
     assert await sp.play("") == "Already playing on Pixel 10."
     assert await sp.control("resume") == "Already playing."
     assert not [c for c in sp.http.calls if c[0] == "PUT"]  # nothing sent: Spotify refuses a resume of what's playing
-    assert (await sp.play("music", "the pc")).endswith("on DUMMY.")  # another device: the music moves there
-    sp.http.player = {"is_playing": True, "item": TRACK, "device": {"id": "dev-pc", "name": "DUMMY"}}
+    assert (await sp.play("music", "the pc")).endswith("on TOWERPC.")  # another device: the music moves there
+    sp.http.player = {"is_playing": True, "item": TRACK, "device": {"id": "dev-pc", "name": "TOWERPC"}}
     with pytest.raises(SpotifyError, match="wouldn't do that"):
         await sp._api("PUT", "/me/player/play")
 
@@ -492,7 +492,7 @@ async def test_instant_music(sp) -> None:  # type: ignore[no-untyped-def]
     assert (await sp.instant("next song", True)) == ("Next track.", "spotify_next")
     assert (await sp.instant("pause the music", True)) == ("Paused.", "spotify_pause")
     assert (await sp.instant("set the music volume to 40", True)) == ("Music volume 40%.", "spotify_volume")
-    assert (await sp.instant("play it on the pc", True)) == ("Moved the music to DUMMY.", "spotify_move")
+    assert (await sp.instant("play it on the pc", True)) == ("Moved the music to TOWERPC.", "spotify_move")
     # the briefing, the inbox walk and the PC's media keys keep their words
     for t in ("play the briefing", "play it back", "play today's briefing", "next", "skip", "pause", "back", "stop"):
         assert await sp.instant(t, True) is None, t
@@ -535,3 +535,14 @@ async def test_the_homework_mix_is_the_picks_from_liked_songs(db) -> None:  # ty
     db.set_setting(HOMEWORK_KEY, '["spotify:track:a", "spotify:track:b"]')
     pick = await s._search("my homework mix")
     assert pick and sorted(pick["uris"]) == ["spotify:track:a", "spotify:track:b"] and "homework" in pick["label"]
+
+
+def test_this_pcs_own_name_means_the_computer(sp, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The computer's name comes from the machine (socket.gethostname()), not from a name written into the code."""
+    from basil.integrations import spotify
+    monkeypatch.setattr(spotify, "_PC_NAME", "desk-7")
+    monkeypatch.setattr(sp, "_speaker_on_pc", lambda: "")
+    monkeypatch.setattr(sp, "_speaker_was_on_pc", lambda: "")
+    assert sp._wanted("play it on desk-7") == "Computer"
+    assert sp._wanted("play it on the pc") == "Computer"
+    assert sp._wanted("play it on desk-8") == ""

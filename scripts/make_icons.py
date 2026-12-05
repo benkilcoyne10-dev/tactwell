@@ -1,4 +1,4 @@
-"""Basil's app icons, HUD 2.0 (hud/DESIGN.md "The mark"): the leaf on a deep tile lit from above in basil, inside the
+"""The app icons: the Tactwell mark (hud/src/components/TactwellMark.tsx) on a deep tile lit from above, inside the
 thin progress ring the start-up animation fills. Writes hud/public/favicon.svg and the PNGs phones need:
 apple-touch-icon.png (full bleed: iOS rounds it), icon-192.png and icon-512.png (rounded, transparent corners) and
 icon-maskable-512.png (full bleed, everything inside the safe circle).
@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 OUT = Path(__file__).resolve().parent.parent / "hud" / "public"
 TOP, INK, GLOW = (18, 34, 27), (6, 6, 7), (134, 214, 176)       # LEAF.tile, T.ink, T.glow in hud/src/tokens.ts
-LEAF_DEEP, LEAF_LIGHT, STEM = (22, 92, 48), (138, 217, 135), (79, 140, 79)
+IVORY, SAGE = (238, 241, 242), (157, 181, 154)                        # T.text, T.sage
 RING_R, RING_ARC = 0.34, 0.72      # the ring's radius (share of the icon) and how much of it the bright arc covers
 CORNER = 0.225                     # rounded icons: corner radius as a share of the side (iOS-like)
 
@@ -69,43 +69,35 @@ def icon(size: int, shape: str = "square", safe: float = 1.0) -> Image.Image:
 
     img = layer(arc, 225)
 
-    # the leaf (the same outline as LeafMark), rotated -28 degrees, centred in the ring
-    L = s * 0.255 * safe
-    lx, ly = cx, cy + L * 0.2
-    ang = math.radians(-28)
+    # the mark: TactwellMark's own 32-unit drawing, shrunk to .55 about the centre
+    def at(x: float, y: float):
+        k = s / 32 * safe
+        return (cx + (x - 16) * 0.55 * k, cy + (y - 16) * 0.55 * k)
 
-    def tf(p):
-        x, y = p[0] * L, p[1] * L
-        return (lx + x * math.cos(ang) - y * math.sin(ang), ly + x * math.sin(ang) + y * math.cos(ang))
+    def shape_of(*parts):
+        """Points of a path given as straight points and cubic curves (four points each), in mark units."""
+        out = []
+        for part in parts:
+            out += bez(*[at(*p) for p in part]) if len(part) == 4 and isinstance(part[0], tuple) else [at(*part)]
+        return out
 
-    outline = bez((0, 0.62), (0.62, 0.55), (0.66, -0.38), (0.04, -1)) + bez((0.04, -1), (-0.6, -0.4), (-0.6, 0.52), (0, 0.62))
-    mask = Image.new("L", (s, s), 0)
-    ImageDraw.Draw(mask).polygon([tf(p) for p in outline], fill=255)
-    grad = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(grad)
-    gx, gy = tf((0.3, -0.75))
-    for i in range(48):  # light from the upper right, deep at the lower left
-        t = i / 47
-        c = tuple(int(LEAF_DEEP[k] + (LEAF_LIGHT[k] - LEAF_DEEP[k]) * t) for k in range(3))
-        rr = L * (2.2 - t * 2.0)
-        gd.ellipse([gx - rr, gy - rr, gx + rr, gy + rr], fill=(*c, 255))
-    grad.putalpha(mask)
-    img = Image.alpha_composite(img, grad)
-    vein = (225, 255, 228)
-    rib = [tf((math.sin(t * math.pi) * 0.035, 0.62 - t * 1.6)) for t in [i / 30 * 0.97 for i in range(31)]]
-    img = layer(lambda dr: dr.line(rib, fill=255, width=max(2, int(L * 0.028)), joint="curve"), 150, vein)
+    letter = shape_of(
+        (5.5, 5.5), (26.5, 5.5), (26.5, 9.9), (24.9, 9.9), ((24.9, 9.9), (24.5, 8.5), (23.9, 7.9), (22.6, 7.9)), (18, 7.9),
+        (18, 24.7), ((18, 24.7), (18, 25.8), (18.5, 26.2), (19.9, 26.3)), (19.9, 27.9), (12.1, 27.9), (12.1, 26.3),
+        ((12.1, 26.3), (13.5, 26.2), (14, 25.8), (14, 24.7)), (14, 7.9), (9.4, 7.9),
+        ((9.4, 7.9), (8.1, 7.9), (7.5, 8.5), (7.1, 9.9)), (5.5, 9.9))
+    img = layer(lambda dr: dr.polygon(letter, fill=255), 255, IVORY)
 
-    def veins(dr: ImageDraw.ImageDraw) -> None:
-        for k, sp in enumerate((0.16, 0.34, 0.52, 0.7)):
-            x0, y0 = math.sin(sp * math.pi) * 0.035, 0.62 - sp * 1.6
-            reach = 0.44 - k * 0.07
-            for side in (1, -1):
-                dr.line([tf((x0, y0)), tf((x0 + side * reach * 0.55, y0 - 0.06)), tf((x0 + side * reach, y0 - (0.28 - k * 0.02)))],
-                        fill=255, width=max(1, int(L * 0.016)), joint="curve")
+    vine = shape_of(((12.6, 27), (10, 24), (19.6, 21.6), (16.4, 17.6)), ((16.4, 17.6), (13.8, 14.6), (18.2, 12.3), (20.2, 10.9)))
+    leaves = [shape_of(((11.2, 22.4), (12.5, 20.3), (14.4, 20.1), (15.5, 21.2)), ((15.5, 21.2), (14.2, 23.2), (12.3, 23.4), (11.2, 22.4))),
+              shape_of(((17.4, 15.3), (18, 13), (19.8, 12.3), (21.1, 13.1)), ((21.1, 13.1), (20.5, 15.4), (18.7, 16.1), (17.4, 15.3)))]
 
-    img = layer(veins, 70, vein)
-    img = layer(lambda dr: dr.line([tf((0, 0.6)), tf((-0.03, 0.78)), tf((-0.1, 0.92))], fill=255,
-                                   width=max(2, int(L * 0.06)), joint="curve"), 255, STEM)
+    def climb(dr: ImageDraw.ImageDraw) -> None:
+        dr.line(vine, fill=255, width=max(2, int(s / 32 * safe * 0.55 * 1.1)), joint="curve")
+        for leaf in leaves:
+            dr.polygon(leaf, fill=255)
+
+    img = layer(climb, 255, SAGE)
 
     if shape == "rounded":
         corners = Image.new("L", (s, s), 0)
@@ -118,14 +110,14 @@ def icon(size: int, shape: str = "square", safe: float = 1.0) -> Image.Image:
 FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs>\
 <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12221b"/><stop offset="1" stop-color="#060607"/></linearGradient>\
 <radialGradient id="g" cx="16" cy="3" r="17" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#86d6b0" stop-opacity=".36"/><stop offset="1" stop-color="#86d6b0" stop-opacity="0"/></radialGradient>\
-<linearGradient id="l" x1="6" y1="26" x2="24" y2="4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#165c30"/><stop offset=".5" stop-color="#34a052"/><stop offset="1" stop-color="#8ad987"/></linearGradient></defs>\
+</defs>\
 <rect width="32" height="32" rx="7.2" fill="url(#b)"/><rect width="32" height="32" rx="7.2" fill="url(#g)"/>\
 <circle cx="16" cy="16" r="10.9" fill="none" stroke="#86d6b0" stroke-opacity=".16" stroke-width=".55"/>\
 <path d="M16 5.1A10.9 10.9 0 1 1 5.29 18.04" fill="none" stroke="#86d6b0" stroke-opacity=".85" stroke-width=".8" stroke-linecap="round"/>\
-<g transform="translate(16 16.4) scale(.6) translate(-16 -16) rotate(-28 16 16)">\
-<path d="M16 25.5C15.6 27.2 14.8 28.6 13.6 29.6" stroke="#4f8c4f" stroke-width="1.6" stroke-linecap="round" fill="none"/>\
-<path d="M16 25.5C25 24.5 25.6 11 16.6 2.5 8 10.8 8 24.5 16 25.5Z" fill="url(#l)"/>\
-<path d="M16 25C16.6 18 16.6 10 16.5 4" stroke="#e1ffe4" stroke-opacity=".65" stroke-width=".9" fill="none" stroke-linecap="round"/></g></svg>
+<g transform="translate(16 16) scale(.55) translate(-16 -16)">\
+<path d="M5.5 5.5h21v4.4h-1.6c-.4-1.4-1-2-2.3-2h-4.6v16.8c0 1.1.5 1.5 1.9 1.6v1.6h-7.8v-1.6c1.4-.1 1.9-.5 1.9-1.6V7.9H9.4c-1.3 0-1.9.6-2.3 2H5.5z" fill="#eef1f2"/>\
+<path d="M12.6 27C10 24 19.6 21.6 16.4 17.6C13.8 14.6 18.2 12.3 20.2 10.9" fill="none" stroke="#9db59a" stroke-width="1.1" stroke-linecap="round"/>\
+<path d="M11.2 22.4c1.3-2.1 3.2-2.3 4.3-1.2-1.3 2-3.2 2.2-4.3 1.2zM17.4 15.3c.6-2.3 2.4-3 3.7-2.2-.6 2.3-2.4 3-3.7 2.2z" fill="#9db59a"/></g></svg>
 """
 
 

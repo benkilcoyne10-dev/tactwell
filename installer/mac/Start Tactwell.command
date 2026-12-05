@@ -1,0 +1,46 @@
+#!/bin/bash
+# Starts Tactwell and opens it in your browser. Close this window to stop it. What it prints is kept in tactwell-log.txt.
+cd "$(dirname "$0")" || exit 1
+HERE="$(pwd)"
+URL="http://127.0.0.1:8765"
+PY="$HERE/.venv/bin/python"
+
+pause() { printf '\nPress Return to close. '; read -r _ || true; }
+
+if [ ! -f .venv/installed-ok ]; then
+  echo "Tactwell is not set up yet. Double-click Install Tactwell.command first."
+  pause
+  exit 1
+fi
+if curl -fs -m 3 -o /dev/null "$URL/"; then
+  echo "Something is already running at $URL. Opening it."
+  open "$URL"
+  # from Test Tactwell.command: show its report too
+  [ -n "${TACTWELL_REPORT:-}" ] && { sleep 2; open -R "$TACTWELL_REPORT"; }
+  [ -n "${TACTWELL_NOTE:-}" ] && { echo "$TACTWELL_NOTE"; pause; }
+  exit 0
+fi
+
+[ -f tactwell-log.txt ] && mv -f tactwell-log.txt tactwell-log.previous.txt
+export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1
+# python.org's Python has no certificate list of its own until told; use the one that came with the packages.
+CERTS="$("$PY" -c 'import certifi; print(certifi.where())' 2>/dev/null)"
+[ -n "$CERTS" ] && export SSL_CERT_FILE="$CERTS"
+cd app || exit 1
+
+( i=0; while [ $i -lt 90 ]; do if curl -fs -m 3 -o /dev/null "$URL/"; then open "$URL"; break; fi; i=$((i+1)); sleep 1; done
+  [ -n "${TACTWELL_REPORT:-}" ] && { sleep 2; open -R "$TACTWELL_REPORT"; } ) &
+WAITER=$!
+
+echo "Starting Tactwell. Your browser opens at $URL in a few seconds."
+echo "Keep this window open. Close it to stop Tactwell."
+[ -n "${TACTWELL_NOTE:-}" ] && printf '\n%s\n\n' "$TACTWELL_NOTE"
+{
+  echo "macOS $(sw_vers -productVersion 2>/dev/null), $(uname -m)"
+  "$PY" -m basil doctor || echo "The health check reported a problem; starting anyway."
+  "$PY" -m basil serve --host 127.0.0.1 --port 8765
+  echo "Tactwell stopped (code $?)."
+} 2>&1 | tee -i "$HERE/tactwell-log.txt"
+
+kill "$WAITER" 2>/dev/null
+pause

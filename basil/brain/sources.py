@@ -14,6 +14,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ..cos._extra import extra
+
 # Writes and side effects: these shaped what Basil did, not what he knew.
 WRITE_PREFIXES = ("add_", "create_", "update_", "archive_", "send_", "draft_", "close_", "log_", "mark_",
                   "set_", "save_", "remember", "forget", "snooze_", "dismiss", "cancel_", "remind_", "run_",
@@ -56,7 +58,7 @@ BY_NAME: dict[str, str] = {
     "what_basil_noticed": "memory", "learned_today": "memory", "find_decisions": "memory", "list_guesses": "memory",
     "people_list": "people", "person_get": "people",
     "get_house_state": "house", "list_devices": "house", "list_pending_actions": "house", "house_facts": "house",
-    "fresh_start_list": "plan", "candidacy_kit": "plan", "missions": "plan", "mission_update": "plan", "candidacy_form": "plan", "clerk_questions": "plan",
+    "fresh_start_list": "plan", "missions": "plan", "mission_update": "plan",
     "chain_status": "plan", "launch_list": "plan", "check_home_occupation": "plan",
     "key_dates": "dates", "list_reminders": "dates", "list_place_reminders": "dates",
     "heads_up": "headsup", "rewind_day": "headsup",
@@ -64,6 +66,7 @@ BY_NAME: dict[str, str] = {
     "list_files": "files", "read_file": "files", "search_files": "files",
     "system_status": "system",
 }
+BY_NAME.update(extra("sources.by_name", {}))
 # ...then the registry category.
 BY_CATEGORY: dict[str, str] = {
     "google": "email", "memory": "memory", "house": "house", "health": "health", "tasks": "tasks",

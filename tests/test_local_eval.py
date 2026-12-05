@@ -9,7 +9,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 
+from basil.brain.local_engine import LocalEngine
 from basil.brain.localeval import (LocalEval, collect, facts, register_localeval_tools, run, score, summarize,
                                    systems_line)
 
@@ -193,4 +196,43 @@ async def test_a_switch_during_the_readiness_check_saves_nothing(tmp_path: Path,
     release.set()
     out = await asyncio.wait_for(task, 5)
     assert not local.asked and not out["ran"] and "switched" in out["reason"]
+    assert json.loads((tmp_path / "local_eval.json").read_text(encoding="utf-8")) == {"model": "earlier"}
+
+
+@pytest.mark.parametrize("away_and_back", [True, False])
+async def test_a_switch_around_the_last_answer_saves_no_verdict(tmp_path: Path, away_and_back: bool) -> None:
+    """Away and back: model-b answers the last question and the name reads model-a again. Otherwise: the switch
+    lands while model-a writes the last answer."""
+    answered: list[str] = []
+    last = len(collect(DB(ROWS))["pairs"])
+
+    async def chat(request: web.Request) -> web.Response:
+        answered.append((await request.json())["model"])
+        if len(answered) == last:
+            local.use("model-a" if away_and_back else "model-b")
+        return web.json_response({"choices": [{"message": {"content": "16 ounces in a pound"}}]})
+
+    ticks: list[int] = []
+
+    def clock() -> float:  # read just before and just after each question
+        ticks.append(1)
+        if away_and_back and len(ticks) == 2 * last - 1:
+            local.use("model-b")
+        return 0.0
+
+    class Engine(LocalEngine):
+        async def ready(self) -> bool:
+            return True
+
+        async def keep_warm(self) -> bool:
+            return True
+
+    app = web.Application()
+    app.router.add_post("/v1/chat/completions", chat)
+    (tmp_path / "local_eval.json").write_text('{"model": "earlier"}', encoding="utf-8")
+    async with TestServer(app) as server:
+        local = Engine(None, None, str(server.make_url("/v1")), "model-a", lambda: "S")
+        out = await run(local, DB(ROWS), tmp_path, clock=clock)
+    assert answered[-1] == ("model-b" if away_and_back else "model-a") and len(answered) == last
+    assert not out["ran"] and not out["items"] and "switched" in out["reason"]
     assert json.loads((tmp_path / "local_eval.json").read_text(encoding="utf-8")) == {"model": "earlier"}
