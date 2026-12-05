@@ -303,14 +303,22 @@ Please don't post the details in public. [Open an issue](../../issues/new) that 
 
 Plans, not promises.
 
+**In progress for the next version.** Being built now. None of it is in a download yet, none of it has been tried on real devices, and there is no date.
+
+- Linux and Docker, from source
+- Philips Hue lights, and TP-Link Kasa and Tapo lamps and plugs, without Home Assistant
+- A phone view in the browser, for Android and iPhone
+- A cheaper model for scheduled write-ups, off by default
+- A better free voice that runs on your PC
+
+**Later**
+
 - [ ] Repeating reminders, like "every weekday at 7", that keep their time when the clocks change
 - [ ] A name checker that warns about names easy to trigger by accident
-- [ ] A cheaper background model, off by default, with its own small spending cap
 - [ ] Oura, Fitbit and spreadsheet (CSV) health import
 - [ ] A Home Assistant connection checker you can run any time
 - [ ] An offline mode for lights, timers and lists when the internet drops
 - [ ] Music services besides Spotify
-- [ ] A phone-friendly view
 
 ## FAQ
 
