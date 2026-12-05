@@ -33,7 +33,7 @@ def test_enable_asks_windows_for_a_shortcut_to_the_launcher(tmp_path):
 
 
 def test_quotes_survive_an_apostrophe_in_the_path():
-    assert autostart._ps_quote("C:\\Users\\o'neil") == "'C:\\Users\\o''neil'"
+    assert autostart._ps_quote("C:\\Users\\Public\\o'neil") == "'C:\\Users\\Public\\o''neil'"
 
 
 def test_disable_removes_only_our_shortcut(tmp_path):

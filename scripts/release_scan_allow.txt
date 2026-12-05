@@ -1,0 +1,18 @@
+# Exact made-up strings that are fine to ship. release_scan.py reads this file by default.
+# Every entry here is an invented example, used in comments, docs or tests. Never add a real value.
+# made-up street addresses in docs, comments and redaction tests
+1234 N Maple Ave
+55 Main St.
+123 Main St
+1234 Maple Ave
+100 Main St
+123 Secret St
+410 Elm St
+# made-up Mac user folder in the Mac package redaction test
+/Users/casey
+# made-up secrets that tests check never leak
+SECRET = "someone@example.com"
+TOKEN = "zz-test-token-6f1c2a9b8e"
+sk-ant-api03-zzTESTkeyAAAABBBBCCCC
+secret="s3cret-token"
+secret="another-token"

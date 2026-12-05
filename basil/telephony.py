@@ -101,7 +101,7 @@ def normalize(number: str) -> str | None:
 
 
 def pretty(number: str) -> str:
-    """+15551234567 -> 555-123-4567 (US); anything else as it is."""
+    """+15555550123 -> 555-555-0123 (US); anything else as it is."""
     if number.startswith("+1") and len(number) == 12:
         d = number[2:]
         return f"{d[:3]}-{d[3:6]}-{d[6:]}"

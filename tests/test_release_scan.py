@@ -180,6 +180,34 @@ class NotHits(Tmp):
             f.write(PLANTED["email"] + "\n")
         self.assertEqual(self.cli(self.rel, "--allow", allow)[0], 0)
 
+    def test_routes_and_urls_are_not_home_folders_or_secrets(self):
+        self.put("app.ts", 'fetch("/api/home/layout"); // see hud/research/home/notes.md\n'
+                           'TOKEN = "https://accounts.example-auth.net/api/token"\n')
+        self.assertEqual(self.cli(self.rel)[0], 0)
+        self.put("run.md", "Logs are in " + J(["/home/", "srivera", "/app"]) + "\n")
+        code, out, _ = self.cli(self.rel)
+        self.assertEqual(code, 1)
+        self.assertIn("run.md:1: home path", out)
+
+    def test_license_texts_keep_their_author_emails_but_nothing_else(self):
+        self.put("LICENSES/some-lib.txt", "Copyright Sam <" + PLANTED["email"] + ">\n")
+        self.put("NOTICE.md", "Thanks to " + PLANTED["email"] + "\n")
+        self.assertEqual(self.cli(self.rel)[0], 0)
+        self.put("LICENSES/other.txt", PLANTED["API key"] + "\n")
+        self.put("basil/license.py", "OWNER = '" + PLANTED["email"] + "'\n")
+        code, out, _ = self.cli(self.rel)
+        self.assertIn("LICENSES/other.txt:1: API key", out)
+        self.assertIn("basil/license.py:1: email", out)
+
+    def test_the_allow_file_beside_the_script_is_read_by_default_and_holds_only_made_up_values(self):
+        self.assertTrue(os.path.exists(R.DEFAULT_ALLOW))
+        with open(R.DEFAULT_ALLOW, encoding="utf-8") as f:
+            words = [w.strip() for w in f if w.strip() and not w.startswith("#")]
+        self.put("a.md", "Meet at " + words[0] + "\n")
+        self.assertEqual(self.cli(self.rel)[0], 0)
+        for w in words:                                  # nothing on the list is itself a planted-style real value
+            self.assertNotIn(w, PLANTED.values())
+
 
 class Errors(Tmp):
     def test_cannot_scan_is_exit_2_never_clean(self):
