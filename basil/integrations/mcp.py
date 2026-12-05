@@ -5,7 +5,7 @@ Servers are listed in a local ``config/mcp.json`` in the same shape Claude Deskt
     {
       "mcpServers": {
         "drive":  {"url": "https://example.invalid/mcp", "headers": {"Authorization": "Bearer ${DRIVE_MCP_TOKEN}"}},
-        "files":  {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:/Users/the user/Notes"],
+        "files":  {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:/Users/you/Notes"],
                    "writes": "approval"}
       }
     }

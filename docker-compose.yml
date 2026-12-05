@@ -4,7 +4,11 @@
 # Also set BASIL_TIMEZONE in .env (for example America/New_York): a container has no time zone, so it would use UTC.
 services:
   basil:
-    build: .
+    build:
+      context: .
+      args:
+        # optional packages you add yourself, e.g. EXTRA_PIP=python-kasa onnxruntime in .env (README, Docker)
+        EXTRA_PIP: ${EXTRA_PIP:-}
     image: basil:latest
     restart: unless-stopped
     # Runs as your user id so data/ stays yours. On Linux, if `id -u` isn't 1000, set BASIL_UID and BASIL_GID in .env.

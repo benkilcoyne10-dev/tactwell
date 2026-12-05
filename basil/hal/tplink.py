@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from ..addons import how_to_add
 from ..events import EventBus
 from .base import SmartHomeProvider, normalize_key
 from .hue import HueError, _local
@@ -26,7 +27,6 @@ log = logging.getLogger("basil.hal.tplink")
 FILE = "kasa.json"
 HUES = {"red": (0, 100), "green": (120, 100), "blue": (240, 100), "purple": (280, 100), "orange": (30, 100)}
 KELVIN = {"warm": 2700, "white": 4000, "daylight": 5500}
-INSTALL = "python-kasa isn't installed. Run: pip install python-kasa"
 
 
 class KasaError(RuntimeError):
@@ -54,7 +54,7 @@ async def connect(host: str) -> Any:
     try:
         from kasa import Discover
     except ImportError:
-        raise KasaError(INSTALL) from None
+        raise KasaError(how_to_add("python-kasa", "Kasa and Tapo")) from None
     user, password = os.environ.get("KASA_USERNAME"), os.environ.get("KASA_PASSWORD")
     login = {"username": user, "password": password} if user and password else {}
     device = await Discover.discover_single(_address(host), **login)

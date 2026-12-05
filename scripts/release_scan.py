@@ -42,13 +42,15 @@ PATTERNS = [
     ("street address", re.compile(r"\b\d{1,6}\s+(?:[NSEW]\.?\s+)?(?:[A-Z][a-z]+\s+){1,3}"
                                   r"(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane|Ct|Court|Way|"
                                   r"Pl|Place|Ter|Terrace|Cir|Circle|Pkwy|Parkway|Hwy|Highway)\b\.?")),
-    ("home path", re.compile(r"(?i)(?:\b[A-Z]:[\\/]{1,2}Users[\\/]{1,2}|/home/|/Users/)([A-Za-z0-9._-]+)")),
+    # /home/ and /Users/ only where a path starts, so a URL route like /api/home/layout is not a home folder
+    ("home path", re.compile(r"(?i)(?:\b[A-Z]:[\\/]{1,2}Users[\\/]{1,2}|(?<![\w.-])/home/|(?<![\w.-])/Users/)"
+                             r"([A-Za-z0-9._-]+)")),
 ]
 # Values that are plainly made up or generic are not hits.
-SAFE_EMAIL = re.compile(r"(?i)@(?:example\.(?:com|org|net)|[\w.-]+\.(?:invalid|example|test|localhost))$|"
+SAFE_EMAIL = re.compile(r"(?i)@(?:(?:[\w-]+\.)*example\.[a-z]{2,}|[\w.-]+\.(?:invalid|example|test|localhost|local))$|"
                         r"^(?:noreply|no-reply|git|user|you|name)@")
 SAFE_HOME = {"user", "username", "you", "name", "me", "runner", "<user>", "yourname", "example", "shared", "public",
-             "default", "all users", "%username%", "$user", "${user}"}
+             "default", "all users", "%username%", "$user", "${user}", "x"}
 PLACEHOLDER = re.compile(r"(?i)^(?:x+|\*+|\.+|<[^>]*>|\$\{?\w+\}?|%\w+%|your[-_\w]*|change[-_]?me|example[\w-]*|"
                          r"placeholder|dummy|test[\w-]*|fake[\w-]*|redacted|none|null|todo)$")
 
@@ -62,6 +64,9 @@ BAD_NAMES = [
                                     r"\.aws/credentials|secrets?\.(?:json|ya?ml|toml))$"), None),
     ("history file", re.compile(r"(?:^|/)\.(?:bash|zsh|python|node_repl|psql|mysql)_history$"), None),
 ]
+
+
+DEFAULT_ALLOW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "release_scan_allow.txt")
 
 
 class ScanError(Exception):
@@ -93,19 +98,24 @@ def _safe(kind, text, group):
     if kind == "home path":
         return group.lower() in SAFE_HOME
     if kind == "secret value":
-        return bool(PLACEHOLDER.match(group))
+        return bool(PLACEHOLDER.match(group)) or group.lower().startswith(("https://", "http://"))
     return False
 
 
-def scan_text(text, deny, allow):
+# third-party license and notice texts must ship word for word, author emails included
+LICENSE_FILE = re.compile(r"(?:^|[/!])(?:LICENSES/[^/]+|(?:LICENSE|LICENCE|NOTICE|COPYING)(?:[-_.][^/]*)?)$")
+
+
+def scan_text(text, deny, allow, where=""):
     """-> [(line number, kind, masked)]."""
     hits = []
+    license_text = bool(LICENSE_FILE.search(where.replace("\\", "/")))
     for n, line in enumerate(text.splitlines(), 1):
         for kind, rx in PATTERNS:
             for m in rx.finditer(line):
                 val = m.group(0)
                 grp = m.group(1) if rx.groups else val
-                if _safe(kind, val, grp) or any(a in val for a in allow):
+                if _safe(kind, val, grp) or any(a in val for a in allow) or (license_text and kind == "email"):
                     continue
                 hits.append((n, kind, mask(val)))
         for word, rx in deny:
@@ -163,7 +173,7 @@ class Scanner:
                 self.hit(where, 0, "private key", "(in a binary file)")
             self.unread.append(f"{where}: binary, contents not read")
             return
-        for line, kind, shown in scan_text(text, self.deny, self.allow):
+        for line, kind, shown in scan_text(text, self.deny, self.allow, where):
             self.hit(where, line, kind, shown)
 
     def folder(self, root):
@@ -228,7 +238,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("target", help="release zip or folder")
     ap.add_argument("--deny", help="your private list of extra words; keep it outside the release")
-    ap.add_argument("--allow", help="a file of exact strings that are fine to ship (one per line)")
+    ap.add_argument("--allow", default=DEFAULT_ALLOW if os.path.exists(DEFAULT_ALLOW) else None,
+                    help="a file of exact strings that are fine to ship (one per line); default: "
+                         "release_scan_allow.txt beside this script")
     a = ap.parse_args(argv)
     try:
         deny = load_words(a.deny)

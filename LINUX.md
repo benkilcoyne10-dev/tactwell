@@ -100,6 +100,10 @@ What to know about Docker:
   `sudo chown -R "$(id -u):$(id -g)" data config voices`
 - Your `.env` and the `data/` folder are kept out of the image itself.
 - The image has no microphone or speakers. Use the mic button in the screens instead.
+- Add-ons Tactwell doesn't ship go into the image, because the app's user can't install packages in a running
+  container: put `EXTRA_PIP=python-kasa onnxruntime` (Kasa and Tapo, the Supertonic voice; either or both) in `.env`,
+  then `docker compose up -d --build`. Run setup commands inside it, for example
+  `docker compose run --rm basil python -m basil hue-pair <bridge address>`.
 - Inside Docker the app doesn't count your browser as "this PC", so the screens refuse anything that is this-PC-only:
   the API key box, the phone pairing page and its QR code, Garmin sign-in and health import. To use Claude, put your
   key in `.env` as `ANTHROPIC_API_KEY=` and recreate the container (below).

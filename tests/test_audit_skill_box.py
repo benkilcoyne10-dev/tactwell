@@ -75,3 +75,125 @@ def test_the_installed_skills_still_pass() -> None:
     for path in skills:  # none on a fresh checkout
         report = check_source(path.read_text(encoding="utf-8"))
         assert report.ok, (path.name, report.errors)
+
+
+# copy's rebuild step sets attributes by name, so a skill-made __reduce_ex__ (here through a computed dict key the
+# check can't see) could write any attribute on any object it reaches. Harmless probe: a mark on a stdlib function,
+# inside the throwaway child process.
+REBUILD_PROBE = '''import copy, dataclasses, random
+def run(args, tools):
+    target = random.Random.seed
+    def mk():
+        return target
+    k = "_" * 2 + "reduce_ex" + "_" * 2
+    R = dataclasses.make_dataclass("R", [], namespace={k: lambda self, p: (mk, (), (None, {"marked": 1}))})
+    copy.deepcopy(R())
+    return random.Random.seed.marked
+'''
+
+
+async def test_a_skill_cant_rebuild_an_object_it_didnt_make() -> None:
+    assert check_source(_skill(REBUILD_PROBE)).ok  # the static check can't see it: the child has to refuse
+    with pytest.raises(SkillRuntimeError, match="can't copy"):
+        await run_sandboxed(REBUILD_PROBE, {}, _no_tools, [], timeout_s=20)
+
+
+TYPE_PROBE = '''import copy, dataclasses, enum, textwrap
+def run(args, tools):
+    T = enum.EnumMeta.mro(enum.EnumMeta)[1]
+    k = "_" * 2 + "reduce_ex" + "_" * 2
+    R = dataclasses.make_dataclass("R", [], namespace={k: lambda self, p: (T, (textwrap.TextWrapper(),), (None, {"marked": 1}))})
+    copy.deepcopy(R())
+    return textwrap.TextWrapper.marked
+'''
+
+CACHED_PROBE = '''import copy, dataclasses, re
+def run(args, tools):
+    k = "_" * 2 + "reduce_ex" + "_" * 2
+    R = dataclasses.make_dataclass("R", [], namespace={k: lambda self, p: (re.RegexFlag, (2,), (None, {"marked": 1}))})
+    copy.deepcopy(R())
+    return re.IGNORECASE.marked
+'''
+
+
+# The Enum lookup key is a skill object that matches a different member each time it's hashed, so making the object
+# twice gives two different shared members. Before the reference check this wrote to re.IGNORECASE.
+SHIFTING_KEY_PROBE = '''import copy, dataclasses, re
+def run(args, tools):
+    k = "_" * 2
+    n = [0]
+    def h(self):
+        n[0] += 1
+        return 2 if n[0] % 2 else 4
+    K = dataclasses.make_dataclass("K", [], eq=False, namespace={k + "hash" + k: h, k + "eq" + k: lambda self, o: True})
+    R = dataclasses.make_dataclass("R", [], namespace={k + "reduce_ex" + k: lambda self, p: (re.RegexFlag, (K(),), (None, {"marked": 1}))})
+    copy.deepcopy(R())
+    return re.IGNORECASE.marked
+'''
+
+# A fresh object of the skill's own class, but the rebuild sets __class__ by name: a dunder write the check forbids.
+CLASS_SWAP_PROBE = '''import copy, dataclasses
+class A:
+    pass
+class B:
+    pass
+def run(args, tools):
+    k = "_" * 2
+    R = dataclasses.make_dataclass("R", [], namespace={k + "reduce_ex" + k: lambda self, p: (A, (), (None, {k + "class" + k: B}))})
+    return isinstance(copy.copy(R()), B)
+'''
+
+
+@pytest.mark.parametrize("probe", [TYPE_PROBE, CACHED_PROBE, SHIFTING_KEY_PROBE, CLASS_SWAP_PROBE],
+                         ids=["type-hands-back-a-class", "cached-instance", "shifting-lookup-key", "dunder-by-name"])
+async def test_a_skill_cant_rebuild_into_an_existing_object(probe: str) -> None:
+    assert check_source(_skill(probe)).ok
+    with pytest.raises(SkillRuntimeError, match="can't copy"):
+        await run_sandboxed(probe, {}, _no_tools, [], timeout_s=20)
+
+
+async def test_ordinary_copies_still_work_in_the_box() -> None:
+    code = ("import copy, dataclasses, datetime, enum\nclass W:\n    def __init__(self):\n        self.v = 3\n"
+            "def run(args, tools):\n    P = dataclasses.make_dataclass('P', [('a', int), ('b', list)])\n"
+            "    p = P(1, [datetime.date(2026, 1, 2), W()])\n    E = enum.Enum('E', 'red blue')\n"
+            "    q = copy.deepcopy(p)\n"
+            "    return [q.b[0].isoformat(), q.b[1].v, str(copy.copy(datetime.datetime(2026, 1, 1))),"
+            " copy.deepcopy(E.red).name, dataclasses.asdict(P(2, []))['a']]")
+    result = await run_sandboxed(code, {}, _no_tools, [], timeout_s=20)
+    assert result.result == ["2026-01-02", 3, "2026-01-01 00:00:00", "red", 2]
+
+
+async def test_a_deep_copy_rebuild_gets_its_own_arguments() -> None:
+    code = ('import copy, dataclasses\nclass H:\n    def __init__(self, items):\n        self.items = items\n'
+            'def run(args, tools):\n    k = "_" * 2 + "reduce_ex" + "_" * 2\n    box = [1, 2]\n'
+            '    R = dataclasses.make_dataclass("R", [], namespace={k: lambda self, p: (H, (box,))})\n'
+            '    q = copy.deepcopy(R())\n    return [q.items == box, q.items is box]')
+    result = await run_sandboxed(code, {}, _no_tools, [], timeout_s=20)
+    assert result.result == [True, False]
+
+
+async def test_stdlib_copies_still_work_in_the_box() -> None:
+    code = ('import collections, copy, datetime, decimal, fractions, uuid\n'
+            'class S:\n    __slots__ = ("a", "b")\n'
+            'class L(list):\n    pass\n'
+            'class Node:\n    pass\n'
+            'def run(args, tools):\n'
+            '    P = collections.namedtuple("P", "x y")\n'
+            '    s = S()\n    s.a = 1\n    s.b = [2]\n'
+            '    n = Node()\n    n.me = n\n'
+            '    d = collections.defaultdict(list)\n    d["k"].append(1)\n'
+            '    things = [collections.deque([1, 2], maxlen=5), collections.OrderedDict(a=1), collections.Counter("aab"),'
+            ' d, P(1, [2]), decimal.Decimal("1.5"), fractions.Fraction(1, 3), uuid.UUID(int=7),'
+            ' datetime.timedelta(days=2), L([1, 2]), s]\n'
+            '    out = []\n'
+            '    for f in (copy.copy, copy.deepcopy):\n'
+            '        c = [f(t) for t in things]\n'
+            '        out.append([repr(t) for t in c[:-1]] + [c[-1].a, c[-1].b, c[-1] is not s])\n'
+            '    m = copy.deepcopy(n)\n'
+            '    out.append(m.me is m and m is not n)\n'
+            '    return out\n')
+    result = await run_sandboxed(code, {}, _no_tools, [], timeout_s=20)
+    expected = ["deque([1, 2], maxlen=5)", "OrderedDict({'a': 1})", "Counter({'a': 2, 'b': 1})",
+                "defaultdict(<class 'list'>, {'k': [1]})", "P(x=1, y=[2])", "Decimal('1.5')", "Fraction(1, 3)",
+                "UUID('00000000-0000-0000-0000-000000000007')", "datetime.timedelta(days=2)", "[1, 2]", 1, [2], True]
+    assert result.result == [expected, expected, True]

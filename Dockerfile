@@ -13,6 +13,10 @@ COPY pyproject.toml requirements.txt README.md ./
 COPY basil/ basil/
 # headless OpenCV: a server has no screen, and it needs no extra system libraries
 RUN pip install --no-cache-dir -e ".[live,google,health,system]" "opencv-python-headless>=4.8"
+# Optional packages Tactwell doesn't ship, added by you: EXTRA_PIP in .env, for example "python-kasa onnxruntime"
+# (Kasa/Tapo lamps and plugs, the Supertonic voice). The app's user can't add packages to a running container.
+ARG EXTRA_PIP=""
+RUN if [ -n "$EXTRA_PIP" ]; then pip install --no-cache-dir $EXTRA_PIP; fi
 COPY --from=hud /hud/dist hud/dist
 COPY config/ config/
 COPY samples/ samples/
