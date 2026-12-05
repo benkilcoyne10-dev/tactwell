@@ -164,6 +164,7 @@ Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.
 - **A Claude.ai plan (Free, Pro or Max) doesn't work as an API key.** Claude chat needs a separate key, billed per use.
 - **Free local chat is weak.** It answered in the test, but the small model's answers were poor. It doesn't use tools and can be wrong, especially at math.
 - **Real devices are mostly untested:** microphone, speakers, cameras, Hue, TP-Link and Garmin. Home Assistant was only read, not controlled. Expect small fixes the first time you connect one.
+- **The one-click zip can't add Kasa, Tapo or the better free voice.** They need `python-kasa` or `onnxruntime`, which Tactwell doesn't ship. Use the PowerShell zip (`.venv\Scripts\python -m pip install python-kasa`), or put `EXTRA_PIP=python-kasa onnxruntime` in `.env` with Docker; see [LINUX.md](LINUX.md). Hue works on every install. On the one-click zip there is no `python` to type: open PowerShell in the Tactwell folder and run `.\runtime\python\python.exe -m basil hue-pair <bridge address>` (the same goes for the other `python -m basil` commands).
 - **The wake word hasn't been tried with real voices.** Voice is off by default.
 - **Health import:** WHOOP has been tested on made-up data only, and Apple Health on one public sample export.
 - **Garmin is unofficial.** Sync uses garminconnect, a community library, not a Garmin API. Garmin can change or block it at any time. No real Garmin sign-in, sync or export file has been tested on this build.

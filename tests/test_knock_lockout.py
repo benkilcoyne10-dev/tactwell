@@ -89,3 +89,50 @@ async def test_old_tickets_and_a_device_key_in_a_link_never_lock_a_device_out(se
     finally:
         await client.close()
         app.db.close()
+
+
+
+async def _server(settings, fake_client):  # type: ignore[no-untyped-def]
+    from basil.app import BasilApp
+    from basil.server import create_app
+
+    settings.api_token = "s3cret-token"
+    app = BasilApp(settings, client=fake_client, background=False)
+    client = TestClient(TestServer(create_app(app)))
+    await client.start_server()
+    return app, client
+
+
+# A proxy on this PC that adds to X-Forwarded-For (nginx's usual setting, a hosting proxy) keeps whatever the client
+# sent in front of the address it saw itself. The lockout must count the proxy's own entry, the last one.
+TS = {"Host": "pc.tail1.ts.net"}
+
+
+async def test_a_made_up_forwarded_address_never_dodges_the_lockout(settings, fake_client) -> None:  # type: ignore[no-untyped-def]
+    """The guesser at 100.64.0.9 says it is someone new on every try: it is locked out all the same."""
+    app, client = await _server(settings, fake_client)
+    try:
+        for i in range(10):
+            wrong = {**TS, "X-Forwarded-For": f"10.0.0.{i}, 100.64.0.9", "X-Basil-Token": "guess"}
+            assert (await client.get("/api/state", headers=wrong)).status == 401
+        again = {**TS, "X-Forwarded-For": "10.0.0.99, 100.64.0.9", "X-Basil-Token": "s3cret-token"}
+        assert (await client.get("/api/state", headers=again)).status == 429
+    finally:
+        await client.close()
+        app.db.close()
+
+
+async def test_a_made_up_forwarded_address_never_locks_out_someone_else(settings, fake_client) -> None:  # type: ignore[no-untyped-def]
+    """The guesser names the owner's phone (100.64.0.7) in front of its own address: only the guesser is locked out."""
+    app, client = await _server(settings, fake_client)
+    try:
+        for _ in range(10):
+            wrong = {**TS, "X-Forwarded-For": "100.64.0.7, 100.64.0.9", "X-Basil-Token": "guess"}
+            assert (await client.get("/api/state", headers=wrong)).status == 401
+        phone = {**TS, "X-Forwarded-For": "100.64.0.7", "X-Basil-Token": "s3cret-token"}
+        assert (await client.get("/api/state", headers=phone)).status == 200
+        guesser = {**TS, "X-Forwarded-For": "100.64.0.9", "X-Basil-Token": "s3cret-token"}
+        assert (await client.get("/api/state", headers=guesser)).status == 429
+    finally:
+        await client.close()
+        app.db.close()

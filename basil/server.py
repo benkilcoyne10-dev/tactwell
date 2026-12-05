@@ -132,12 +132,14 @@ def _is_push_act(request: web.Request) -> bool:
 def knock_source(request: web.Request) -> str:
     """Which device a request came from, for the wrong-token lockout. Behind Tailscale serve (which connects from
     this PC) that's the client address it forwards; otherwise the socket's own address. Hashed, so no address
-    is kept in memory as-is."""
+    is kept in memory as-is. Only the last X-Forwarded-For entry counts: that's the one the proxy on this PC
+    wrote. A proxy that adds to the header (nginx, a hosting proxy) keeps the client's own made-up entries in
+    front of it, so the first one would let a guesser dodge the lockout, or aim it at someone else's address."""
     import hashlib
 
     addr = request.remote or ""
     if addr in ("127.0.0.1", "::1"):
-        fwd = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        fwd = request.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
         addr = fwd or request.headers.get("X-Real-IP", "").strip() or addr
     return hashlib.sha256(addr.encode()).hexdigest()[:16]
 

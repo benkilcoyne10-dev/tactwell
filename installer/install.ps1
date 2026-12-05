@@ -105,6 +105,19 @@ if ($BundledPy) {
         Fail 'Stopped: the terms were not accepted. Nothing was changed.'
     }
     if (-not $DryRun) { [IO.File]::WriteAllText((Join-Path $Root $TermsAccepted), "accepted $(Get-Date -Format s)") }
+
+    # Extracting over an older version replaces its files but keeps the ones this release dropped: remove those
+    # (only app files the release list doesn't name; never data, .env or voices).
+    if ($already) {
+        Say "$AppName is running, so files an older version left behind stay for now. Close it and run this again to remove them."
+    } else {
+        Invoke-Change 'remove app files an older version left in this folder' {
+            $env:PYTHONNOUSERSITE = '1'
+            $left = Get-ProgramOutput $BundledPy @('-m', $LIVE_NAMES.Module, 'leftovers', '--remove')
+            if ($left.Code -eq 0) { Say $left.Text.Trim() }
+            else { Say "Couldn't check for files an older version left behind (code $($left.Code)). Going on." }
+        }
+    }
 }
 
 

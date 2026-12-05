@@ -236,8 +236,10 @@ def doctor_report(settings: Settings) -> dict[str, Any]:
         warn.append(f"Piper voice {settings.piper_voice} not found: {NAME} will speak through the browser instead. "
                     "For a better free voice, run 'python -m basil voice-download'.")
     if settings.tts_backend == "supertonic" and not supertonic.ready(settings.supertonic_dir):
-        warn.append("TTS is Supertonic but it isn't ready: run 'python -m basil voice-download' and "
-                    "'pip install onnxruntime'.")
+        from .addons import how_to_add
+
+        warn.append("TTS is Supertonic but it isn't ready: run 'python -m basil voice-download'. "
+                    + how_to_add("onnxruntime", "The Supertonic voice"))
     if settings.tts_backend == "elevenlabs" and not settings.elevenlabs_api_key:
         warn.append("TTS is ElevenLabs but ELEVENLABS_API_KEY is empty.")
     return report
@@ -454,8 +456,14 @@ def cmd_kasa_add(settings: Settings, args: argparse.Namespace) -> int:
 
 
 def cmd_voice_download(settings: Settings, args: argparse.Namespace) -> int:
+    import importlib.util
+
+    from .addons import how_to_add, one_zip
     from .voice import supertonic
 
+    if one_zip() and importlib.util.find_spec("onnxruntime") is None:  # 267 MB this install could never run
+        print(how_to_add("onnxruntime", "The Supertonic voice"))
+        return 1
     print(supertonic.TERMS)
     try:
         answer = input("Type yes to accept the license and download: ")
@@ -470,9 +478,26 @@ def cmd_voice_download(settings: Settings, args: argparse.Namespace) -> int:
         print(f"The download stopped ({exc}). Run this again to continue.")
         return 1
     if not supertonic.ready(settings.supertonic_dir):
-        print("Downloaded. One more step: pip install onnxruntime")
+        print("Downloaded. One more step: " + how_to_add("onnxruntime", "The Supertonic voice"))
         return 0
     print("Done. Restart to use the new voice.")
+    return 0
+
+
+def cmd_leftovers(settings: Settings, args: argparse.Namespace) -> int:
+    """App files an older one-click release left behind after a new one was extracted over it (basil/leftovers.py)."""
+    from . import leftovers
+
+    if not args.remove:
+        found = leftovers.find()
+        print(f"{len(found)} files from an older version are left in this folder." if found
+              else "Nothing from an older version is left in this folder.")
+        for rel in found[:20]:
+            print(f"  {rel}")
+        return 0
+    gone = leftovers.remove()
+    print(f"Removed {len(gone)} files an older version left behind." if gone
+          else "Nothing from an older version was left in this folder.")
     return 0
 
 
@@ -544,6 +569,9 @@ def build_parser() -> argparse.ArgumentParser:
     kasa.set_defaults(func=cmd_kasa_add)
     sub.add_parser("voice-download", help="get the free Supertonic voice (shows its license first)").set_defaults(
         func=cmd_voice_download)
+    left = sub.add_parser("leftovers", help="list (or --remove) app files an older one-click release left behind")
+    left.add_argument("--remove", action="store_true", help="delete them")
+    left.set_defaults(func=cmd_leftovers)
     startup = sub.add_parser("install-startup", help="start Tactwell at Windows sign-in (Startup folder shortcut)")
     startup.add_argument("--remove", action="store_true", help="stop starting Tactwell at sign-in")
     startup.set_defaults(func=cmd_install_startup)

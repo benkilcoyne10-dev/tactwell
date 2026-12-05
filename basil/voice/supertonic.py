@@ -53,7 +53,7 @@ License: BigScience Open RAIL-M. It is free, including commercial use, but it fo
 license: among others, breaking the law, harming people, impersonating someone without consent, and passing off
 machine speech as human where that deceives). If you pass the model on, those restrictions go with it.
 Read it: {SOURCE}/blob/{REVISION}/LICENSE
-Download: {SIZE / 1e6:.0f} MB from {SOURCE}, saved on this PC. It also needs: pip install onnxruntime"""
+Download: {SIZE / 1e6:.0f} MB from {SOURCE}, saved on this PC. It also needs the onnxruntime package."""
 STEPS = 5  # denoising steps, as in Supertone's example
 MAX_CHARS = 300
 PUNCT = {"–": "-", "‑": "-", "—": "-", "_": " ", "“": '"', "”": '"', "‘": "'", "’": "'",
