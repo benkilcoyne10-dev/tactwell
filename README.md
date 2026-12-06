@@ -305,6 +305,13 @@ Please don't post the details in public. [Open an issue](../../issues/new) that 
 
 Plans, not promises.
 
+**In progress for the next version.** These fixes are in the source on `main`, with automated tests. None of them is in a download yet, none has been tried on real devices, and there is no date.
+
+- [ ] Approved skills run in a tighter separate process, closing two ways a skill could rebuild blocked code
+- [ ] Behind a proxy, the sign-in lockout counts the address your own proxy wrote, so a guesser can't dodge it
+- [ ] The app says how to add Kasa, Tapo and the better free voice on the kind of install you have
+- [ ] Upgrading the one-click zip in place removes app files the older version left behind, never your data
+
 **Later**
 
 - [ ] Repeating reminders, like "every weekday at 7", that keep their time when the clocks change
