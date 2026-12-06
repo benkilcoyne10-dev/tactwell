@@ -8,10 +8,11 @@
 <meta property="og:title" content="Tactwell: one assistant for your home, health and day">
 <meta property="og:description" content="A free, open-source, JARVIS-style assistant that runs on your own Windows PC. Early beta.">
 <meta property="og:image" content="still-1-today.png">
-<meta name="theme-color" content="#101d1b">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101d1b'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%239db59a' stroke-width='5'/%3E%3Ccircle cx='15' cy='43' r='5' fill='%23d7a769'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#060607">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-:root{--bg:#0c1615;--panel:#101d1b;--panel2:#152522;--line:#24352f;--ink:#eef3ee;--mute:#a3b3ab;--sage:#9db59a;--gold:#d7a769;--blue:#7e9fd9}
+:root{--bg:#060607;--panel:#0e1814;--panel2:#12221b;--line:#1f3129;--ink:#eef1f2;--mute:#a3b3ab;--sage:#86d6b0;--leaf:#9db59a;--gold:#d7a769;--blue:#7e9fd9}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
@@ -20,8 +21,7 @@ a:focus-visible,video:focus-visible{outline:3px solid var(--gold);outline-offset
 .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
 nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
 .brand{font-weight:700;font-size:20px;letter-spacing:.02em;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:10px}
-.dot{width:22px;height:22px;border-radius:50%;border:3px solid var(--sage);position:relative}
-.dot:after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:var(--gold);left:-4px;bottom:-2px}
+.brand img{width:34px;height:34px;display:block}
 nav .links a{color:var(--mute);text-decoration:none;margin-left:22px;font-size:15px}
 nav .links a:hover{color:var(--ink)}
 
@@ -40,7 +40,7 @@ h1 em{font-style:normal;color:var(--sage)}
 .cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 .btn{display:inline-block;padding:14px 24px;border-radius:12px;font-weight:600;text-decoration:none;font-size:17px}
 .btn.primary{background:var(--sage);color:#0c1615}
-.btn.primary:hover{background:#b3c9b0}
+.btn.primary:hover{background:#a6e3c6}
 .btn.ghost{border:1px solid var(--line);color:var(--ink);background:var(--panel)}
 .btn.ghost:hover{border-color:var(--blue)}
 .fine{font-size:14px;color:var(--mute);margin-top:14px}
@@ -79,7 +79,7 @@ footer a{color:var(--mute)}
 <body>
 <div class="wrap">
   <nav aria-label="Main">
-    <a class="brand" href="#top"><span class="dot" aria-hidden="true"></span>Tactwell</a>
+    <a class="brand" href="#top"><img src="favicon.svg" alt="" width="34" height="34">Tactwell</a>
     <div class="links">
       <a href="#what">What it does</a>
       <a href="#install">Install</a>
@@ -94,7 +94,7 @@ footer a{color:var(--mute)}
     <circle cx="360" cy="360" r="340" stroke="#7e9fd9" stroke-width="2" opacity=".16"/>
     <g class="spin"><circle cx="360" cy="360" r="285" stroke="#7e9fd9" stroke-width="3" opacity=".3" stroke-dasharray="4 18"/></g>
     <circle cx="360" cy="360" r="225" stroke="#222936" stroke-width="12"/>
-    <g class="spin r"><path d="M360 135 A225 225 0 1 1 165 472" stroke="#9db59a" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="165" cy="472" r="11" fill="#d7a769"/></g>
+    <g class="spin r"><path d="M360 135 A225 225 0 1 1 165 472" stroke="#86d6b0" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="165" cy="472" r="11" fill="#d7a769"/></g>
     <circle cx="360" cy="360" r="165" stroke="#7e9fd9" stroke-width="2" opacity=".22"/>
     <circle cx="360" cy="360" r="105" stroke="#7e9fd9" stroke-width="1.5" opacity=".18"/>
   </svg>
