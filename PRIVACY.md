@@ -57,3 +57,9 @@ a downloaded update installs the next time Tactwell starts, or waits until you c
 - Run with no API key and Tactwell makes no Claude calls.
 - The Privacy page shows what is stored and lets you forget it.
 - `config/` and the data directory are yours; delete them to remove everything.
+
+## The website's feedback form
+
+The form on tactwell.amplify.app is separate from the app. What you type in it, plus your email if you leave one,
+is stored on Amazon Web Services in the US. The email is used only to tell you about new versions. Open an issue
+to have an entry deleted.

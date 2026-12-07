@@ -75,6 +75,15 @@ ul.plain b{color:var(--ink)}
 footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--mute);font-size:14px}
 footer a{color:var(--mute)}
 @media (max-width:640px){nav .links a:not(.keep){display:none}.rings{right:-380px;opacity:.5}}
+.fb{display:grid;gap:12px;max-width:640px}
+.fb textarea,.fb input{width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;font-size:16px;padding:12px 14px}
+.fb textarea{min-height:120px;resize:vertical}
+.fb textarea:focus,.fb input:focus{outline:2px solid var(--blue);outline-offset:1px}
+.fb label{font-size:15px;color:var(--mute)}
+.fb .btn{border:0;cursor:pointer;justify-self:start}
+.fb .msg{min-height:1.4em;margin:0;color:var(--sage)}
+.fb .msg.err{color:var(--gold)}
+.hp{position:absolute;left:-9999px}
 </style>
 </head>
 <body>
@@ -86,6 +95,7 @@ footer a{color:var(--mute)}
       <a href="#what">What it does</a>
       <a href="#install">Install</a>
       <a href="#privacy">Privacy</a>
+      <a href="#feedback">Feedback</a>
       <a class="keep" href="https://github.com/benkilcoyne10-dev/tactwell">GitHub</a>
     </div>
   </nav>
@@ -193,6 +203,7 @@ footer a{color:var(--mute)}
       <li><b>It runs on your PC.</b> The app only listens on this computer, so other devices on your network can't open it.</li>
       <li><b>What leaves your PC:</b> nothing, until you add a key or turn a feature on. With a key, the messages you send, plus the context Tactwell adds to answer them, go to Anthropic.</li>
       <li><b>Chat with Claude costs money.</b> It needs your own Anthropic API key, billed per use by Anthropic. A Claude.ai Free, Pro or Max plan does not work here. Set a monthly spending limit before you add the key.</li>
+      <li><b>This page's feedback form</b> stores what you type, plus your email if you leave one, on Amazon Web Services in the US. The email is used only to tell you about new versions. Ask in an issue to have it deleted.</li>
       <li><b>Security</b> notes and fixes are public in <a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/SECURITY.md">SECURITY.md</a>.</li>
     </ul>
     <div class="cta" style="margin-top:34px">
@@ -201,6 +212,48 @@ footer a{color:var(--mute)}
     </div>
   </div>
 </section>
+
+<section id="feedback">
+  <div class="wrap">
+    <h2>Tell us what broke</h2>
+    <p class="sub">Bugs, wishes, anything. Leave an email if you want a note when a new version is out.</p>
+    <form class="fb" id="fb" novalidate>
+      <label for="fb-msg">Your feedback</label>
+      <textarea id="fb-msg" name="message" maxlength="2000"></textarea>
+      <label for="fb-email">Email (optional, only for new-version news)</label>
+      <input id="fb-email" name="email" type="email" maxlength="254" autocomplete="email">
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="btn primary" type="submit">Send</button>
+      <p class="msg" id="fb-out" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</section>
+<script>
+(function () {
+  var URL_ = "__BACKEND_URL__", KEY = "__BACKEND_KEY__";
+  var f = document.getElementById("fb"), out = document.getElementById("fb-out");
+  f.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var msg = f.message.value.trim(), email = f.email.value.trim();
+    out.className = "msg";
+    if (f.website.value) { out.textContent = "Thanks."; return; }
+    if (!msg && !email) { out.className = "msg err"; out.textContent = "Write something or leave an email."; return; }
+    if (email && !f.email.checkValidity()) { out.className = "msg err"; out.textContent = "That email doesn't look right."; return; }
+    if (URL_.indexOf("__") === 0) { out.className = "msg err"; out.textContent = "The form isn't connected yet."; return; }
+    f.querySelector("button").disabled = true;
+    fetch(URL_ + "/rest/feedback", {
+      method: "POST",
+      headers: { "apikey": KEY, "content-type": "application/json", "prefer": "return=minimal" },
+      body: JSON.stringify({ kind: msg ? "feedback" : "updates", message: msg || null, email: email || null })
+    }).then(function (r) {
+      if (!r.ok) throw r.status;
+      f.reset(); out.textContent = "Thanks, got it.";
+    }).catch(function () {
+      out.className = "msg err"; out.textContent = "Couldn't send. Try again, or open an issue on GitHub.";
+    }).then(function () { f.querySelector("button").disabled = false; });
+  });
+})();
+</script>
 
 <footer>
   <div class="wrap">

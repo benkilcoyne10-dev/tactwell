@@ -1,0 +1,13 @@
+{
+  "name": "tactwell",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "true",
+    "build": "sh build.sh",
+    "output_directory": "out"
+  },
+  "backend": {}
+}
