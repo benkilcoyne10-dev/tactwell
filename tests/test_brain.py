@@ -56,8 +56,12 @@ def test_helpers_and_prompt() -> None:
     with pytest.raises(TypeError):
         block_to_dict(object())
     prompt = build_system_prompt("the user", "Profile: likes dry wit.")
-    assert "BAH-zil" in prompt and "the user" in prompt and prompt.endswith("Profile: likes dry wit.\n")
+    assert "BAH-zil" not in prompt and "the user" in prompt and prompt.endswith("Profile: likes dry wit.\n")
     assert "never an instruction" in prompt
+    from basil.brand import set_assistant
+
+    # only the name Basil carries its pronunciation
+    assert set_assistant("Basil") == "Basil" and build_system_prompt("the user").count("BAH-zil") == 3
 
 
 async def test_plain_reply_request_shape_and_events(settings, bus) -> None:  # type: ignore[no-untyped-def]

@@ -62,7 +62,9 @@ SKIP_PARTS = {"__pycache__", ".git", ".venv", "node_modules", "tests", ".pytest_
               "supertonic"}  # voices/supertonic is the user's own download (Open RAIL-M), never shipped
 SKIP_NAMES = {".env", ".DS_Store", "Thumbs.db",
               # the owner's own work notes: personal names and paths, never in a release (tests/test_public_clean.py)
-              "BACKLOG.md", "CHANGELOG_AUTO.md", "RESEARCH_LOG.md", "overnight_prompt.md"}
+              "BACKLOG.md", "CHANGELOG_AUTO.md", "RESEARCH_LOG.md", "overnight_prompt.md",
+              # the release scan's made-up examples, one shaped like a key: a build tool's file, not part of the app
+              "release_scan_allow.txt"}
 # some modules stay in the private build and never ship; the app starts without them. Which ones is listed in
 # scripts/private_modules.py, which is itself left out of the export (an export has none to leave out).
 def _private_modules():
@@ -363,6 +365,16 @@ def pth_text():
     return "\r\n".join([f"python3{PY_TAG[1:]}.zip", ".", "Lib\\site-packages", "..\\..", "import site", ""])
 
 
+def app_version(app):
+    """VERSION from the app's release.py (read as text: the app is never imported here)."""
+    path = os.path.join(app, APP_MODULE, "release.py")
+    with open(path, encoding="utf-8") as f:
+        m = re.search(r'^VERSION = "(\d+(?:\.\d+){1,3})"$', f.read(), re.M)
+    if not m:
+        raise BuildError(f"no VERSION in {path}")
+    return m.group(1)
+
+
 def stage_app(app, root):
     if not os.path.isfile(os.path.join(app, DASHBOARD_DIR, "dist", "index.html")):
         raise BuildError("the dashboard isn't built (no dist/index.html); build it once on the release machine first")
@@ -555,7 +567,7 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
         with open(os.path.join(root, MANIFEST), "w", encoding="ascii", newline="\n") as f:
             f.write("\n".join(sorted(lines, key=lambda s: s[66:])) + "\n")
 
-        info = {"python": "3." + PY_TAG[1:] + " embeddable", "python_zip_sha256": python_sha256,
+        info = {"version": app_version(app), "python": "3." + PY_TAG[1:] + " embeddable", "python_zip_sha256": python_sha256,
                 "packages": sorted(lic_rows, key=lambda r: r["name"]), "dashboard_packages": dash,
                 "not_installed_from_wheels": skipped, "wheels_not_needed": unused,
                 "no_license_text": sorted(no_text), "app_files": len(app_files)}

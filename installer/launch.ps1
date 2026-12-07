@@ -6,17 +6,21 @@
 param(
     [switch]$DryRun,
     [switch]$FromInstaller,
-    [int]$WaitMinutes = 30
+    [int]$WaitMinutes = 30,
+    [string]$AppRoot   # set when this runs from a copy in %TEMP% to install an update
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
 
 $Root = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot)).TrimEnd('\')
-$Status = Join-Path $PSScriptRoot 'last-run.txt'
+if ($AppRoot) { $Root = [IO.Path]::GetFullPath($AppRoot).TrimEnd('\') }
+$Installer = Join-Path $Root 'installer'
+$Status = Join-Path $Installer 'last-run.txt'
 $BundledPy = Get-BundledPython $Root
-$Server = Join-Path $PSScriptRoot 'run-server.ps1'
-if ($BundledPy) { $Server = Join-Path $PSScriptRoot 'run-bundled.ps1' }
+$Updates = Join-Path $Root 'data\updates'
+$Server = Join-Path $Installer 'run-server.ps1'
+if ($BundledPy) { $Server = Join-Path $Installer 'run-bundled.ps1' }
 
 # From the Start menu this window is minimized, so a problem is shown in a small message box as well.
 function Stop-Launch([string]$Text) {
@@ -42,6 +46,36 @@ function Open-App {
     Invoke-Change "open $AppUrl in your browser" { Start-Process $AppUrl }
 }
 
+function Start-AppWindow {
+    Invoke-Change "start $AppName in its own window (it sets up what's missing, if anything, then starts the app)" {
+        [IO.File]::WriteAllText($Status, 'starting', (New-Object Text.UTF8Encoding($false)))
+        Start-Process -FilePath $PsExe -ArgumentList $serverArgs -WorkingDirectory $Root -WindowStyle Minimized | Out-Null
+    }
+}
+
+# 'up' once the app answers (after an update: once that version wrote data\updates\ok-<version>), else 'exited'
+# or 'timeout'.
+function Wait-AppReady([string]$OkFile) {
+    $deadline = (Get-Date).AddMinutes($WaitMinutes)
+    $lastNote = Get-Date
+    while ((Get-Date) -lt $deadline) {
+        if ($OkFile) {
+            if (Test-Path -LiteralPath $OkFile) { return 'up' }
+        } elseif (Test-AppRunning) {
+            return 'up'
+        }
+        $state = ''
+        if (Test-Path -LiteralPath $Status) { $state = [IO.File]::ReadAllText($Status).Trim() }
+        if ($state -like 'exited*') { return 'exited' }
+        if ($FromInstaller -and ((Get-Date) - $lastNote).TotalSeconds -ge 30) {
+            Say '  still setting up...'
+            $lastNote = Get-Date
+        }
+        Start-Sleep -Seconds 2
+    }
+    return 'timeout'
+}
+
 if (-not $DryRun -and (Test-TermsMissing $Root)) {
     Stop-Launch "Double-click Install $AppName.cmd first: it asks you to agree to the terms."
 }
@@ -60,9 +94,49 @@ if (-not $BundledPy) {
 }
 
 $serverArgs = '-NoProfile -ExecutionPolicy Bypass -File "' + $Server + '"'
+$applied = $null
 if (Test-StartUnderWay) {
     Say "$AppName is already starting; waiting for it."
 } else {
+    if (-not $DryRun) { Clear-UpdateTrash $Root }   # what an earlier update couldn't delete
+    if (-not $DryRun -and ((Test-RestoreNeeded $Root) -or ($BundledPy -and (Test-UpdateWanted $Root)))) {
+        if (-not $AppRoot) {
+            # run again from a copy outside the app folder, so the installer folder can be replaced
+            $tmp = Join-Path $env:TEMP ($AppName + '-update-' + $PID)
+            [void](New-Item -ItemType Directory -Force -Path $tmp)
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch.ps1'), (Join-Path $PSScriptRoot 'common.ps1') -Destination $tmp -Force
+            Set-Location -LiteralPath $tmp
+            $again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $tmp 'launch.ps1'), '-AppRoot', $Root,
+                       '-WaitMinutes', [string]$WaitMinutes)
+            if ($FromInstaller) { $again += '-FromInstaller' }
+            & $PsExe @again
+            $code = $LASTEXITCODE
+            Set-Location -LiteralPath $Root
+            Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+            exit $code
+        }
+        if (Test-RestoreNeeded $Root) {
+            Stop-AppProcesses $Root
+            if (-not (Restore-AppFiles $Root)) {
+                Stop-Launch "Some $AppName files are still in use. Restart the PC, then start $AppName again."
+            }
+            Say "The files from before the last update are back."
+            $BundledPy = Get-BundledPython $Root
+            if ($BundledPy) { $Server = Join-Path $Installer 'run-bundled.ps1' }
+            $serverArgs = '-NoProfile -ExecutionPolicy Bypass -File "' + $Server + '"'
+        }
+        if ($BundledPy -and (Test-UpdateWanted $Root)) { try {
+            Say "Installing the $AppName update..."
+            $applied = Install-StagedUpdate $Root $BundledPy
+            $BundledPy = Get-BundledPython $Root
+        } catch {
+            Say "The update wasn't installed and will be skipped, so $AppName starts as it was: $_"
+            Skip-StagedUpdate $Root
+            if (Test-RestoreNeeded $Root) {
+                Stop-Launch "The update couldn't finish and some files are still in use. Restart the PC, then start $AppName again."
+            }
+        } }
+    }
     # start.ps1 skips the package install while .venv\.installed is there, even if that install failed last time.
     # If the app's own health check can't run, the marker is renamed (not deleted) so start.ps1 installs again.
     $venvPy = Join-Path $Root '.venv\Scripts\python.exe'
@@ -78,10 +152,7 @@ if (Test-StartUnderWay) {
         }
     }
 
-    Invoke-Change "start $AppName in its own window (it sets up what's missing, if anything, then starts the app)" {
-        [IO.File]::WriteAllText($Status, 'starting', (New-Object Text.UTF8Encoding($false)))
-        Start-Process -FilePath $PsExe -ArgumentList $serverArgs -WorkingDirectory $Root -WindowStyle Minimized | Out-Null
-    }
+    Start-AppWindow
 }
 if ($DryRun) { exit 0 }
 
@@ -89,29 +160,35 @@ if ($FromInstaller) {
     Say ''
     Say "Starting $AppName. The first time, setup can take a while; you can watch it in the $AppName window on the taskbar."
 }
-$deadline = (Get-Date).AddMinutes($WaitMinutes)
-$lastNote = Get-Date
-while ((Get-Date) -lt $deadline) {
-    if (Test-AppRunning) {
-        Say "$AppName is running. Opening $AppUrl"
-        Open-App
-        if ($FromInstaller) {
-            Say ''
-            Say "Next time, open the Start menu and click $AppName."
-            Say "To stop it, close the $AppName window on the taskbar."
-            Say "To remove it later, double-click Uninstall $AppName.cmd in the installer folder. Your settings and data stay unless you ask."
-        }
-        exit 0
+$okFile = $null
+if ($applied) { $okFile = Join-Path $Updates ('ok-' + $applied) }
+$result = Wait-AppReady $okFile
+if ($applied -and $result -ne 'up') {
+    if (-not (Undo-StagedUpdate $Root $applied)) {
+        # part old, part new: not started. can-undo and previous\ are kept, so the next start puts the rest back.
+        Stop-Launch "$AppName $applied didn't start, and some files are still in use. Restart the PC, then start $AppName again."
     }
-    $state = ''
-    if (Test-Path -LiteralPath $Status) { $state = [IO.File]::ReadAllText($Status).Trim() }
-    if ($state -like 'exited*') {
-        Stop-Launch "$AppName stopped before it was ready. The $AppName window on the taskbar shows what went wrong."
+    Say "$AppName $applied didn't start, so the version you had is back; that update will be skipped."
+    $applied = $null
+    Start-AppWindow
+    $result = Wait-AppReady $null
+}
+if ($result -eq 'up') {
+    if ($applied) {
+        Remove-UpdateFiles $Root $applied
+        Say "$AppName $applied is installed."
     }
-    if ($FromInstaller -and ((Get-Date) - $lastNote).TotalSeconds -ge 30) {
-        Say '  still setting up...'
-        $lastNote = Get-Date
+    Say "$AppName is running. Opening $AppUrl"
+    Open-App
+    if ($FromInstaller) {
+        Say ''
+        Say "Next time, open the Start menu and click $AppName."
+        Say "To stop it, close the $AppName window on the taskbar."
+        Say "To remove it later, double-click Uninstall $AppName.cmd in the installer folder. Your settings and data stay unless you ask."
     }
-    Start-Sleep -Seconds 2
+    exit 0
+}
+if ($result -eq 'exited') {
+    Stop-Launch "$AppName stopped before it was ready. The $AppName window on the taskbar shows what went wrong."
 }
 Stop-Launch "$AppName wasn't ready after $WaitMinutes minutes. The $AppName window on the taskbar shows how far it got."

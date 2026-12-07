@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, post } from "../api";
-import { PUBLIC_NAME, rememberAssistant } from "../brand";
+import { PUBLIC_NAME, WORKED_URL, rememberAssistant } from "../brand";
 import Avatar from "./Avatar";
 import { HouseFirstRun } from "./HouseSetup";
 import KeyCard from "./KeyCard";
@@ -86,6 +86,8 @@ export function FirstRun() {
         <AssistantForm now={ask} firstRun done={(a) => { if (!applied(a)) { setAsk(null); setNext(true); } }} />
         <div className="mt-4 border-t border-white/[0.06] pt-3"><KeyCard firstRun /></div>
         <p className="mt-3 text-[11.5px] text-faint">You can change these later in Assistant, Settings.</p>
+        <p className="mt-2 text-[11.5px] text-faint">Did the install work? <a className="text-glow underline" href={WORKED_URL}
+          target="_blank" rel="noreferrer">Tell us in 30 seconds</a>, even if it went fine.</p>
       </div>
     </div>
   );

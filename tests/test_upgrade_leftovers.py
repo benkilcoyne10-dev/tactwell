@@ -4,6 +4,7 @@ disk, and the old dashboard files were still served under /assets. The installer
 release's own file list (MANIFEST.sha256) doesn't name, and nothing else."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -76,3 +77,11 @@ def test_the_installer_removes_them_on_a_one_click_upgrade():
     script = (ROOT / "installer" / "install.ps1").read_text(encoding="utf-8")
     bundled = script[script.index("Say 'All files match.'"):script.index("function Request-Install")]
     assert "'leftovers', '--remove'" in bundled and "$already" in bundled  # never while the old version still runs
+
+
+@pytest.mark.skipif(os.path.normcase("A") != "a", reason="only Windows keeps the old capitals")
+def test_a_shipped_file_that_kept_the_old_capitals_is_not_removed(tmp_path):
+    root = folder(tmp_path)
+    (root / "basil/cos/kept.py").rename(root / "basil/cos/Kept.py")
+    assert sorted(leftovers.remove(root)) == sorted(STALE)
+    assert (root / "basil/cos/kept.py").is_file()

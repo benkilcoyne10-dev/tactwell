@@ -3,6 +3,11 @@
 
 /** PUBLIC_NAME: the app's public name. This is the one place to change it (mirrors basil/brand.py NAME for the HUD). */
 export const PUBLIC_NAME = "Tactwell";
+/** Where a new user says whether it worked: a GitHub issue with the questions filled in (they choose to send it). */
+export const WORKED_URL = "https://github.com/benkilcoyne10-dev/tactwell/issues/new?title=" +
+  encodeURIComponent("Install report: ") + "&body=" + encodeURIComponent(
+    "Did it work? (yes / partly / no):\n\nWindows version:\n\nHow you installed (one-click zip, PowerShell zip, Docker):\n\n" +
+    "What worked:\n\nWhat didn't:\n");
 /** What this screen last heard the assistant is called and looks like (the PC holds the real choice). */
 const CHOSEN = "basil.assistant";
 function chosen(): { name?: string; avatar?: string } {

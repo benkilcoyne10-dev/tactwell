@@ -260,6 +260,34 @@ async def test_basil_opens_spotify_on_the_pc_when_it_isnt_running(db) -> None:  
     assert len([c for c in http.calls if c[0] == "PUT"]) == puts
 
 
+@pytest.mark.parametrize("listed,ask", [([], "play"), ([PC], "play"), ([PC], "transfer")])
+async def test_a_closed_pc_spotify_is_opened_and_tried_again(db, listed, ask) -> None:  # type: ignore[no-untyped-def]
+    """Open nowhere, or closed but still on Spotify's list (it refuses with "no active device"): it gets opened."""
+    http = FakeHttp()
+    up: list[int] = []
+
+    async def app_closed(method: str, url: str, headers: Any, params: Any, form: Any, body: Any):  # type: ignore[no-untyped-def]
+        if method == "PUT" and not up:
+            return 404, {"error": {"status": 404, "message": "Device not found", "reason": "NO_ACTIVE_DEVICE"}}
+        return await http(method, url, headers, params, form, body)
+
+    async def sleep(_: float) -> None:
+        return None
+
+    def open_app() -> None:
+        up.append(1)
+        http.devices = [PC]
+
+    sp = Spotify(db, http=app_closed, sleep_fn=sleep)
+    await connect(sp)
+    sp.speaker_fn = lambda: {"name": "EDIFIER D12"} if listed else None
+    sp.open_desktop = open_app
+    http.devices = list(listed)
+    said = await (sp.transfer("the pc") if ask == "transfer" else sp.play())
+    assert up == [1] and said.startswith("Moved" if ask == "transfer" else "Playing")
+    assert [c for c in http.calls if c[0] == "PUT"]
+
+
 def ducking(db, device: dict[str, Any]):  # type: ignore[no-untyped-def]
     """Spotify with a fake clock, playing on ``device``."""
     http = FakeHttp()

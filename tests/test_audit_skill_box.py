@@ -5,6 +5,7 @@ Harmless probes only: they try to reach a module or read a class name, nothing e
 from __future__ import annotations
 
 import importlib
+import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -197,3 +198,60 @@ async def test_stdlib_copies_still_work_in_the_box() -> None:
                 "defaultdict(<class 'list'>, {'k': [1]})", "P(x=1, y=[2])", "Decimal('1.5')", "Fraction(1, 3)",
                 "UUID('00000000-0000-0000-0000-000000000007')", "datetime.timedelta(days=2)", "[1, 2]", 1, [2], True]
     assert result.result == [expected, expected, True]
+
+
+# Text a skill controls can still become code with the real builtins. Each way in is real; what it finds there must be
+# a process that refuses to act. Harmless attempts: list the current folder, look for a program, import a module.
+ATTEMPTS = {
+    "list": "__import__('os').listdir('.')",
+    "read": "open(__import__('os').__file__).read(1)",
+    "run": "__import__('os').system('exit 0')",
+    "import": "__import__('subprocess')",
+    "native": "__import__('ctypes')",
+    "remove": "__import__('os').remove('no-such-file')",
+}
+
+# a str subclass that says it is an identifier: dataclasses writes it into the source of __eq__
+FIELD_NAME_PROBE = """import dataclasses
+class S(str):
+    def isidentifier(self):
+        return True
+def run(args, tools):
+    n = S("__class__ and " + args["code"] + " and self.__class__")
+    D = dataclasses.make_dataclass("D", [n], init=False, repr=False)
+    return D() == D()
+"""
+
+
+@pytest.mark.parametrize("attempt", ATTEMPTS.values(), ids=ATTEMPTS.keys())
+async def test_code_that_gets_past_the_names_still_cant_act(attempt: str) -> None:
+    assert check_source(_skill(FIELD_NAME_PROBE)).ok
+    with pytest.raises(SkillRuntimeError, match="PermissionError"):
+        await run_sandboxed(FIELD_NAME_PROBE, {"code": attempt}, _no_tools, [], timeout_s=20)
+
+
+async def test_a_forward_reference_cant_be_evaluated() -> None:
+    code = ("import typing\ndef run(args, tools):\n"
+            "    return typing.get_args(typing.List['1 + 1'])[0].evaluate()")
+    if sys.version_info < (3, 14):
+        pytest.skip("ForwardRef.evaluate is new in 3.14")
+    with pytest.raises(SkillRuntimeError, match="forward reference"):
+        await run_sandboxed(code, {}, _no_tools, [], timeout_s=20)
+
+
+async def test_ordinary_work_still_runs_in_the_locked_box() -> None:
+    code = ("import collections, dataclasses, datetime, enum, statistics, urllib.parse, uuid, zoneinfo, json\n"
+            "def run(args, tools):\n"
+            "    z = zoneinfo.ZoneInfo('America/Argentina/Salta')\n"
+            "    d = datetime.datetime.fromisoformat('2026-12-05 10:00').replace(tzinfo=z)\n"
+            "    P = collections.namedtuple('P', 'x')\n"
+            "    D = dataclasses.make_dataclass('D', [('a', int)], order=True, frozen=True)\n"
+            "    return [d.utcoffset().total_seconds(), P(1).x, D(1) < D(2), enum.Enum('E', 'a b').b.value,\n"
+            "            statistics.median([1, 3]), len(zoneinfo.available_timezones()) > 100, 'a'.encode('utf-16').decode('utf-16'),\n"
+            "            str(uuid.uuid1())[:0], tools.call('echo', n=1)]")
+
+    async def echo(name, args):  # type: ignore[no-untyped-def]
+        return True, "7"
+
+    result = await run_sandboxed(code, {}, echo, ["echo"], timeout_s=30)
+    assert result.result == [-10800.0, 1, True, 2, 2.0, True, "a", "", 7]

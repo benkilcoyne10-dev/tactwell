@@ -587,6 +587,10 @@ class BasilApp:
 
         # each phone or tablet can swap the master token for its own revocable key (SECURITY.md T6)
         self.device_keys = DeviceKeys(self.db)
+        if not settings.api_token:  # one "Connect a phone" made earlier (basil/phone.py); .env's own token wins
+            from .phone import saved_token
+
+            settings.api_token = saved_token(self.db)
         self.securitywatch = SecurityWatch(self.db, self.clock, Path(__file__).resolve().parent.parent, settings,
                                            gate_fn=lambda: getattr(self, "gate_proof", None), knocks=self.knocks)
         self.securitywatch.deps_on = lambda: self.flags.is_on("23-package-check")

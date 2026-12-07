@@ -136,3 +136,16 @@ async def test_a_made_up_forwarded_address_never_locks_out_someone_else(settings
     finally:
         await client.close()
         app.db.close()
+
+
+def test_a_proxy_that_adds_its_own_header_line_is_still_the_one_counted() -> None:
+    from aiohttp.test_utils import make_mocked_request
+    from multidict import CIMultiDict
+
+    from basil.server import knock_source
+
+    def source(*lines: str) -> str:
+        headers = CIMultiDict([("X-Forwarded-For", v) for v in lines])
+        return knock_source(make_mocked_request("GET", "/api/state", headers=headers).clone(remote="127.0.0.1"))
+
+    assert source("1.2.3.4", "100.64.0.7") == source("100.64.0.7") != source("1.2.3.4")

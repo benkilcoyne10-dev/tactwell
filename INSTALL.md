@@ -1,5 +1,7 @@
 # Tactwell
 
+**The local-first assistant that asks before it acts.**
+
 Tactwell is your own AI chief of staff and smart-home assistant, running on
 your computer and thinking with Claude (`claude-opus-5-5`). It has a demo
 (simulated) house, so you can try everything before any real device is connected.
@@ -65,6 +67,16 @@ Nothing does without a key of your own. With one:
 - Tactwell's own code sends no telemetry, analytics or crash reports. The libraries it uses may identify
   themselves (version, platform) in the requests they make for it.
 
+## Updates
+
+From version 0.1.3 on, the one-click install updates itself. Once a day it asks GitHub whether a newer version is
+out. If there is one, it downloads it, checks its signature and SHA-256, and installs it the next time Tactwell
+starts. Your data, `.env` and voices are never touched, and if the new version does not start, the one you had comes
+back. Settings has two switches: **Check for updates** and **Install updates automatically** (off: you choose when,
+from the banner). Versions before 0.1.3 need one manual update: extract the new zip over the folder and run
+**Install Tactwell.cmd** again. If `.env` moves your data folder (`BASIL_DATA_DIR`), updates are not installed for
+you: update by hand the same way.
+
 ## Windows setup
 
 Before you start:
@@ -73,7 +85,8 @@ Before you start:
 - If Smart App Control is on, it can block unsigned files inside Python packages. We have not tested which.
   If something is blocked, send us the message. Don't turn Windows protections off for this app.
 - By default the server listens on `127.0.0.1` only, so it needs no firewall rule. Tactwell adds or changes none.
-  A phone can't reach it unless you change `BASIL_HOST` (which also needs `BASIL_API_TOKEN`). Windows Firewall may then ask.
+  A phone reaches it through Tailscale: Connections, This phone, **Connect a phone** (see [PHONE.md](PHONE.md)).
+  Without Tailscale you'd change `BASIL_HOST` (which also needs `BASIL_API_TOKEN`). Windows Firewall may then ask.
   Allow private networks only.
 - While the PC is asleep or off, nothing runs: no reminders, no notifications, and no other device can
   reach it.
@@ -171,7 +184,9 @@ Install only what you'll use, inside the venv:
 | all      | everything above except voice-gpl         | `pip install -e ".[all]"`              |
 
 **Voice.** Out of the box Tactwell speaks with your browser's built-in voice. For a better free voice that runs on
-this PC (English), run `pip install onnxruntime` and `python -m basil voice-download`, then restart. It is
+this PC (English), add onnxruntime (`.venv\Scripts\python -m pip install onnxruntime` in the PowerShell install,
+`.venv/bin/python -m pip install onnxruntime` on Linux) and run `python -m basil voice-download`, then restart.
+The one-click zip can't add onnxruntime, so this voice needs the PowerShell zip. It is
 Supertone's Supertonic model: a 267 MB download from Hugging Face under the Open RAIL-M license, which the command
 shows and asks you to accept (it forbids some uses). `BASIL_SUPERTONIC_VOICE` picks one of ten voices (`M1` to `M5`,
 `F1` to `F5`). For a Piper voice instead, install `requirements-voice-gpl.txt` (GPL, read NOTICE.md first), then download a piper voice into `voices\`:
@@ -324,10 +339,15 @@ Do this one piece at a time, checking each with `python -m basil doctor`.
 
 **Philips Hue without Home Assistant.** Run `python -m basil hue-pair <bridge address>` (the Hue app shows the
 address), press the button on the bridge when asked, then set `HARDWARE_MODE=live` and restart. Lights only.
+With the one-click zip there is no `python` to type: open PowerShell in the Tactwell folder and run
+`.\runtime\python\python.exe -m basil hue-pair <bridge address>` instead (the same goes for the other
+`python -m basil` commands). In Docker: `docker compose run --rm basil python -m basil hue-pair <bridge address>`.
 Written against Hue's local API v2 and checked with a pretend bridge; not yet tried on a real one.
 
-**TP-Link Kasa or Tapo without Home Assistant.** An add-on you install yourself: `pip install python-kasa` (it is
-GPL-3.0-or-later, so Tactwell doesn't ship it). Then run `python -m basil kasa-add <device address>` once per device
+**TP-Link Kasa or Tapo without Home Assistant.** An add-on you install yourself into Tactwell's own Python:
+`.venv\Scripts\python -m pip install python-kasa` in the PowerShell install, `.venv/bin/python -m pip install
+python-kasa` on Linux, or `EXTRA_PIP=python-kasa` in `.env` with Docker (below). It is GPL-3.0-or-later, so
+Tactwell doesn't ship it, and the one-click zip can't add it: use the PowerShell zip for Kasa and Tapo. Then run `python -m basil kasa-add <device address>` once per device
 (the Kasa or Tapo app shows the address), set `HARDWARE_MODE=live` and restart. Tapo and newer Kasa devices also need
 the TP-Link account they are registered to, as `KASA_USERNAME` and `KASA_PASSWORD` in `.env`. Lamps and plugs only,
 and a plug counts as a light, so "all lights" switches it: add only plugs that run lamps. To remove one, delete its
@@ -371,6 +391,10 @@ and not as "this PC":
   network. Ollama then answers only on that address, so point other apps on this computer at it too.
   Not yet tried with a real model.
 - Voice from a local mic doesn't work inside Docker; use the HUD's mic button.
+- Add-ons Tactwell doesn't ship (`python-kasa` for Kasa and Tapo, `onnxruntime` for the Supertonic voice) go into
+  the image: put `EXTRA_PIP=python-kasa onnxruntime` (either or both) in `.env`, then `docker compose up -d --build`.
+  Run the setup commands inside the container, for example
+  `docker compose run --rm basil python -m basil kasa-add <device address>`.
 
 ## On your phone
 
@@ -393,7 +417,7 @@ stands in for Claude, the clock is frozen, and the house is simulated.
 
 ## Known limitations
 
-This is an early beta (0.1.2). What to expect:
+This is an early beta (0.1.3). What to expect:
 
 - **Setup needs developer tools.** Python 3.11 or newer and Node.js 22 LTS, and an internet connection for the
   first start. The latest clean install was tried on Windows 11 with Python 3.14 and Node 26 only.

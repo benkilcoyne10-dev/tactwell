@@ -27,8 +27,8 @@ def _listed(root: Path) -> set[str] | None:
         text = (root / MANIFEST).read_text(encoding="ascii")
     except (OSError, UnicodeDecodeError):
         return None
-    listed = {m.group(1).replace("\\", "/") for line in text.splitlines() if (m := LINE.match(line))}
-    return listed if f"{APP}/__init__.py" in listed else None  # a list that doesn't name the app isn't trusted
+    listed = {os.path.normcase(m.group(1)) for line in text.splitlines() if (m := LINE.match(line))}
+    return listed if os.path.normcase(f"{APP}/__init__.py") in listed else None  # a list that doesn't name the app isn't trusted
 
 
 def find(root: Path | None = None) -> list[str]:
@@ -46,7 +46,8 @@ def find(root: Path | None = None) -> list[str]:
             dirnames[:] = [d for d in dirnames if d != "__pycache__"]
             for name in filenames:
                 rel = (Path(dirpath) / name).relative_to(root).as_posix()
-                if rel not in listed:
+                # normcase: extracting over an old file keeps the old name's capitals on Windows
+                if os.path.normcase(rel) not in listed:
                     found.append(rel)
     return sorted(found)
 

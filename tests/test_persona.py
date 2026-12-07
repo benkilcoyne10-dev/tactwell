@@ -13,7 +13,7 @@ from basil.skills.registry import ToolContext, ToolRegistry
 def test_character_traits_are_in_the_prompt() -> None:
     prompt = build_system_prompt("the user").lower()
     for trait in ("unflappable", "dry understatement", "anticipate instead of asking", "brief for tasks",
-                  "warm because you're his friend"):
+                  "warm because you're their friend"):
         assert trait in prompt, trait
 
 
@@ -32,13 +32,13 @@ def test_practical_first_and_nothing_embarrassing_out_loud() -> None:
     prompt = build_system_prompt("the user")
     assert "Practical first" in prompt and "no follow-up question" in prompt
     assert "ask him something real back" not in prompt and "a question back to him is welcome" not in prompt
-    assert "Don't end on a question unless you need his answer" in prompt
-    assert "Don't make a running topic of what's going on in his life" in prompt
+    assert "Don't end on a question unless you need their answer" in prompt
+    assert "Don't make a running topic of what's going on in their life" in prompt
     assert "Remembered plans go stale" in prompt
-    assert "Speakers are shared" in prompt and "his license or driving" in prompt
+    assert "Speakers are shared" in prompt and "their license or driving" in prompt
     assert "If the words you heard weren't meant for you" in prompt
-    assert "Never tease him" in prompt
-    assert "only when he asks how you are" in prompt  # the mood isn't announced unasked
+    assert "Never tease them" in prompt
+    assert "only when they ask how you are" in prompt  # the mood isn't announced unasked
     assert "only in typed chat and never out loud" in PERSONA  # running jokes
     assert "Never save a rule from a half-heard or garbled sentence" in prompt
 

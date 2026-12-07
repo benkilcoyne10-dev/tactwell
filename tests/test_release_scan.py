@@ -196,8 +196,8 @@ class NotHits(Tmp):
         self.put("LICENSES/other.txt", PLANTED["API key"] + "\n")
         self.put("basil/license.py", "OWNER = '" + PLANTED["email"] + "'\n")
         code, out, _ = self.cli(self.rel)
-        self.assertIn("LICENSES/other.txt:1: API key", out)
-        self.assertIn("basil/license.py:1: email", out)
+        self.assertIn(f"{os.path.join('LICENSES', 'other.txt')}:1: API key", out)
+        self.assertIn(f"{os.path.join('basil', 'license.py')}:1: email", out)
 
     def test_the_allow_file_beside_the_script_is_read_by_default_and_holds_only_made_up_values(self):
         self.assertTrue(os.path.exists(R.DEFAULT_ALLOW))

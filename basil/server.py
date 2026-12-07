@@ -34,7 +34,7 @@ from . import generic
 from .app import BasilApp
 from .brand import NAME, said
 from .cos._extra import extra
-from . import assistant_choice, garmin_link, house_choice, keybox
+from . import assistant_choice, garmin_link, house_choice, keybox, updates
 
 # Big files (the 54 MB Android app, briefing audio) went out with Windows' TransmitFile, and Tailscale's proxy on this
 # PC aborted them partway (the tablet's download stopped at 1.1 MB, WinError 10053). Plain chunked sends
@@ -58,6 +58,7 @@ log = logging.getLogger(__name__)
 HUD_DIST = Path(__file__).resolve().parent.parent / "hud" / "dist"
 APP_KEY = web.AppKey("basil", BasilApp)
 CLIENTS_KEY = web.AppKey("clients", dict)  # websocket -> its Screen
+STOP_KEY = web.AppKey("stop", asyncio.Event)  # set to stop serve(), which then reports a restart was asked for
 LIVE_KEY = web.AppKey("device_connections", dict)  # device id -> the connections its open requests are on
 DEVICE_KEY = web.RequestKey("device", str)  # the device key behind this request, by header or ticket
 # who's asking, set by auth_middleware: "local" (this PC), "master" (the .env token), "device:<id>" (a device's own
@@ -139,7 +140,8 @@ def knock_source(request: web.Request) -> str:
 
     addr = request.remote or ""
     if addr in ("127.0.0.1", "::1"):
-        fwd = request.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+        # every header line: some proxies add their own line instead of appending to the client's
+        fwd = ",".join(request.headers.getall("X-Forwarded-For", [])).split(",")[-1].strip()
         addr = fwd or request.headers.get("X-Real-IP", "").strip() or addr
     return hashlib.sha256(addr.encode()).hexdigest()[:16]
 
@@ -1050,25 +1052,35 @@ def create_app(basil: BasilApp) -> web.Application:
         return _json(basil.usage.summary(int(request.query.get("days", "7"))))
 
     async def phone(request: web.Request) -> web.Response:
-        """Tailscale status and the phone link. The link carries the token, so: this PC only."""
-        from .phone import phone_url, tailscale_status
+        """Tailscale status for the phone card, on this PC only. Never the token or a link with it: a phone gets
+        a key of its own from "Connect a phone" below."""
+        from .phone import tailscale_status
 
         if not is_local_request(request):
             return _error("open this from the PC running Basil", 403)
         ts = await tailscale_status(basil.settings.port)
-        url = phone_url(ts["https_url"], basil.settings.api_token) if ts.get("https_url") else ""
-        return _json({"tailscale": ts, "token_set": bool(basil.settings.api_token), "phone_url": url})
+        return _json({"tailscale": ts, "token_set": bool(basil.settings.api_token)})
 
-    async def phone_qr(request: web.Request) -> web.Response:
-        from .phone import phone_url, qr_svg, tailscale_status
+    async def phone_connect(request: web.Request) -> web.Response:
+        """"Connect a phone": a token if there's none, Tailscale serve, then a new key for this one phone and its
+        link as a QR code. The link carries that key, so: this PC only. Never logs the token or the key."""
+        from .phone import connect, ensure_token, phone_url, qr_svg
 
         if not is_local_request(request):
             return _error("open this from the PC running Basil", 403)
-        ts = await tailscale_status(basil.settings.port)
-        if not ts.get("https_url"):
-            raise web.HTTPNotFound()
-        return web.Response(body=qr_svg(phone_url(ts["https_url"], basil.settings.api_token)),
-                            content_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+        ensure_token(basil)
+        out = await connect(basil.settings.port)
+        if out["state"] != "serving":
+            return _json(out)
+        try:
+            dev = basil.device_keys.mint("Phone")
+        except ValueError as exc:
+            return _json({"state": "error", "detail": str(exc)})
+        url = phone_url(out["https_url"], dev["key"])
+        resp = _json({"state": "ready", "https_url": out["https_url"], "device": dev["id"], "phone_url": url,
+                      "qr": qr_svg(url).decode("utf-8")})
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
     # ------------------------------------------------------------------ per-device keys (SECURITY.md T6)
     async def devices_get(request: web.Request) -> web.Response:
@@ -1711,6 +1723,43 @@ def create_app(basil: BasilApp) -> web.Application:
         """Basil → Settings: every switch with its value, what it does and where it's saved."""
         return _json(basil.switchboard.page())
 
+    # Signed updates for the one-click install (basil/updates.py): a daily check, applied by launch.ps1 at start
+    updater = updates.Updater(basil.db)
+    if basil.background:
+        async def updates_on(_: web.Application) -> None:
+            updater.start()
+
+        async def updates_off(_: web.Application) -> None:
+            await updater.stop()
+
+        app.on_startup.append(updates_on)
+        app.on_cleanup.append(updates_off)
+
+    async def updates_get(request: web.Request) -> web.Response:
+        return _json(updater.status())
+
+    async def updates_set(request: web.Request) -> web.Response:
+        """{"check": bool, "auto_install": bool} saves the switches; {"action": "restart"} installs the downloaded
+        update now: this server stops and launch.ps1 starts the app again (it installs the update first)."""
+        data = await _body(request)
+        for key in ("check", "auto_install"):
+            if key in data and not isinstance(data[key], bool):
+                return _error(f"{key} is true or false", 400)
+        if data.get("action") not in (None, "restart"):
+            return _error("action is restart", 400)
+        if data.get("action") == "restart":
+            if not updater.status()["ready"] or not updates.one_click(updater.root):
+                return _error("no update is ready to install", 409)
+            (updater.folder / "approved").write_text("yes\n", encoding="ascii")
+            updates.spawn_restart(updater.root)
+            asyncio.get_running_loop().call_later(0.5, request.app[STOP_KEY].set)  # the answer goes out first
+            return _json({**updater.status(), "restarting": True})
+        if "check" in data:
+            updater.set_switch(updates.CHECK_KEY, data["check"])
+        if "auto_install" in data:
+            updater.set_switch(updates.AUTO_KEY, data["auto_install"])
+        return _json(updater.status())
+
     async def ai_key_get(request: web.Request) -> web.Response:
         out = keybox.status(basil.settings.env_file)
         if not is_local_request(request):
@@ -2017,6 +2066,8 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/persona", persona_set)
     r.add_get("/api/settings", settings_get)
     r.add_post("/api/settings", settings_set)
+    r.add_get("/api/updates", updates_get)
+    r.add_post("/api/updates", updates_set)
     r.add_get("/api/ai-key", ai_key_get)
     r.add_post("/api/ai-key", ai_key_set)
     r.add_delete("/api/ai-key", ai_key_set)
@@ -2146,7 +2197,7 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_get("/api/briefing/episodes", briefing_episodes)
     r.add_get("/api/briefing/episodes/{name}", briefing_episode)
     r.add_get("/api/phone", phone)
-    r.add_get("/api/phone/qr.svg", phone_qr)
+    r.add_post("/api/phone/connect", phone_connect)
     r.add_get("/api/usage", usage)
     r.add_get("/api/setup", setup_checklist)
     r.add_post("/api/setup/draft-entity-map", setup_draft_map)
@@ -4541,7 +4592,8 @@ class PortTaken(OSError):
     """The address couldn't be claimed: nearly always a copy that is already running."""
 
 
-async def serve(basil: BasilApp, host: str, port: int) -> None:
+async def serve(basil: BasilApp, host: str, port: int) -> bool:
+    """Runs until stopped; True when it stopped so an update can be installed (the caller exits with code 3)."""
     # The port is claimed before anything starts, so a second copy never opens the mic or fires reminders.
     sock = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET)
     try:
@@ -4552,12 +4604,16 @@ async def serve(basil: BasilApp, host: str, port: int) -> None:
     runner = None
     try:
         await basil.start()
-        runner = web.AppRunner(create_app(basil))
+        web_app = create_app(basil)
+        web_app[STOP_KEY] = stop = asyncio.Event()
+        runner = web.AppRunner(web_app)
         await runner.setup()
         await web.SockSite(runner, sock).start()
         log.info("Basil is up: http://%s:%d (hardware: %s, Claude: %s)", host, port, basil.hardware.mode,
                  "on" if basil.brain.available else "off, no API key")
-        await asyncio.Event().wait()
+        updates.started()  # an update launch.ps1 just installed is kept only once this is written
+        await stop.wait()
+        return True
     finally:
         if runner is not None:
             await runner.cleanup()

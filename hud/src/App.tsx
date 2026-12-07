@@ -1,4 +1,5 @@
 import OfflineBanner from "./components/OfflineBanner";
+import UpdateBanner from "./components/UpdateBanner";
 import { focusConfirm } from "./components/Confirmations";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -497,6 +498,7 @@ export default function App() {
 
         <div className={`flex min-h-0 flex-1 flex-col gap-4 p-3 sm:p-4 lg:overflow-hidden lg:p-6 lg:pb-6 ${typing ? "pb-2 sm:pb-2" : "pb-[calc(104px+env(safe-area-inset-bottom))] sm:pb-[calc(104px+env(safe-area-inset-bottom))]"} ${mobileChat ? "overflow-hidden" : "overflow-y-auto"}`}>
           <OfflineBanner basil={basil} />
+          <UpdateBanner version={basil.version} />
           <Confirmations basil={basil} />
           <SinceLeft onMore={() => { setTab("Today" as Tab); setMobileChat(false); }} />
           <TwoMinuteTimer version={basil.version} />

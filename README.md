@@ -15,12 +15,12 @@
 <p align="center">
   <img alt="Status: early beta" src="https://img.shields.io/badge/status-early%20beta-d7a769?style=flat-square&labelColor=101d1b">
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-9db59a?style=flat-square&labelColor=101d1b">
-  <img alt="Version: 0.1.2 beta" src="https://img.shields.io/badge/version-0.1.2%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
+  <img alt="Version: 0.1.3 beta" src="https://img.shields.io/badge/version-0.1.3%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/benkilcoyne10-dev/tactwell?style=flat-square&labelColor=101d1b&color=9db59a"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1">
+  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/cta-dark.svg">
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/cta-light.svg">
@@ -41,7 +41,7 @@
 </p>
 
 > [!IMPORTANT]
-> **The Tactwell 0.1.2 early beta is out**, now with Hue and TP-Link lamps, a phone view and a better free voice. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1), then follow [Install](#install).
+> **The Tactwell 0.1.3 early beta is out**, with a tighter skill sandbox, a one-click install that updates itself and a one-button **Connect a phone**. Please update. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1), then follow [Install](#install).
 > It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**. A ⭐ helps others find it too.
 
 > [!WARNING]
@@ -107,7 +107,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 ## Install
 
 > [!NOTE]
-> Get both zips from the [v0.1.2-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
+> Get both zips from the [v0.1.3-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
 
 **You'll need**
 
@@ -117,7 +117,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 
 **The one-click way**
 
-1. Download **tactwell-beta-oneclick-547748df.zip** (about 49 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1).
+1. Download **tactwell-beta-oneclick-499ea94b.zip** (about 49 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1).
 2. Right-click the zip, choose **Extract All**, and pick a folder inside your user folder.
 3. Open the extracted folder and double-click **Install Tactwell.cmd**.
 4. If Windows shows "Windows protected your PC", click **More info**, check the file name, then **Run anyway**. Do this only for the zip from this repo's Releases page.
@@ -125,12 +125,12 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 
 No Python or Node.js needed for this zip. With no API key, the app shows **Claude** selected: choose **Local** for free chat.
 
-**Already on 0.1.0 or 0.1.1?** Close Tactwell, extract the new zip over the same folder (replace files), then run **Install Tactwell.cmd** again. Your name, look, tasks, reminders and health data stay. Extracting into a new folder gives an empty install. The upgrade from 0.1.1 was tested by script in a clean Windows Sandbox.
+**Already on an earlier beta?** Close Tactwell, extract the new zip over the same folder (replace files), then run **Install Tactwell.cmd** again. Your name, look, tasks, reminders and health data stay. Extracting into a new folder gives an empty install. The upgrade from 0.1.2 was tested by script in a clean Windows Sandbox. From 0.1.3 on, the one-click install checks for a newer version once a day and installs it the next time Tactwell starts, only if its signature checks out; see [Updates](INSTALL.md#updates). That was tested by script in a clean Windows Sandbox with stand-in versions, not with a real release yet.
 
 <details>
 <summary><b>The PowerShell way</b></summary>
 
-Download **tactwell-beta-test-547748df.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
+Download **tactwell-beta-test-499ea94b.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
 
 1. Right-click the zip, choose **Properties**, tick **Unblock** if it's there, then unzip it into a new folder of your own.
 2. Open PowerShell in that folder and run:
@@ -169,7 +169,7 @@ Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.
 - **The wake word hasn't been tried with real voices.** Voice is off by default.
 - **Health import:** WHOOP has been tested on made-up data only, and Apple Health on one public sample export.
 - **Garmin is unofficial.** Sync uses garminconnect, a community library, not a Garmin API. Garmin can change or block it at any time. No real Garmin sign-in, sync or export file has been tested on this build.
-- **The phone view is new.** It runs in your phone's browser and needs your access token; see [PHONE.md](PHONE.md). It hasn't been tried on a real phone.
+- **The phone view is new.** It runs in your phone's browser and needs your access token. The **Connect a phone** button (Connections, This phone) sets up the token and Tailscale's private HTTPS address, then shows a QR code with a key for that phone only. Tailscale has to be installed and signed in on the PC and the phone, with MagicDNS and HTTPS certificates on; see [PHONE.md](PHONE.md). Neither has been tried on a real phone.
 - **Nothing runs while the PC is asleep or off**, reminders included.
 - **Keep your own backup** of anything you care about.
 
@@ -306,18 +306,6 @@ Please don't post the details in public. [Open an issue](../../issues/new) that 
 
 Plans, not promises.
 
-**In progress for the next version.** These fixes are in the source on `main`, with automated tests. None of them is in a download yet, none has been tried on real devices, and there is no date.
-
-- [ ] Approved skills run in a tighter separate process, closing two ways a skill could rebuild blocked code
-- [ ] Behind a proxy, the sign-in lockout counts the address your own proxy wrote, so a guesser can't dodge it
-- [ ] The app says how to add Kasa, Tapo and the better free voice on the kind of install you have
-- [ ] Upgrading the one-click zip in place removes app files the older version left behind, never your data
-
-**Also being worked on.** Not in the source here yet, not in a download, not tried on a real PC or phone, and there is no date.
-
-- [ ] The one-click install checks for a new version once a day and can update itself. It accepts only an update with a valid signature, backs up its databases first, and goes back to the old version if the new one doesn't start
-- [ ] One **Connect a phone** button that sets up the access token and the Tailscale link, then shows a QR code for that phone
-
 **Later**
 
 - [ ] Repeating reminders, like "every weekday at 7", that keep their time when the clocks change
@@ -374,7 +362,7 @@ Tactwell itself is free. Anthropic bills you for chat on your own account, and y
 <details>
 <summary><b>Where's the download?</b></summary>
 
-On the [v0.1.2-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1). Most people want the one-click zip; see [Install](#install).
+On the [v0.1.3-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1). Most people want the one-click zip; see [Install](#install).
 </details>
 
 ## Contributing

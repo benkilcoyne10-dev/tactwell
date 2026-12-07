@@ -11,6 +11,31 @@ Tailscale makes a private network between your own devices and gives your PC a r
 personal use and needs an account that only you can create. Nothing is opened to the internet and you change no
 router or firewall settings. Never use `tailscale funnel`: that one does publish to the internet.
 
+### One tap
+
+The **Connect a phone** button has automated tests only. It has not yet been tried on a real phone.
+
+It needs Tailscale installed and signed in on both the PC and the phone, with MagicDNS and HTTPS certificates turned
+on for your Tailscale account. The button tells you which of these is missing; it can't do them for you.
+
+1. Install Tailscale on the phone (App Store or Google Play), sign in and turn it on.
+2. In Tactwell on the PC, open **Connections**, **This phone**, and press **Connect a phone**.
+3. If it asks for something, do that one thing and press **Connect again**:
+   - **Install Tailscale**: get it for the PC from tailscale.com/download and sign in with the same account as the
+     phone.
+   - **Open Tailscale and sign in**: click the Tailscale icon in the taskbar and sign in.
+   - **HTTPS**: in the Tailscale admin page (login.tailscale.com/admin/dns), under DNS, turn on MagicDNS and HTTPS
+     Certificates. Certificates are listed in a public log, so your PC's Tailscale name becomes visible there. Give
+     the PC a name you don't mind.
+4. Scan the QR code with the phone's camera. Don't share the code or a photo of it.
+
+What the button does for you: if no API token is set, it makes one and keeps it sealed in Tactwell's database (it
+never edits `.env`; a token you put in `.env` always wins). It runs `tailscale serve --bg 8765`, never `funnel`.
+Each press that reaches the QR code gives that phone its own key. If the phone is lost, revoke that key under
+Systems, Device keys. The button only works on the PC itself.
+
+### If the button doesn't work
+
 1. On the PC, open `.env` and set `BASIL_API_TOKEN=` to a long random string. Restart Tactwell. This is required:
    without it, other devices are refused.
 2. Install Tailscale on the PC (tailscale.com/download) and sign in.
@@ -18,8 +43,8 @@ router or firewall settings. Never use `tailscale funnel`: that one does publish
 4. In the Tailscale admin page, under DNS, turn on MagicDNS and HTTPS certificates. Certificates are listed in a
    public log, so your PC's Tailscale name becomes visible there. Give the PC a name you don't mind.
 5. On the PC, in PowerShell: `tailscale serve --bg 8765`
-6. In Tactwell on the PC, open the **This phone** card and scan the QR code with the phone. The code contains your
-   token: don't share it or a photo of it.
+6. On the phone, open the address the **This phone** card shows (it starts with `https://` and ends in `.ts.net`)
+   and paste the token from step 1 when it asks. Don't share the token.
 
 ## Add it to the home screen
 

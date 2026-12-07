@@ -365,6 +365,31 @@ class Spotify:
                 break
         return devices
 
+    async def _on_pc(self, act: Any) -> dict[str, Any] | None:
+        """Spotify refused the PC (closed, though it can still be on the device list): open the app and try ``act``
+        until it takes, up to the same 15 seconds. The device it took, or None."""
+        if self.open_desktop is None:
+            return None
+        try:
+            self.open_desktop()
+        except Exception as exc:  # noqa: BLE001
+            log.info("spotify: couldn't open the app on this PC: %s", type(exc).__name__)
+            return None
+        waited = 0.0
+        while waited < DESKTOP_WAIT_S:
+            await self._sleep(DESKTOP_POLL_S)
+            waited += DESKTOP_POLL_S
+            pc = next((d for d in await self.devices() if d["type"] == "Computer"), None)
+            if pc is None:
+                continue
+            try:
+                await act(pc["id"])
+                return pc
+            except SpotifyError as exc:
+                if str(exc) != "NO_ACTIVE_DEVICE":
+                    raise
+        return None
+
     # ------------------------------------------------------------------ control (the user only)
     async def _search(self, query: str) -> dict[str, Any] | None:
         """What "play X" means: one of the user's own playlists by name first, then the best playlist / artist / track."""
@@ -409,6 +434,9 @@ class Spotify:
         if choosing and self._wanted(device) == "Computer":
             devices = await self._wake_pc(devices)  # this PC's Spotify isn't open: Basil opens it
         target = self._pick(devices, device) if choosing else None
+        if choosing and not device and target is None:  # Spotify is open nowhere: open it on this PC
+            devices = await self._wake_pc(devices)
+            target = self._pick(devices, "")
         asleep = bool(device and target is None and self._wanted(device) == "Smartphone")  # the phone isn't listed
         if device and target is None and self._wanted(device) == "Computer":
             return "Spotify didn't come up on this PC. Open it once and ask me again."
@@ -432,16 +460,25 @@ class Spotify:
             dev = p.get("device") or {}
             if p.get("is_playing") and (target is None or dev.get("id") == target["id"]):
                 return "Already playing" + (f" on {self._where(dev)}" if dev.get("name") else "") + "."
-        params = {"device_id": target["id"]} if target else None
+        def start(device_id: str | None) -> Any:
+            return self._api("PUT", "/me/player/play", {"device_id": device_id} if device_id else None, body or None)
+
         try:
-            await self._api("PUT", "/me/player/play", params, body or None)
+            await start(target["id"] if target else None)
         except SpotifyError as exc:
             if str(exc) != "NO_ACTIVE_DEVICE":
                 raise
-            target = self._pick(devices, "")
-            if target is None:
+            if target is None and self._pick(devices, "") is not None:  # nothing was active: name one
+                target = self._pick(devices, "")
+                await start(target["id"])
+            elif self.open_desktop is not None and (target is None or target["type"] == "Computer"):
+                target = await self._on_pc(start)
+                if target is None:
+                    return "Spotify didn't come up on this PC. Open it once and ask me again."
+            elif target is None:
                 return "Spotify isn't open on any of your devices. Open it on your phone once, then ask me again."
-            await self._api("PUT", "/me/player/play", {"device_id": target["id"]}, body or None)
+            else:
+                raise
         self._player = (0.0, None)
         where = f" on {self._where(target)}" if target else ""
         return f"Playing {label}{where}." if label else f"Playing{where}." if where else "Playing."
@@ -457,7 +494,17 @@ class Spotify:
             return f"Spotify's asleep on your Pixel. Open Spotify on your phone and I'll move the music {'to ' + place if place else 'there'}."
         if target is None:
             return f"I don't see {device or 'that'} on Spotify right now. Open Spotify on it once and ask again."
-        await self._api("PUT", "/me/player", None, {"device_ids": [target["id"]], "play": True})
+        def move(device_id: str) -> Any:
+            return self._api("PUT", "/me/player", None, {"device_ids": [device_id], "play": True})
+
+        try:
+            await move(target["id"])
+        except SpotifyError as exc:
+            if str(exc) != "NO_ACTIVE_DEVICE" or target["type"] != "Computer":
+                raise
+            target = await self._on_pc(move)
+            if target is None:
+                return "Spotify didn't come up on this PC. Open it once and ask me again."
         self._player = (0.0, None)
         return f"Moved the music to {self._where(target)}."
 

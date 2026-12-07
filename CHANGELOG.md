@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.1.3-beta
+
+A fix release. Update if you use skills, run Tactwell behind a proxy, or upgraded by extracting a new zip over the
+old folder. These fixes have automated tests; nothing in this release has been tried on real hardware.
+
+**Security**
+
+- **Skills could get out of their sandbox.** A skill that passed the automatic check, and that you had approved,
+  could still reach parts of your PC it was never given. This was true in every earlier beta. The sandbox now also
+  refuses, inside the skill's own process, to open files, start programs, use the network or load more code, however
+  the skill got there. Time zone data can still be read. If you approved a skill you did not write or read closely,
+  delete it.
+- **Wrong-token lockout behind a proxy.** The lockout now counts the address your proxy saw, so made-up forwarding
+  headers can't dodge it or lock someone else out.
+
+**New**
+
+- **Connect a phone.** One button under Connections, This phone sets up the API token and Tailscale's private HTTPS
+  address, then shows a QR code with a key for that phone only. Tailscale has to be installed and signed in on the
+  PC and the phone, with MagicDNS and HTTPS certificates on; the button says which of these is missing. Automated
+  tests only; not yet tried on a real phone. See PHONE.md.
+- **Updates itself.** From this version on, the one-click install checks GitHub once a day, downloads a newer
+  version, and installs it the next time Tactwell starts, only if its signature checks out. Settings has switches
+  to stop the check or to choose when it installs. Earlier versions need one manual update to get here. If `.env`
+  moves your data folder (`BASIL_DATA_DIR`), updates are not installed for you: update by hand.
+
+**Fixed**
+
+- **Local models:** with a local model that can use tools and has 16k of context or more, a command the model
+  writes out as text now runs, when it names one of its tools and your own words asked for what it changes.
+  Settings it writes as text ("true", "30") now work. The free small setup in the README (4,096 context) still
+  does not use tools.
+- The assistant's personality no longer carries the developer's own jokes or assumes how to refer to you.
+- The welcome screen has a link to tell us whether the install worked.
+- Upgrading the one-click zip by extracting over the old folder left the older version's files behind. The installer
+  now removes app files the new release no longer ships. Your data, settings and voices are not touched.
+- The help for the add-ons (Kasa and Tapo, the Supertonic voice) now says how to add them on your kind of install.
+  The one-click zip can't add them; use the PowerShell zip for those. Docker has an `EXTRA_PIP` setting.
+- Spotify: "play" now opens Spotify on this PC when it is open nowhere, or when Spotify still lists the PC but the
+  app is closed. Moving the music to the PC does the same.
+
 ## v0.1.2-beta
 
 Every item below has automated tests, which use stand-ins for devices, accounts and servers. Nothing here has been

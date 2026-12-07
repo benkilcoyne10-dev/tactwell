@@ -90,6 +90,8 @@ class SimulatedHome(SmartHomeProvider):
                         color: str | None = None, source: str = "user") -> dict[str, Any]:
         key = self._room(room)
         light = self.rooms[key]["light"]
+        if color is not None and color.lower() not in COLORS:  # check before changing anything
+            raise ValueError(f"color must be one of {', '.join(COLORS)}")
         if brightness is not None:
             if not 0 <= int(brightness) <= 100:
                 raise ValueError("brightness must be 0 to 100")
@@ -97,8 +99,6 @@ class SimulatedHome(SmartHomeProvider):
             if on is None:
                 on = int(brightness) > 0
         if color is not None:
-            if color.lower() not in COLORS:
-                raise ValueError(f"color must be one of {', '.join(COLORS)}")
             light["color"] = color.lower()
         if on is not None:
             light["on"] = bool(on)

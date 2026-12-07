@@ -35,6 +35,7 @@ try {
     Write-Host "$_" -ForegroundColor Red
 }
 [IO.File]::WriteAllText($Status, "exited $code", $utf8)
+if ($code -eq 3) { exit 0 }   # stopped to install an update: launch.ps1 starts it again in a new window
 Write-Host ''
 Write-Host "$AppName stopped (code $code)." -ForegroundColor Yellow
 [void](Read-Host 'Press Enter to close this window')

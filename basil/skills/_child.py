@@ -11,6 +11,7 @@ This file only uses the standard library and is started with ``python -I``.
 import builtins as _builtins
 import io
 import json
+import os
 import sys
 from types import ModuleType, SimpleNamespace
 
@@ -38,6 +39,7 @@ SAFE_BUILTINS = [
 STRING_REACH = {
     "attrgetter", "methodcaller", "Formatter", "update_wrapper", "wraps", "get_type_hints", "ForwardRef",
     "evaluate_forward_ref", "singledispatch", "singledispatchmethod",
+    "global_enum",  # writes names into any loaded module
 }
 
 
@@ -131,6 +133,73 @@ def guard_reduce():
     copy._reconstruct = checked
 
 
+# What a skill's own work raises as Python audit events. Everything else (files, processes, network, ctypes, new
+# imports, hand-made code objects) is refused once the box is locked.
+QUIET_EVENTS = frozenset({
+    "compile", "exec", "object.__getattr__", "object.__setattr__", "object.__delattr__", "sys._getframe",
+    "sys._getframemodulename", "builtins.id", "time.sleep",
+})
+READ_EVENTS = frozenset({"open", "os.listdir", "os.scandir"})  # allowed only inside the time zone folders
+CODECS = ("ascii", "latin-1", "cp1252", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "utf-32", "idna",
+          "unicode_escape", "raw_unicode_escape")
+
+
+def lock_down():
+    """The second wall. The static check and the restricted builtins are name lists, and the standard library has
+    places that turn a skill's text into code with the real builtins (dataclasses writes its methods from field names,
+    a typing ForwardRef evaluates its string). So the process itself refuses to act: an audit hook, which Python code
+    can't remove, allows only the events a skill's own work raises. Everything a skill may need is imported first,
+    and the hook looks nothing up in a module or builtins that a skill could swap."""
+    import codecs
+    import importlib
+    import pkgutil
+    import warnings
+    import zoneinfo
+
+    for name in ALLOWED_IMPORTS:
+        importlib.import_module(name)
+    for codec in CODECS:
+        codecs.lookup(codec)
+    roots = list(zoneinfo.TZPATH)
+    try:  # Windows has no system time zones: they come from the tzdata package
+        import tzdata
+        from zoneinfo import _common
+
+        for found in pkgutil.walk_packages(tzdata.__path__, "tzdata."):
+            importlib.import_module(found.name)
+        _common.load_tzdata("America/Chicago").close()  # imports what reading a zone needs
+        roots.extend(tzdata.__path__)
+    except ImportError:
+        pass
+    try:  # Python 3.14: ForwardRef.evaluate() is eval() under a public name
+        import annotationlib
+
+        def refuse(*args, **kwargs):
+            raise TypeError("a skill can't evaluate a forward reference")
+
+        annotationlib.ForwardRef.evaluate = refuse
+    except ImportError:
+        pass
+    warnings.simplefilter("ignore")  # showing a warning reads source files
+
+    quiet, reads, sep = QUIET_EVENTS, READ_EVENTS, os.sep
+    prefixes = tuple(str(root).rstrip("/\\") + sep for root in roots)
+    kind, text, denied = type, str, PermissionError
+
+    def hook(event, args):
+        if kind(event) is text:  # exact types only, so no skill method runs inside the hook
+            if event in quiet:
+                return
+            if event in reads:
+                path = args[0]
+                if (kind(path) is text and ".." not in path and (path + sep).startswith(prefixes)
+                        and (event != "open" or (kind(args[1]) is text and args[1] in ("r", "rb")))):
+                    return
+        raise denied("a skill can't do that")
+
+    sys.addaudithook(hook)
+
+
 def _limit_resources():
     try:
         import resource  # POSIX only
@@ -195,6 +264,7 @@ def main():
     namespace = {"__builtins__": safe, "__name__": "basil_skill"}
     _limit_resources()
     guard_reduce()
+    lock_down()
     try:
         exec(compile(init["code"], "<skill>", "exec"), namespace)  # noqa: S102 - approved code only
         result = namespace["run"](init.get("args", {}), Tools())

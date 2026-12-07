@@ -14,6 +14,7 @@ import { Card, TileHead } from "./Tile";
 import { useFlags } from "./FlagSwitch";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
+import type { UpdateStatus } from "./UpdateBanner";
 
 type Row = {
   key: string; label: string; kind: "choice" | "number" | "range" | "bool"; what: string; where: string;
@@ -47,6 +48,7 @@ export default function SettingsPanel({ basil }: { basil: Basil }) {
       </Group>
       <SunriseLamp version={basil.version} />
       <Optional />
+      <Updates version={basil.version} />
       <Group icon="phone" hue="sky" title="System settings" note="Kept on this phone or tablet; each screen decides for itself.">
         {data.device.map((r) => <DeviceRow key={r.key} row={r} />)}
         <DeviceRow row={ARC} />
@@ -185,6 +187,36 @@ function Optional() {
           </div>
           <button className="switch mt-0.5" role="switch" aria-checked={s.on} data-on={s.on} aria-label={s.label}
             onClick={() => void flip(s.id, !s.on)} />
+        </div>
+      ))}
+    </Group>
+  );
+}
+
+/** The one-click install's updates: the daily check and whether a downloaded update installs on its own. */
+function Updates({ version }: { version: number }) {
+  const { data, reload } = useData<UpdateStatus>("/api/updates", version);
+  if (!data?.one_click) return null;
+  const rows = [
+    { key: "check", label: "Check for updates", on: data.settings.check,
+      what: "Once a day, asks GitHub whether a newer version is out. Nothing about you is sent." },
+    { key: "auto_install", label: "Install updates automatically", on: data.settings.auto_install,
+      what: `A downloaded update installs the next time ${NAME} starts. Off: you choose when.` },
+  ];
+  const flip = async (key: string, on: boolean) => {
+    try { await post("/api/updates", { [key]: on }); reload(); }
+    catch (e) { toast(e instanceof Error ? e.message : "Couldn't change it", { tone: "warn" }); }
+  };
+  return (
+    <Group icon="spark" hue="sky" title="Updates" note={`This is version ${data.current}. Updates are signed and checked before they install.`}>
+      {rows.map((r) => (
+        <div key={r.key} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
+          <div className="min-w-0 flex-1 basis-56">
+            <div className="text-[13px] text-text">{r.label}</div>
+            <div className="text-[11.5px] text-faint">{r.what}</div>
+          </div>
+          <button className="switch mt-0.5" role="switch" aria-checked={r.on} data-on={r.on} aria-label={r.label}
+            onClick={() => void flip(r.key, !r.on)} />
         </div>
       ))}
     </Group>

@@ -64,7 +64,7 @@ def test_install_is_idempotent_and_reads_settings() -> None:
     assert R.redact("x zz-test-another-token-77 y") == "x [redacted] y"
 
 
-async def test_api_never_returns_a_secret(settings, clock) -> None:  # type: ignore[no-untyped-def]
+async def test_api_never_returns_a_secret(settings, clock, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     from aiohttp.test_utils import TestClient, TestServer
 
     from basil.app import BasilApp
@@ -85,9 +85,14 @@ async def test_api_never_returns_a_secret(settings, clock) -> None:  # type: ign
             r = await client.get(path, headers=remote)
             body = await r.text()
             assert TOKEN not in body and GARMIN not in body, path
-        # the phone link (which carries the token, for the QR code) only answers on the PC itself
+        # the phone card's status only answers on the PC itself, and even there it never carries the token or a link
+        # with it: no QR code of the master token exists
         assert (await client.get("/api/phone", headers=remote)).status == 403
-        assert (await client.get("/api/phone/qr.svg", headers=remote)).status == 403
+        assert (await client.get("/api/phone/qr.svg", headers=remote)).status == 404
+        monkeypatch.setattr("basil.phone.find_tailscale", lambda: None)
+        local = await client.get("/api/phone", headers={"Host": "127.0.0.1:8765"})
+        assert local.status == 200 and TOKEN not in await local.text()
+        assert sorted(await local.json()) == ["tailscale", "token_set"]
 
         # a crash whose message happens to contain a secret doesn't echo it back
         def boom(*a: Any, **k: Any) -> Any:

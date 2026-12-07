@@ -113,7 +113,8 @@ def cmd_serve(settings: Settings, args: argparse.Namespace) -> int:
     above_normal_priority()
     watch_python_pauses()
     try:
-        asyncio.run(serve(BasilApp(settings), host, port))
+        if asyncio.run(serve(BasilApp(settings), host, port)):
+            return 3  # stopped to restart into an update: run-bundled.ps1 closes its window without waiting
     except KeyboardInterrupt:
         pass
     except PortTaken:
@@ -501,6 +502,22 @@ def cmd_leftovers(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_updates(settings: Settings, args: argparse.Namespace) -> int:
+    """One line: check now, the current status, or verify the downloaded update (launch.ps1 runs it before it
+    installs one; exit 0 only when the signature, size and SHA-256 all check out)."""
+    from . import updates
+
+    if args.action == "verify":
+        ok, why = updates.verify_ready()
+        print(why)
+        return 0 if ok else 1
+    updater = updates.Updater()
+    if args.action == "check":
+        asyncio.run(updater.check(force=True))
+    print(updater.line())
+    return 0
+
+
 # ---------------------------------------------------------------------------- parser
 def cmd_install_startup(settings: Settings, args: argparse.Namespace) -> int:
     from .supervise import install
@@ -572,6 +589,9 @@ def build_parser() -> argparse.ArgumentParser:
     left = sub.add_parser("leftovers", help="list (or --remove) app files an older one-click release left behind")
     left.add_argument("--remove", action="store_true", help="delete them")
     left.set_defaults(func=cmd_leftovers)
+    upd = sub.add_parser("updates", help="check for an update, show the status, or verify the downloaded one")
+    upd.add_argument("action", choices=["check", "status", "verify"])
+    upd.set_defaults(func=cmd_updates)
     startup = sub.add_parser("install-startup", help="start Tactwell at Windows sign-in (Startup folder shortcut)")
     startup.add_argument("--remove", action="store_true", help="stop starting Tactwell at sign-in")
     startup.set_defaults(func=cmd_install_startup)

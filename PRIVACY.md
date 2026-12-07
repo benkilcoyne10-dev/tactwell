@@ -24,6 +24,7 @@ Setup also downloads Python and npm packages from their registries.
 | Your browser's push service (Google, Mozilla or Apple) | Encrypted notifications | Only after you turn on phone notifications |
 | gstatic.com, cloudflare.com | An empty request, to see whether the internet is up | Only if you turn on the connectivity check |
 | flightstats.com | A flight number and date | On the day of a flight found on your calendar |
+| api.github.com, github.com (and GitHub's download hosts) | A request for the list of releases, then the update's files | Once a day on the one-click install, unless you turn off Check for updates (see below) |
 | grants.gov, sba.gov, and pages you watch | Page and search requests | Only if you turn on the program radar or price watch |
 
 ## Speech model (Hugging Face)
@@ -39,6 +40,17 @@ Speech to text uses the Whisper `base.en` model (Systran/faster-whisper-base.en,
     and makes no request at all.
 - **Fully offline install:** copy the model folder into the Hugging Face cache (`~/.cache/huggingface/hub`)
   before the first run, and set `HF_HUB_OFFLINE=1`.
+
+## Updates
+
+The one-click install checks for a new version once a day. It asks GitHub (api.github.com) for the list of
+Tactwell releases and, when there is a newer one, downloads it from github.com and GitHub's download hosts
+(objects.githubusercontent.com, release-assets.githubusercontent.com). Nothing about you or your data is sent: only
+the requests for those files, with a user agent that names Tactwell's updater. An update is used only if its signature
+checks out against the key built into the version you have.
+
+To turn it off, open Settings and switch off **Check for updates**. **Install updates automatically** decides whether
+a downloaded update installs the next time Tactwell starts, or waits until you choose **Install now**.
 
 ## Your controls
 
