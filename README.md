@@ -30,6 +30,7 @@
 </p>
 
 <p align="center">
+  <a href="https://tactwell.amplify.app"><b>Website</b></a> ·
   <a href="#whats-in-the-beta"><b>What's in it</b></a> ·
   <a href="#install"><b>Install</b></a> ·
   <a href="#beta-limits"><b>Beta limits</b></a> ·
@@ -311,6 +312,11 @@ Plans, not promises.
 - [ ] Behind a proxy, the sign-in lockout counts the address your own proxy wrote, so a guesser can't dodge it
 - [ ] The app says how to add Kasa, Tapo and the better free voice on the kind of install you have
 - [ ] Upgrading the one-click zip in place removes app files the older version left behind, never your data
+
+**Also being worked on.** Not in the source here yet, not in a download, not tried on a real PC or phone, and there is no date.
+
+- [ ] The one-click install checks for a new version once a day and can update itself. It accepts only an update with a valid signature, backs up its databases first, and goes back to the old version if the new one doesn't start
+- [ ] One **Connect a phone** button that sets up the access token and the Tailscale link, then shows a QR code for that phone
 
 **Later**
 
