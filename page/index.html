@@ -22,6 +22,7 @@ a:focus-visible,video:focus-visible{outline:3px solid var(--gold);outline-offset
 nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
 .brand{font-weight:700;font-size:20px;letter-spacing:.02em;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:10px}
 .brand img{width:34px;height:34px;display:block}
+.new{border-color:rgba(134,214,176,.35)}
 nav .links a{color:var(--mute);text-decoration:none;margin-left:22px;font-size:15px}
 nav .links a:hover{color:var(--ink)}
 
@@ -81,6 +82,7 @@ footer a{color:var(--mute)}
   <nav aria-label="Main">
     <a class="brand" href="#top"><img src="favicon.svg" alt="" width="34" height="34">Tactwell</a>
     <div class="links">
+      <a href="#new">New</a>
       <a href="#what">What it does</a>
       <a href="#install">Install</a>
       <a href="#privacy">Privacy</a>
@@ -100,14 +102,14 @@ footer a{color:var(--mute)}
   </svg>
   <div class="wrap">
     <div class="copy">
-      <span class="pill">Early beta · free · open source</span>
+      <span class="pill">New in 0.1.3 · updates itself</span>
       <h1>The assistant you wanted since <em>JARVIS</em>.</h1>
       <p class="lede">Tactwell keeps track of the due dates, the schedule, the house and your health numbers, so you can stay in the moment. It runs on your own Windows PC, and you give it a name and a face.</p>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1">Download for Windows</a>
+        <a class="btn primary" href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1">Download for Windows</a>
         <a class="btn ghost" href="#demo">Watch the 48-second demo</a>
       </div>
-      <p class="fine">Version 0.1.2, early beta. Windows 10 or 11. No admin account needed.</p>
+      <p class="fine">Version 0.1.3, early beta. Free and open source. Windows 10 or 11. No admin account needed.</p>
     </div>
 
     <div class="frame" id="demo">
@@ -123,6 +125,20 @@ footer a{color:var(--mute)}
   <div class="wrap">
     <p class="quote">"It started with wanting a JARVIS-like assistant. When I couldn't find one, I made one myself: someone who manages the due dates and scheduling, <span>so you can stay in the moment and focus on what matters.</span>"</p>
     <p class="fine">From the person who built Tactwell</p>
+  </div>
+</section>
+
+<section id="new">
+  <div class="wrap">
+    <h2>New in 0.1.3</h2>
+    <p class="sub">The last update you install by hand.</p>
+    <div class="grid">
+      <div class="card new"><span class="k">Updates</span><h3>It updates itself</h3><p>Once a day it checks for a new version and installs it the next time it starts. The signature is checked first. If the new version doesn't start, the old one comes back. You can turn this off in Settings.</p></div>
+      <div class="card new"><span class="k">Phone</span><h3>Connect a phone in one tap</h3><p>Settings makes the link and shows a QR code. Scan it and Tactwell opens on your phone. You sign in to Tailscale yourself, once. New in this version, and not yet tried on a real phone.</p></div>
+      <div class="card new"><span class="k">Local models</span><h3>Local models can act</h3><p>A local model set up with tools now runs a command it writes out as text, instead of printing it. Small models are still hit and miss.</p></div>
+      <div class="card new"><span class="k">Security</span><h3>Skills stay in their box</h3><p>Fixes a sandbox escape in earlier betas. A skill can't open files, start programs or use the network. If you approved a skill you didn't write, delete it.</p></div>
+    </div>
+    <p class="note"><b>What's next:</b> better voice conversations. Later: Linux and Mac.</p>
   </div>
 </section>
 
@@ -157,12 +173,13 @@ footer a{color:var(--mute)}
 <section id="install">
   <div class="wrap">
     <h2>Install</h2>
-    <p class="sub">One zip, about 49 MB. It carries its own copy of Python, so there is nothing else to install for Tactwell itself.</p>
+    <p class="sub">One zip, about 51 MB. It carries its own copy of Python, so there is nothing else to install for Tactwell itself.</p>
     <ol class="steps">
-      <li>Download the one-click zip from the <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1">release page</a>.</li>
+      <li>Download the one-click zip from the <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1">release page</a>.</li>
       <li>Right-click the zip, choose <b>Extract All</b>, and pick a folder inside your user folder.</li>
       <li>Double-click <b>Install Tactwell.cmd</b> and answer the questions. Tactwell opens in your browser.</li>
     </ol>
+    <p class="note"><b>On 0.1.2 or older?</b> Install 0.1.3 the same way, once. Your data stays. After that, updates arrive by themselves.</p>
     <p class="note"><b>It's a beta, and it isn't code-signed.</b> Windows may show "Windows protected your PC". Only continue for the zip from the official release page. Expect rough edges. The <a href="https://github.com/benkilcoyne10-dev/tactwell#install">full install guide</a> lists what has and hasn't been tested.</p>
   </div>
 </section>
@@ -179,7 +196,7 @@ footer a{color:var(--mute)}
       <li><b>Security</b> notes and fixes are public in <a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/SECURITY.md">SECURITY.md</a>.</li>
     </ul>
     <div class="cta" style="margin-top:34px">
-      <a class="btn primary" href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.2-beta.1">Download for Windows</a>
+      <a class="btn primary" href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1">Download for Windows</a>
       <a class="btn ghost" href="https://github.com/benkilcoyne10-dev/tactwell">Read the source</a>
     </div>
   </div>
@@ -187,7 +204,7 @@ footer a{color:var(--mute)}
 
 <footer>
   <div class="wrap">
-    Tactwell 0.1.2 early beta · Apache-2.0 ·
+    Tactwell 0.1.3 early beta · Apache-2.0 ·
     <a href="https://github.com/benkilcoyne10-dev/tactwell">GitHub</a> ·
     <a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/PRIVACY.md">Privacy</a> ·
     <a href="https://github.com/benkilcoyne10-dev/tactwell/issues">Report a problem</a>
