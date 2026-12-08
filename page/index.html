@@ -16,13 +16,14 @@
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
-a{color:var(--blue)}
+a{color:var(--blue);text-underline-offset:3px}
+::selection{background:rgba(134,214,176,.3);color:var(--ink)}
+html{scrollbar-color:var(--line) var(--bg);accent-color:var(--sage);caret-color:var(--sage)}
 a:focus-visible,video:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
 .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
 nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
 .brand{font-weight:700;font-size:20px;letter-spacing:.02em;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:10px}
 .brand img{width:34px;height:34px;display:block}
-.new{border-color:rgba(134,214,176,.35)}
 nav .links a{color:var(--mute);text-decoration:none;margin-left:22px;font-size:15px}
 nav .links a:hover{color:var(--ink)}
 
@@ -34,7 +35,6 @@ header.hero{position:relative;overflow:hidden;padding:56px 0 40px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 .hero .copy{position:relative;max-width:660px}
-.pill{display:inline-block;border:1px solid var(--line);background:var(--panel);color:var(--gold);border-radius:999px;padding:5px 14px;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
 h1{font-size:clamp(38px,6vw,64px);line-height:1.05;margin:18px 0 18px;letter-spacing:-.02em;font-weight:700}
 h1 em{font-style:normal;color:var(--sage)}
 .lede{font-size:20px;color:var(--mute);margin:0 0 28px}
@@ -44,42 +44,40 @@ h1 em{font-style:normal;color:var(--sage)}
 .btn.primary:hover{background:#a6e3c6}
 .btn.ghost{border:1px solid var(--line);color:var(--ink);background:var(--panel)}
 .btn.ghost:hover{border-color:var(--blue)}
-.btn.try{position:relative;color:var(--ink);background:linear-gradient(var(--panel2),var(--panel2)) padding-box,linear-gradient(120deg,var(--sage),#7fb7ff) border-box;border:2px solid transparent;box-shadow:0 0 0 0 rgba(134,214,176,.5);animation:tryglow 2.4s ease-out infinite}
-.btn.try:hover{box-shadow:0 0 24px rgba(134,214,176,.45)}
-.btn.try .new{display:inline-block;margin-left:10px;padding:2px 8px;border-radius:999px;background:var(--sage);color:#0c1615;font-size:12px;font-weight:700;vertical-align:2px}
-@keyframes tryglow{0%{box-shadow:0 0 0 0 rgba(134,214,176,.45)}70%{box-shadow:0 0 0 12px rgba(134,214,176,0)}100%{box-shadow:0 0 0 0 rgba(134,214,176,0)}}
-@media (prefers-reduced-motion:reduce){.btn.try{animation:none}}
+.btn.try{border:1px solid var(--line);color:var(--ink);background:transparent}
+.btn.try small{color:var(--mute);font-weight:400;font-size:14px;margin-left:8px}
+.btn.try:hover{border-color:var(--sage)}
 .fine{font-size:14px;color:var(--mute);margin-top:14px}
 
-.frame{margin:44px 0 0;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--panel);box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 1px rgba(126,159,217,.08)}
+.frame{margin:44px 0 0;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--panel);box-shadow:0 30px 80px rgba(0,0,0,.45)}
 .frame video,.frame img{display:block;width:100%;height:auto}
 .cap{font-size:14px;color:var(--mute);text-align:center;margin:12px 0 0}
 
 section{padding:72px 0;border-top:1px solid var(--line)}
 h2{font-size:clamp(26px,3.6vw,36px);line-height:1.15;margin:0 0 10px;letter-spacing:-.01em}
 .sub{color:var(--mute);margin:0 0 34px;max-width:680px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
-.card h3{margin:0 0 6px;font-size:18px}
-.card p{margin:0;color:var(--mute);font-size:16px}
-.card .k{color:var(--sage);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px;display:block}
+.rows{list-style:none;margin:0;padding:0;max-width:880px}
+.rows li{display:grid;grid-template-columns:minmax(170px,250px) 1fr;gap:6px 36px;padding:20px 0;border-top:1px solid var(--line)}
+.rows li:last-child{border-bottom:1px solid var(--line)}
+.rows h3{margin:0;font-size:18px;line-height:1.35}
+.rows p{margin:0;color:var(--mute);max-width:62ch}
 .quote{font-size:clamp(20px,2.6vw,26px);line-height:1.45;max-width:820px;margin:0;color:var(--ink)}
 .quote span{color:var(--gold)}
 .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 .shots figure{margin:0}
 .shots img{width:100%;height:auto;border-radius:14px;border:1px solid var(--line);display:block}
 .shots figcaption{font-size:14px;color:var(--mute);margin-top:8px}
-ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px;max-width:760px}
-ol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px 16px 58px;position:relative}
-ol.steps li:before{content:counter(s);position:absolute;left:16px;top:14px;width:28px;height:28px;border-radius:50%;background:var(--panel2);border:1px solid var(--sage);color:var(--sage);font-weight:700;text-align:center;line-height:26px;font-size:15px}
-.note{border-left:3px solid var(--gold);background:var(--panel);padding:14px 18px;border-radius:0 12px 12px 0;color:var(--mute);max-width:760px;margin-top:20px;font-size:16px}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:18px;max-width:760px}
+ol.steps li{counter-increment:s;padding-left:44px;position:relative}
+ol.steps li:before{content:counter(s);position:absolute;left:0;top:-4px;font-size:26px;line-height:1.2;font-weight:700;color:var(--sage);font-variant-numeric:tabular-nums}
+.note{border:1px solid var(--line);background:var(--panel);padding:14px 18px;border-radius:12px;color:var(--mute);max-width:760px;margin-top:20px;font-size:16px}
 .note b{color:var(--ink)}
 ul.plain{margin:0;padding-left:20px;color:var(--mute);max-width:760px}
 ul.plain li{margin-bottom:8px}
 ul.plain b{color:var(--ink)}
 footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--mute);font-size:14px}
 footer a{color:var(--mute)}
-@media (max-width:640px){nav .links a:not(.keep){display:none}.rings{right:-380px;opacity:.5}}
+@media (max-width:640px){.rows li{grid-template-columns:1fr}nav .links a:not(.keep){display:none}.rings{right:-380px;opacity:.5}}
 .fb{display:grid;gap:12px;max-width:640px}
 .fb textarea,.fb input{width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;font-size:16px;padding:12px 14px}
 .fb textarea{min-height:120px;resize:vertical}
@@ -117,15 +115,14 @@ footer a{color:var(--mute)}
   </svg>
   <div class="wrap">
     <div class="copy">
-      <span class="pill">New in 0.1.4 · voice built in</span>
       <h1>The assistant you wanted since <em>JARVIS</em>.</h1>
       <p class="lede">Tactwell keeps track of the due dates, the schedule, the house and your health numbers, so you can stay in the moment. It runs on your own Windows PC, and you give it a name and a face.</p>
       <div class="cta">
         <a class="btn primary" href="/download/">Download for Windows</a>
         <a class="btn ghost" href="#demo">Watch the 48-second demo</a>
-        <a class="btn try" href="/demo/">Try it in your browser<span class="new">No install</span></a>
+        <a class="btn try" href="/demo/">Try it in your browser<small>no install</small></a>
       </div>
-      <p class="fine">Version 0.1.4, early beta. Free and open source. Windows 10 or 11. No admin account needed.</p>
+      <p class="fine">Version 0.1.4 adds voice input. Early beta. Free and open source. Windows 10 or 11. No admin account needed.</p>
     </div>
 
     <div class="frame" id="demo">
@@ -148,28 +145,28 @@ footer a{color:var(--mute)}
   <div class="wrap">
     <h2>New in 0.1.4</h2>
     <p class="sub">Talk to it with nothing extra to install. Already on 0.1.3? It updates itself.</p>
-    <div class="grid">
-      <div class="card new"><span class="k">Voice</span><h3>Voice, built in</h3><p>Press the mic and talk. A small speech model in the zip turns your voice into text on this PC, so nothing is downloaded and your voice isn't sent anywhere for that. English only. Typing always works.</p></div>
-      <div class="card new"><span class="k">Honest</span><h3>It only says "done" when it did</h3><p>It never says it did something unless that actually worked. With the hands-free mic on, it ignores room talk it can't check.</p></div>
-      <div class="card new"><span class="k">Offline</span><h3>An honest offline mode</h3><p>Optional. When the connection drops, it stops trying the cloud and tells you at once what still works.</p></div>
-      <div class="card new"><span class="k">Security</span><h3>More proxies refused</h3><p>Without a token, every common proxy and tunnel is refused. One device's wrong guesses no longer lock everyone out.</p></div>
-    </div>
+    <ul class="rows">
+      <li><h3>Voice, built in</h3><p>Press the mic and talk. A small speech model in the zip turns your voice into text on this PC, so nothing is downloaded and your voice isn't sent anywhere for that. English only. Typing always works.</p></li>
+      <li><h3>It only says "done" when it did</h3><p>It never says it did something unless that actually worked. With the hands-free mic on, it ignores room talk it can't check.</p></li>
+      <li><h3>Offline mode</h3><p>Optional. When the connection drops, it stops trying the cloud and tells you at once what still works.</p></li>
+      <li><h3>More proxies refused</h3><p>Without a token, every common proxy and tunnel is refused. One device's wrong guesses no longer lock everyone out.</p></li>
+    </ul>
     <p class="note"><b>What's next:</b> a short tour for new users. Later: Linux and Mac.</p>
   </div>
 </section>
 
 <section id="what">
   <div class="wrap">
-    <h2>One assistant. Your whole day.</h2>
+    <h2>What it does</h2>
     <p class="sub">Ask about your tasks, your lights and last night's sleep in the same chat, because they all sit in one place.</p>
-    <div class="grid">
-      <div class="card"><span class="k">Today</span><h3>Your day at a glance</h3><p>What's next, your tasks and your home on one screen in your browser.</p></div>
-      <div class="card"><span class="k">Chat</span><h3>Ask in plain words</h3><p>Answers come from Claude on your own API key. No key? Pick a small free model that runs on your PC. It is much weaker than Claude.</p></div>
-      <div class="card"><span class="k">Reminders and tasks</span><h3>"Remind me tomorrow at 6"</h3><p>Say it or type it. "In 20 minutes" works too. These work with no AI key at all.</p></div>
-      <div class="card"><span class="k">Smart home</span><h3>Lights and plugs</h3><p>Through Home Assistant, or directly with Philips Hue and TP-Link Kasa and Tapo. A built-in demo house lets you try it first.</p></div>
-      <div class="card"><span class="k">Health</span><h3>Your numbers, on your PC</h3><p>Import Apple Health, WHOOP or Garmin data. You see what it found before anything is saved.</p></div>
-      <div class="card"><span class="k">Yours</span><h3>Name it. Pick its face.</h3><p>Choose the name it answers to and one of twelve looks. The name is also its wake word.</p></div>
-    </div>
+    <ul class="rows">
+      <li><h3>Your day at a glance</h3><p>What's next, your tasks and your home on one screen in your browser.</p></li>
+      <li><h3>Ask in plain words</h3><p>Answers come from Claude on your own API key. No key? Pick a small free model that runs on your PC. It is much weaker than Claude.</p></li>
+      <li><h3>"Remind me tomorrow at 6"</h3><p>Say it or type it. "In 20 minutes" works too. These work with no AI key at all.</p></li>
+      <li><h3>Lights and plugs</h3><p>Through Home Assistant, or directly with Philips Hue and TP-Link Kasa and Tapo. A built-in demo house lets you try it first.</p></li>
+      <li><h3>Your numbers, on your PC</h3><p>Import Apple Health, WHOOP or Garmin data. You see what it found before anything is saved.</p></li>
+      <li><h3>A name and a face you choose</h3><p>Choose the name it answers to and one of twelve looks. The name is also its wake word.</p></li>
+    </ul>
     <p style="margin:34px 0 0"><img src="avatars-dark.svg" alt="Five of the twelve built-in looks: Tact, Leaf, Orbit, House and Wave" style="width:100%;height:auto;border-radius:14px"></p>
   </div>
 </section>
@@ -177,11 +174,11 @@ footer a{color:var(--mute)}
 <section>
   <div class="wrap">
     <h2>See it</h2>
-    <p class="sub">Three screens from the demo. All sample data.</p>
+    <p class="sub">Three screens from the demo, all with sample data.</p>
     <div class="shots">
       <figure><img src="still-1-today.png" alt="Today screen: clock, week strip, the assistant panel and the day's schedule from a demo calendar" loading="lazy" width="1280" height="720"><figcaption>Today: your day at a glance.</figcaption></figure>
       <figure><img src="still-2-home.png" alt="Home screen showing a simulated house with rooms and devices" loading="lazy" width="1280" height="720"><figcaption>Home: a demo house to try before you connect yours.</figcaption></figure>
-      <figure><img src="still-3-privacy.png" alt="A card listing what the assistant keeps on this PC, with counts for conversations, saved facts and health data" loading="lazy" width="1280" height="720"><figcaption>A screen shows what stays on your PC and what leaves it.</figcaption></figure>
+      <figure><img src="still-3-privacy.png" alt="A card listing what the assistant keeps on this PC, with counts for conversations, saved facts and health data" loading="lazy" width="1280" height="720"><figcaption>Privacy: what stays on your PC and what leaves it.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -202,8 +199,7 @@ footer a{color:var(--mute)}
 
 <section id="privacy">
   <div class="wrap">
-    <h2>Cost and privacy, plainly</h2>
-    <p class="sub">What it costs and what leaves your PC.</p>
+    <h2>Cost and privacy</h2>
     <ul class="plain">
       <li><b>Tactwell is free</b> and open source under Apache-2.0. Read every line, change what you like.</li>
       <li><b>It runs on your PC.</b> The app only listens on this computer, so other devices on your network can't open it.</li>
