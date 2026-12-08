@@ -34,7 +34,7 @@
   const S = move(D.state);
   const GET = move(D.get);
   const copy = (x) => JSON.parse(JSON.stringify(x));
-  S.brain_available = true; // chat answers with sample replies (below), never a model
+  S.brain_available = true; // chat: sample replies, or an open model in this browser if the visitor picks it (below)
   S.model = "Sample replies"; // header chip shows this instead of a model name
   if (GET["/api/health/summary"]) GET["/api/health/summary"].garmin = null; // recording had no Garmin login
   // The app hides "fixture" (sample) events from the week strip; here everything is sample, so show them.
@@ -128,7 +128,7 @@
     emit("task.changed", { id }); return t;
   }
 
-  // ---- chat: sample replies only ----
+  // ---- chat: sample replies, or an open model in this browser if the visitor chooses it ----
   let saidSample = false;
   const REPLIES = [
     [/unlock|open/i, "Unlocking a door or opening the garage always waits for a person to press Confirm. Try it on the Home page."],
@@ -138,22 +138,130 @@
     [/week|plan/i, "This week: the invoice in two days, the furnace filter in three, car registration in five, and a long run to plan. The Plan page lays it out by day."],
     [/light|lamp/i, "You can switch any room's light on the Home page. In the app this works through Home Assistant, Hue or supported Kasa devices."],
   ];
-  function reply(text) {
+  const session = "console";
+  const LLM_KEY = "tactwell.demo.llm"; // "yes": model chosen (and cached), "no": sample chat chosen
+  const pref = () => { try { return localStorage.getItem(LLM_KEY); } catch { return null; } };
+  const setPref = (v) => { try { localStorage.setItem(LLM_KEY, v); } catch { /* this tab only */ } };
+  let mode = null, llm = null, why = "";
+  const history = [];
+  let turn = Promise.resolve();
+  const guide = (detail) => dispatchEvent(new CustomEvent("tactwell:guide", { detail })); // the guide reacts; answers stay in the chat box
+  const done = (text) => { emit("brain.done", { session, text, usage: {} }); guide("done"); };
+  const strip = (t) => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^\s+/, "");
+
+  // Same check as llm.js pick(), without loading the library: WebGPU, an adapter, room for the model's buffers.
+  async function gpuOK() {
+    try { const a = await navigator.gpu?.requestAdapter(); return !!a && a.limits.maxStorageBufferBindingSize >= 128 * 1024 * 1024; } catch { return false; }
+  }
+
+  // One small card above the chat box: the choice, then the download progress.
+  function card() {
+    const el = document.createElement("div");
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", "In-browser AI model");
+    el.style.cssText = "position:fixed;left:50%;bottom:136px;transform:translateX(-50%);z-index:2147483646;width:min(420px,calc(100vw - 24px));" +
+      "background:#13201f;color:#e7efe9;border:1px solid #2c4a44;border-radius:14px;padding:14px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 10px 30px #0008";
+    document.body.appendChild(el);
+    return el;
+  }
+  const btn = (label, primary) => `<button type="button" style="display:block;width:100%;margin-top:8px;padding:9px 12px;border-radius:10px;cursor:pointer;font:inherit;text-align:left;` +
+    (primary ? "background:#86d6b0;color:#0c1615;border:0;font-weight:600" : "background:transparent;color:#e7efe9;border:1px solid #2c4a44") + `">${label}</button>`;
+
+  function offer() {
+    return new Promise((resolve) => {
+      const el = card();
+      const wifi = matchMedia("(pointer: coarse)").matches ? "; Wi-Fi recommended" : ""; // phones and tablets
+      el.innerHTML = "<div>This demo can answer with a small open AI model that runs on your own device. Your messages stay in this tab.</div>" +
+        btn(`Chat with a real AI model running in your browser (about 290 MB download, once${wifi})`, true) + btn("Keep the sample chat", false);
+      const [yes, no] = el.querySelectorAll("button");
+      const end = (v) => { removeEventListener("keydown", esc, true); if (!v) el.remove(); resolve(v ? el : null); };
+      const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); end(false); } };
+      addEventListener("keydown", esc, true);
+      yes.onclick = () => end(true); no.onclick = () => end(false);
+      yes.focus();
+    });
+  }
+
+  async function start(el) {
+    el ??= card();
+    el.innerHTML = '<div id="tw-llm-t">Getting the model ready...</div><progress id="tw-llm-p" max="1" value="0" style="width:100%;margin-top:8px;accent-color:#86d6b0"></progress>' +
+      btn("Use the sample chat instead", false);
+    const t = el.querySelector("#tw-llm-t"), bar = el.querySelector("#tw-llm-p");
+    let quit;
+    const stop = new Promise((r) => { quit = r; el.querySelector("button").onclick = () => r("quit"); });
+    try {
+      llm = await import("/demo/llm.js?v=635b4d33");
+      const r = await Promise.race([stop, llm.load((f, text) => {
+        bar.value = f;
+        t.textContent = /^Loading model from cache/i.test(text) ? "Loading the model from this browser's cache..." : `Downloading the model, once: ${Math.round(f * 100)}%`;
+      })]);
+      if (r === "quit") { setPref("no"); return "canned"; }
+      setPref("yes"); S.model = "Open model in your browser";
+      return "llm";
+    } catch (e) {
+      console.warn("demo model", e);
+      why = "This browser couldn't start the AI model, so my replies are pre-written. ";
+      return "canned";
+    } finally { quit(); el.remove(); }
+  }
+
+  async function decide() {
+    if (pref() === "no") return "canned";
+    if (!(await gpuOK())) { why = "This browser can't run the AI model, so my replies are pre-written. "; return "canned"; }
+    if (pref() === "yes") return start();
+    const el = await offer();
+    if (!el) { setPref("no"); return "canned"; }
+    return start(el);
+  }
+
+  function canned(text) {
     const hit = REPLIES.find(([re]) => re.test(text));
     let out = hit ? hit[1] : "This demo can only give a few sample replies. In the app you chat with Claude (your own API key) or a free local model through Ollama.";
-    if (!saidSample) { out = "This is a demo with sample data, so my replies are pre-written. " + out; saidSample = true; }
-    const session = "console";
-    setTimeout(() => {
-      emit("brain.turn_start", { session, source: "demo" });
-      if (hit && hit[2]) protocol(hit[2]);
+    if (!saidSample) { out = "This is a demo with sample data. " + (why || "My replies are pre-written. ") + out; saidSample = true; }
+    if (hit && hit[2]) protocol(hit[2]);
+    return new Promise((resolve) => {
       let i = 0;
       const words = out.split(/(?<= )/);
       const tick = () => {
         if (i < words.length) { emit("brain.text", { session, delta: words.slice(i, i + 3).join("") }); i += 3; setTimeout(tick, 40); }
-        else emit("brain.done", { session, text: out, usage: {} });
+        else { done(out); resolve(); }
       };
       tick();
-    }, 300);
+    });
+  }
+
+  async function live(text) {
+    let raw = "", shown = "";
+    const lead = saidSample ? "" : "This is a demo with sample data. ";
+    for await (const d of llm.ask(history, text, { house: S.house, today: GET["/api/today"] })) {
+      raw += d;
+      const out = strip(raw);
+      if (out.length > shown.length) {
+        if (!shown && lead) emit("brain.text", { session, delta: lead });
+        emit("brain.text", { session, delta: out.slice(shown.length) }); shown = out;
+      }
+    }
+    shown = shown.trim();
+    if (!shown) throw new Error("empty answer");
+    saidSample = true;
+    history.push({ role: "user", content: text }, { role: "assistant", content: shown });
+    done(lead + shown);
+  }
+
+  function reply(text) {
+    text = text.slice(0, 400);
+    turn = turn.then(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+      emit("brain.turn_start", { session, source: "demo" });
+      guide("think");
+      mode ??= await decide();
+      if (mode === "llm") {
+        try { return await live(text); } catch (e) {
+          console.warn("demo model", e); mode = "canned"; why = "The AI model stopped, so my replies are pre-written. ";
+        }
+      }
+      return canned(text);
+    }).catch((e) => console.warn("demo chat", e));
   }
 
   // ---- routes ----
