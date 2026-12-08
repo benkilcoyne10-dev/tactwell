@@ -4,12 +4,48 @@ rm -rf out && mkdir out
 cp *.html *.png *.svg *.mp4 out/ 2>/dev/null || true
 sed -i "s#__BACKEND_URL__#${AMPLIFY_BACKEND_URL:-}#g; s#__BACKEND_KEY__#${AMPLIFY_BACKEND_PUBLISHABLE_KEY:-}#g" out/index.html
 
-# Short links. Each visit shows in the access log under its own path, then the page forwards.
-# On each release, change the tag in DOWNLOAD (the page's buttons all use /download/).
-DOWNLOAD="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.4-beta.1"
+# Download. The one-click zip is fetched from the GitHub release at build time and checked
+# against its SHA-256; a mismatch fails the build and the live site stays as it was.
+# On each release, change TAG, ASSET and SHA together (the page's buttons all use /download/).
+TAG="v0.1.4-beta.1"
+ASSET="tactwell-beta-oneclick-2740c5a2.zip"
+SHA="f8d3d35c3fb3dd9e9b3798fd99464f9a05b435a7f738b3227fea70a330a33089"
+# Downloads per month served from here before the button switches to GitHub (119.4 MB each;
+# 480 is about 57 GB, which leaves room under the free plan's 100 GB for the page itself).
+CAP="${DOWNLOAD_CAP:-480}"
+GITHUB="https://github.com/benkilcoyne10-dev/tactwell/releases/download/$TAG/$ASSET"
+mkdir -p out/files
+curl -fsSL --retry 3 -o "out/files/$ASSET" "$GITHUB"
+echo "$SHA  out/files/$ASSET" | sha256sum -c -
+mkdir -p out/download
+cat > out/download/index.html <<HTML
+<!doctype html><meta charset="utf-8"><title>Download Tactwell</title><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<noscript><meta http-equiv="refresh" content="0;url=$GITHUB"></noscript>
+<p style="font:16px system-ui,sans-serif;margin:3em auto;max-width:30em">Your download is starting. <a id="go" href="$GITHUB">Use this link if it does not start.</a></p>
+<script>
+(async () => {
+  const here = "/files/$ASSET", github = "$GITHUB", cap = $CAP;
+  const api = "${AMPLIFY_BACKEND_URL:-}", key = "${AMPLIFY_BACKEND_PUBLISHABLE_KEY:-}";
+  let to = github;
+  try {
+    const stop = new AbortController(); setTimeout(() => stop.abort(), 4000);
+    const h = { apikey: key, "content-type": "application/json" };
+    const r = await fetch(api + "/rest/downloads", { method: "POST", headers: { ...h, prefer: "return=representation" }, body: "{}", signal: stop.signal });
+    const [row] = await r.json();
+    const d = new Date(), month = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+    const [first] = await (await fetch(api + "/rest/downloads?select=id&order=id.asc&limit=1&created_at=gte." + month, { headers: h, signal: stop.signal })).json();
+    if (row.id - first.id < cap) to = here;
+  } catch (e) {}
+  document.getElementById("go").href = to;
+  location.replace(to);
+})();
+</script>
+HTML
+
+# Short links. Each visit shows in the access log under its own path, then the page goes to the home page.
 link() {
   mkdir -p "out/$1"
   printf '<!doctype html><meta charset="utf-8"><title>Tactwell</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=%s"><link rel="canonical" href="%s"><p><a href="%s">Continue</a></p>\n' "$2" "$2" "$2" > "out/$1/index.html"
 }
-link download "$DOWNLOAD"
 for s in hn reddit ig x yt; do link "$s" "/"; done
