@@ -40,6 +40,11 @@
   // The app hides "fixture" (sample) events from the week strip; here everything is sample, so show them.
   for (const k in GET) if (k.startsWith("/api/today") && GET[k] && GET[k].calendar) GET[k].calendar.provider = "demo";
   S.pending = [];
+  // ?avatar=owl shows the demo with that look (the avatar gallery links here); kept for this browser only.
+  const LOOKS = (GET["/api/assistant"] || {}).avatars || [];
+  const look = new URLSearchParams(location.search).get("avatar");
+  if (LOOKS.includes(look)) try { localStorage.setItem("basil.assistant", JSON.stringify({ name: "Tactwell", avatar: look })); } catch { /* no storage */ }
+  const myLook = () => { try { return JSON.parse(localStorage.getItem("basil.assistant") || "{}").avatar; } catch { return ""; } };
   S.tasks = copy((GET["/api/tasks?include_done=1"] || {}).tasks || S.tasks || []);
 
   // ---- live updates to the screen, like the server's socket ----
@@ -271,6 +276,10 @@
     let m;
     if (p === "/api/ws-ticket") return { ticket: "demo" };
     if (p === "/api/state") return S;
+    if (p === "/api/assistant" && method === "GET") {
+      const a = GET["/api/assistant"] || {};
+      return { ...a, avatar: (a.avatars || []).includes(myLook()) ? myLook() : a.avatar };
+    }
     if (p === "/api/tasks" && method === "GET")
       return { ...GET["/api/tasks"], tasks: tasks().filter((t) => q.includes("include_done") || t.state !== "done") };
     if (p === "/api/tasks" && method === "POST") return taskAdd(body);
