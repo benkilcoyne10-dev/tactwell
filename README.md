@@ -30,22 +30,22 @@
 </p>
 
 <p align="center">
-  <a href="https://tactwell.amplify.app"><b>Website</b></a> ·
-  <a href="https://tactwell.amplify.app/demo/"><b>Try it in your browser</b></a> ·
-  <a href="#what-it-does"><b>What it does</b></a> ·
-  <a href="#whats-in-the-beta"><b>What's in it</b></a> ·
-  <a href="#install"><b>Install</b></a> ·
-  <a href="#beta-limits"><b>Beta limits</b></a> ·
-  <a href="#troubleshooting"><b>Help</b></a> ·
-  <a href="#cost-and-privacy"><b>Cost and privacy</b></a> ·
-  <a href="#security"><b>Security</b></a> ·
-  <a href="#whats-next"><b>What's next</b></a> ·
-  <a href="#faq"><b>FAQ</b></a>
+  <a href="https://tactwell.amplify.app">Website</a> ·
+  <a href="https://tactwell.amplify.app/demo/">Try it in your browser</a> ·
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#whats-in-the-beta">What's in it</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#beta-limits">Beta limits</a> ·
+  <a href="#troubleshooting">Help</a> ·
+  <a href="#cost-and-privacy">Cost and privacy</a> ·
+  <a href="#security">Security</a> ·
+  <a href="#whats-next">What's next</a> ·
+  <a href="#faq">FAQ</a>
 </p>
 
 > [!IMPORTANT]
 > **The Tactwell 0.1.4 early beta is out**, with voice input that runs on your PC and needs nothing installed, more careful voice replies, an honest offline mode and security fixes. 0.1.3 installs it by itself. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.4-beta.1), then follow [Install](#install).
-> It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**. A ⭐ helps others find it too.
+> It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**.
 
 > [!WARNING]
 > **Your Claude.ai plan won't work in Tactwell.** Claude Free, Pro or Max is for the Claude website and app only.
@@ -57,23 +57,21 @@
 
 Tactwell is a personal assistant that lives on your own computer and opens in your browser. You talk to it or type, and it can:
 
-- **Run your day:** "remind me at 6pm to call the plumber", "add milk to my list", "what's on today?"
-- **Run your home:** turn lights and plugs on or off through Home Assistant, Philips Hue or TP-Link Kasa and Tapo, or try it all on a built-in demo house first.
-- **Read your health numbers:** import Apple Health, WHOOP or Garmin data and ask about your sleep, steps or workouts.
-- **Play music:** control Spotify, if you connect it.
-- **Go with you:** open it on your phone's browser over your own private Tailscale link.
+- Take requests like "remind me at 6pm to call the plumber", "add milk to my list", "what's on today?".
+- Turn lights and plugs on or off through Home Assistant, Philips Hue or TP-Link Kasa and Tapo, or try it all on a built-in demo house first.
+- Import Apple Health, WHOOP or Garmin data and answer questions about your sleep, steps or workouts.
+- Control Spotify, if you connect it.
+- Open on your phone's browser over your own private Tailscale link.
 
 Replies come from Claude on your own API key, or from a free model on your PC through Ollama.
 
 ## Why Tactwell
 
-- **One place for your day.** Reminders, tasks, your smart home, your music and your health numbers sit side by side, so you can ask about all of them in one chat.
-- **It runs on your PC.** The app only listens on this computer (`127.0.0.1`). Other devices on your network can't open it unless you connect your phone with its own key.
-- **Talk to it.** Press the mic and speak. Your voice is turned into text on your PC, never sent anywhere for that.
-- **Make it yours.** Pick a name it answers to and one of twelve looks.
-- **Your key, your bill, no surprises.** Chat uses your own Anthropic API key. Paid background jobs stay off until you turn them on.
-- **Try it without a smart home.** A built-in demo house lets you see the home features before you connect anything.
-- **Open source.** Apache-2.0. Read every line, change what you like.
+Everything sits in one place, so one chat can answer "what's on today?" and "how did I sleep?" and turn off the porch light.
+
+The app only listens on this computer (`127.0.0.1`). Other devices on your network can't open it unless you connect your phone with its own key. When you press the mic, your voice is turned into text on your PC and isn't sent anywhere for that.
+
+Chat uses your own Anthropic API key, and paid background jobs stay off until you turn them on. You pick the name it answers to and one of twelve looks. It's open source under Apache-2.0.
 
 ## What's in the beta
 
