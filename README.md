@@ -14,7 +14,7 @@
 
 <p align="center">
   <img alt="Status: early beta" src="https://img.shields.io/badge/status-early%20beta-d7a769?style=flat-square&labelColor=101d1b">
-  <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-9db59a?style=flat-square&labelColor=101d1b">
+  <img alt="Platform: Windows, Linux and Docker" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20Docker-9db59a?style=flat-square&labelColor=101d1b">
   <img alt="Version: 0.1.4 beta" src="https://img.shields.io/badge/version-0.1.4%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/benkilcoyne10-dev/tactwell?style=flat-square&labelColor=101d1b&color=9db59a"></a>
 </p>
@@ -31,6 +31,7 @@
 
 <p align="center">
   <a href="https://tactwell.amplify.app"><b>Website</b></a> ·
+  <a href="https://tactwell.amplify.app/demo/"><b>Try it in your browser</b></a> ·
   <a href="#whats-in-the-beta"><b>What's in it</b></a> ·
   <a href="#install"><b>Install</b></a> ·
   <a href="#beta-limits"><b>Beta limits</b></a> ·
@@ -41,7 +42,7 @@
 </p>
 
 > [!IMPORTANT]
-> **The Tactwell 0.1.4 early beta is out**, with voice input that needs nothing installed and more requests from proxies refused without a token. 0.1.3 installs it by itself. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.4-beta.1), then follow [Install](#install).
+> **The Tactwell 0.1.4 early beta is out**, with voice input that runs on your PC and needs nothing installed, more careful voice replies, an honest offline mode and security fixes. 0.1.3 installs it by itself. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.4-beta.1), then follow [Install](#install).
 > It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**. A ⭐ helps others find it too.
 
 > [!WARNING]
@@ -53,7 +54,8 @@
 ## Why Tactwell
 
 - **One place for your day.** Reminders, tasks, your smart home, your music and your health numbers sit side by side, so you can ask about all of them in one chat.
-- **It runs on your PC.** The app only listens on this computer (`127.0.0.1`). Other devices on your network can't open it.
+- **It runs on your PC.** The app only listens on this computer (`127.0.0.1`). Other devices on your network can't open it unless you connect your phone with its own key.
+- **Talk to it.** Press the mic and speak. Your voice is turned into text on your PC, never sent anywhere for that.
 - **Make it yours.** Pick a name it answers to and one of twelve looks.
 - **Your key, your bill, no surprises.** Chat uses your own Anthropic API key. Paid background jobs stay off until you turn them on.
 - **Try it without a smart home.** A built-in demo house lets you see the home features before you connect anything.
@@ -62,15 +64,15 @@
 ## What's in the beta
 
 The beta was installed in a clean Windows Sandbox by script, not clicked through by hand, and tested on Linux and in demo mode.
-**No real microphone, smart-home device or API key was tested on Windows yet.** That's what the beta is for. See [what has and hasn't been checked](INSTALL.md#whats-been-checked-and-what-hasnt).
+Voice was tried with computer voices and recordings of one speaker. **No real smart-home device or API key was tested on Windows yet.** That's what the beta is for. See [what has and hasn't been checked](INSTALL.md#whats-been-checked-and-what-hasnt).
 
 <table>
   <tr>
     <td width="50%" valign="top"><b>☀️ Today screen</b><br>Your day at a glance in the browser: what's next, your tasks and your home.</td>
-    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered by Claude on your own API key. No key? Choose <b>Local</b> to chat with a small free model on your own PC through Ollama. It doesn't use tools, and its answers are often weak.</td>
+    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered by Claude on your own API key. No key? Choose <b>Local</b> to chat with a small free model on your own PC through Ollama. It doesn't use tools, and its answers are often weak. With the connectivity check on, Tactwell knows when it's offline and says so at once instead of waiting on the cloud.</td>
   </tr>
   <tr>
-    <td valign="top"><b>🪪 Your name, your look</b><br>Name your assistant and pick a look on the first run. The name is also its wake word. Voice is off by default and hasn't been tried with real voices yet.</td>
+    <td valign="top"><b>🎙️ Voice input</b><br>Press the mic button and talk. The one-click zip carries a small English speech model (Whisper base.en), so your words are turned into text on this PC, offline. It only says it did something when it really did. Loud music with singing still confuses it.</td>
     <td valign="top"><b>🎵 Music (optional)</b><br>Control Spotify by voice or chat. Playback control needs Spotify Premium and your own Spotify app Client ID. Off until you turn it on, and set to "none" it makes no music calls at all.</td>
   </tr>
   <tr>
@@ -82,7 +84,12 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
     <td valign="top"><b>🖱️ One zip, double-click install</b><br>The download carries its own private copy of Python and a ready-built dashboard. Double-click <b>Install Tactwell.cmd</b>. No admin account, and nothing else to install for Tactwell itself.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top"><b>🧹 Double-click uninstall</b><br>Your settings and data stay unless you ask.</td>
+    <td valign="top"><b>📱 Your phone</b><br>Open Tactwell in your phone's browser. <b>Connect a phone</b> shows a QR code with a key for that phone only, over Tailscale. See <a href="PHONE.md">PHONE.md</a>.</td>
+    <td valign="top"><b>🔄 Updates itself</b><br>From 0.1.3 on, the one-click install checks once a day and installs a newer version the next time it starts, only if its signature checks out.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>🪪 Your name, your look</b><br>Name your assistant and pick one of twelve looks on the first run. The name is also its wake word.</td>
+    <td valign="top"><b>🧹 Double-click uninstall</b><br>Your settings and data stay unless you ask.</td>
   </tr>
 </table>
 
@@ -164,9 +171,9 @@ Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.
 - **The install terms haven't been reviewed by a lawyer**, and the name Tactwell hasn't been trademark-cleared.
 - **A Claude.ai plan (Free, Pro or Max) doesn't work as an API key.** Claude chat needs a separate key, billed per use.
 - **Free local chat is weak.** It answered in the test, but the small model's answers were poor. It doesn't use tools and can be wrong, especially at math.
-- **Real devices are mostly untested:** microphone, speakers, cameras, Hue, TP-Link and Garmin. Home Assistant was only read, not controlled. Expect small fixes the first time you connect one.
-- **The one-click zip can't add Kasa, Tapo or the better free voice.** They need `python-kasa` or `onnxruntime`, which Tactwell doesn't ship. Use the PowerShell zip (`.venv\Scripts\python -m pip install python-kasa`), or put `EXTRA_PIP=python-kasa onnxruntime` in `.env` with Docker; see [LINUX.md](LINUX.md). Hue works on every install. On the one-click zip there is no `python` to type: open PowerShell in the Tactwell folder and run `.\runtime\python\python.exe -m basil hue-pair <bridge address>` (the same goes for the other `python -m basil` commands).
-- **The wake word hasn't been tried with real voices.** Voice is off by default.
+- **Real devices are mostly untested:** speakers, cameras, Hue, TP-Link and Garmin. The microphone was tried with computer voices and recordings of one speaker, not many real people. Home Assistant was only read, not controlled. Expect small fixes the first time you connect one.
+- **The one-click zip can't add Kasa or Tapo.** They need `python-kasa`, which Tactwell doesn't ship. The better free voice only needs `python -m basil voice-download` there, since the one-click zip already has `onnxruntime`. For Kasa and Tapo use the PowerShell zip (`.venv\Scripts\python -m pip install python-kasa`), or put `EXTRA_PIP=python-kasa onnxruntime` in `.env` with Docker; see [LINUX.md](LINUX.md). Hue works on every install. On the one-click zip there is no `python` to type: open PowerShell in the Tactwell folder and run `.\runtime\python\python.exe -m basil hue-pair <bridge address>` (the same goes for the other `python -m basil` commands).
+- **The wake word hasn't been tried with real voices.** The hands-free mic is off by default; the mic button works without it.
 - **Health import:** WHOOP has been tested on made-up data only, and Apple Health on one public sample export.
 - **Garmin is unofficial.** Sync uses garminconnect, a community library, not a Garmin API. Garmin can change or block it at any time. No real Garmin sign-in, sync or export file has been tested on this build.
 - **The phone view is new.** It runs in your phone's browser and needs your access token. The **Connect a phone** button (Connections, This phone) sets up the token and Tailscale's private HTTPS address, then shows a QR code with a key for that phone only. Tailscale has to be installed and signed in on the PC and the phone, with MagicDNS and HTTPS certificates on; see [PHONE.md](PHONE.md). Neither has been tried on a real phone.
@@ -259,6 +266,7 @@ To remove Ollama's model too, run `ollama rm llama3.2`. Remove Ollama itself fro
 - **Nothing, until you add a key or turn a feature on.**
 - **With a key:** the messages you send, plus the context Tactwell adds to answer them, go to Anthropic. That context can include your notes, tasks or health numbers when they help answer you. Anthropic's terms cover what happens next.
 - **Home Assistant, Hue and TP-Link devices** are contacted only if you connect them.
+- **Your voice stays on your PC.** Speech is turned into text here, by a model that ships in the zip. Only the text you send goes to Claude, as with typed chat.
 - **The better free voice** is downloaded only when you ask for it.
 - **Music** talks to Spotify only if you connect it. Set the music service to "none" and no music calls are made.
 - **Garmin** is contacted only after you connect it, to sign in and download your health data. Those requests may not appear in the app's outbound log.
@@ -350,7 +358,7 @@ Yes. Give it a name and it answers when a sentence starts with that name. A name
 <details>
 <summary><b>Does it run on Mac or Linux?</b></summary>
 
-The downloads are for Windows. Linux and Docker work from source; see [LINUX.md](LINUX.md). They were checked in a container, not on a desktop Linux install. A Mac is not checked.
+The downloads are for Windows. Linux and Docker (`docker compose up --build`) work from source; see [LINUX.md](LINUX.md). They were checked in a container, not on a desktop Linux install. A Mac is not checked.
 </details>
 
 <details>
