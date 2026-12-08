@@ -1,0 +1,41 @@
+{
+  "name": "Tactwell",
+  "short_name": "Tactwell",
+  "description": "Your local-first chief of staff and home HUD.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "launch_handler": { "client_mode": ["focus-existing", "auto"] },
+  "handle_links": "preferred",
+  "edge_side_panel": { "preferred_width": 420 },
+  "categories": ["productivity", "lifestyle"],
+  "orientation": "any",
+  "background_color": "#101d1b",
+  "theme_color": "#101d1b",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "share_target": {
+    "action": "/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title", "text": "text", "url": "url",
+      "files": [{ "name": "image", "accept": ["image/*", ".png", ".jpg", ".jpeg", ".webp", ".gif"] }]
+    }
+  },
+  "shortcuts": [
+    { "name": "Now (glance)", "short_name": "Now", "url": "/?glance", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Capture (brain dump)", "short_name": "Capture", "description": "Hold and ramble; Tactwell sorts it into tasks, reminders, notes and moments.", "url": "/?capture", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Open Assistant", "short_name": "Assistant", "url": "/?chat=1", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Signature walk", "short_name": "Signatures", "url": "/?walk", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Inbox", "url": "/?tab=Inbox", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Today", "url": "/?tab=Today", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Ambient display", "short_name": "Wall", "url": "/?ambient", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

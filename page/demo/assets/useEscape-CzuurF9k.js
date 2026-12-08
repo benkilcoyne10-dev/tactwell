@@ -1,0 +1,1 @@
+import{Ct as e,_n as t}from"./index-BPJezQFk.js";var n=t(),r=e(),i=!1;function a(e){let t=(0,n.useRef)(e);t.current=e,(0,n.useEffect)(()=>(i||(i=!0,window.addEventListener(`keydown`,e=>{e.key===`Escape`&&r.press()})),r.add(()=>t.current())),[])}export{a as t};

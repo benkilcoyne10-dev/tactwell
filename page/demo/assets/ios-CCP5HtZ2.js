@@ -1,0 +1,1 @@
+function e(e,t){return/iPhone|iPad|iPod/.test(e)||/Macintosh/.test(e)&&t>1}function t(){return!!navigator.standalone}export{t as n,e as t};
