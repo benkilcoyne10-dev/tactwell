@@ -32,12 +32,14 @@
 <p align="center">
   <a href="https://tactwell.amplify.app"><b>Website</b></a> ·
   <a href="https://tactwell.amplify.app/demo/"><b>Try it in your browser</b></a> ·
+  <a href="#what-it-does"><b>What it does</b></a> ·
   <a href="#whats-in-the-beta"><b>What's in it</b></a> ·
   <a href="#install"><b>Install</b></a> ·
   <a href="#beta-limits"><b>Beta limits</b></a> ·
   <a href="#troubleshooting"><b>Help</b></a> ·
   <a href="#cost-and-privacy"><b>Cost and privacy</b></a> ·
   <a href="#security"><b>Security</b></a> ·
+  <a href="#whats-next"><b>What's next</b></a> ·
   <a href="#faq"><b>FAQ</b></a>
 </p>
 
@@ -50,6 +52,18 @@
 > To chat with Claude in Tactwell you need a separate **Anthropic API key** from the [Anthropic Console](https://console.anthropic.com/), and Anthropic charges for it per use, on top of any plan you already have.
 > Set a monthly spending limit in the Console before you add the key.
 > **No key?** You can chat with a small free model on your own PC through Ollama. It is much weaker than Claude.
+
+## What it does
+
+Tactwell is a personal assistant that lives on your own computer and opens in your browser. You talk to it or type, and it can:
+
+- **Run your day:** "remind me at 6pm to call the plumber", "add milk to my list", "what's on today?"
+- **Run your home:** turn lights and plugs on or off through Home Assistant, Philips Hue or TP-Link Kasa and Tapo, or try it all on a built-in demo house first.
+- **Read your health numbers:** import Apple Health, WHOOP or Garmin data and ask about your sleep, steps or workouts.
+- **Play music:** control Spotify, if you connect it.
+- **Go with you:** open it on your phone's browser over your own private Tailscale link.
+
+Replies come from Claude on your own API key, or from a free model on your PC through Ollama.
 
 ## Why Tactwell
 
@@ -310,9 +324,17 @@ Tactwell is an early beta from one developer, and nobody outside the project has
 
 Please don't post the details in public. [Open an issue](../../issues/new) that only says you found one, and we'll find a private way to hear the rest.
 
-## What's planned
+## What's next
 
-Plans, not promises.
+Plans, not promises, and no dates.
+
+**Being worked on now**
+
+- [ ] A live sample house on the Home screen, so you can see it work before you connect anything
+- [ ] A **Send feedback** button inside the app
+- [ ] An optional Tailscale step in the installer, to make connecting your phone easier
+- [ ] Better voice: knowing when you've finished talking, and hearing you over background noise
+- [ ] An animated guide that shows new users around
 
 **Later**
 
