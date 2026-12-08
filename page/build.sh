@@ -2,6 +2,7 @@
 set -eu
 rm -rf out && mkdir out
 cp *.html *.png *.svg *.mp4 out/ 2>/dev/null || true
+cp -r demo out/   # "Try it in your browser": static files and sample data, nothing sent back
 sed -i "s#__BACKEND_URL__#${AMPLIFY_BACKEND_URL:-}#g; s#__BACKEND_KEY__#${AMPLIFY_BACKEND_PUBLISHABLE_KEY:-}#g" out/index.html
 
 # Download. The one-click zip is fetched from the GitHub release at build time and checked
