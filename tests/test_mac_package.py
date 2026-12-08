@@ -152,7 +152,7 @@ def test_the_model_downloads_only_after_a_y_and_settings_are_kept(tmp_path):
     (home / "app" / ".env").write_bytes(b"MINE=1\n")
     done, calls = run(home, tools, SCRIPTS[0], (tools / "python").as_posix(), "y\n\n")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "ollama pull llama3.2" in calls and "ollama cp llama3.2 basil" in calls
+    assert "ollama pull llama3.2" in calls and "ollama cp llama3.2 tactwell" in calls
     assert (home / "app" / ".env").read_bytes() == b"MINE=1\n"
 
 

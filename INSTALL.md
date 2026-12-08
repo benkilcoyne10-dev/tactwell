@@ -159,7 +159,7 @@ What to expect from the free model:
 3. Give a copy of it the name Tactwell looks for:
 
    ```powershell
-   ollama cp llama3.2 basil
+   ollama cp llama3.2 tactwell
    ```
 
 4. Ask something. Tactwell looks for the model on `127.0.0.1` and needs no restart.
@@ -186,7 +186,8 @@ Install only what you'll use, inside the venv:
 **Voice.** Out of the box Tactwell speaks with your browser's built-in voice. For a better free voice that runs on
 this PC (English), add onnxruntime (`.venv\Scripts\python -m pip install onnxruntime` in the PowerShell install,
 `.venv/bin/python -m pip install onnxruntime` on Linux) and run `python -m basil voice-download`, then restart.
-The one-click zip can't add onnxruntime, so this voice needs the PowerShell zip. It is
+The one-click zip already has onnxruntime, so there only the `voice-download` command is needed, run with its own
+Python (see "Philips Hue without Home Assistant"). It is
 Supertone's Supertonic model: a 267 MB download from Hugging Face under the Open RAIL-M license, which the command
 shows and asks you to accept (it forbids some uses). `BASIL_SUPERTONIC_VOICE` picks one of ten voices (`M1` to `M5`,
 `F1` to `F5`). For a Piper voice instead, install `requirements-voice-gpl.txt` (GPL, read NOTICE.md first), then download a piper voice into `voices\`:
@@ -417,7 +418,7 @@ stands in for Claude, the clock is frozen, and the house is simulated.
 
 ## Known limitations
 
-This is an early beta (0.1.3). What to expect:
+This is an early beta (0.1.4). What to expect:
 
 - **Setup needs developer tools.** Python 3.11 or newer and Node.js 22 LTS, and an internet connection for the
   first start. The latest clean install was tried on Windows 11 with Python 3.14 and Node 26 only.
@@ -425,7 +426,9 @@ This is an early beta (0.1.3). What to expect:
   served by Ollama (see "Free local chat"). The free small model does not use tools, can be wrong (especially at
   math), has not been tried on a clean install and cannot look at photos. With neither, timers, reminders, tasks and
   the screens work, and chat says what it needs.
-- **No speech to text by default.** `start.ps1` does not install it. Add it with
+- **Speech to text is built into the one-click zip only.** It runs on this PC, offline, in English, with OpenAI's
+  Whisper base.en (77 MB). Tried with computer voices and with clips of one speaker on one desk mic. It can mishear
+  names, and music with singing in the room confuses it. `start.ps1` does not install it. Add it with
   `.venv\Scripts\python -m pip install -e ".[voice]"`. The local microphone stays off until you set
   `BASIL_LOCAL_MIC=true`.
 - **No phone app in this download.** Use the browser. The "Get the app" button has nothing to download.

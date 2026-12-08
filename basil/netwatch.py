@@ -12,6 +12,12 @@ at once and nothing said why. So Basil watches the line himself:
   logged, not announced: smart, not naggy). "net.back" goes out on the bus so other parts can catch up.
 
 "Is the internet down?" is answered in code. The last outages are kept for Systems.
+
+Offline mode, Dec 7 (DNS out for an hour): the 5-minute check left Basil trying Claude and sitting through the DNS
+wait for minutes, and a cloud ask got a made-up answer. So there's also a cheap line check every FAST_EVERY_S
+seconds (a name lookup and a TCP connect, no TLS, nothing downloaded): FAST_MISSES misses in a row and Basil is
+offline at once; while offline, the first good one runs the full check, so "back" is known in seconds. Offline, a
+cloud ask (mail, Docs, calendar, Spotify, the web, weather) gets OFFLINE_REPLY in code instead of a model's guess.
 """
 from __future__ import annotations
 
@@ -32,6 +38,15 @@ UP_EVERY_S = 300        # while it's up
 DOWN_EVERY_S = 7 * 60   # while it's down: The user's seven minutes
 CONFIRM_S = 30          # one failure is re-tried this soon before it counts
 ANNOUNCE_MIN = 7        # outages this long or longer get a "back" notice
+FAST_EVERY_S = 5        # the cheap line check (offline mode)
+FAST_MISSES = 2         # misses in a row before it counts as offline
+FAST_TIMEOUT_S = 2.0    # a lookup or connect slower than this is a miss (Windows waits 20-30 s on dead DNS)
+OFFLINE_REPLY = "I'm offline, so no email, Docs or Spotify. Lights, locks, timers and reminders still work."
+# asks that need the internet: answered with OFFLINE_REPLY while offline, never handed to a model that can't do them
+_CLOUD_ASK = re.compile(
+    r"\b(?:e-?mails?|gmail|inbox|google (?:docs?|drive|sheets?|slides?)|docs?|spreadsheet|calendar|"
+    r"spotify|playlist|song|music|podcast|weather|forecast|search (?:the )?(?:web|internet|online)|"
+    r"google (?:it|that|for)|look (?:it|that) up online|news|youtube|garmin|flight)\b", re.I)
 KEY = "net.outages"
 KEEP = 10
 
@@ -46,9 +61,16 @@ def _clock(ts: float) -> str:
 
 class NetWatch:
     def __init__(self, db: Any = None, bus: Any = None, notify: Any = None, probe: Any = None,
-                 time_fn: Any = time.time, sleep_fn: Any = None) -> None:
+                 time_fn: Any = time.time, sleep_fn: Any = None, fast_probe: Any = None,
+                 fast_timeout_s: float = FAST_TIMEOUT_S) -> None:
         self.db, self.bus, self.notify = db, bus, notify
         self._probe = probe or self._https_probe
+        self._fast_probe = fast_probe or self._line_probe
+        self.fast_timeout_s = fast_timeout_s
+        self._misses = 0
+        self._lookup: asyncio.Task[Any] | None = None  # a quick check still waiting on the OS (dead DNS)
+        self._fast_task: asyncio.Task[Any] | None = None
+        self.enabled_fn: Any = None  # () -> bool: offline mode switched on (the app's "23-offline-mode" flag)
         self._time = time_fn
         self._sleep = sleep_fn or asyncio.sleep
         self.online: bool | None = None  # None until the first check
@@ -71,6 +93,19 @@ class NetWatch:
                             return True
                 except Exception:  # noqa: BLE001 - no DNS, no route, timeout: try the other host
                     continue
+        return False
+
+    async def _line_probe(self) -> bool:
+        """A name lookup and a TCP connect to either probe host: no TLS, nothing downloaded."""
+        from urllib.parse import urlsplit
+
+        for url in PROBES:
+            try:
+                _, writer = await asyncio.open_connection(urlsplit(url).hostname, 443)
+            except Exception:  # noqa: BLE001 - no DNS, no route: try the other host
+                continue
+            writer.close()
+            return True
         return False
 
     async def _reachable(self) -> bool:
@@ -97,12 +132,55 @@ class NetWatch:
             except Exception:  # noqa: BLE001
                 log.exception("sending what was waiting for the internet failed")
         elif not up and self.online is not False:
-            self.down_since = now
-            log.warning("internet down; rechecking every %d min", DOWN_EVERY_S // 60)
-            if self.bus is not None:
-                await self.bus.publish("net.down", {"since": now})
+            await self._went_down(now)
         self.online = up
         return up
+
+    async def _went_down(self, now: float) -> None:
+        self.down_since = now
+        self.online = False
+        log.warning("internet down; rechecking every %d min", DOWN_EVERY_S // 60)
+        if self.bus is not None:
+            await self.bus.publish("net.down", {"since": now})
+
+    async def _fast_reachable(self) -> bool:
+        """One quick check, never longer than ``fast_timeout_s``. A lookup the OS is still sitting on is a miss, and
+        no second one is started behind it (threads would pile up on dead DNS)."""
+        if self._lookup is not None and not self._lookup.done():
+            return False
+        self._lookup = asyncio.ensure_future(self._fast_probe())
+        try:
+            return bool(await asyncio.wait_for(asyncio.shield(self._lookup), self.fast_timeout_s))
+        except Exception:  # noqa: BLE001 - slow, no DNS, no route: a miss
+            return False
+
+    async def fast_tick(self) -> None:
+        """The cheap line check: two misses in a row and Basil is offline now; offline, a good one runs the full
+        check so "back" is confirmed over HTTPS at once."""
+        if await self._fast_reachable():
+            self._misses = 0
+            if self.online is False:
+                await self.check()
+            return
+        self._misses += 1
+        if self._misses >= FAST_MISSES and self.online is not False:
+            await self._went_down(self._time())
+
+    def offline(self) -> bool:
+        """Offline mode is on: the line is down and the switch for it isn't off."""
+        if self.online is not False:
+            return False
+        try:
+            return bool(self.enabled_fn()) if self.enabled_fn is not None else True
+        except Exception:  # noqa: BLE001
+            return True
+
+    async def offline_instant(self, t: str, person: bool) -> tuple[str, str] | None:
+        """Offline, a cloud ask gets the honest line at once (an instant answer), not a model's guess."""
+        if not self.offline() or not _CLOUD_ASK.search(t or ""):
+            return None
+        log.info("offline: %r needs the internet; said so", (t or "")[:60])
+        return OFFLINE_REPLY, "offline"
 
     async def _back(self, now: float) -> None:
         start = self.down_since or now
@@ -186,9 +264,20 @@ class NetWatch:
                     log.exception("internet check failed")
                 await self._sleep(self.next_delay())
 
-        self._task = asyncio.get_running_loop().create_task(loop(), name="netwatch")
+        async def fast() -> None:
+            while True:
+                await asyncio.sleep(FAST_EVERY_S)
+                try:
+                    await self.fast_tick()
+                except Exception:  # noqa: BLE001
+                    log.exception("quick internet check failed")
+
+        loop_ = asyncio.get_running_loop()
+        self._task = loop_.create_task(loop(), name="netwatch")
+        self._fast_task = loop_.create_task(fast(), name="netwatch-fast")
 
     async def stop(self) -> None:
-        if self._task is not None:
-            self._task.cancel()
-            await asyncio.gather(self._task, return_exceptions=True)
+        for task in (self._task, self._fast_task):
+            if task is not None:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)

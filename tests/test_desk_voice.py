@@ -245,3 +245,29 @@ async def test_owners_answer_keeps_the_music_down_while_he_talks() -> None:
         await mic2.feed(np.zeros(1600, dtype=np.float32))
     await asyncio.sleep(0.05)
     assert outside.calls == []  # room talk outside a conversation leaves the music alone
+
+
+# shared with other voice tests (the public export keeps this file)
+class Judge:
+    """The brain, with the small model's "was that meant for Basil?" scripted."""
+
+    available = True
+
+    def __init__(self, verdict: str) -> None:
+        self.verdict, self.asked = verdict, []
+        self.client = SimpleNamespace(messages=SimpleNamespace(create=self._create))
+
+    async def _create(self, **kw: Any) -> Any:
+        self.asked.append((kw["system"], kw["messages"][0]["content"]))
+        return SimpleNamespace(content=[SimpleNamespace(text=self.verdict)], usage=None)
+
+    async def ask(self, text: str, session: str, source: str, room: str) -> Any:
+        return SimpleNamespace(text="Sure.")
+
+
+class Heard:
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    async def transcribe(self, audio: bytes) -> str:
+        return self.text

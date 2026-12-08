@@ -8,7 +8,13 @@ packages as Windows wheels. This script checks both, puts them together and writ
     python build_release.py requirements APP              print the app's own package list, for pip download
     python build_release.py build --app APP --python-zip PY.zip --python-sha256 HEX --wheels WHEELS
                                   --installer RENDERED --out RELEASE.zip [--folder NAME]
-                                  [--allow-license DIST] [--dashboard-licenses DIR]
+                                  [--allow-license DIST] [--dashboard-licenses DIR] [--stt-model DIR --vc-runtime DIR]
+
+--stt-model ships a speech model in runtime/stt/<folder name> (voice input with nothing to install) and checks the
+wheels of pyproject's "stt" extra (onnx-asr, onnxruntime) like the app's own. The folder needs the model's files,
+MODEL.json (name, source, revision, license) and its LICENSE text. onnxruntime also needs Microsoft's C++ runtime
+(msvcp140.dll, msvcp140_1.dll), which a PC without the Visual C++ Redistributable lacks: --vc-runtime names a folder
+with Microsoft's signed copies, put next to python.exe.
 
 What `build` refuses (and nothing is written):
   - a Python zip whose SHA-256 isn't the one given, or that isn't an embeddable package for the expected version
@@ -38,6 +44,7 @@ import base64
 import csv
 import hashlib
 import io
+import itertools
 import json
 import os
 import posixpath
@@ -116,9 +123,52 @@ def safe_member(name):
     return ".." not in parts and "" not in parts[:-1]
 
 
-def core_requirements(app):
+def core_requirements(app, extra=None):
     with open(os.path.join(app, "pyproject.toml"), "rb") as f:
-        return list(tomllib.load(f)["project"].get("dependencies", []))
+        project = tomllib.load(f)["project"]
+    return list(project.get("dependencies", [])) + (project["optional-dependencies"][extra] if extra else [])
+
+
+STT_EXTRA = "stt"  # the packages the built-in speech model runs on (pyproject.toml), checked like the app's own
+
+
+def stt_model(path):
+    """The --stt-model folder: the model's files, MODEL.json (name, source, revision, license) and its LICENSE text."""
+    try:
+        with open(os.path.join(path, "MODEL.json"), encoding="utf-8") as f:
+            info = json.load(f)
+    except (OSError, ValueError) as e:
+        raise BuildError(f"--stt-model needs a MODEL.json with name, source, revision and license ({e})")
+    if not all(isinstance(info.get(k), str) and info[k] for k in ("name", "source", "revision", "license")):
+        raise BuildError("the speech model's MODEL.json needs name, source, revision and license")
+    if not os.path.isfile(os.path.join(path, "LICENSE")):
+        raise BuildError("the speech model folder needs its LICENSE text")
+    if COPYLEFT.search(info["license"]):
+        raise BuildError(f"the speech model is under {info['license']}; not shipping it")
+    # every model file pinned by SHA-256 in MODEL.json ({"sha256": {"<file>": "<hex>"}}), so the zip ships the
+    # files that were checked, not whatever is in the folder on the day of the build
+    pins = info.get("sha256")
+    if not isinstance(pins, dict) or not pins:
+        raise BuildError("the speech model's MODEL.json needs sha256: {file: hex} for each model file")
+    present = {os.path.relpath(os.path.join(dp, f), path).replace(os.sep, "/")
+               for dp, _, fn in os.walk(path) for f in fn} - {"MODEL.json", "LICENSE"}
+    if unpinned := sorted(present - set(pins)):
+        raise BuildError(f"the speech model folder has {', '.join(unpinned)}, which MODEL.json's sha256 doesn't list")
+    for name, want in sorted(pins.items()):
+        if name not in present:
+            raise BuildError(f"MODEL.json pins {name}, which the speech model folder doesn't have")
+        if not isinstance(want, str) or sha256_file(os.path.join(path, name)) != want.lower():
+            raise BuildError(f"the speech model's {name} isn't the file MODEL.json pins (SHA-256 differs)")
+    return info
+
+
+def check_vc_runtime_source(folder):
+    """Microsoft's terms let an app ship msvcp140*.dll from Visual Studio's Redist folder (Distributable Code); the
+    copies in Windows' own System32 or SysWOW64 are the PC's, so a build never takes them from there."""
+    parts = [p.lower() for p in re.split(r"[\\/]+", str(folder)) if p]
+    if any(a == "windows" and b in ("system32", "syswow64") for a, b in itertools.pairwise(parts)):
+        raise BuildError("--vc-runtime points at Windows' own copies; use the ones in Visual Studio's "
+                         r"VC\Redist\MSVC\<version>\x64\Microsoft.VC14x.CRT folder")
 
 
 REQ = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?\s*([^;]*)(?:;\s*(.*))?$")
@@ -460,12 +510,22 @@ def write_zip(root, out, folder):
     return len(files)
 
 
+VC_RUNTIME = ("msvcp140.dll", "msvcp140_1.dll")  # onnxruntime needs these; Python's zip has only vcruntime140*.dll
+
+
 def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=None, allow_license=(),
-          dashboard_extra=None, report=print):
+          dashboard_extra=None, report=print, stt=None, vc_runtime=None):
     if os.path.exists(out):
         raise BuildError(f"{out} exists; not overwriting")
     allow = {norm(a) for a in allow_license}
     check_python_zip(python_zip, python_sha256)
+    stt_info = stt_model(stt) if stt else None
+    if stt and not (vc_runtime and all(os.path.isfile(os.path.join(vc_runtime, n)) for n in VC_RUNTIME)):
+        # a PC without the Visual C++ Redistributable (Windows Sandbox, a new install) can't load onnxruntime
+        raise BuildError(f"the speech model runs on onnxruntime, which needs {' and '.join(VC_RUNTIME)}: pass "
+                         "--vc-runtime with a folder holding Microsoft's signed copies")
+    if stt:
+        check_vc_runtime_source(vc_runtime)
 
     files = sorted(os.listdir(wheels_dir))
     sdists = [f for f in files if f.endswith((".tar.gz", ".zip", ".tar.bz2"))]
@@ -484,7 +544,7 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
     dupes = sorted({d for d in dists if dists.count(d) > 1})
     if dupes:
         raise BuildError(f"more than one version of {dupes}")
-    roots = core_requirements(app)
+    roots = core_requirements(app, STT_EXTRA if stt else None)
     missing, needed = check_closure(wheels, roots)
     if missing:
         raise BuildError(f"no wheel for {missing}, which the app needs on Windows")
@@ -524,6 +584,12 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
         skipped = []
         for w in wheels:
             skipped += install_wheel(w, site)
+        if stt:  # next to the Python: an update replaces runtime\ whole, and the manifest lists it
+            shutil.copytree(stt, os.path.join(root, "runtime", "stt", os.path.basename(os.path.normpath(stt))))
+            for n in VC_RUNTIME:  # next to python.exe, where Windows looks first for an extension's DLLs
+                if os.path.exists(os.path.join(rt, n)):
+                    raise BuildError(f"the Python zip already has {n}; drop --vc-runtime")
+                shutil.copyfile(os.path.join(vc_runtime, n), os.path.join(rt, n))
 
         lic_dir = os.path.join(root, "licenses")
         os.makedirs(os.path.join(lic_dir, "python"))
@@ -532,8 +598,15 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
         for w in wheels:
             d = os.path.join(site, w["distinfo"])
             dest = os.path.join(lic_dir, "packages", w["dist"])
-            if not any(LICENSE_FILE.match(f) or os.path.basename(dp) == "licenses"
-                       for dp, _, fn in os.walk(d) for f in fn):
+            # some keep the texts in the package's own folder instead (onnxruntime: LICENSE, ThirdPartyNotices.txt)
+            with zipfile.ZipFile(w["path"]) as z:
+                tops = [n.split("/") for n in z.namelist() if n.count("/") == 1 and not n.split("/")[0].endswith(
+                    (".dist-info", ".data")) and re.match(LICENSE_FILE.pattern + "|ThirdPartyNotices", n.split("/")[1],
+                                                         re.I)]
+            # and a package that ships none gets its text by hand, in the app's LICENSES/packages/<name>
+            by_hand = os.path.join(app, "LICENSES", "packages", w["dist"])
+            if not tops and not os.path.isdir(by_hand) and not any(
+                    LICENSE_FILE.match(f) or os.path.basename(dp) == "licenses" for dp, _, fn in os.walk(d) for f in fn):
                 no_text.append(w["dist"])
             for dp, dn, fn in os.walk(d):
                 for f in fn:
@@ -541,6 +614,11 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
                     if LICENSE_FILE.match(f) or rel.split(os.sep)[0] == "licenses":
                         os.makedirs(os.path.dirname(os.path.join(dest, rel)), exist_ok=True)
                         shutil.copyfile(os.path.join(dp, f), os.path.join(dest, rel))
+            for top, f in tops:
+                os.makedirs(dest, exist_ok=True)
+                shutil.copyfile(os.path.join(site, top, f), os.path.join(dest, f))
+            if os.path.isdir(by_hand):
+                shutil.copytree(by_hand, dest, dirs_exist_ok=True)
         dash = dashboard_licenses(app, lic_dir, dashboard_extra)
         with open(os.path.join(lic_dir, "THIRD-PARTY.md"), "w", encoding="utf-8", newline="\n") as f:
             f.write("# What this release ships, and under which licenses\n\n")
@@ -552,7 +630,14 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
             f.write("\n| Dashboard package | Version | License |\n| --- | --- | --- |\n")
             for r in dash:
                 f.write(f"| {r['name']} | {r['version']} | {r['license']} |\n")
-            f.write("\nThe license texts each package ships are in packages/ and dashboard/.\n")
+            if stt_info:
+                f.write("\n| Speech model (`runtime/stt`) | Revision | License |\n| --- | --- | --- |\n"
+                        f"| {stt_info['name']} ({stt_info['source']}) | {stt_info['revision'][:12]} | "
+                        f"{stt_info['license']} |\n")
+                f.write(f"\nMicrosoft Visual C++ runtime ({', '.join(VC_RUNTIME)}, in runtime/python, for "
+                        "onnxruntime): Microsoft Distributable Code, like the vcruntime140 files Python ships.\n")
+            f.write("\nThe license texts each package ships are in packages/ and dashboard/"
+                    + (", the speech model's next to it in runtime/stt" if stt_info else "") + ".\n")
             if no_text:
                 f.write("\nThese packages ship no license text of their own; add it by hand before release: "
                         + ", ".join(sorted(no_text)) + "\n")
@@ -570,7 +655,8 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
         info = {"version": app_version(app), "python": "3." + PY_TAG[1:] + " embeddable", "python_zip_sha256": python_sha256,
                 "packages": sorted(lic_rows, key=lambda r: r["name"]), "dashboard_packages": dash,
                 "not_installed_from_wheels": skipped, "wheels_not_needed": unused,
-                "no_license_text": sorted(no_text), "app_files": len(app_files)}
+                "no_license_text": sorted(no_text), "app_files": len(app_files), "stt_model": stt_info,
+                "vc_runtime": {n: sha256_file(os.path.join(rt, n)) for n in VC_RUNTIME} if stt else {}}
         with open(os.path.join(root, "BUILD-INFO.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(info, f, indent=1, sort_keys=True)
 
@@ -611,6 +697,8 @@ def main(argv=None):
     b.add_argument("--folder")
     b.add_argument("--allow-license", action="append", default=[])
     b.add_argument("--dashboard-licenses")
+    b.add_argument("--stt-model", help="a speech model folder (with MODEL.json and LICENSE) to ship in runtime\\stt")
+    b.add_argument("--vc-runtime", help="with --stt-model: a folder with Microsoft's msvcp140.dll and msvcp140_1.dll")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "requirements":
@@ -618,7 +706,7 @@ def main(argv=None):
                 print(req)
             return 0
         build(a.app, a.python_zip, a.python_sha256.lower(), a.wheels, a.installer, a.out, a.folder,
-              a.allow_license, a.dashboard_licenses)
+              a.allow_license, a.dashboard_licenses, stt=a.stt_model, vc_runtime=a.vc_runtime)
         return 0
     except (BuildError, OSError, zipfile.BadZipFile, KeyError) as e:
         print(f"not built: {e}", file=sys.stderr)

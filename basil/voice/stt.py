@@ -8,9 +8,11 @@ import io
 import logging
 import re
 import threading
+from pathlib import Path
 from typing import Any
 
-from ..brand import INTERNAL, assistant, heard, not_internal
+from ..addons import one_zip
+from ..brand import INTERNAL, NAME, assistant, heard, not_internal
 
 log = logging.getLogger(__name__)
 
@@ -18,6 +20,11 @@ PARAKEET_MODEL = "nemo-parakeet-tdt-0.6b-v2"  # onnx-asr's name for it
 PARAKEET_REPO = "istupakov/parakeet-tdt-0.6b-v2-onnx"  # its ONNX export on Hugging Face (int8 files: ~630 MB)
 PARAKEET_FILES = ["config.json", "vocab.txt", "encoder-model.int8.onnx", "decoder_joint-model.int8.onnx"]
 PARAKEET_THREADS = 8
+# The one-click zip's own ears: a speech model next to its Python (scripts/build_release.py --stt-model), on
+# onnxruntime through onnx-asr, both inside the zip. Nothing to install and nothing downloads.
+BUNDLED_STT = Path(__file__).resolve().parents[2] / "runtime" / "stt" / "whisper-base.en"
+BUNDLED_KIND, BUNDLED_QUANT = "whisper", "int8"  # onnx-asr's model type for that folder, and its files' quantization
+BUNDLED_THREADS = 4  # most PCs have at least 4 fast cores; more threads gain little on clips this short
 
 
 class STTUnavailable(RuntimeError):
@@ -98,10 +105,18 @@ def _wav_to_float(audio: bytes) -> tuple[Any, int]:
     return samples, rate
 
 
+# Rates a real recording has (phone, telephone, browser, studio). A WAV header can say any rate: one that says 50 Hz
+# would be stretched 320 times on the way to 16 kHz, so a 1 MB upload would take gigabytes. Outside these, refused.
+MIN_RATE, MAX_RATE = 8000, 192000
+
+
 def _to_16k(samples: Any, rate: int) -> Any:
     """What both models listen at. The PC mic and the tablet already send 16 kHz; anything else is interpolated."""
     import numpy as np
 
+    if not MIN_RATE <= rate <= MAX_RATE:
+        raise STTUnavailable(f"this clip's sample rate ({rate} Hz) isn't one a microphone records at. Reload the page "
+                             "and try again.")
     if rate == 16000 or not len(samples):
         return samples
     pos = np.arange(0, len(samples), rate / 16000)
@@ -378,6 +393,127 @@ class OnnxWhisperSTT:
         return unlooped(await asyncio.to_thread(self._transcribe, audio))
 
 
+CANT_START = (f"Voice input couldn't start on this PC, so {NAME} can't hear the mic yet. Typing works. Installing "
+              f"{NAME} again from its one-click zip repairs it and keeps your data.")
+NOT_SET_UP = (f"Voice input isn't part of this copy of {NAME}, so it can't hear the mic. Typing works. The one-click "
+              f"Windows zip has it built in; for this copy, see Voice in the README.")
+
+
+def bundled_stt_present(folder: Path | None = None) -> bool:
+    return (folder or BUNDLED_STT).is_dir() and importlib.util.find_spec("onnx_asr") is not None
+
+
+NO_SPEECH = 0.8  # Whisper's own "no speech" odds above this: nothing said. Silence and hum scored 0.92-0.95, speech
+# at most 0.6, on 47 clips from a real desk mic (Dec 2026).
+
+
+def _whisper_rules(folder: Path) -> tuple[list[int], Any, Any, int, int | None]:
+    """From a Hugging Face Whisper folder: the prompt (start token, then the forced ones: for an English-only model just
+    "no timestamps"), the tokens never to write, the tokens never to start with, the end token, and the "no speech"
+    token (<|nocaptions|> in English-only models, <|nospeech|> in later ones)."""
+    import json
+
+    import numpy as np
+
+    cfg = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+    added = json.loads((folder / "added_tokens.json").read_text(encoding="utf-8"))
+    prompt = [int(cfg["decoder_start_token_id"])] + [int(t) for _, t in sorted(cfg.get("forced_decoder_ids") or [])]
+    silent = added.get("<|nocaptions|>", added.get("<|nospeech|>"))
+    return (prompt, np.array(cfg.get("suppress_tokens") or [], dtype=np.int64),
+            np.array(cfg.get("begin_suppress_tokens") or [], dtype=np.int64), int(cfg["eos_token_id"]),
+            None if silent is None else int(silent))
+
+
+class BundledSTT:
+    """The speech model the one-click zip ships (BUNDLED_STT: Whisper base.en, int8, 77 MB) on onnxruntime, which is
+    signed by Microsoft and loads where Smart App Control blocks other native libraries. Chosen Dec 2026 over Whisper
+    tiny.en, small.en (249 MB) and Canary 180M (213 MB) for size. On 48 computer-voice commands in a pretend office:
+    5.7% word errors in quiet, 9.4% with music 20 dB under, 43% with a sung track 10 dB under (small.en 0.9% and 21%,
+    Parakeet 0.6B at 661 MB 0.7% and 35%); about half a second a clip on 4 threads.
+
+    It decodes with the prompt and token rules in the model's own config.json, not onnx-asr's: onnx-asr gives every
+    Whisper a language and task token, which English-only models never saw, and lets the first token end the text.
+    With onnx-asr's decoding it heard nothing, or "[Music]", in a third of real desk-mic clips, and 46% of words were
+    wrong with music 20 dB under."""
+
+    name = "whisper"
+
+    def __init__(self, folder: Path | None = None, model_obj: Any = None) -> None:
+        self.folder = folder or BUNDLED_STT
+        self._model = model_obj
+        self._rules: tuple[list[int], Any, Any, int, int | None] | None = None
+        self._lock = threading.Lock()
+
+    @property
+    def model(self) -> Any:
+        with self._lock:
+            if self._model is None or self._rules is None:
+                try:
+                    self._rules = self._rules or _whisper_rules(self.folder)
+                    if self._model is None:
+                        import onnx_asr  # type: ignore[import-not-found]
+                        import onnxruntime as rt  # type: ignore[import-not-found]
+
+                        options = rt.SessionOptions()
+                        options.intra_op_num_threads = BUNDLED_THREADS
+                        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+                        self._model = onnx_asr.load_model(BUNDLED_KIND, self.folder, quantization=BUNDLED_QUANT,
+                                                          sess_options=options)
+                except Exception as exc:  # noqa: BLE001 - a missing or damaged file, or a DLL Windows refused
+                    log.warning("the built-in speech model didn't load from %s: %s", self.folder, exc)
+                    raise STTUnavailable(CANT_START) from exc
+                log.info("speech to text: the built-in %s on onnxruntime, %d threads", self.folder.name,
+                         BUNDLED_THREADS)
+            return self._model
+
+    def warm(self) -> None:
+        _ = self.model
+
+    def _recognize(self, samples: Any) -> str:
+        """Greedy decoding as the model's config.json asks (shortcut: uses onnx-asr 0.12's WhisperHf internals, which the
+        zip pins; tests/test_bundled_stt.py checks they are there)."""
+        import numpy as np
+
+        asr = self.model.asr
+        assert self._rules is not None
+        prompt, suppress, begin, eos, silent = self._rules
+        encoded = asr._encode(samples[None, :], np.array([samples.size], dtype=np.int64))
+        tokens = np.array([prompt], dtype=np.int64)
+        state = asr._create_state()
+        for step in range(min(224, int(samples.size / 16000 * 8) + 12)):  # English runs ~4 tokens a second
+            logits, state = asr._decode(tokens, state, encoded)
+            if step == 0 and silent is not None:  # the guess right after the start token: is anyone speaking?
+                first = np.array(logits[0, 0], dtype=np.float64)
+                odds = np.exp(first - first.max())
+                if odds[silent] / odds.sum() > NO_SPEECH:
+                    return ""  # else silence comes back as "you" or "Thank you."
+            scores = np.array(logits[0, -1], dtype=np.float32)
+            scores[suppress] = -np.inf
+            if step == 0:
+                scores[begin] = -np.inf  # no empty answer, no leading space
+            token = int(scores.argmax())
+            if token == eos:
+                break
+            tokens = np.hstack((tokens, [[token]]))
+        return str(asr._decode_tokens(tokens[0, len(prompt):]).text)
+
+    def _transcribe(self, audio: bytes) -> str:
+        if audio[:4] != b"RIFF":
+            raise STTUnavailable(f"{NAME} hears WAV audio and this clip was in another format. Reload the page and "
+                                 "try again.")
+        samples, rate = _wav_to_float(audio)
+        # shortcut: Whisper hears 30 s at a time and longer input fails to load, so only the first 30 s count; a
+        # spoken request is far shorter. Upgrade to 30 s chunks if long dictation is ever wanted. Cut before
+        # resampling, so a long upload is never stretched whole.
+        samples = _to_16k(samples[: max(int(rate), 0) * 30], rate)[: 16000 * 30]
+        if samples.size < 16000 * 0.25:
+            return ""
+        return not_internal(self._recognize(samples).strip())
+
+    async def transcribe(self, audio: bytes) -> str:
+        return unlooped(await asyncio.to_thread(self._transcribe, audio))
+
+
 def _faster_whisper_loads() -> bool:
     try:
         import faster_whisper  # type: ignore[import-not-found]  # noqa: F401
@@ -390,13 +526,18 @@ def _faster_whisper_loads() -> bool:
 class NullSTT:
     """Used when no STT backend is configured; voice input then needs typed text."""
 
+    def __init__(self, reason: str = "") -> None:
+        # the one-click zip always has its model: missing, the install is damaged; elsewhere it was never added
+        self.reason = reason or (CANT_START if one_zip() else NOT_SET_UP)
+
     async def transcribe(self, audio: bytes) -> str:
-        raise STTUnavailable("speech-to-text is off (install basil[voice], with BASIL_STT=faster-whisper)")
+        raise STTUnavailable(self.reason)
 
 
 def build_stt(backend: str, model: str, device: str) -> Any:
-    """Parakeet (with Whisper as its backup) for BASIL_STT=parakeet; faster-whisper when it loads; otherwise Whisper on
-    onnxruntime when onnx-asr is installed."""
+    """Parakeet (with Whisper as its backup) for BASIL_STT=parakeet. For faster-whisper (the default): the one-click
+    zip's built-in model when it is there, so voice needs no setting; else faster-whisper when it loads; otherwise
+    Whisper on onnxruntime when onnx-asr is installed."""
     if backend == "parakeet":
         backup = build_stt("faster-whisper", model, device)
         if importlib.util.find_spec("onnx_asr") is None:
@@ -406,6 +547,8 @@ def build_stt(backend: str, model: str, device: str) -> Any:
     if backend in ("onnx-whisper", "onnx"):
         return OnnxWhisperSTT(model)
     if backend in ("faster-whisper", "whisper"):
+        if bundled_stt_present():
+            return BundledSTT()
         if _faster_whisper_loads():
             return WhisperSTT(model, device)
         if importlib.util.find_spec("onnx_asr") is not None:

@@ -1,5 +1,58 @@
 # Changelog
 
+## v0.1.4-beta
+
+**New**
+
+- **Voice input works in the one-click Windows install with nothing to add.** The zip now carries a small speech
+  model (OpenAI's Whisper base.en, 77 MB, English only) and Microsoft's onnxruntime to run it, so the mic button
+  hears you on this PC, offline. Before, it said speech to text was off and pointed at a developer command. If it
+  ever can't start, the chat bar says so in plain words, and typing still works. Tried with computer voices and a
+  few recordings of one speaker; loud music with singing still confuses it. The one-click zip grows from 51 MB to
+  about 119 MB because of it.
+
+- **Voice reliability.**
+  - Words without the wake word are ignored when Tactwell can't check who they were meant for.
+  - It never says an action was done unless a tool worked that turn.
+  - Music is called playing only once Spotify shows it.
+  - Each turn gets one fresh clock, and earlier turns' context leaves the history.
+  - Times like "330 pm" are read as 3:30 PM, and a bare time is an answer or an alarm you can undo.
+- **Offline mode** (with the connectivity check on). A 5-second connection check (two misses means offline). Offline
+  there are no cloud calls and no cloud tools, and cloud asks get one honest line.
+
+**Security**
+
+- Without a token, every common proxy and tunnel mark is refused (nginx, Caddy, Traefik, IIS ARR, Cloudflare Tunnel,
+  ngrok and others), as are HTTP/1.0 (nginx's bare `proxy_pass`) and any caller not on this PC. A bare port forward
+  still needs a token (SECURITY.md T13).
+- During a wrong-token lockout, a token of 32+ characters and a device's own key still get in, so devices that share
+  one address (Docker, a proxy that names no device) aren't all locked out by one. A shorter token still waits.
+- Quick A->B->A model switches while a turn starts no longer fall back to Claude: the turn uses the model picked last.
+- **Optional:**
+  - a compact local tier for 4k Qwen3-4B (`config/ollama/tactwell-fast.Modelfile`);
+  - low reasoning effort for gpt-oss on voice;
+  - Silero VAD for turn ending (`BASIL_SILERO_VAD_MODEL`);
+  - openWakeWord needs two frames in a row, with a default threshold of 0.7.
+
+**Changed**
+
+- **The free local model is now called `tactwell` in Ollama.** Up to 0.1.3 the installer gave its copy of llama3.2 a
+  short generic name that a model of your own could have too. After the update Tactwell finds that copy (only if it
+  is still identical to llama3.2) and names it `tactwell` too, with nothing downloaded or deleted. Any other model of
+  yours is left alone. If you removed llama3.2 since, run `ollama pull llama3.2` and `ollama cp llama3.2 tactwell`
+  once (the pull is quick: the copy still holds its files).
+
+**Fixed**
+
+- **Updates replace everything the app uses** (from the next update on): also the helper scripts, the Ollama settings
+  files, `.env.example` and `SECURITY.md`. Your data, `.env`, voices and your own settings files are never touched.
+- **A failed update never starts a half-old app.** If the new version doesn't start and some files are still in use,
+  Tactwell asks for a restart and finishes putting the old version back at the next start.
+- **A moved data folder is updated by hand.** If `.env` moves your data folder (`BASIL_DATA_DIR`), updates are not
+  installed for you, because only the default data folder is backed up first. The update from 0.1.3 to this version
+  still follows 0.1.3's rules: copy a moved data folder somewhere safe first, or turn off automatic installs.
+- A voice clip with a sample rate no microphone records at is refused instead of using up memory.
+
 ## v0.1.3-beta
 
 A fix release. Update if you use skills, run Tactwell behind a proxy, or upgraded by extracting a new zip over the
@@ -23,8 +76,7 @@ old folder. These fixes have automated tests; nothing in this release has been t
   tests only; not yet tried on a real phone. See PHONE.md.
 - **Updates itself.** From this version on, the one-click install checks GitHub once a day, downloads a newer
   version, and installs it the next time Tactwell starts, only if its signature checks out. Settings has switches
-  to stop the check or to choose when it installs. Earlier versions need one manual update to get here. If `.env`
-  moves your data folder (`BASIL_DATA_DIR`), updates are not installed for you: update by hand.
+  to stop the check or to choose when it installs. Earlier versions need one manual update to get here.
 
 **Fixed**
 

@@ -216,7 +216,9 @@ class Knocks:
 
     # ------------------------------------------------------------------ the lockout
     # After LOCK_AFTER wrong tokens inside LOCK_WINDOW_S from one source (one device: its tailnet or network
-    # address), that source gets 429 for LOCK_S, even with the right token, so the token can't be guessed.
+    # address), that source gets 429 for LOCK_S, so the token can't be guessed. With a short token even the right
+    # one waits; a token too long to guess, and a device's own key, still get in (basil/server.py _through_lockout:
+    # behind Docker or a proxy that names no device, every device shares one source).
     # Tickets and push actions never pass through here. Sources are hashed keys in memory; a restart clears them.
     LOCK_AFTER = 10
     LOCK_WINDOW_S = 60.0

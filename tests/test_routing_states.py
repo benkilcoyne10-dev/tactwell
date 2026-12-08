@@ -86,11 +86,17 @@ async def test_ollama_unavailable_saved_local_never_pays_claude(settings, clock,
         assert got[kind]["reported"] in ("ClaudeUnavailable",) or got[kind]["reported"] == "backup"
 
 
-@pytest.mark.parametrize("online", [None, False])
-async def test_ollama_unavailable_saved_local_pays_claude_only_when_allowed(settings, clock, tmp_path, online) -> None:  # type: ignore[no-untyped-def]
+@pytest.mark.parametrize("online,calls", [(None, 1), (False, 0)])
+async def test_ollama_unavailable_saved_local_pays_claude_only_when_allowed(settings, clock, tmp_path, online, calls) -> None:  # type: ignore[no-untyped-def]
+    # a recorded offline result: no Claude call is even started, fallback or not (Dec 7: each one sat through the
+    # DNS wait before failing)
     got = await run(settings, clock, tmp_path, ollama_up=False, online=online, saved="local", fallback=True)
     for kind in ("conversation", "scheduled"):
-        assert got[kind]["first"] == "claude" and got[kind]["reported"] == "claude" and got[kind]["claude_calls"] == 1
+        assert got[kind]["claude_calls"] == calls
+        if calls:
+            assert got[kind]["first"] == "claude" and got[kind]["reported"] == "claude"
+        else:
+            assert got[kind]["reported"] in ("ClaudeUnavailable", "backup")
 
 
 @pytest.mark.parametrize("online,first,calls", [(None, "claude", 1), (False, "none", 0)])

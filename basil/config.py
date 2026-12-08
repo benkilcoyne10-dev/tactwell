@@ -162,7 +162,7 @@ class Settings:
     backup_model: str = ""  # the backup brain's model folder (from_env: models/phi-3.5-mini-int4); empty = off
     env_file: str = ""  # the .env that was loaded, so the key box writes the same one; empty = none was
     local_llm_url: str = ""  # an OpenAI-compatible model server (from_env: Ollama on this PC); empty = off
-    local_llm_model: str = ""  # the model it serves (from_env: "basil", gpt-oss:20b at a 16k context)
+    local_llm_model: str = ""  # the model it serves (from_env: "tactwell", the installer's copy of llama3.2)
     local_playback: bool = False
     local_mic: bool = False
     conversation_speaker: str = ""  # a device name ("desk mic"): answers to the PC mic play there; "" = the default
@@ -172,7 +172,8 @@ class Settings:
     wake_word: str = IDENT
     follow_up_s: float = 8.0
     wake_model: str = ""          # openWakeWord .onnx for "basil" (hands-free mic only)
-    wake_threshold: float = 0.5
+    wake_threshold: float = 0.7       # openWakeWord: 0.65-0.85 with two frames in a row (Dec 7 research)
+    silero_vad_model: str = ""    # Silero VAD .onnx: turns start on a voice and end when it stops (hands-free mic)
     smart_turn_model: str = ""    # Pipecat Smart Turn .onnx (hands-free mic only)
 
     ha_url: str = ""
@@ -330,9 +331,11 @@ class Settings:
             kokoro_fast=_bool(env, "KOKORO_FAST", True),
             backup_model=env.get("BASIL_BACKUP_MODEL", "models/phi-3.5-mini-int4"),
             local_llm_url=env.get("BASIL_LOCAL_LLM_URL", "http://127.0.0.1:11434/v1"),
-            # "basil" is gpt-oss:20b with a 16k context (config/ollama/basil.Modelfile); the stock model runs at
-            # 4,096 tokens, too small for a local turn. If the variant isn't there, ready() is False and Claude answers.
-            local_llm_model=env.get("BASIL_LOCAL_LLM_MODEL", "basil"),
+            # "tactwell" is the name the installer gives its copy of llama3.2 (installer/common.ps1 $AppModel). It was
+            # another name up to 0.1.3, one a user's own model could have too, and then that model answered. LocalEngine
+            # names the old copy again on an update. A bigger model with a 16k context (config/ollama/basil.Modelfile)
+            # is set here by name. If the model isn't there, ready() is False and Claude answers.
+            local_llm_model=env.get("BASIL_LOCAL_LLM_MODEL", "tactwell"),
             local_playback=_bool(env, "BASIL_LOCAL_PLAYBACK", False),
             local_mic=_bool(env, "BASIL_LOCAL_MIC", False),
             conversation_speaker=env.get("BASIL_CONVERSATION_SPEAKER", ""),
@@ -342,7 +345,8 @@ class Settings:
             wake_word=env.get("BASIL_WAKE_WORD", IDENT),
             follow_up_s=_float(env, "BASIL_FOLLOW_UP_SECONDS", 8.0),
             wake_model=env.get("BASIL_WAKE_MODEL", ""),
-            wake_threshold=_float(env, "BASIL_WAKE_THRESHOLD", 0.5),
+            wake_threshold=_float(env, "BASIL_WAKE_THRESHOLD", 0.7),
+            silero_vad_model=env.get("BASIL_SILERO_VAD_MODEL", ""),
             smart_turn_model=env.get("BASIL_SMART_TURN_MODEL", ""),
             ha_url=env.get("HA_URL", "").rstrip("/"),
             ha_token=env.get("HA_TOKEN", ""),

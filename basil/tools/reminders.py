@@ -90,7 +90,9 @@ def after(now: datetime, seconds: float) -> datetime:
 def parse_when(text: str, now: datetime) -> datetime:
     """Parse when a reminder is due. Accepts ISO times, 'in 10 minutes', 'at 7:30 pm',
     'tomorrow at 9', 'friday at 6pm', '18:00'."""
-    raw = text.strip()
+    from ..timewords import normalize_times
+
+    raw = normalize_times(text.strip())  # "330 pm" -> "3:30 PM" (Dec 7)
     value = raw.lower()
     try:
         moment = datetime.fromisoformat(raw)

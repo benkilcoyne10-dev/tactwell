@@ -314,7 +314,7 @@ async def test_stt_failures(bus) -> None:  # type: ignore[no-untyped-def]
     rec = Recorder(bus, "voice.error")
     pipe, _, _ = make(bus, stt=NullSTT())
     off = await pipe.handle_audio(b"RIFF....WAVE")
-    assert off.handled_by == "error" and "speech-to-text is off" in off.reply
+    assert off.handled_by == "error" and "Typing works" in off.reply and "pip" not in off.reply
     pipe2, _, _ = make(bus, stt=FakeSTT(RuntimeError("corrupt")))
     bad = await pipe2.handle_audio(b"data")
     assert bad.reply == "I couldn't make that out." and len(rec.events) == 2
@@ -463,10 +463,10 @@ async def test_music_goes_down_before_basil_speaks(bus) -> None:  # type: ignore
 
 async def test_say_survives_a_room_without_a_speaker(bus) -> None:  # type: ignore[no-untyped-def]
     rec = Recorder(bus, "voice.say")
-    pipe, speakers, _ = make(bus, FakeBrain("Done."))
-    result = await pipe.handle_text("lights off", room="attic")
+    pipe, speakers, _ = make(bus, FakeBrain("It's 7:24."))
+    result = await pipe.handle_text("what time is it", room="attic")
     assert result.handled_by == "brain" and result.spoken["spoken"] is False and "attic" in result.spoken["error"]
-    assert rec.of("voice.say")[0]["text"] == "Done." and speakers.history == []
+    assert rec.of("voice.say")[0]["text"] == "It's 7:24." and speakers.history == []
 
 
 def test_sound_alike_words_dont_wake_him() -> None:

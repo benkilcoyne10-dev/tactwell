@@ -30,6 +30,13 @@ legal conclusion about how any license applies to a particular use or distributi
   (https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx), also marked CC BY 4.0.
 - It runs through `onnx-asr` (MIT, copyright Ilya Stupakov).
 
+## Speech model in the one-zip Windows download
+
+- **OpenAI Whisper base.en** (https://github.com/openai/whisper, MIT License), in the int8 ONNX conversion by the
+  onnx-community project (https://huggingface.co/onnx-community/whisper-base.en). It ships in `runtime/stt/` with its
+  `LICENSE` and `MODEL.json`, and runs through `onnx-asr` and Microsoft's `onnxruntime` (MIT). Details in
+  `LICENSES/THIRD-PARTY-NOTICES.md`.
+
 ## Optional voice you download yourself
 
 - The Supertonic model (version 1) by Supertone Inc., BigScience Open RAIL-M license, with use restrictions. It is

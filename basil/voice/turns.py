@@ -108,16 +108,73 @@ class SmartTurn:
             return True
 
 
+# ------------------------------------------------------------------ Silero VAD
+class SileroVAD:
+    """Is this a voice? Silero VAD (github.com/snakers4/silero-vad, MIT, ONNX, ~2 MB) on 16 kHz audio, fed the
+    energy VAD's frames. The energy VAD alone hears loudness: a song by the desk started clips and kept them open to
+    the cap (Dec 7, fix list item 9). With this, a clip starts only on a voice, and loud frames that aren't one count
+    as the pause that ends a turn. Set ``BASIL_SILERO_VAD_MODEL`` to silero_vad.onnx."""
+
+    WINDOW = 512   # what the 16 kHz model takes
+    CONTEXT = 64   # samples carried over from the window before (as Silero's own wrapper does)
+
+    def __init__(self, model_path: str | Path, on: float = 0.5, off: float = 0.35, session: Any = None) -> None:
+        self.path = Path(model_path)
+        self.on, self.off = on, off
+        self._session = session
+        self._state = np.zeros((2, 1, 128), dtype=np.float32)
+        self._context = np.zeros(self.CONTEXT, dtype=np.float32)
+        self._pending = np.zeros(0, dtype=np.float32)
+        self._voice: bool | None = None
+
+    @property
+    def session(self) -> Any:
+        if self._session is None:
+            self._session = _session(self.path)
+        return self._session
+
+    def __call__(self, frame: np.ndarray) -> bool:
+        """Feed a frame; True while the latest window sounds like a voice (and before the first whole window, or
+        when the model fails: then the energy VAD decides alone, as before)."""
+        self._pending = np.concatenate([self._pending, np.asarray(frame, dtype=np.float32).reshape(-1)])
+        while self._pending.size >= self.WINDOW:
+            window, self._pending = self._pending[:self.WINDOW], self._pending[self.WINDOW:]
+            x = np.concatenate([self._context, window])[None, :]
+            try:
+                out, self._state = self.session.run(None, {"input": x, "state": self._state,
+                                                           "sr": np.array(RATE, dtype=np.int64)})
+            except Exception:  # noqa: BLE001  (a broken model must never stop the mic)
+                log.exception("Silero VAD failed; loudness alone decides")
+                self._voice = None
+                return True
+            self._context = window[-self.CONTEXT:]
+            p = float(np.asarray(out).reshape(-1)[0])
+            self._voice = p >= (self.off if self._voice else self.on)
+        return True if self._voice is None else self._voice
+
+
+def build_silero_vad(path: str) -> SileroVAD | None:
+    if path and Path(path).is_file():
+        return SileroVAD(path)
+    if path:
+        log.warning("Silero VAD model %s not found; turns end on loudness alone", path)
+    return None
+
+
 # ------------------------------------------------------------------ wake word gate
 class WakeGate:
     """Feed 16 kHz float audio; ``armed()`` is True for ``window_s`` after the wake model fires."""
 
     FRAME = 1280  # 80 ms, what openWakeWord expects
 
-    def __init__(self, model_path: str | Path, threshold: float = 0.5, window_s: float = 6.0,
-                 model: Any = None, clock: Any = time.monotonic) -> None:
+    def __init__(self, model_path: str | Path, threshold: float = 0.7, window_s: float = 6.0,
+                 model: Any = None, clock: Any = time.monotonic, frames: int = 2) -> None:
         self.path = Path(model_path)
         self.threshold = threshold
+        # this many 80 ms frames in a row above the threshold: one stray frame of a near word ("basic", "hazel")
+        # isn't a wake (Dec 7, fix list item 7)
+        self.frames = max(1, int(frames))
+        self._run = 0
         self.window_s = window_s
         self._model = model
         self._clock = clock
@@ -141,7 +198,8 @@ class WakeGate:
         while self._pending.size >= self.FRAME:
             frame, self._pending = self._pending[:self.FRAME], self._pending[self.FRAME:]
             scores = self.model.predict((np.clip(frame, -1, 1) * 32767).astype(np.int16))
-            if max(scores.values(), default=0.0) >= self.threshold:
+            self._run = self._run + 1 if max(scores.values(), default=0.0) >= self.threshold else 0
+            if self._run >= self.frames:
                 fired = True
                 self._armed_until = self._clock() + self.window_s
         return fired
@@ -238,7 +296,7 @@ class VoskWakeGate:
         self._confirmed_until = 0.0
 
 
-def build_wake_gate(path: str, threshold: float = 0.5) -> WakeGate | VoskWakeGate | None:
+def build_wake_gate(path: str, threshold: float = 0.7) -> WakeGate | VoskWakeGate | None:
     """An openWakeWord .onnx file, or a Vosk model folder (the one the Basil app ships)."""
     if path and Path(path).is_file():
         return WakeGate(path, threshold)

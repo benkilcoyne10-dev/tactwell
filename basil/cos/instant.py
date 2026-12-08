@@ -33,7 +33,9 @@ _TAIL = r"(?: please| basil| thanks| thank you)*[.!?]*$"
 
 def _norm(text: str) -> str:
     """Whitespace and the "Basil, please …" wrapper gone; the user's capitals kept ("email Dana" stays "Dana")."""
-    t = " ".join(str(text or "").replace("’", "'").split())
+    from ..timewords import normalize_times
+
+    t = normalize_times(" ".join(str(text or "").replace("’", "'").split()))  # "330 pm" is 3:30 PM (Dec 7)
     t = re.sub(_LEAD, "", t, flags=re.I)
     return re.sub(_TAIL, "", t, flags=re.I).strip(" ,.!?")
 
@@ -267,6 +269,23 @@ class Instant:
         day = "" if due.date() == self.clock.now().date() else (
             " tomorrow" if due.date() == (self.clock.now() + timedelta(days=1)).date() else f" {due.strftime('%A')}")
         return f"I'll remind you{day} at {_hm(due)}: {row['text']}."
+
+    async def alarm(self, when: str) -> str:
+        """A bare time said out of the blue ("330 pm"): an alarm, set at once, that "undo" takes back (Dec 7)."""
+        try:
+            row = self.reminders.add("Alarm", when.strip())
+        except ValueError as exc:
+            return f"I couldn't set an alarm for {when} ({exc})."
+        if self.undo is not None:
+            await self.undo.record("reminder_cancel", f"alarm: {when}", {"id": row["id"], "what": "reminder"},
+                                   source="voice")
+        from datetime import datetime
+
+        due = datetime.fromtimestamp(row["due_at"], self.clock.now().tzinfo)
+        day = "" if due.date() == self.clock.now().date() else (
+            " tomorrow" if due.date() == (self.clock.now() + timedelta(days=1)).date() else f" {due.strftime('%A')}")
+        self._hit("alarm")
+        return f"Alarm set for {_hm(due)}{day}. Say undo to take it back."
 
     # ------------------------------------------------------------------ tasks
     async def _task(self, what: str) -> str:

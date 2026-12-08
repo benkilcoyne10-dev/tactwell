@@ -63,9 +63,7 @@ class _SwitchingServer(_TwoSizes):
 
 
 @pytest.mark.parametrize("plan", [
-    ("inv", "inv"), ("inv", "show"), ("show", "inv"), ("show", "show"),
-    pytest.param(("inv",) * 5, marks=pytest.mark.xfail(
-        strict=True, reason="five switches inside one turn's checks give up on Local and pay Claude (see PR)")),
+    ("inv", "inv"), ("inv", "show"), ("show", "inv"), ("show", "show"), ("inv",) * 5,  # 0.1.4: five stay local too
 ])
 async def test_switching_models_twice_mid_turn_with_fallback_on_never_pays_claude(settings, bus, plan) -> None:
     """Fallback on, both models installed: a quick A->B->A while a chat turn checks readiness stays local."""

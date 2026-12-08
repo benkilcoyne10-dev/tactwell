@@ -72,7 +72,8 @@ async def test_later_clips_fit_what_is_already_queued():
 async def test_a_short_reply_is_still_spoken():
     bus, tts, speakers = EventBus(), FakeTTS(), FakeSpeakers()
     s = SentenceSpeaker(bus, tts, speakers, "living_room", "voice:living_room").start()
-    await _stream(bus, "voice:living_room", "Done.")
+    await bus.publish("brain.tool_end", {"session": "voice:living_room", "name": "set_light", "ok": True})
+    await _stream(bus, "voice:living_room", "Done.")  # backed by a tool that worked (brain/claims.py)
     await s.finish()
     assert [t for t, _ in speakers.played] == ["Done."]
 

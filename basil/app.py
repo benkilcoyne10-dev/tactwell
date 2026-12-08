@@ -710,6 +710,9 @@ class BasilApp:
         self.netwatch = NetWatch(self.db, self.bus, notify=lambda text: self.notifier.notify("network", text))
         # offline mode: while the line is confirmed down, every turn goes to the local mind first (Claude as fallback)
         self.brain.offline_fn = lambda: self.netwatch.online is False and self.flags.is_on("23-offline-mode")
+        self.netwatch.enabled_fn = lambda: self.flags.is_on("23-offline-mode")
+        if getattr(self.brain, "local", None) is not None:  # offline, the local mind gets no cloud tools (Dec 7)
+            self.brain.local.offline_fn = self.brain.is_offline
         self.netwatch.offline_help = OFFLINE_HELP if getattr(self.brain, "local", None) is not None else ""
         from . import music
 
@@ -1542,6 +1545,8 @@ class BasilApp:
         self.instant.extras.append(self.spotify.instant)  # "what's playing", "play my lifting playlist", "next song"
         self.instant.extras.append(self.driving.instant)  # "I'm driving", "I'm parked"
         self.instant.extras.append(self.netwatch.instant)  # "is the internet down?"
+        # offline, a cloud ask gets the honest line before anything (Spotify's own instant included) tries the line
+        self.instant.extras.insert(0, self.netwatch.offline_instant)
         self.instant.extras.append(self.waiting.instant)  # "what am I waiting on?"
 
         async def archive_instant(t: str, person: bool) -> Any:  # "search everything for the ZWA-2"
@@ -1982,6 +1987,7 @@ class BasilApp:
             return said
 
         self.voice.protocol_runner = voice_runner  # type: ignore[attr-defined]
+        self.voice.alarm_fn = self.instant.alarm  # type: ignore[attr-defined]  # a bare "330 pm": an alarm
 
         async def wake_up() -> None:
             result = await protocols.run(protocols.PROTOCOLS["morning"], self.hardware.home, self.clock,
@@ -2084,8 +2090,16 @@ class BasilApp:
             first = "source: voice" + (f", heard at {where}" if where else "")
         else:
             first = f"source: {source}" + (f", room: {room}" if room else "")
+        from .clockline import clock_line
+
+        try:
+            mode = str((await self.hardware.home.get_state()).get("mode") or "")
+        except Exception:  # noqa: BLE001 - no house: no mode
+            mode = ""
         lines = [first,
                  f"now: {self.clock.now().strftime('%A %Y-%m-%d %H:%M %Z').strip()}",
+                 # in words, with the part of the day: the model took "night" from old turns at 1 PM (Dec 7)
+                 clock_line(self.clock.now(), heard_at(room) if source == "voice" else "", mode),
                  f"hardware: {self.hardware.mode}; autonomy policy: {self.settings.effective_autonomy}"]
         ladder = getattr(self, "ladder", None)
         if ladder is not None:
@@ -2111,6 +2125,9 @@ class BasilApp:
                              "Don't mention its lights, doors or rooms unless he asks about the house. " + house)
             else:
                 lines.append("house: " + house)
+            # the open front door was restated on every unrelated ask (Dec 7): the alerts say a change once
+            lines.append("The house state above is for answering questions about the house. Don't bring up an open "
+                         "door, a lock or a light on your own: alerts already told the user once.")
         except Exception as exc:  # noqa: BLE001
             lines.append(f"house: unavailable ({exc})")
         if self.notifier.quiet():
@@ -2842,10 +2859,12 @@ class BasilApp:
             if self.settings.local_mic:
                 from .voice.audio import EnergyVAD
                 from .voice.local_mic import LocalMicListener
-                from .voice.turns import build_smart_turn, build_wake_gate
+                from .voice.turns import build_silero_vad, build_smart_turn, build_wake_gate
 
                 smart_turn = build_smart_turn(self.settings.smart_turn_model)
-                vad = EnergyVAD(end_of_turn=smart_turn, silence_ms=300, pre_roll_ms=450) if smart_turn else None
+                silero = build_silero_vad(self.settings.silero_vad_model)  # a voice, not just loudness (Dec 7)
+                vad = EnergyVAD(end_of_turn=smart_turn, silence_ms=300 if smart_turn else 700, pre_roll_ms=450,
+                                voice_check=silero) if smart_turn or silero else None
                 self.mic = LocalMicListener(self.voice, vad=vad,
                                             wake_gate=build_wake_gate(self.settings.wake_model,
                                                                       self.settings.wake_threshold))

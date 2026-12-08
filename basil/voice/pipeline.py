@@ -30,6 +30,8 @@ CURRENT_CLIENT: ContextVar[str | None] = ContextVar("basil_voice_client", defaul
 # for each whole answer, so the user's "Hey Basil, stop" was only heard after a 26-second story had ended.
 DETACH_ANSWER: ContextVar[bool] = ContextVar("basil_detach_answer", default=False)
 
+from ..brain import claims
+from ..timewords import bare_time, normalize_times
 from ..events import EventBus
 from ..security import ConfirmationError, ConfirmationManager, verify_pin
 from .audio import is_wav
@@ -431,7 +433,9 @@ class VoicePipeline:
         """Words heard in a follow-up window without the wake word: meant for Basil, or for someone else in the room
         (a person, a call, a pet, the TV)? The small model decides from Basil's last answer and the words, in well
         under a second, for a fraction
-        of a cent. When it's unsure, the words aren't his; when it can't be asked, they count as his (as before).
+        of a cent. When it's unsure, the words aren't his. When it can't be asked (no brain, offline, the call fails or times
+        out, no word back), they aren't his either, unless they come right after a wake the mic was sure of (Dec 7: with
+        DNS out for an hour, every line of room talk in a follow-up window counted as his and got answered).
         Words that weren't for Basil close the follow-up window: what comes next needs "hey basil". ``fresh``: a wake
         the mic was sure of, but the words have no "hey basil" in them (a song's "hey baby"); Basil's last answer
         doesn't come into it."""
@@ -447,9 +451,13 @@ class VoicePipeline:
         strict = song or noisy
         if not fresh and not still_talking and not strict and self._last_reply.get(room, "").rstrip().endswith("?"):
             return True  # he'd just asked the user something: this is the answer (not mid-answer: that's talk over him)
+        # the check can't run: only the seconds right after a sure "hey basil" still count as his
+        unchecked = lenient or self._lenient(room)
         brain = self.brain
         if brain is None or not getattr(brain, "available", False):
-            return True
+            log.info("voice: no check for who %r in %s was meant for; %s", text[:60], room,
+                     "answering it (right after a wake)" if unchecked else "not answered without \"hey basil\"")
+            return unchecked
         said = self._last_reply.get(room, "")
         if fresh:
             system = WAKE_CHECK_SONG if song else WAKE_CHECK_RULES
@@ -478,12 +486,12 @@ class VoicePipeline:
         except paid.Refused as exc:  # no check, no answer: answering would bill for words that may be room talk
             log.info("voice: couldn't pay to check who words in %s were meant for (%s); not answered", room, exc)
             return False
-        except Exception:  # noqa: BLE001 - slow or down: the words count as his, the way follow-ups always did
-            if strict:  # ...except over a song or a run of unanswered lines, where it's more likely not the user
-                log.info("voice: couldn't check who a follow-up in %s was meant for (%s); not answered", room,
-                         "with a song on" if song else "after several unanswered lines")
+        except Exception:  # noqa: BLE001 - slow or down: fail closed (Dec 7), except right after a sure wake
+            if strict or not unchecked:  # a song, a run of unanswered lines, or no wake just now: not answered
+                log.info("voice: couldn't check who %r in %s was meant for; not answered without \"hey basil\"",
+                         text[:60], room)
                 return False
-            log.info("voice: couldn't check who a follow-up in %s was meant for; answering it", room)
+            log.info("voice: couldn't check who a follow-up in %s was meant for; answering it (right after a wake)", room)
             if not fresh:
                 run[room] = run.get(room, 0) + 1
             return True
@@ -497,12 +505,13 @@ class VoicePipeline:
         answer = "".join((b.get("text") if isinstance(b, dict) else getattr(b, "text", "")) or "" for b in content)
         if not answer.strip():
             # no word came back (cut short while thinking): the same as not having been able to ask
+            meant = unchecked and not strict
             log.info("voice: the check on %r in %s came back with no word; %s", text[:60], room,
-                     "not answered" if strict else "answering it")
-            return not strict
+                     "answering it (right after a wake)" if meant else "not answered")
+            return meant
         # the last "basil" or "other" is the verdict: now and then it explains first ("following the rules: … basil")
         verdicts = re.findall(r"\b(basil|other)\b", answer.lower())
-        meant = (verdicts[-1] == "basil") if verdicts else not strict
+        meant = (verdicts[-1] == "basil") if verdicts else (unchecked and not strict)
         if not meant:
             self._awake_until.pop(room, None)
         elif not fresh:
@@ -721,7 +730,7 @@ class VoicePipeline:
         awake = self._awake_until.get(room, 0) > self._time()
         if require_wake and not matched and not awake:
             return VoiceResult(heard, "", "ignored")
-        command = rest if matched else heard
+        command = normalize_times(rest if matched else heard)  # "330 pm" is 3:30 PM before anything reads it (Dec 7)
         if matched and not command and hold_wake:
             # the PC mic waits a moment for the question itself ("Yes?" played over the user's question, which
             # was then dropped as Basil's own voice); what comes next was asked for
@@ -755,6 +764,19 @@ class VoicePipeline:
                 self._listen_after(room, reply, out)
             return VoiceResult(heard, reply, handled, spoken)
 
+        when = bare_time(command)
+        if when:
+            if awake and self._last_reply.get(room, "").rstrip().endswith("?"):
+                command = when  # the answer to what Basil just asked: the model gets it as "3:30 PM"
+            elif callable(getattr(self, "alarm_fn", None)):
+                # a time out of the blue: an alarm, set now with no model call, and "undo" takes it back
+                reply = await self.alarm_fn(when)
+                self._awake_until[room] = self._time() + self.follow_up_s
+                self._last_reply[room] = reply
+                spoken = await self.say(reply, room, speakers=out) if speak else {}
+                if spoken:
+                    self._listen_after(room, reply, out)
+                return VoiceResult(heard, reply, "command", spoken)
         self.__dict__.setdefault("_asked", {})[room] = command  # for the next follow-up check
         waiting = self._pending_count()
         result = await self._command(command, room)
@@ -804,7 +826,9 @@ class VoicePipeline:
                 streamer.start()
             try:
                 reply_obj = await self.brain.ask(command, session=f"voice:{room}", source="voice", room=room)
-                reply = reply_obj.text or "Done."
+                ran = getattr(reply_obj, "tool_calls", None) or []
+                # "Done." only when something was done: an empty answer with no tool behind it isn't (Dec 7)
+                reply = reply_obj.text or ("Done." if claims.backed(ran) else claims.EMPTY_REPLY)
                 handled = "brain"
                 if SILENT_REPLY.fullmatch(reply.strip()):
                     # not for him: nothing said. He said "That sounded like you talking to someone else, so I
@@ -817,6 +841,8 @@ class VoicePipeline:
                 if streamer is not None:
                     await streamer.finish()
                     if streamer.played:
+                        if streamer.blocked:  # a claimed action with no tool behind it: that isn't what he heard
+                            reply = claims.UNBACKED_REPLY
                         self._listen_after(room, reply, out, streamer)
                         self._last_reply[room] = reply
                         info = {"room": room, "text": reply, "spoken_text": reply, "has_audio": True,
@@ -824,6 +850,9 @@ class VoicePipeline:
                                 "client": CURRENT_CLIENT.get()}
                         await self.bus.publish("voice.say", info)
                         return VoiceResult(heard, reply, handled, info)
+                if claims.unbacked(reply, ran):  # said in one piece (a speaker that can't queue clips): the same check
+                    claims.log_blocked(reply, "whole reply")
+                    reply = claims.UNBACKED_REPLY
             except Exception as exc:  # noqa: BLE001
                 if streamer is not None:
                     streamer.cancelled = True

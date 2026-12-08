@@ -79,6 +79,9 @@ class EnergyVAD:
     # finished; if not, listening continues until ``max_hold_ms`` of silence.
     end_of_turn: Any = None
     max_hold_ms: int = 2500
+    # Optional "is this a voice?" check per frame (Silero VAD, voice/turns.py): a clip starts only on a voice, and a
+    # loud frame that isn't one (the song by the desk) counts as part of the pause that ends the turn (Dec 7).
+    voice_check: Any = None
     # Audio kept from just before speech crossed ``start_rms``: a soft first word ("Hey Ba-" across the room on the speakerphone) starts under the line, and without it the utterance began mid-"Basil". 0 keeps none.
     pre_roll_ms: int = 0
     # Steady background (Spotify on the main speaker, a fan) lifts both lines with it: speech starts at ``floor_start``
@@ -117,12 +120,13 @@ class EnergyVAD:
         for start in range(0, len(chunk), self.frame_len):
             frame = chunk[start:start + self.frame_len]
             level = rms(frame)
+            voice = True if self.voice_check is None else bool(self.voice_check(frame))  # every frame: it keeps state
             if not self._speaking:
                 start_line, stop_line = self.lines()
                 self._recent.append(level)
                 if len(self._recent) * self.frame_ms > self.floor_ms:
                     self._recent.pop(0)
-                if level >= start_line:
+                if level >= start_line and voice:
                     self._speaking = True
                     self._stop_line = stop_line  # the room's level from before he spoke holds for the utterance
                     self._buffer = [*self._pre, frame]
@@ -143,7 +147,7 @@ class EnergyVAD:
                 if len(self._recent) * self.frame_ms > self.floor_ms:
                     self._recent.pop(0)
                 self._stop_line = max(self._stop_line, self.floor() * self.floor_stop)
-            if level < (self._stop_line or self.stop_rms):
+            if level < (self._stop_line or self.stop_rms) or not voice:
                 self._silence += self.frame_ms
             else:
                 self._silence = 0

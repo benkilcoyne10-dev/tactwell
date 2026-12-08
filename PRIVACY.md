@@ -20,16 +20,19 @@ Setup also downloads Python and npm packages from their registries.
 | api.osv.dev | Names and versions of installed Python and npm packages | Weekly, only if you turn on the package vulnerability check |
 | homeassistant.local (your own network) | One request, to see whether Home Assistant is there | Only when you press the button that looks for it |
 | Your own network (multicast 224.0.0.251) | A question asking which Google Cast speakers are there | Only when you press the same button |
-| huggingface.co | Speech-model downloads and update checks (see below) | Speech to text |
+| huggingface.co | Speech-model downloads and update checks (see below) | Speech to text, except in the one-click zip |
 | Your browser's push service (Google, Mozilla or Apple) | Encrypted notifications | Only after you turn on phone notifications |
-| gstatic.com, cloudflare.com | An empty request, to see whether the internet is up | Only if you turn on the connectivity check |
+| gstatic.com, cloudflare.com | An empty request every 5 minutes, and a connection every 5 seconds that sends nothing (offline mode), to see whether the internet is up | Only if you turn on the connectivity check |
 | flightstats.com | A flight number and date | On the day of a flight found on your calendar |
 | api.github.com, github.com (and GitHub's download hosts) | A request for the list of releases, then the update's files | Once a day on the one-click install, unless you turn off Check for updates (see below) |
 | grants.gov, sba.gov, and pages you watch | Page and search requests | Only if you turn on the program radar or price watch |
 
 ## Speech model (Hugging Face)
 
-Speech to text uses the Whisper `base.en` model (Systran/faster-whisper-base.en, about 145 MB).
+The one-click Windows zip carries its own copy of Whisper `base.en` (77 MB, in `runtime\stt`) and never downloads a
+speech model or checks for one: speech to text there makes no network request at all.
+
+Elsewhere, speech to text uses the Whisper `base.en` model (Systran/faster-whisper-base.en, about 145 MB).
 
 - **First run:** the model is downloaded from huggingface.co (served through a CDN). Only the request for the
   model files is sent. No audio, transcripts or personal data are sent.
@@ -57,9 +60,3 @@ a downloaded update installs the next time Tactwell starts, or waits until you c
 - Run with no API key and Tactwell makes no Claude calls.
 - The Privacy page shows what is stored and lets you forget it.
 - `config/` and the data directory are yours; delete them to remove everything.
-
-## The website's feedback form
-
-The form on tactwell.amplify.app is separate from the app. What you type in it, plus your email if you leave one,
-is stored on Amazon Web Services in the US. The email is used only to tell you about new versions. Open an issue
-to have an entry deleted.

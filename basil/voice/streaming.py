@@ -24,6 +24,7 @@ import time
 import wave
 from typing import Any
 
+from ..brain.claims import UNBACKED_REPLY, claims_action, log_blocked
 from .tts import DELIVERY_TAG, without_delivery_tags
 
 log = logging.getLogger(__name__)
@@ -110,10 +111,18 @@ class SentenceSpeaker:
 # replies competed with a song at full volume
         self.duck: Any = None
         self._duck_task: asyncio.Task[Any] | None = None
+        # No claimed action without a tool result (Dec 7: "Opening a fresh Google Docs tab", and nothing had run). A
+        # clip that says it did something waits, with everything after it, until a tool succeeds in this turn; if
+        # none does, it's never spoken and Basil says so instead (brain/claims.py).
+        self.backed = False
+        self.blocked = False
+        self._held: list[str] = []
+        self._unsub_tool: Any = None
 
     def start(self) -> "SentenceSpeaker":
         self._unsub = self.bus.subscribe("brain.text", self._on_text)
         self._unsub_stop = self.bus.subscribe("speaker.stop", self._on_stop)
+        self._unsub_tool = self.bus.subscribe("brain.tool_end", self._on_tool)
         if self.await_turn:
             self._unsub_turn = self.bus.subscribe("brain.turn_start", self._on_turn)
         loop = asyncio.get_running_loop()
@@ -150,6 +159,12 @@ class SentenceSpeaker:
             return  # The user stopped Basil at another mic: this answer (the tablet's, say) goes on
         self.cancelled = True  # barge-in: drop whatever is still to come
         self._more.set()
+
+    async def _on_tool(self, event: Any) -> None:
+        data = getattr(event, "data", None) or {}
+        if data.get("session") == self.session and data.get("ok") and not self.cancelled:
+            self.backed = True  # what was held back can be said now, in its place
+            self._more.set()
 
     async def _on_turn(self, event: Any) -> None:
         data = getattr(event, "data", None) or {}
@@ -247,6 +262,8 @@ class SentenceSpeaker:
         while True:
             if self.cancelled:
                 return None
+            if self.backed and self._held:
+                return self._held.pop(0)
             piece = self.take()
             if piece:
                 return piece
@@ -256,49 +273,58 @@ class SentenceSpeaker:
             await self._more.wait()
 
     async def _run(self) -> None:
-        from .pipeline import CURRENT_CLIENT
-
         while True:
             piece = await self._next()
             if piece is None:
                 return
-            # a delivery cue ("[amused]") is for the voice alone: what Basil is "saying" (the echo guards, the log)
-            # is the words. A cut that left a cue on its own waits for the sentence it belongs to.
-            piece = getattr(self, "_cue", "") + piece
-            plain = without_delivery_tags(piece)
-            if not plain:
-                self._cue = piece.strip() + " "
+            if not self.backed and (self._held or claims_action(without_delivery_tags(piece))):
+                self._held.append(piece)  # a claim with nothing behind it yet: wait for a tool (or the end)
                 continue
-            self._cue = ""
-            if plain != " ".join(piece.split()):
-                log.info("voice: delivery cue %s", ", ".join(c.strip() for c in DELIVERY_TAG.findall(piece)))
-            self.chunks.append(plain)
-            try:
-                started = self._now()
-                speech = await self.tts.render(piece)
-                took = self._now() - started
-                if speech.audio is None or self.cancelled:
-                    continue
-                learn(len(piece), took)
-                seconds = clip_seconds(speech.audio, speech.mime, speech.text)
-                now = self._now()
-                gap = max(0.0, now - self._queued_until) if self.played else 0.0
-                await self.speakers.speak(self.room, speech.text, speech.audio, speech.mime, queue=True,
-                                          client=CURRENT_CLIENT.get(),
-                                          **({"volume": self.volume} if self.volume < 1 else {}))
-                self._queued_until = max(now, self._queued_until) + seconds
-                self.played += 1
-                await self._music_until(self._queued_until - now)
-                self.timeline.append({"chars": len(piece), "render_s": round(took, 2), "audio_s": round(seconds, 2),
-                                      "gap_s": round(gap, 2)})
-            except Exception:  # noqa: BLE001
-                log.exception("speaking a clip failed")
+            await self._speak(piece)
+
+    async def _speak(self, piece: str) -> None:
+        from .pipeline import CURRENT_CLIENT
+
+        # a delivery cue ("[amused]") is for the voice alone: what Basil is "saying" (the echo guards, the log)
+        # is the words. A cut that left a cue on its own waits for the sentence it belongs to.
+        piece = getattr(self, "_cue", "") + piece
+        plain = without_delivery_tags(piece)
+        if not plain:
+            self._cue = piece.strip() + " "
+            return
+        self._cue = ""
+        if plain != " ".join(piece.split()):
+            log.info("voice: delivery cue %s", ", ".join(c.strip() for c in DELIVERY_TAG.findall(piece)))
+        self.chunks.append(plain)
+        try:
+            started = self._now()
+            speech = await self.tts.render(piece)
+            took = self._now() - started
+            if speech.audio is None or self.cancelled:
+                return
+            learn(len(piece), took)
+            seconds = clip_seconds(speech.audio, speech.mime, speech.text)
+            now = self._now()
+            gap = max(0.0, now - self._queued_until) if self.played else 0.0
+            await self.speakers.speak(self.room, speech.text, speech.audio, speech.mime, queue=True,
+                                      client=CURRENT_CLIENT.get(),
+                                      **({"volume": self.volume} if self.volume < 1 else {}))
+            self._queued_until = max(now, self._queued_until) + seconds
+            self.played += 1
+            await self._music_until(self._queued_until - now)
+            self.timeline.append({"chars": len(piece), "render_s": round(took, 2), "audio_s": round(seconds, 2),
+                                  "gap_s": round(gap, 2)})
+        except Exception:  # noqa: BLE001
+            log.exception("speaking a clip failed")
 
     async def finish(self) -> None:
         """No more text is coming: speak what's left and wait until every clip has been handed over."""
         if self._unsub is not None:
             self._unsub()
             self._unsub_stop()
+            if self._unsub_tool is not None:
+                self._unsub_tool()
+                self._unsub_tool = None
             if self._unsub_turn is not None:
                 self._unsub_turn()
                 self._unsub_turn = None
@@ -307,6 +333,13 @@ class SentenceSpeaker:
         self._more.set()
         if self._worker is not None:
             await self._worker
+        if self._held and not self.cancelled:
+            # the turn is over and no tool worked: the claim (and what came after it) is never said
+            self.blocked = True
+            log_blocked(" ".join(without_delivery_tags(p) for p in self._held), "streamed")
+            self._held.clear()
+            await self._speak(UNBACKED_REPLY)
+        self._held.clear()
         if self.timeline:
             gaps = [c["gap_s"] for c in self.timeline[1:]]
             log.info("spoke %d clips, first %.1fs to render, longest gap %.1fs", len(self.timeline),

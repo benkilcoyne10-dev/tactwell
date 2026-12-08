@@ -1,0 +1,72 @@
+"""A reply that says something was done, checked against what actually ran (Dec 7, fix list item 3).
+
+Dec 7, with DNS out, the local model answered a voice ask with "Opening a fresh Google Docs tab", and no tool had run.
+Before Basil says a reply out loud, a line that claims an action (opened, sent, set, turned on, played, unlocked...)
+needs a tool that succeeded in the same turn. Without one it isn't spoken: Basil says UNBACKED_REPLY and it's logged.
+
+The check is deliberately about claims of doing, in the first person or as a sentence that opens with the action
+("Opening...", "I've sent...", "Done.", "is now unlocked"); plain answers ("It's 34 and overcast.", "The sun set at
+5:12.") and offers ("Do you want me to turn on the lights?") never match.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from typing import Any, Iterable
+
+log = logging.getLogger(__name__)
+
+UNBACKED_REPLY = "I didn't do that, something went wrong."
+# an empty answer with no tool behind it: before, voice said "Done." for it
+EMPTY_REPLY = "Sorry, I didn't get an answer for that."
+
+_DOING = (r"open(?:ed|ing)|sen[dt]|sending|set(?:ting)?|turn(?:ed|ing)|switch(?:ed|ing)|play(?:ed|ing)|"
+          r"start(?:ed|ing)|stopp(?:ed|ing)|paus(?:ed|ing)|skipp(?:ed|ing)|unlock(?:ed|ing)|lock(?:ed|ing)|"
+          r"add(?:ed|ing)|sav(?:ed|ing)|schedul(?:ed|ing)|creat(?:ed|ing)|dimm(?:ed|ing)|brighten(?:ed|ing)|"
+          r"mov(?:ed|ing)|cancell?(?:ed|ing)|launch(?:ed|ing)|book(?:ed|ing)|order(?:ed|ing)|call(?:ed|ing)|"
+          r"text(?:ed|ing)|email(?:ed|ing)|remind(?:ed|ing)")
+_ING = ("opening|sending|setting|turning|switching|playing|starting|stopping|pausing|skipping|unlocking|locking|"
+        "adding|saving|scheduling|creating|dimming|brightening|moving|cancell?ing|launching|booking|ordering|calling|"
+        "texting|emailing|reminding")
+_LEAD = r"(?:(?:ok(?:ay)?|sure|alright|all right|got it|you got it|right away|on it)[,.!]?\s+)*"
+_CLAIM = re.compile(
+    # "Opening a fresh Google Docs tab.", "Sure, setting a timer..." (a sentence that opens with the doing)
+    rf"^{_LEAD}(?:{_ING})\b"
+    # "I've sent...", "I turned...", "I'm opening...", "I just unlocked..."
+    rf"|\bI(?:'ve|'m| have| am| just| also)?(?:\s+just)?\s+(?:{_DOING})\b"
+    # "Done.", "All set!", "That's done."
+    r"|^(?:(?:it's|that's|it is|that is)\s+)?(?:done|all set)\b"
+    # "The front door is now unlocked.", "Your reminder is set for 3:30.", "The email has been sent."
+    r"|\b(?:is|are) now (?:on|off|open|closed|playing|paused|locked|unlocked|set|running|dimmed)\b"
+    r"|\b(?:is|are|has been|have been|was|were) (?:set|sent|scheduled|added|saved|unlocked|locked|turned (?:on|off)|"
+    r"opened|created|booked|cancell?ed) (?:for|to|on|at|in|up)\b"
+    r"|\b(?:has been|have been|was|were) (?:sent|scheduled|added|saved|unlocked|locked|turned (?:on|off)|opened|"
+    r"created|booked|cancell?ed)\b",
+    re.I)
+# a claim inside these isn't one: "I can't open...", "Do you want me to...", "I didn't..."
+_NEGATED = re.compile(r"\b(?:can't|cannot|couldn't|won't|didn't|did not|not|unable|want me to|should I|shall I|"
+                      r"would you like)\b", re.I)
+
+
+def claims_action(text: str) -> bool:
+    """Does ``text`` say, in any sentence, that Basil did (or is doing) something?"""
+    for sentence in re.split(r"(?<=[.!?])\s+", (text or "").strip()):
+        if not sentence or sentence.rstrip().endswith("?") or _NEGATED.search(sentence):
+            continue
+        if _CLAIM.search(sentence):
+            return True
+    return False
+
+
+def backed(tool_calls: Iterable[dict[str, Any]] | None) -> bool:
+    """A tool that succeeded this turn."""
+    return any(isinstance(c, dict) and c.get("ok") for c in tool_calls or ())
+
+
+def unbacked(text: str, tool_calls: Iterable[dict[str, Any]] | None) -> bool:
+    """A claimed action with nothing behind it: never said out loud."""
+    return not backed(tool_calls) and claims_action(text)
+
+
+def log_blocked(text: str, where: str) -> None:
+    log.warning("voice: held back a claimed action no tool backed this turn (%s): %r", where, text[:200])

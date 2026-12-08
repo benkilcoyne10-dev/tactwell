@@ -2,7 +2,8 @@
 # Ollama's OpenAI endpoint runs models at 4,096 tokens by default, and Tactwell's local turn needs about 7,000
 # (the short local prompt ~2,300 + the trimmed toolbelt ~4,500 + the turn), so the stock model truncates and
 # times out. Make the variant once with:
-#   ollama create basil -f config\ollama\basil.Modelfile
-# then point BASIL_LOCAL_LLM_MODEL at "basil". basil/brain/local_engine.py fits every request to NUM_CTX (16384).
+#   ollama create tactwell-20b -f config\ollama\basil.Modelfile
+# then point BASIL_LOCAL_LLM_MODEL at "tactwell-20b" (a name of its own, not "tactwell", the installer's llama3.2).
+# basil/brain/local_engine.py fits every request to NUM_CTX (16384).
 FROM gpt-oss:20b
 PARAMETER num_ctx 16384

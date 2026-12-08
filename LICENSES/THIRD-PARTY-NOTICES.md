@@ -26,6 +26,7 @@ Texts for SQLite, LibTomMath and liblzma: `Other-licence-texts.md`.
 | `pyexpat.pyd`, `_elementtree.pyd` | expat | MIT |
 | `_decimal.pyd` | libmpdec | BSD-2-Clause |
 | `vcruntime140.dll`, `vcruntime140_1.dll` | Microsoft Visual C++ runtime | Microsoft Distributable Code |
+| `msvcp140.dll`, `msvcp140_1.dll` (added for onnxruntime, not part of Python's zip) | Microsoft Visual C++ runtime | Microsoft Distributable Code |
 
 ## Native code inside Python packages
 
@@ -45,6 +46,16 @@ Texts for SQLite, LibTomMath and liblzma: `Other-licence-texts.md`.
 - **cryptography, jiter, pydantic-core**: Rust libraries, listed in `Rust-crates.md`.
 - **curl_cffi** (`curl_cffi.libs`, used by Garmin sign-in): curl-impersonate, libcurl, BoringSSL, zlib, brotli, Zstandard
   (taken under its BSD licence), c-ares, nghttp2, ngtcp2 and nghttp3. Texts: `curl-cffi-native.md`.
+- **onnxruntime** (Microsoft, MIT; runs the speech model): its own `LICENSE` and the notices for the libraries built
+  into `onnxruntime.dll` (`ThirdPartyNotices.txt`) are in `packages/onnxruntime/`. Its DLLs are signed by Microsoft.
+  It needs `protobuf` (BSD-3-Clause, with the upb C library), `flatbuffers` (Apache-2.0) and `packaging`
+  (Apache-2.0 OR BSD-2-Clause). `onnx-asr` (MIT) reads the model.
+
+## Speech model (`runtime/stt/whisper-base.en`)
+
+OpenAI's Whisper base.en, English only, converted to ONNX and quantized to 8 bits by the onnx-community project on
+Hugging Face (revision 51eefc0af78b). OpenAI released the weights under the MIT License; the text and where the files
+came from are next to the model, in `LICENSE` and `MODEL.json`. The files are shipped unchanged.
 
 `certifi` (Mozilla's certificate list) is MPL-2.0 and shipped unchanged; its source is at
 https://github.com/certifi/python-certifi. `garminconnect` (MIT) is an unofficial library, not made or endorsed by
@@ -59,4 +70,5 @@ Garmin. `fitparse` (MIT) ships only source; the files in the download are that s
 
 ## Not in the download
 
-The speech model, Ollama, language models and the optional voice packages are never redistributed here. See `../NOTICE.md`.
+Ollama, language models, the downloadable voices and the optional voice packages (faster-whisper, Piper, Kokoro) are
+never redistributed here. See `../NOTICE.md`.

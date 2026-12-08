@@ -54,6 +54,8 @@ HOMEWORK_KEY = "spotify.homework"  # [track uri]: the calm ones from the user's 
 _HOMEWORK_Q = re.compile(r"(?:(?:my|the) )?(?:homework|study(?:ing)?) (?:mix|playlist|songs|music)", re.I)
 STATE_TTL_S = 600
 PLAYER_TTL_S = 8
+CONFIRM_TRIES = 3       # looks at the player after a play or a move, before saying it's playing (Dec 7)
+CONFIRM_WAIT_S = 1.0    # between those looks
 PERSON_SOURCES = {"chat", "voice", "hud", "cli", "user"}
 CALLBACK_PATH = "/oauth/spotify/callback"
 WAKE_WAIT_S, WAKE_POLL_S = 120, 3  # how long a request for the sleeping phone waits, and how often Basil looks
@@ -480,6 +482,8 @@ class Spotify:
             else:
                 raise
         self._player = (0.0, None)
+        if not await self._playing_on(target["id"] if target else None):
+            return self._not_started(target)
         where = f" on {self._where(target)}" if target else ""
         return f"Playing {label}{where}." if label else f"Playing{where}." if where else "Playing."
 
@@ -506,7 +510,30 @@ class Spotify:
             if target is None:
                 return "Spotify didn't come up on this PC. Open it once and ask me again."
         self._player = (0.0, None)
+        if not await self._playing_on(target["id"]):
+            return self._not_started(target)
         return f"Moved the music to {self._where(target)}."
+
+    # ------------------------------------------------------------------ said only once it's true
+    async def _playing_on(self, device_id: str | None) -> bool:
+        """Spotify answers 204 to a play or a move and sometimes nothing starts (Dec 7: "moved" and silence). Only
+        when it reports is_playing on that device (any device, when none was named) is it called playing."""
+        for i in range(CONFIRM_TRIES):
+            if i:
+                await self._sleep(CONFIRM_WAIT_S)
+            try:
+                p = await self.player(fresh=True) or {}
+            except Exception:  # noqa: BLE001 - can't look: don't claim it
+                continue
+            if p.get("is_playing") and (device_id is None or (p.get("device") or {}).get("id") == device_id):
+                return True
+        log.info("spotify: the play was accepted but nothing is playing on %s", device_id or "any device")
+        return False
+
+    def _not_started(self, target: dict[str, Any] | None) -> str:
+        where = self._where(target) if target else "your devices"
+        return (f"I asked Spotify to play on {where}, but it isn't playing there. Check that Spotify is open on it "
+                "and ask me again.")
 
     # ------------------------------------------------------------------ the sleeping phone
     @staticmethod

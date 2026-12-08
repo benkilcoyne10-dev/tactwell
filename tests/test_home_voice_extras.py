@@ -203,7 +203,7 @@ def test_wake_gate_arms_for_a_window():
     gate = WakeGate("x.onnx", model=model, window_s=5, clock=lambda: now[0])
     assert not gate.feed(np.zeros(1280 * 2, np.float32)) and not gate.armed()
     model.hot = True
-    assert gate.feed(np.zeros(1280, np.float32)) and gate.armed()
+    assert gate.feed(np.zeros(1280 * 2, np.float32)) and gate.armed()  # two frames in a row (Dec 7)
     now[0] += 6
     assert not gate.armed()
 

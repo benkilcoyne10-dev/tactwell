@@ -36,8 +36,8 @@ def test_installer_never_touches_windows_settings_or_fetches_scripts():
 
 
 def test_names_the_model_the_app_asks_for():
-    assert "$AppModel = 'basil'" in text("installer/common.ps1")
-    assert 'env.get("BASIL_LOCAL_LLM_MODEL", "basil")' in text("basil/config.py")
+    assert "$AppModel = 'tactwell'" in text("installer/common.ps1")
+    assert 'env.get("BASIL_LOCAL_LLM_MODEL", "tactwell")' in text("basil/config.py")
     assert "cp $LocalModel $AppModel" in text("installer/install.ps1")
 
 
@@ -77,7 +77,7 @@ def test_uninstaller_mentions_python_only_when_this_pc_needed_it():
 def test_one_zip_notices_cover_what_it_redistributes():
     notices = text("LICENSES/THIRD-PARTY-NOTICES.md")
     for part in ("OpenSSL", "SQLite", "OpenBLAS", "GCC-exception", "Independent JPEG Group", "FreeType Project",
-                 "llhttp", "LibYAML", "Microsoft"):
+                 "llhttp", "LibYAML", "Microsoft", "onnxruntime", "ThirdPartyNotices.txt", "Whisper base.en"):
         assert part in notices, part
     for name in ("Python-3.14-incorporated-software.txt", "Rust-crates.md", "Dashboard-build-tools.txt", "Geist-OFL.txt",
                  "Other-licence-texts.md", "curl-cffi-native.md"):

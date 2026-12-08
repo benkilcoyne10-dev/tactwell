@@ -20,7 +20,7 @@ def test_the_upload_has_code_only(tmp_path) -> None:
 
 
 def test_behind_a_proxy_the_token_is_never_skipped(monkeypatch) -> None:
-    request = SimpleNamespace(remote="127.0.0.1", headers={"Host": "localhost:8765"}, method="GET")
+    request = SimpleNamespace(remote="127.0.0.1", headers={"Host": "localhost:8765"}, method="GET", version=(1, 1))
     monkeypatch.delenv("BASIL_BEHIND_PROXY", raising=False)
     assert is_local_request(request)
     monkeypatch.setenv("BASIL_BEHIND_PROXY", "1")

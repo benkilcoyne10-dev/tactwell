@@ -87,7 +87,7 @@ MAX_STREAM_RETRIES = 2
 # stream the first number is the longest silence between pieces (pings arrive far more often than that).
 STREAM_SILENCE_S = 60.0
 COMPACT_TIMEOUT_S = 120.0
-CONNECT_TIMEOUT_S = 5.0
+CONNECT_TIMEOUT_S = 2.0  # was 5: with dead DNS each try (and its retries) sat the whole time (Dec 7)
 RESULT_PREVIEW = 2000
 NO_ANSWER = {"type": "text", "text": "(no answer)"}  # stands in for an empty turn: an empty block breaks the history
 
@@ -378,6 +378,25 @@ class Brain:
         return messages
 
     @staticmethod
+    def _retire_context(messages: list[dict[str, Any]]) -> None:
+        """Earlier turns' context goes before a new turn: only the newest clock and house reach the model. Each old
+        context carried its own time and house (a front door open an hour ago), and the model read the time of day
+        and the open door off them ("night mode" at 1 PM, the door warning on every unrelated ask, Dec 7). Only the
+        last turn's request changes, so the cached prefix before it still holds."""
+        kept: list[dict[str, Any]] = []
+        for m in messages:
+            if m.get("role") == "system":
+                continue
+            content = m.get("content")
+            if m.get("role") == "user" and isinstance(content, list) and any(
+                    isinstance(b, dict) and str(b.get("text", "")).startswith("<context>\n") for b in content):
+                rest = [b for b in content
+                        if not (isinstance(b, dict) and str(b.get("text", "")).startswith("<context>\n"))]
+                m = {**m, "content": rest or [{"type": "text", "text": "(earlier context)"}]}
+            kept.append(m)
+        messages[:] = kept
+
+    @staticmethod
     def _drop_old_photos(messages: list[dict[str, Any]], keep: int) -> None:
         """Photos stay for a follow-up, not for ever: enough of them put every later request over the size limit."""
         def photo(block: Any) -> bool:
@@ -446,6 +465,7 @@ class Brain:
             if logged and said:
                 self.memory.log_episode(session, "user", said, {"source": source, "room": room})
             self._drop_old_photos(convo.messages, 0 if images else 1)
+            self._retire_context(convo.messages)
             start_index = len(convo.messages)
             convo.messages.extend(self._user_message(text, images, context))
             user_end = len(convo.messages)
@@ -480,6 +500,8 @@ class Brain:
                     else:
                         if not self.available:
                             raise ClaudeUnavailable("Claude isn't set up on this PC")
+                        if self.is_offline():  # the line is down: no call, so no DNS wait (Dec 7)
+                            raise ClaudeUnavailable("The internet is down")
                         reply = await self._loop(convo, ctx, chosen_effort, start_index, purpose)
                     break
                 except Exception as exc:

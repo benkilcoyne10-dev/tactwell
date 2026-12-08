@@ -177,15 +177,18 @@ async def test_an_answer_to_basils_own_question_is_never_checked() -> None:
     assert await pipe.addressed("yeah do that", "living_room") and brain.checks == []
 
 
-async def test_a_follow_up_meant_for_basil_is_answered_and_a_failed_check_answers_it_too() -> None:
-    for verdict in ("basil", RuntimeError("the API is down")):
+async def test_a_follow_up_meant_for_basil_is_answered_and_a_failed_check_drops_it() -> None:
+    """Dec 7: with DNS out, a failed check counted every follow-up as the user's and room talk got answered. Now a
+    failed check fails closed (unless it's right after a sure wake)."""
+    for verdict, answered in (("basil", True), (RuntimeError("the API is down"), False)):
         now = [1000.0]
         pipe, brain = checking(now, verdict)
         await pipe.handle_audio(b"q", require_wake=True)
         pipe.stt = STT("and how about the one in Vegas")
         now[0] += 2
         out = await pipe.handle_audio(b"f", require_wake=True, implicit=True)
-        assert out.handled_by != "ignored" and len(brain.checks) == 1 and len(brain.asked) == 2, verdict
+        assert (out.handled_by != "ignored") == answered and len(brain.checks) == 1, verdict
+        assert len(brain.asked) == (2 if answered else 1), verdict
     pipe, brain = checking([1000.0], "other")
     assert await pipe.addressed("hey basil one more thing", "living_room") and brain.checks == []  # named: no check
 

@@ -65,7 +65,7 @@ function Get-BundledProblems([string]$Root) {
 $OllamaPage = 'https://ollama.com/download'
 $OllamaUrl = 'http://127.0.0.1:11434'
 $LocalModel = 'llama3.2'
-$AppModel = 'basil'          # the name the app asks Ollama for
+$AppModel = 'tactwell'       # the name the app asks Ollama for (0.1.3 and earlier: 'basil')
 $LocalModelSize = 'about 2 GB'
 $ConsoleUrl = 'https://platform.claude.com/'
 $LocalNote = ('Local chat runs on this PC: it is free and private, but on a typical PC it is slower and less ' +

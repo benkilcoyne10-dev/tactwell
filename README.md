@@ -15,12 +15,12 @@
 <p align="center">
   <img alt="Status: early beta" src="https://img.shields.io/badge/status-early%20beta-d7a769?style=flat-square&labelColor=101d1b">
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-9db59a?style=flat-square&labelColor=101d1b">
-  <img alt="Version: 0.1.3 beta" src="https://img.shields.io/badge/version-0.1.3%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
+  <img alt="Version: 0.1.4 beta" src="https://img.shields.io/badge/version-0.1.4%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/benkilcoyne10-dev/tactwell?style=flat-square&labelColor=101d1b&color=9db59a"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1">
+  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.4-beta.1">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/cta-dark.svg">
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/cta-light.svg">
@@ -41,7 +41,7 @@
 </p>
 
 > [!IMPORTANT]
-> **The Tactwell 0.1.3 early beta is out**, with a tighter skill sandbox, a one-click install that updates itself and a one-button **Connect a phone**. Please update. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1), then follow [Install](#install).
+> **The Tactwell 0.1.4 early beta is out**, with voice input that needs nothing installed and more requests from proxies refused without a token. 0.1.3 installs it by itself. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.4-beta.1), then follow [Install](#install).
 > It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**. A ⭐ helps others find it too.
 
 > [!WARNING]
@@ -107,7 +107,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 ## Install
 
 > [!NOTE]
-> Get both zips from the [v0.1.3-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
+> Get both zips from the [v0.1.4-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.4-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
 
 **You'll need**
 
@@ -117,7 +117,7 @@ The beta was installed in a clean Windows Sandbox by script, not clicked through
 
 **The one-click way**
 
-1. Download **tactwell-beta-oneclick-499ea94b.zip** (about 49 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1).
+1. Download **tactwell-beta-oneclick-2740c5a2.zip** (about 119 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.4-beta.1).
 2. Right-click the zip, choose **Extract All**, and pick a folder inside your user folder.
 3. Open the extracted folder and double-click **Install Tactwell.cmd**.
 4. If Windows shows "Windows protected your PC", click **More info**, check the file name, then **Run anyway**. Do this only for the zip from this repo's Releases page.
@@ -130,7 +130,7 @@ No Python or Node.js needed for this zip. With no API key, the app shows **Claud
 <details>
 <summary><b>The PowerShell way</b></summary>
 
-Download **tactwell-beta-test-499ea94b.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
+Download **tactwell-beta-test-2740c5a2.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.4-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
 
 1. Right-click the zip, choose **Properties**, tick **Unblock** if it's there, then unzip it into a new folder of your own.
 2. Open PowerShell in that folder and run:
@@ -362,7 +362,7 @@ Tactwell itself is free. Anthropic bills you for chat on your own account, and y
 <details>
 <summary><b>Where's the download?</b></summary>
 
-On the [v0.1.3-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.3-beta.1). Most people want the one-click zip; see [Install](#install).
+On the [v0.1.4-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.4-beta.1). Most people want the one-click zip; see [Install](#install).
 </details>
 
 ## Contributing

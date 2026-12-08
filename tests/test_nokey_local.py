@@ -22,7 +22,7 @@ class StandIn:
         self.seen: list[dict[str, Any]] = []
 
     async def models(self, _: web.Request) -> web.Response:
-        return web.json_response({"data": [{"id": "basil:latest"}]})
+        return web.json_response({"data": [{"id": "tactwell:latest"}]})  # the installer's name for its model
 
     async def warm(self, _: web.Request) -> web.Response:
         return web.json_response({})

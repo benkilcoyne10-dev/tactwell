@@ -1,0 +1,8 @@
+# Tactwell's fast local mind for laptops: Qwen3-4B-Instruct-2507 (Apache 2.0, no thinking mode), 4-bit, 4k context.
+# About 2.5 GB. Tactwell gives it a compact turn (basil/brain/local_engine.py, FAST_TOOLS: about a dozen offline
+# tools, everything fitted to 4,096 tokens) and keeps it loaded. Make it once with:
+#   ollama pull qwen3:4b-instruct-2507-q4_K_M
+#   ollama create tactwell-fast -f config\ollama\tactwell-fast.Modelfile
+# then pick "tactwell-fast" under Systems, or point BASIL_LOCAL_LLM_MODEL at it.
+FROM qwen3:4b-instruct-2507-q4_K_M
+PARAMETER num_ctx 4096

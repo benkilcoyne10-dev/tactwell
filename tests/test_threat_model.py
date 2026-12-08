@@ -11,8 +11,14 @@ from basil.server import tokenless_refusal
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _req(headers: dict[str, str], method: str = "GET", path: str = "/api/state"):
-    return make_mocked_request(method, path, headers=headers)
+def _req(headers: dict[str, str], method: str = "GET", path: str = "/api/state", remote: str = "127.0.0.1"):
+    """A request from ``remote`` (this PC unless said otherwise: tokenless Tactwell refuses any other caller)."""
+    from unittest import mock
+
+    transport = mock.Mock()
+    transport.get_extra_info.side_effect = lambda name, default=None: (remote, 50123) if name == "peername" \
+        else default
+    return make_mocked_request(method, path, headers=headers, transport=transport)
 
 
 def test_tokenless_refuses_dns_rebinding_and_cross_site():

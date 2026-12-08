@@ -90,8 +90,14 @@ async def _body(request: web.Request) -> dict[str, Any]:
     return data
 
 
+# Headers a proxy or tunnel adds on its way in: Tailscale serve, nginx and Apache with the usual lines, Caddy, Traefik,
+# IIS ARR, Cloudflare Tunnel, Fastly, Envoy, ngrok, VS Code port forwarding. A browser on this PC sends none of them.
 PROXY_HEADERS = ("X-Forwarded-For", "Forwarded", "X-Forwarded-Host", "X-Real-IP", "Tailscale-User-Login",
-                 "Tailscale-User-Name", "Tailscale-Headers-Info")
+                 "Tailscale-User-Name", "Tailscale-Headers-Info", "X-Forwarded-Proto", "X-Forwarded-Port",
+                 "X-Forwarded-Server", "X-Forwarded-Prefix", "Via", "X-Original-URL", "X-Original-Host", "X-Host",
+                 "CF-Connecting-IP", "CF-Ray", "True-Client-IP", "X-Client-IP", "X-Cluster-Client-IP",
+                 "Fastly-Client-IP", "X-ARR-LOG-ID", "X-ARR-SSL", "X-Envoy-External-Address")
+LOOPBACK = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]", "::1")
 LOCAL_ORIGIN = re.compile(r"^https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$", re.I)
 
@@ -111,11 +117,11 @@ def is_local_request(request: web.Request) -> bool:
     on this machine connects from 127.0.0.1. Neither is a page from another website open in a browser
     here: without this, any site the user visits could post to Basil's API or read his event stream with no
     token (Garlic)."""
-    if request.remote not in ("127.0.0.1", "::1"):
+    if request.remote not in LOOPBACK:
         return False
     if os.environ.get("BASIL_BEHIND_PROXY") == "1":  # a hosting proxy whose headers we can't count on
         return False
-    if any(h in request.headers for h in PROXY_HEADERS):
+    if proxied(request):
         return False
     if from_another_site(request):
         return False
@@ -135,15 +141,24 @@ def knock_source(request: web.Request) -> str:
     this PC) that's the client address it forwards; otherwise the socket's own address. Hashed, so no address
     is kept in memory as-is. Only the last X-Forwarded-For entry counts: that's the one the proxy on this PC
     wrote. A proxy that adds to the header (nginx, a hosting proxy) keeps the client's own made-up entries in
-    front of it, so the first one would let a guesser dodge the lockout, or aim it at someone else's address."""
+    front of it, so the first one would let a guesser dodge the lockout, or aim it at someone else's address.
+    In Docker every request can arrive from the network's gateway, a LAN caller's too (Docker Desktop), so the
+    gateway's header is never trusted: they share one source, and _through_lockout lets a long token or a device's
+    own key through a lockout."""
     import hashlib
 
     addr = request.remote or ""
-    if addr in ("127.0.0.1", "::1"):
+    if addr in LOOPBACK:
         # every header line: some proxies add their own line instead of appending to the client's
         fwd = ",".join(request.headers.getall("X-Forwarded-For", [])).split(",")[-1].strip()
         addr = fwd or request.headers.get("X-Real-IP", "").strip() or addr
     return hashlib.sha256(addr.encode()).hexdigest()[:16]
+
+
+def proxied(request: web.Request) -> bool:
+    """The request says it came through a proxy or tunnel on this PC, or it was sent the way nginx's bare
+    ``proxy_pass`` sends one (HTTP/1.0, Host rewritten, nothing added): no browser has spoken HTTP/1.0 in decades."""
+    return any(h in request.headers for h in PROXY_HEADERS) or request.version < (1, 1)
 
 
 def _host_name(host_header: str) -> str:
@@ -160,9 +175,13 @@ def tokenless_refusal(request: web.Request) -> str | None:
     host = _host_name(request.headers.get("Host", ""))
     if host.endswith(".ts.net"):
         return "set BASIL_API_TOKEN in .env to use Tactwell from another device"
+    # tokenless Tactwell listens on this PC only, so a caller anywhere else (a container, a host set by hand) is
+    # never trusted on a Host header it wrote itself
+    if request.remote not in LOOPBACK:
+        return "not on this PC: set BASIL_API_TOKEN in .env to use Tactwell from another device"
     # a proxy on this PC (Tailscale serve, a reverse proxy) connects from 127.0.0.1 and may pass a local Host,
-    # but its own headers say another device sent the request
-    if os.environ.get("BASIL_BEHIND_PROXY") == "1" or any(h in request.headers for h in PROXY_HEADERS):
+    # but its own headers (or nginx's HTTP/1.0) say another device sent the request
+    if os.environ.get("BASIL_BEHIND_PROXY") == "1" or proxied(request):
         return "came through a proxy: set BASIL_API_TOKEN in .env to use Tactwell from another device"
     if host not in LOCAL_HOSTS:
         return "unknown host (DNS rebinding?)"
@@ -187,6 +206,24 @@ def _device_key(app: web.Application, header: str) -> str | None:
     except Exception:  # noqa: BLE001
         log.debug("device key check failed", exc_info=True)
         return None
+
+
+def strong_token(token: str) -> bool:
+    """Too long and varied to guess over the network: 32 or more characters, 10 or more different ones. What
+    Connect a phone and LINUX.md make (secrets.token_urlsafe(32)) has 43."""
+    return len(token) >= 32 and len(set(token)) >= 10
+
+
+def _through_lockout(app: web.Application, header: str, token: str) -> bool:
+    """A lockout is there to stop guessing. Every device behind Docker's port forward, or behind a proxy that doesn't
+    name the device, shares one address, so one device's wrong tokens locked them all out, right token and all.
+    A token too long to guess needs no such guard: the right one and a device's own key (always long) get in.
+    A short token keeps the full lockout."""
+    if not header:
+        return False
+    if strong_token(token) and secrets.compare_digest(header, token):
+        return True
+    return _device_key(app, header) is not None
 
 
 @web.middleware
@@ -218,7 +255,8 @@ async def auth_middleware(request: web.Request, handler: Any) -> web.StreamRespo
         header = request.headers.get("X-Basil-Token", "")
         if not header and request.query.get("ticket"):
             pass  # a live ticket was minted with the token: a lockout never stops one (checked below)
-        elif knocks is not None and hasattr(knocks, "locked_for") and (wait := knocks.locked_for(source)):
+        elif knocks is not None and hasattr(knocks, "locked_for") and (wait := knocks.locked_for(source)) \
+                and not _through_lockout(request.app, header, token):
             return web.json_response({"error": "too many wrong tokens from this device; try again later"},
                                      status=429, headers={"Retry-After": str(wait)})
         harmless = False  # refused, but not a guess at the token: never counted toward a lockout
@@ -256,7 +294,7 @@ async def auth_middleware(request: web.Request, handler: Any) -> web.StreamRespo
         if not ok:
             if knocks is not None and not harmless:  # Garlic counts these (never the token tried)
                 via = "tailscale" if "Tailscale-User-Login" in request.headers else \
-                    "a proxy" if any(h in request.headers for h in PROXY_HEADERS) else \
+                    "a proxy" if proxied(request) else \
                     "a web page" if from_another_site(request) else "the network"
                 knocks.add(via, request.path)
                 if hasattr(knocks, "fail") and knocks.fail(source):
@@ -3040,7 +3078,7 @@ def create_app(basil: BasilApp) -> web.Application:
             ctx = await local.context_length(model)
         except Exception as exc:  # noqa: BLE001
             return _error(f"I couldn't read {model}'s settings from Ollama ({type(exc).__name__})", 502)
-        if ctx < NUM_CTX:
+        if ctx < NUM_CTX and await local.tier(model) != "compact":  # a 4k tool model runs the compact turn
             return _error(f"{model} reads only {ctx:,} tokens and a turn needs {NUM_CTX:,}, so I kept {local.model} "
                           "(config/ollama/basil.Modelfile shows the fix)", 409)
         try:

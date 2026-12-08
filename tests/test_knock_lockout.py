@@ -85,7 +85,10 @@ async def test_old_tickets_and_a_device_key_in_a_link_never_lock_a_device_out(se
         assert not app.knocks.lockouts_since(0) and not app.knocks.since(0)  # nothing counted, nothing reported
         for _ in range(10):
             assert (await client.get("/api/state", headers={**tablet, "X-Basil-Token": "guess"})).status == 401
-        assert (await client.get("/api/state", headers={**tablet, "X-Basil-Token": key})).status == 429
+        assert (await client.get("/api/state", headers={**tablet, "X-Basil-Token": "guess"})).status == 429
+        # 0.1.4: a device's own key is too long to guess, so a lockout doesn't stop it (devices behind one Docker or
+        # proxy address share a lockout); a short master token still waits (test_the_server_locks_one_device_out)
+        assert (await client.get("/api/state", headers={**tablet, "X-Basil-Token": key})).status == 200
     finally:
         await client.close()
         app.db.close()

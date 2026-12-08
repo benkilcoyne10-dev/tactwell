@@ -63,7 +63,7 @@ if [ -n "$OLLAMA" ] && [ -z "${TACTWELL_NO_PROMPTS:-}" ]; then
   printf 'Download the model now (about 2 GB)? Type y and press Return, or just press Return to skip: '
   read -r answer || answer=""
   if [ "$answer" = "y" ] || [ "$answer" = "Y" ]; then
-    { "$OLLAMA" pull llama3.2 && "$OLLAMA" cp llama3.2 basil; } || echo "The model did not download. Open the Ollama app and run setup again."
+    { "$OLLAMA" pull llama3.2 && "$OLLAMA" cp llama3.2 tactwell; } || echo "The model did not download. Open the Ollama app and run setup again."
   fi
 fi
 

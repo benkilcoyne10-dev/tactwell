@@ -30,8 +30,20 @@ class FakeHttp:
         self.player: dict[str, Any] | None = None
         self.premium = True
         self.refresh_ok = True
+        self.sticks = True  # a play or a move that Spotify takes starts playing there (see NotPlayingHttp)
 
-    async def __call__(self, method: str, url: str, headers: dict[str, str], params: Any, form: Any, body: Any):  # type: ignore[no-untyped-def]
+    async def __call__(self, method, url, headers, params, form, body):  # type: ignore[no-untyped-def]
+        status, data = await self._answer(method, url, headers, params, form, body)
+        path = url.split("/v1", 1)[-1]
+        if self.sticks and method == "PUT" and path in ("/me/player/play", "/me/player") and status == 204:
+            dev_id = (params or {}).get("device_id") or ((body or {}).get("device_ids") or [None])[0]
+            dev = next((d for d in self.devices if d["id"] == dev_id), None) or next(
+                (d for d in self.devices if d.get("is_active")), None)
+            if dev is not None:
+                self.player = {**(self.player or {}), "is_playing": True, "device": {**dev, "is_active": True}}
+        return status, data
+
+    async def _answer(self, method: str, url: str, headers: dict[str, str], params: Any, form: Any, body: Any):  # type: ignore[no-untyped-def]
         self.calls.append((method, url, params, form, body))
         if url.endswith("/api/token"):
             if form["grant_type"] == "authorization_code":
@@ -574,3 +586,45 @@ def test_this_pcs_own_name_means_the_computer(sp, monkeypatch) -> None:  # type:
     assert sp._wanted("play it on desk-7") == "Computer"
     assert sp._wanted("play it on the pc") == "Computer"
     assert sp._wanted("play it on desk-8") == ""
+
+
+class NotPlayingHttp(FakeHttp):
+    """Spotify takes the command (204) but nothing starts on the device: the Dec 7 transfer that never played."""
+
+    def __init__(self, sticks: bool = False) -> None:
+        super().__init__()
+        self.sticks = sticks
+
+
+@pytest.fixture
+def quiet(db):  # type: ignore[no-untyped-def]
+    def make(sticks: bool) -> Spotify:
+        http = NotPlayingHttp(sticks)
+        s = Spotify(db, http=http)
+        s.open_desktop = None
+        s.http = http  # type: ignore[attr-defined]
+
+        async def no_wait(seconds: float) -> None:
+            return None
+
+        s._sleep = no_wait  # type: ignore[method-assign]
+        return s
+    return make
+
+
+async def test_playing_is_said_only_once_spotify_shows_it_playing_there(quiet) -> None:  # type: ignore[no-untyped-def]
+    """Dec 7 fix list item 10: Basil said the music moved and nothing played. Now "Playing ... on X" and "Moved the
+    music to X" are said only when Spotify reports is_playing on that device; otherwise he says it didn't start."""
+    sp = quiet(sticks=False)
+    await connect(sp)
+    said = await sp.play("my lifting playlist", "the pc")
+    assert not said.startswith("Playing") and "isn't playing" in said and "TOWERPC" in said
+    moved = await sp.transfer("my phone")
+    assert not moved.startswith("Moved") and "isn't playing" in moved
+
+
+async def test_when_it_does_start_the_reply_is_as_before(quiet) -> None:  # type: ignore[no-untyped-def]
+    sp = quiet(sticks=True)
+    await connect(sp)
+    assert await sp.play("my lifting playlist", "the pc") == "Playing your Lifting playlist on TOWERPC."
+    assert await sp.transfer("my phone") == "Moved the music to Pixel 10."

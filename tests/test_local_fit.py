@@ -48,7 +48,7 @@ def test_the_model_variant_matches_the_context_the_engine_fits_to() -> None:
     assert f"PARAMETER num_ctx {NUM_CTX}" in text and "FROM gpt-oss:20b" in text
     from basil.config import Settings
 
-    assert Settings.from_env({}).local_llm_model == "basil"  # the 16k variant is the default
+    assert Settings.from_env({}).local_llm_model == "tactwell"  # the installer's copy of llama3.2
     assert Settings.from_env({"BASIL_LOCAL_LLM_MODEL": "gpt-oss:120b"}).local_llm_model == "gpt-oss:120b"
 
 
