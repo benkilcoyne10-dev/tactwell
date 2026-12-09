@@ -335,6 +335,7 @@ Plans, not promises, and no dates.
 - [ ] An optional Tailscale step in the installer, to make connecting your phone easier
 - [ ] Better voice: knowing when you've finished talking, and hearing you over background noise
 - [ ] An animated guide that shows new users around
+- [ ] Animated looks: each of the twelve looks moves in its own way while it waits, listens, thinks and answers. You can already see them in the [browser demo](https://tactwell.amplify.app/demo/); they aren't in a download yet
 
 **Later**
 
