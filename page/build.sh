@@ -8,11 +8,11 @@ sed -i "s#__BACKEND_URL__#${AMPLIFY_BACKEND_URL:-}#g; s#__BACKEND_KEY__#${AMPLIF
 # Download. The one-click zip is fetched from the GitHub release at build time and checked
 # against its SHA-256; a mismatch fails the build and the live site stays as it was.
 # On each release, change TAG, ASSET and SHA together (the page's buttons all use /download/).
-TAG="v0.1.4-beta.1"
-ASSET="tactwell-beta-oneclick-2740c5a2.zip"
-SHA="f8d3d35c3fb3dd9e9b3798fd99464f9a05b435a7f738b3227fea70a330a33089"
-# Downloads per month served from here before the button switches to GitHub (119.4 MB each;
-# 480 is about 57 GB, which leaves room under the free plan's 100 GB for the page itself).
+TAG="v0.1.5-beta.1"
+ASSET="tactwell-beta-oneclick-b74c9cda.zip"
+SHA="dc9743cacfba81fa0df09d73135a0d1ccf5e00a2216f3357e291a25f60023abd"
+# Downloads per month served from here before the button switches to GitHub (142.2 MB each;
+# 480 is about 68 GB, which leaves room under the free plan's 100 GB for the page itself).
 CAP="${DOWNLOAD_CAP:-480}"
 GITHUB="https://github.com/benkilcoyne10-dev/tactwell/releases/download/$TAG/$ASSET"
 mkdir -p out/files
