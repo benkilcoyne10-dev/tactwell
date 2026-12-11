@@ -108,11 +108,18 @@ function DemoOffer({ done }: { done: (s: Setup) => void }) {
   );
 }
 
+/** The first run is over: start the guide's tour if the name step asked for it. */
+function firstRunDone() {
+  try { if (localStorage.getItem("tactwell.tour") === "1") localStorage.setItem("tactwell.tour", "go"); } catch { return; }
+  dispatchEvent(new Event("tactwell:tour"));
+}
+
 /** Asked once, on a new install only (the server decides). */
 export function HouseFirstRun() {
   const [now, setNow] = useState<Setup | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => { load().then((s) => { setNow(s); setOpen(s.ask); }).catch(() => {}); }, []);
+  useEffect(() => { if (now && !open) firstRunDone(); }, [now, open]);
   if (!open || !now) return null;
   return (
     <div className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/70 p-4">

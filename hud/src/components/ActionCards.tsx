@@ -97,7 +97,7 @@ export default function ActionCards({ actions }: { actions: Action[] }) {
             <Icon name={d.icon} size={13} />
             <span>{d.text.charAt(0).toUpperCase() + d.text.slice(1)}</span>
             {a.ok === undefined && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />}
-            {failed && <span className="text-[10px] uppercase tracking-wide">failed</span>}
+            {failed && <span className="text-[12px] font-semibold">Failed</span>}
           </span>
         );
       })}

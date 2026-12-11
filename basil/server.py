@@ -14,6 +14,7 @@ from . import paid
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -34,7 +35,7 @@ from . import generic
 from .app import BasilApp
 from .brand import NAME, said
 from .cos._extra import extra
-from . import assistant_choice, garmin_link, house_choice, keybox, updates
+from . import assistant_choice, feedback, garmin_link, house_choice, keybox, updates
 
 # Big files (the 54 MB Android app, briefing audio) went out with Windows' TransmitFile, and Tailscale's proxy on this
 # PC aborted them partway (the tablet's download stopped at 1.1 MB, WinError 10053). Plain chunked sends
@@ -479,6 +480,22 @@ ASSET_CACHE = "private, max-age=31536000, immutable"
 async def _asset_cache(request: web.Request, response: web.StreamResponse) -> None:
     if request.path.startswith("/assets/") and response.status in (200, 206, 304):
         response.headers["Cache-Control"] = ASSET_CACHE
+
+
+def _hud_file(request: web.Request, path: Path, content_type: str) -> web.Response:
+    """index.html and the root files (sw.js, the manifest, icons), tagged by their bytes and re-checked on every open.
+
+    build_release.py stamps every file in the zip 1980-01-01 and index.html is often the same size from one build to
+    the next, so aiohttp's ETag (time and size) never changed: after an update the browser kept getting 304 and ran
+    the old dashboard until Ctrl+F5. A tag from the content changes with the build, and an old browser's tag from
+    0.1.4 never matches it. These files are small, so reading them per request costs nothing worth keeping."""
+    body = path.read_bytes()
+    tag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
+    headers = {"ETag": tag, "Cache-Control": "no-cache"}
+    asked = {t.strip().removeprefix("W/") for t in request.headers.get("If-None-Match", "").split(",")}
+    if tag in asked:
+        return web.Response(status=304, headers=headers)
+    return web.Response(body=body, headers={**headers, "Content-Type": content_type})
 
 
 def create_app(basil: BasilApp) -> web.Application:
@@ -1742,20 +1759,29 @@ def create_app(basil: BasilApp) -> web.Application:
         return _json({"questions": basil.learning.questions(5), "total": len(basil.learning.proposals())})
 
     async def persona_get(request: web.Request) -> web.Response:
-        from .brain.persona import WIT_LEVELS, wit_level
+        from .brain.persona import CLOSENESS_LEVELS, WIT_LEVELS, closeness_level, wit_level
 
-        return _json({"wit": wit_level(basil.db), "levels": list(WIT_LEVELS)})
+        return _json({"wit": wit_level(basil.db), "levels": list(WIT_LEVELS),
+                      "closeness": closeness_level(basil.db), "closeness_levels": list(CLOSENESS_LEVELS)})
 
     async def persona_set(request: web.Request) -> web.Response:
-        from .brain.persona import set_wit
+        from .brain.persona import (CLOSENESS_LEVELS, WIT_LEVELS, closeness_level, set_closeness, set_wit,
+                                    wit_level)
 
         data = await _body(request)
-        try:
-            level = set_wit(basil.db, str(data.get("wit", "")))
-        except ValueError as exc:
-            return _error(str(exc))
-        await basil.bus.publish("persona.changed", {"wit": level})
-        return _json({"wit": level})
+        sent = [(key, levels, save) for key, levels, save in (("wit", WIT_LEVELS, set_wit),
+                                                              ("closeness", CLOSENESS_LEVELS, set_closeness))
+                if key in data]
+        if not sent:
+            return _error("send wit or closeness")
+        for key, levels, _ in sent:  # either setting, or both; nothing is saved unless every value sent is valid
+            if str(data[key]).strip().lower() not in levels:
+                return _error(f"{key} must be one of {', '.join(levels)}")
+        for key, _, save in sent:
+            save(basil.db, str(data[key]))
+        out = {"wit": wit_level(basil.db), "closeness": closeness_level(basil.db)}
+        await basil.bus.publish("persona.changed", out)
+        return _json(out)
 
     async def settings_get(request: web.Request) -> web.Response:
         """Basil → Settings: every switch with its value, what it does and where it's saved."""
@@ -1797,6 +1823,45 @@ def create_app(basil: BasilApp) -> web.Application:
         if "auto_install" in data:
             updater.set_switch(updates.AUTO_KEY, data["auto_install"])
         return _json(updater.status())
+
+    # What the app itself sends to Tactwell's site (basil/feedback.py): feedback on Send, and the daily install count
+    counter = feedback.InstallCount(basil.db, basil.settings.data_dir,
+                                    offline_fn=lambda: getattr(getattr(basil, "netwatch", None), "online", None) is False)
+    if basil.background:
+        async def count_on(_: web.Application) -> None:
+            counter.start()
+
+        async def count_off(_: web.Application) -> None:
+            await counter.stop()
+
+        app.on_startup.append(count_on)
+        app.on_cleanup.append(count_off)
+
+    async def feedback_get(request: web.Request) -> web.Response:
+        return _json({"available": feedback.site() is not None, "issues": feedback.ISSUES_URL,
+                      "install_count": counter.status()})
+
+    async def feedback_set(request: web.Request) -> web.Response:
+        """{"message": str, "email"?: str} sends feedback now; {"install_count": bool} saves that switch;
+        {"install_count_told": true} says the note about the count was seen (both may come together)."""
+        data = await _body(request)
+        if "install_count" in data or "install_count_told" in data:
+            for key in ("install_count", "install_count_told"):
+                if key in data and not isinstance(data[key], bool):
+                    return _error(f"{key} is true or false", 400)
+            if data.get("install_count_told") is True:
+                counter.mark_told()
+            if "install_count" in data:
+                counter.set_on(data["install_count"])
+            return _json({"install_count": counter.status()})
+        for key in ("message", "email"):
+            if data.get(key) is not None and not isinstance(data[key], str):
+                return _error(f"{key} is text", 400)
+        try:
+            await feedback.send_feedback(data.get("message"), data.get("email"))
+        except feedback.FeedbackError as exc:
+            return _error(str(exc), 400 if feedback.site() is not None else 409)
+        return _json({"sent": True})
 
     async def ai_key_get(request: web.Request) -> web.Response:
         out = keybox.status(basil.settings.env_file)
@@ -2106,6 +2171,8 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/settings", settings_set)
     r.add_get("/api/updates", updates_get)
     r.add_post("/api/updates", updates_set)
+    r.add_get("/api/feedback", feedback_get)
+    r.add_post("/api/feedback", feedback_set)
     r.add_get("/api/ai-key", ai_key_get)
     r.add_post("/api/ai-key", ai_key_set)
     r.add_delete("/api/ai-key", ai_key_set)
@@ -4595,7 +4662,7 @@ def create_app(basil: BasilApp) -> web.Application:
         page = HUD_DIST / "index.html"
         if page.is_file():
             # always re-checked (a cheap 304 when unchanged), so a phone never runs a start page whose bundle is gone
-            return web.FileResponse(page, headers={"Cache-Control": "no-cache"})
+            return _hud_file(request, page, "text/html; charset=utf-8")
         return web.Response(text=f"<h1>{NAME} is running</h1><p>The HUD isn't built yet. Run <code>npm install</code> "
                                  "and <code>npm run build</code> in the <code>hud</code> folder, or use "
                                  "<code>python -m basil chat</code>.</p>", content_type="text/html")
@@ -4611,7 +4678,7 @@ def create_app(basil: BasilApp) -> web.Application:
         path = HUD_DIST / name
         if name not in root_files or not path.is_file():
             raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Content-Type": root_files[name]})
+        return _hud_file(request, path, root_files[name])
 
     r.add_get("/{name:favicon\\.svg|manifest\\.webmanifest|icon-192\\.png|icon-512\\.png|icon-maskable-512\\.png|apple-touch-icon\\.png|sw\\.js}",
               hud_root_file)

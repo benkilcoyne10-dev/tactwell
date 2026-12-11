@@ -79,7 +79,7 @@ export default function Rewind({ basil }: { basil: Basil }) {
           return (
             <button key={d.date} onClick={() => setPicked(d.date)}
               className={`flex min-w-[46px] flex-col items-center gap-1 rounded-xl border px-2 py-2 transition-colors ${on ? "border-glow/50 bg-glow/10 text-text" : "border-edge text-dim hover:text-text"}`}>
-              <span className="text-[10px] uppercase tracking-wider text-faint">{d.weekday}</span>
+              <span className="text-[12px] font-semibold text-faint">{d.weekday}</span>
               <span className="deck-display text-[17px] leading-none">{d.day}</span>
               <span className="h-1 w-6 rounded-full" style={{ background: `rgba(134,214,176,${0.12 + level * 0.75})` }} />
               {(d.mood || d.diary) && (

@@ -122,7 +122,7 @@ export function ProposalRow({ item, p, onDone, canSend }: { item: Item; p: Propo
       <div className="flex items-start gap-2">
         <Icon name={ICON[p.type]} size={14} className="mt-0.5 shrink-0 text-glow" />
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">{LABEL[p.type]}</div>
+          <div className="text-[12px] font-semibold text-faint">{LABEL[p.type]}</div>
           <div className="text-sm leading-snug">{p.title}</div>
           {detail(p) && <div className="mt-0.5 text-[11px] leading-snug text-dim">{detail(p)}</div>}
           {p.type === "draft_reply" && (

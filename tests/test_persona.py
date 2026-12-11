@@ -13,7 +13,7 @@ from basil.skills.registry import ToolContext, ToolRegistry
 def test_character_traits_are_in_the_prompt() -> None:
     prompt = build_system_prompt("the user").lower()
     for trait in ("unflappable", "dry understatement", "anticipate instead of asking", "brief for tasks",
-                  "warm because you're their friend"):
+                  "warm because you know them and you're on their side"):
         assert trait in prompt, trait
 
 

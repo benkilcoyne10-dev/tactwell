@@ -49,7 +49,7 @@ export default function DayRing({ events, sunrise, sunset, demo = false, unread 
     <div className={wall ? "rounded-3xl border border-white/[0.07] bg-black/35 p-5 backdrop-blur-md" : "deck-card p-5"}
       onClick={wall ? (e) => e.stopPropagation() : undefined}>
       <div className="flex items-baseline gap-2">
-        <span className={wall ? "text-[13px] font-semibold uppercase tracking-[0.18em] text-faint" : "deck-eyebrow"}>Your day</span>
+        <span className={wall ? "text-[13px] font-semibold text-faint" : "deck-eyebrow"}>Your day</span>
         {demo && <span className="chip px-2 py-0.5 text-[10.5px]">demo calendar</span>}
         <span className="ml-auto text-[12px] text-faint">
           {unread ? "" : ring.free.length ? `${dur(ring.free.reduce((n, f) => n + f.minutes, 0))} free` : `${ring.arcs.length} on today`}

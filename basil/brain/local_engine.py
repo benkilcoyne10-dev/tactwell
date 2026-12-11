@@ -57,6 +57,9 @@ NUM_CTX = 16384
 # The installer downloads STOCK_MODEL and names a copy APP_MODEL (installer/common.ps1). Up to 0.1.3 that copy was
 # OLD_APP_MODEL, a name a user's own model can have too, so an update finds the copy under the old name.
 APP_MODEL, OLD_APP_MODEL, STOCK_MODEL = "tactwell", "basil", "llama3.2"
+# From 0.1.5 the installer makes FAST_MODEL instead (config/ollama/tactwell-fast.Modelfile). While nobody chose a model
+# (no pick on Systems, no BASIL_LOCAL_LLM_MODEL), it is used whenever Ollama has it, else the old APP_MODEL copy.
+FAST_MODEL = "tactwell-fast"
 # This PC reads a cold prompt for minutes before the first word, so a turn is cut on silence, not on length.
 STALL_S = 420.0        # longest silence in a streamed turn (also the model test run's limit)
 TURN_TOTAL_S = 900.0   # a streamed turn, however steadily it writes
@@ -79,11 +82,15 @@ LOCAL_RULES = ("You are running on the user's own computer as Basil's local mind
 # turn with these offline tools, a short prompt and everything fitted to its context, and stays loaded.
 COMPACT_CTX = 4096
 COMPACT_FAMILIES = ("qwen3",)
+# A llama this small (llama3.2, 3.2B, and the installer's "tactwell" copy of it) is never offered tools, at any context:
+# it picks wrong tools and makes up arguments (Dec 9 plan). It gets the plain-chat turn instead.
+NO_TOOLS_LLAMA_B = 4.0
 COMPACT_SYSTEM_BUDGET = 700
 COMPACT_KEEP_ALIVE = -1  # never unloaded: a 4B model is ~2.5 GB, and a reload is the slow part on a laptop
 FAST_TOOLS = (
     "get_house_state", "set_light", "set_house_mode", "set_timer", "set_reminder", "cancel_reminder",
     "list_reminders", "list_tasks", "add_task", "remember", "recall", "write_note", "focus",
+    "health_summary",  # "how did I sleep": with no tool here, a 4B model said sleep isn't tracked (Dec 8 model run)
 )
 # gpt-oss can't switch thinking off; on a spoken turn it thinks at the lowest level (Ollama's reasoning_effort)
 VOICE_EFFORT = "low"
@@ -203,12 +210,22 @@ def text_call(content: str, offered: Any) -> dict[str, str] | None:
 
 
 def coerce(args: dict[str, Any], schema: dict[str, Any] | None) -> dict[str, Any]:
-    """Small models send "true" and "30" for booleans and numbers, and "" for options they skip: give the tool
-    the types its schema asks for, and leave a skipped option out."""
+    """Small models send "true" and "30" for booleans and numbers, "" / "null" / null for options they skip, keys the
+    tool doesn't have, and numbers where text is asked: give the tool what its schema asks for, so the strict
+    validator doesn't refuse an otherwise right call (Dec 8 model run: 21 of 30 refused calls were only this).
+    A required key is left as sent, for the validator to name."""
     props = (schema or {}).get("properties") or {}
     needed = set((schema or {}).get("required") or ())
+    closed = (schema or {}).get("additionalProperties") is False
     for key, value in list(args.items()):
+        if closed and key not in props:
+            del args[key]
+            continue
         want = (props.get(key) or {}).get("type")
+        if value is None and key not in needed:
+            del args[key]
+        elif want == "string" and isinstance(value, (int, float)) and not isinstance(value, bool):
+            args[key] = str(value)
         if not isinstance(value, str):
             continue
         if value.strip().lower() in ("", "none", "null") and key not in needed:
@@ -222,6 +239,25 @@ def coerce(args: dict[str, Any], schema: dict[str, Any] | None) -> dict[str, Any
                 continue
             args[key] = int(n) if want == "integer" and n.is_integer() else n
     return args
+
+
+# A reminder needs a time the user said: a 4B model copied "in 20 minutes" from the tool's own description when none
+# was said (Dec 8 model run). Digits, a part of the day, a day or month name, or a span ("in an hour") count.
+_TIME_SAID = re.compile(
+    r"\d|\b(?:noon|midnight|morning|afternoon|evening|tonight|night|today|tomorrow|tmrw|weekend|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|tues|thurs|"
+    r"january|february|march|april|may|june|july|august|september|october|november|december|"
+    r"minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|o'?clock|"
+    r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|"
+    r"half|quarter|an hour|a minute)\b", re.I)
+ASK_WHEN = "When should I remind you?"
+NO_TIME = ("Not set: the user's words give no time, so don't pick one. Ask them when they want the reminder, "
+           "in one short question.")
+
+
+def said_a_time(text: str | None) -> bool:
+    """The user's words name some time (a reminder with none said is asked about, not invented)."""
+    return bool(_TIME_SAID.search(text or ""))
 
 
 def to_openai(system: str, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -265,14 +301,16 @@ class LocalEngine:
         self.offline_fn: Any = lambda: False  # () -> bool: offline mode (the line watch), set by the app
         self.stall_s = stall_s
         self._session_factory = session_factory
-        self._health: tuple[float, bool] = (0.0, False)
+        self._health: tuple[float, bool] = (float("-inf"), False)  # never checked (monotonic can be < 60 s after boot)
         self._switches = 0  # bumped by use(): the name alone can't show a switch away and back
         self.error = ""
         self.stats = {"turns": 0, "ms_total": 0, "last_at": 0.0}
         self._small: dict[str, bool] = {}
         self._tiers: dict[str, str] = {}
         self._family: dict[str, str] = {}
+        self._params_b: dict[str, float] = {}
         self._named_tried = False
+        self.prefer_fast = False  # set by the app when nobody chose a model: FAST_MODEL over APP_MODEL once it's there
 
     # ------------------------------------------------------------------ is it there?
     @property
@@ -297,6 +335,12 @@ class LocalEngine:
                         listed = (await r.json(content_type=None)).get("data") if r.status == 200 else None
                         # by exact id: "demo-local-preview" is not "demo-local"
                         ok = any(self.is_current(str(m.get("id") or ""), model) for m in listed or [])
+                if (self.prefer_fast and model == APP_MODEL and self._switches == switches
+                        and any(self.is_current(str(m.get("id") or ""), FAST_MODEL) for m in listed or [])):
+                    self.use(FAST_MODEL)  # once: use() turns prefer_fast off, so a later pick is the user's
+                    log.info("local model: using %s, which the installer made", FAST_MODEL)
+                    self._health = (time.monotonic(), True)
+                    return True
             except Exception as exc:  # noqa: BLE001
                 self.error = f"{type(exc).__name__}: {exc}"[:200]
                 ok = False
@@ -389,16 +433,20 @@ class LocalEngine:
         compact = tier == "compact"
         num_ctx = COMPACT_CTX if compact else NUM_CTX
         tools = tools_for(self.registry, FAST_TOOLS if compact else CORE_TOOLS, offline=offline)
+        # only what was offered runs: the registry holds every tool, and a small model names others (a cloud tool
+        # offline, a full-tier tool on the compact one) from memory (Dec 7 research, round 2)
         offered = {(t.get("function") or {}).get("name") for t in tools}
         effort = VOICE_EFFORT if voice and self._family.get(model) in EFFORT_FAMILIES else ""
         texts: list[str] = []
         tool_calls: list[dict[str, Any]] = []
+        asked_when = False  # a reminder was refused for having no time said: the answer is the question
         tainted_by = list(getattr(ctx, "read_outside", ()))  # untrusted readers this turn: mail, invites, MCP
         system = local_system(self.system_fn(), COMPACT_SYSTEM_BUDGET if compact else SYSTEM_BUDGET,
                               offline=offline)  # the short local prompt, not Claude's full one
         for _ in range(MAX_ROUNDS):
             messages = fit_messages(to_openai(system, convo.messages), tools, num_ctx=num_ctx)
-            content, calls = await self._stream(messages, tools, convo.session, model, effort)
+            # offline, the words aren't streamed: what's said is decided once the tools have run (brain/receipts.py)
+            content, calls = await self._stream(messages, tools, convo.session, model, effort, publish=not offline)
             written = None if calls else text_call(content, offered)
             if written:  # never show the JSON: run it, and only if the user's own words ask for what it changes
                 content, calls = "", [written]
@@ -430,6 +478,11 @@ class LocalEngine:
                 ctx.saw_outside = ctx.saw_outside or bool(tainted_by)
                 if "_unparsed" in b["input"]:
                     content_text, is_error = "Your tool input wasn't valid JSON. Send it again.", True
+                elif c["name"] not in offered:
+                    log.warning("local mind named %s, which it wasn't offered%s: not run", c["name"],
+                                " (offline)" if offline else "")
+                    content_text, is_error = (f"{c['name']} isn't available right now. Use only the tools you were "
+                                              "given, or say you can't do that."), True
                 # a call found in the answer's text may be something the model was quoting (a mail, a page), so it is
                 # treated as coming after outside words whatever was read this turn
                 elif taint.should_hold(c["name"], tool,
@@ -441,6 +494,9 @@ class LocalEngine:
                     is_error = True
                     await self.bus.publish("brain.held", {"session": convo.session, "id": c["id"],
                                                           "name": c["name"], "after": list(dict.fromkeys(tainted_by))})
+                elif c["name"] == "set_reminder" and ctx.user_text and not said_a_time(ctx.user_text):
+                    content_text, is_error = NO_TIME, True
+                    asked_when = True
                 else:
                     await self.bus.publish("brain.tool_call", {"session": convo.session, "id": c["id"],
                                                                "name": c["name"], "input": b["input"]})
@@ -451,6 +507,8 @@ class LocalEngine:
                                                               "result": content_text[:2000]})
                 tool_calls.append({"id": c["id"], "name": c["name"], "input": b["input"], "ok": not is_error,
                                    "result": content_text[:2000]})
+                if c["name"] not in offered:  # receipts say "can't do that", never the model's guess at a result
+                    tool_calls[-1]["offered"] = False
                 if taint.carries_outside(c["name"], tool, content_text, is_error):
                     read_now.append(c["name"])
                     content_text = taint.fence(c["name"], content_text[:20000])
@@ -463,8 +521,9 @@ class LocalEngine:
         asked = ctx.user_text or ""
         if tool_calls and not any(c["ok"] for c in tool_calls) and (_ASKED_CHANGE.search(asked) or _HOUSE.search(asked)):
             # every call failed on a change or a house question: its words aren't backed by anything
-            texts = [FAILED]
-            failed = {"role": "assistant", "content": [{"type": "text", "text": FAILED}]}
+            said = ASK_WHEN if asked_when else FAILED
+            texts = [said]
+            failed = {"role": "assistant", "content": [{"type": "text", "text": said}]}
             if convo.messages[-1]["role"] == "assistant":
                 convo.messages[-1] = failed
             else:  # out of rounds: the last message holds tool results, and a tool call without its result
@@ -472,11 +531,18 @@ class LocalEngine:
         elif not tool_calls and _ASKED_CHANGE.search(asked) and _CLAIMED.search("".join(texts)):
             texts = [NOT_DONE]  # never report a change that didn't happen
             convo.messages[-1] = {"role": "assistant", "content": [{"type": "text", "text": NOT_DONE}]}
+        final = "".join(texts).strip()
+        if offline:
+            from .receipts import receipt
+
+            final = (None if asked_when else receipt(tool_calls)) or final  # a reminder with no time: ask, no receipt
+            if final:
+                await self.bus.publish("brain.text", {"session": convo.session, "delta": final})
         self.stats["turns"] += 1
         self.stats["last_at"] = time.time()
         self.stats["ms_total"] += round((time.perf_counter() - started) * 1000)
         await self.keep_warm()
-        return {"text": "".join(texts).strip(), "tool_calls": tool_calls}
+        return {"text": final, "tool_calls": tool_calls}
 
     async def is_small(self) -> bool:
         """The model's context is too small for any toolbelt (asked once per model; unknown servers count as big)."""
@@ -504,8 +570,11 @@ class LocalEngine:
         except Exception:  # noqa: BLE001  (not Ollama, or not answering: keep the full path)
             return None
         family = self._family.get(model, "")
-        found = "full" if ctx >= NUM_CTX else (
-            "compact" if ctx >= COMPACT_CTX and family in COMPACT_FAMILIES else "small")
+        if family == "llama" and self._params_b.get(model, 99.0) <= NO_TOOLS_LLAMA_B:
+            found = "small"
+        else:
+            found = "full" if ctx >= NUM_CTX else (
+                "compact" if ctx >= COMPACT_CTX and family in COMPACT_FAMILIES else "small")
         if keep:
             self._tiers[model] = found
         return found
@@ -588,6 +657,9 @@ class LocalEngine:
         family = str(((data or {}).get("details") or {}).get("family") or "").lower()
         if family:
             self._family[model] = family
+        size = re.match(r"([\d.]+)\s*B", str(((data or {}).get("details") or {}).get("parameter_size") or ""), re.I)
+        if size:
+            self._params_b[model] = float(size.group(1))
         found = re.search(r"^num_ctx\s+(\d+)", str((data or {}).get("parameters") or ""), re.MULTILINE)
         return int(found.group(1)) if found else 4096
 
@@ -618,8 +690,9 @@ class LocalEngine:
     def use(self, model: str) -> None:
         """Switch the model every local turn uses from now on (the health check starts fresh)."""
         self.model = model
+        self.prefer_fast = False  # a model chosen on Systems stays chosen
         self._switches += 1
-        self._health = (0.0, False)
+        self._health = (float("-inf"), False)
         self.error = ""
 
     # ------------------------------------------------------------------ keep-alive
@@ -650,7 +723,8 @@ class LocalEngine:
         return ok
 
     async def _stream(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
-                      session: str, model: str = "", effort: str = "") -> tuple[str, list[dict[str, str]]]:
+                      session: str, model: str = "", effort: str = "",
+                      publish: bool = True) -> tuple[str, list[dict[str, str]]]:
         """One streamed completion: the words (published as they arrive) and any tool calls, assembled."""
         import aiohttp
 
@@ -682,7 +756,8 @@ class LocalEngine:
                         piece = delta.get("content") or ""
                         if piece:
                             text.append(piece)
-                            await self.bus.publish("brain.text", {"session": session, "delta": piece})
+                            if publish:
+                                await self.bus.publish("brain.text", {"session": session, "delta": piece})
                         for tc in delta.get("tool_calls") or []:
                             slot = calls.setdefault(int(tc.get("index", len(calls))),
                                                     {"id": "", "name": "", "arguments": ""})

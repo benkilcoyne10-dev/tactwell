@@ -410,7 +410,7 @@ select.input { @apply pr-8; }
 
 /* Generic content in the older tabs: give their tables and pre blocks the new look */
 section table { @apply w-full text-sm; }
-section th { @apply pb-2 text-left text-[11px] font-semibold uppercase tracking-wider text-dim; }
+section th { @apply pb-2 text-left text-[12px] font-semibold text-dim; }
 section td { @apply border-t border-edge py-2; }
 pre { font-family: var(--font-mono); }
 

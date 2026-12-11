@@ -49,7 +49,7 @@ export default function Glance({ basil, onClose }: { basil: Basil; onClose: () =
           <div className={row}>
             <Icon name="calendar" size={24} className="mt-1 shrink-0 text-glow" />
             <div className="min-w-0">
-              <div className={`text-[13px] uppercase tracking-[0.14em] ${ev?.live ? "text-glow" : "text-faint"}`}>{ev ? ev.when : "Calendar"}</div>
+              <div className={`text-[13px] font-semibold ${ev?.live ? "text-glow" : "text-faint"}`}>{ev ? ev.when : "Calendar"}</div>
               <div className="mt-1 line-clamp-3 text-[26px] font-semibold leading-tight">{ev ? ev.title : demo ? "Calendar not connected" : data.calendar_error ? CALENDAR_UNREAD : "Nothing else today"}</div>
               {ev?.location && <div className="mt-1 truncate text-[15px] text-dim">{ev.location}</div>}
             </div>
@@ -58,7 +58,7 @@ export default function Glance({ basil, onClose }: { basil: Basil; onClose: () =
             <div className={row}>
               <Icon name="walk" size={24} className="mt-1 shrink-0 text-glow" />
               <div className="min-w-0">
-                <div className="text-[13px] uppercase tracking-[0.14em] text-faint">Next step</div>
+                <div className="text-[13px] text-faint">Next step</div>
                 <div className="mt-1 line-clamp-3 text-[22px] leading-snug">{step.first_action}</div>
               </div>
             </div>
@@ -67,7 +67,7 @@ export default function Glance({ basil, onClose }: { basil: Basil; onClose: () =
             <div className={row}>
               <Icon name="package" size={24} className="mt-1 shrink-0 text-warm" />
               <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="text-[13px] uppercase tracking-[0.14em] text-faint">Arriving</div>
+                <div className="text-[13px] text-faint">Arriving</div>
                 {pkg.map((p) => (
                   <div key={p.id} className="flex items-baseline gap-3 text-[18px]">
                     <span className="min-w-0 flex-1 truncate">{p.label}</span>

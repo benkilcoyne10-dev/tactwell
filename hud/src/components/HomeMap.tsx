@@ -75,7 +75,7 @@ function Hologram({ layout, basil, onRoom }: { layout: Layout; basil: Basil; onR
                 );
               })}
             </svg>
-            <span className="absolute -left-2 top-0 -translate-x-full whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.2em] text-glow/70">
+            <span className="absolute -left-2 top-0 -translate-x-full whitespace-nowrap text-[12px] font-semibold text-glow/70">
               {floor.name}
             </span>
           </div>
@@ -88,7 +88,7 @@ function Hologram({ layout, basil, onRoom }: { layout: Layout; basil: Basil; onR
           }} />
         ))}
       </div>
-      <div className="absolute bottom-3 left-3 font-mono text-[10px] uppercase tracking-[0.2em] text-faint">
+      <div className="absolute bottom-3 left-3 text-[12px] font-semibold text-faint">
         {night ? "night mode" : `${house?.mode ?? ""} mode`} · {Object.values(house?.rooms ?? {}).filter((r) => r.light.on).length} lights on
       </div>
     </div>

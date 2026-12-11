@@ -7,6 +7,7 @@ import { play } from "../sounds";
 import type { Basil } from "../useBasil";
 import SunriseLamp from "./SunriseLamp";
 import AssistantCard from "./AssistantCard";
+import { GuideSwitch } from "./Guide";
 import KeyCard from "./KeyCard";
 import GarminCard from "./GarminCard";
 import HouseCard from "./HouseSetup";
@@ -43,12 +44,16 @@ export default function SettingsPanel({ basil }: { basil: Basil }) {
       <Group icon="spark" hue="sky" title="Name and avatar" note="The name is what it is called on screen and the wake word.">
         <div className="py-3"><AssistantCard /></div>
       </Group>
+      <Group icon="spark" hue="violet" title="Guide" note="The tour, tips by the chat box and the character on its perch. Tips off keeps the character.">
+        <GuideSwitch />
+      </Group>
       <Group icon="home" hue="sky" title="Your home" note="Home Assistant, and whether the house is off or a demo.">
         <div className="py-3"><HouseCard /></div>
       </Group>
       <SunriseLamp version={basil.version} />
       <Optional />
       <Updates version={basil.version} />
+      <Feedback version={basil.version} />
       <Group icon="phone" hue="sky" title="System settings" note="Kept on this phone or tablet; each screen decides for itself.">
         {data.device.map((r) => <DeviceRow key={r.key} row={r} />)}
         <DeviceRow row={ARC} />
@@ -219,6 +224,57 @@ function Updates({ version }: { version: number }) {
             onClick={() => void flip(r.key, !r.on)} />
         </div>
       ))}
+    </Group>
+  );
+}
+
+type FeedbackStatus = { available: boolean; issues: string;
+  install_count: { available: boolean; on: boolean; blocked: string | null; last_day: string | null } };
+
+/** Feedback typed here goes to the site only on Send; the install count is one random-id ping a day (PRIVACY.md). */
+function Feedback({ version }: { version: number }) {
+  const { data, reload } = useData<FeedbackStatus>("/api/feedback", version);
+  const [msg, setMsg] = useState("");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!data) return null;
+  const send = async () => {
+    setBusy(true);
+    try { await post("/api/feedback", { message: msg, email: email || null }); setMsg(""); toast("Sent. Thank you.", { tone: "done" }); }
+    catch (e) { toast(e instanceof Error ? e.message : "Couldn't send it", { tone: "warn" }); }
+    finally { setBusy(false); }
+  };
+  const count = data.install_count;
+  const flip = async () => {
+    try { await post("/api/feedback", { install_count: !count.on }); reload(); }
+    catch (e) { toast(e instanceof Error ? e.message : "Couldn't change it", { tone: "warn" }); }
+  };
+  const field = "w-full rounded-lg border border-edge bg-raised px-2 py-1 text-[13px] text-text";
+  return (
+    <Group icon="spark" hue="sky" title="Feedback" note="Sent only when you press Send, with the version number added.">
+      {data.available ? (
+        <div className="space-y-2 py-3">
+          <textarea className={field} rows={3} maxLength={1950} value={msg} onChange={(e) => setMsg(e.target.value)}
+            aria-label="Your feedback" placeholder="What broke, or what you wish it did" />
+          <input className={field} type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)}
+            aria-label="Email (optional)" placeholder="Email (optional, only for new-version news)" />
+          <button className="btn btn-primary" disabled={busy || !msg.trim()} onClick={() => void send()}>Send feedback</button>
+        </div>
+      ) : (
+        <p className="py-3 text-[12px] text-dim">
+          <a className="text-glow underline" href={data.issues} target="_blank" rel="noreferrer">Open an issue on GitHub</a>
+        </p>
+      )}
+      {count.available && (
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
+          <div className="min-w-0 flex-1 basis-56">
+            <div className="text-[13px] text-text">Count this install</div>
+            <div className="text-[11.5px] text-faint">Once a day, sends a random id made for this install and the version number. Nothing else. Off also deletes the id.{count.blocked && count.on ? ` ${count.blocked}` : ""}</div>
+          </div>
+          <button className="switch mt-0.5" role="switch" aria-checked={count.on} data-on={count.on} aria-label="Count this install"
+            onClick={() => void flip()} />
+        </div>
+      )}
     </Group>
   );
 }

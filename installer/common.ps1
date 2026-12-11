@@ -64,9 +64,11 @@ function Get-BundledProblems([string]$Root) {
 # ---- Free local chat with Ollama --------------------------------------------------------------------------------
 $OllamaPage = 'https://ollama.com/download'
 $OllamaUrl = 'http://127.0.0.1:11434'
+# Up to 0.1.4 the installer downloaded $LocalModel and named a copy $AppModel. From 0.1.5 it makes $FastModel (below),
+# which the app uses whenever Ollama has it; the old copy is left alone (the installer only says how to remove it).
 $LocalModel = 'llama3.2'
 $AppModel = 'tactwell'       # the name the app asks Ollama for (0.1.3 and earlier: 'basil')
-$LocalModelSize = 'about 2 GB'
+$FastModelSize = 'about 2.5 GB'
 $ConsoleUrl = 'https://platform.claude.com/'
 $LocalNote = ('Local chat runs on this PC: it is free and private, but on a typical PC it is slower and less ' +
               'capable than Claude, and it cannot search the web or look at pictures.')
@@ -97,17 +99,212 @@ function Test-OllamaUp {
     }
 }
 
-function Test-LocalModel {
+# ---- Phone access with Tailscale (optional) ---------------------------------------------------------------------
+# "Connect a phone" in the app uses Tailscale for a private https address. The installer can offer to install it
+# from Tailscale's own signed package and open Tailscale's own app to sign in. It never signs in for the user, never
+# takes a Tailscale key, and only ever asks tailscale.exe for its status.
+$TailscaleWingetId = 'Tailscale.Tailscale'
+$TailscalePage = 'https://tailscale.com/download/windows'
+$TailscalePublisher = 'Tailscale Inc'
+$TailscaleAdminDns = 'https://login.tailscale.com/admin/dns'   # where MagicDNS and HTTPS certificates are turned on
+
+# Where Tailscale's installer puts it (it installs for the whole PC), or wherever PATH finds it.
+function Get-TailscaleExe {
+    $c = Get-Command tailscale -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($c) { return $c.Source }
+    foreach ($dir in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if (-not $dir) { continue }
+        $p = Join-Path $dir 'Tailscale\tailscale.exe'
+        if (Test-Path -LiteralPath $p) { return $p }
+    }
+    return $null
+}
+
+# Windows services Tailscale's own installer needs. When one is turned off (Disabled), its installer fails with a
+# vague error, so the step checks first, says which and how to turn it back on, and changes nothing. Read-only.
+$TailscaleServices = [ordered]@{ Dnscache = 'Automatic'; iphlpsvc = 'Automatic'; netprofm = 'Manual'; WinHttpAutoProxySvc = 'Manual' }  # Windows' defaults
+function Get-DisabledServices([string[]]$Names) {
+    $off = @()
+    foreach ($n in $Names) {
+        $svc = Get-Service -Name $n -ErrorAction SilentlyContinue
+        if ($svc -and "$($svc.StartType)" -eq 'Disabled') { $off += $n }
+    }
+    return ,$off
+}
+
+# Running (signed in and on), NeedsLogin, Stopped, ... or '' when Tailscale's service didn't answer. Read-only.
+function Get-TailscaleState([string]$Exe) {
+    $r = Get-ProgramOutput $Exe @('status', '--json')
+    try {
+        $data = $r.Text | ConvertFrom-Json -ErrorAction Stop
+        return [string]$data.BackendState
+    } catch {
+        return ''
+    }
+}
+# ---- end Tailscale ----------------------------------------------------------------------------------------------
+
+# ---- One-step setup: the parts Install offers, each shown and skippable -----------------------------------------
+# Install lists every part with what it is, its size and whether it is already done, then sets up the ones the user
+# keeps. After an update, run-bundled.ps1 opens Install -Missing once, which offers only what is still missing and
+# was never turned down. Nothing here runs without being listed first.
+# The fast local model the installer makes (config\ollama\tactwell-fast.Modelfile) and what it is made from.
+$FastModel = 'tactwell-fast'
+$FastBase = 'qwen3:4b-instruct-2507-q4_K_M'
+$FastModelfile = 'config\ollama\tactwell-fast.Modelfile'
+
+$PartOrder = @('voice', 'mic', 'chat', 'tailscale', 'startup', 'phone')
+$PartNames = @{
+    voice     = 'Natural voice'
+    mic       = 'Hands-free mic'
+    chat      = 'Free local chat'
+    tailscale = 'Phone access (Tailscale)'
+    startup   = 'Start at sign-in'
+    phone     = 'Pair your phone'
+}
+$PartWhat = @{
+    voice     = 'Supertonic, a natural voice that runs on this PC. A 267 MB download from Supertone; you see its license and say yes first.'
+    mic       = "Listens on this PC's microphone for ""hey $AppName"" and answers out loud. The wake word is heard by a small model on this PC (Vosk, about 40 MB from alphacephei.com); nothing is sent anywhere to listen."
+    chat      = "Ollama and the $FastModel model (Qwen3 4B, about 2.5 GB from Ollama), so $AppName chats for free on this PC with no account."
+    tailscale = 'A free private network between your own devices, so your phone reaches this PC away from home. Windows asks for an administrator once.'
+    startup   = "$AppName starts by itself when you sign in to Windows, without opening a browser window."
+    phone     = 'At the end, a QR code your phone scans to open the app, already signed in with its own key. Needs Tailscale on the phone too.'
+}
+
+# The wake-word model for the hands-free mic: Vosk's small English model (Apache 2.0). The app downloads and checks it
+# (python -m basil wake-download, basil\voice\wakemodel.py) into voices\, which updates never touch.
+$VoskName = 'vosk-model-small-en-us-0.15'
+$MicModels = @('runtime\mic\silero_vad.onnx', 'runtime\mic\smart-turn-v3.2-cpu.onnx')   # in the one-click zip
+
+$StartupPath = Join-Path ([Environment]::GetFolderPath('Startup')) "$AppName.lnk"
+function Get-StartupArgs([string]$Launch) {
+    return '-NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File "' + $Launch + '" -AtSignIn'
+}
+
+function Test-FastModel {
     try {
         $r = Invoke-RestMethod -Uri ($OllamaUrl + '/api/tags') -TimeoutSec 3 -UseBasicParsing
     } catch {
         return $false
     }
     foreach ($m in @($r.models)) {
-        if ($m.name -eq $LocalModel -or $m.name -like ($LocalModel + ':*')) { return $true }
+        if ($m.name -eq $FastModel -or $m.name -eq ($FastModel + ':latest')) { return $true }
     }
     return $false
 }
+
+# KEY=value in .env, read the way the app reads it (first line wins, quotes dropped); '' when it isn't there.
+function Get-EnvValue([string]$Root, [string]$Key) {
+    $envFile = Join-Path $Root '.env'
+    if (-not (Test-Path -LiteralPath $envFile)) { return '' }
+    foreach ($line in [IO.File]::ReadAllLines($envFile)) {
+        $m = [regex]::Match($line, '^\s*(?:export\s+)?' + [regex]::Escape($Key) + '\s*=(.*)$')
+        if (-not $m.Success) { continue }
+        $v = $m.Groups[1].Value.Trim()
+        if ($v -match '^(["''])(.*)\1$') { $v = $Matches[2] }
+        return $v
+    }
+    return ''
+}
+
+# Sets KEY=value in .env: the first KEY= line is replaced, or the line is added at the end. .env is made from
+# .env.example first when it isn't there yet. Every other line stays exactly as it was.
+function Set-EnvValue([string]$Root, [string]$Key, [string]$Value) {
+    $envFile = Join-Path $Root '.env'
+    if (-not (Test-Path -LiteralPath $envFile)) {
+        Copy-Item -LiteralPath (Join-Path $Root '.env.example') -Destination $envFile
+    }
+    $lines = New-Object Collections.Generic.List[string]
+    $lines.AddRange([string[]][IO.File]::ReadAllLines($envFile))
+    $done = $false
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match ('^\s*(?:export\s+)?' + [regex]::Escape($Key) + '\s*=')) {
+            $lines[$i] = "$Key=$Value"
+            $done = $true
+            break
+        }
+    }
+    if (-not $done) { $lines.Add("$Key=$Value") }
+    [IO.File]::WriteAllLines($envFile, $lines.ToArray(), (New-Object Text.UTF8Encoding($false)))
+}
+
+function Test-StartupShortcut([string]$Launch) {
+    if (-not (Test-Path -LiteralPath $StartupPath)) { return $false }
+    return ((New-Object -ComObject WScript.Shell).CreateShortcut($StartupPath).Arguments -eq (Get-StartupArgs $Launch))
+}
+
+# done, missing, or why it can't be set up here. Read-only, and quick: no download, nothing started.
+function Get-PartState([string]$Root, [string]$Part, [string]$Launch) {
+    $bundled = Get-BundledPython $Root
+    switch ($Part) {
+        'voice' {
+            if (Test-Path -LiteralPath (Join-Path $Root 'voices\supertonic\onnx\vocoder.onnx')) { return 'done' }
+            if (-not $bundled -and -not (Test-Path -LiteralPath (Join-Path $Root '.venv\Scripts\python.exe'))) {
+                return 'after the first start'
+            }
+            return 'missing'
+        }
+        'mic' {
+            if (-not $bundled) { return 'one-click zip only' }
+            foreach ($m in $MicModels) {
+                if (-not (Test-Path -LiteralPath (Join-Path $Root $m))) { return 'not in this release' }
+            }
+            if ((Get-EnvValue $Root 'BASIL_LOCAL_MIC') -match '^(1|true|yes|on)$' -and
+                    (Test-Path -LiteralPath (Join-Path $Root "voices\$VoskName\am"))) { return 'done' }
+            return 'missing'
+        }
+        'chat' {
+            if ((Get-OllamaExe) -and (Test-OllamaUp) -and (Test-FastModel)) { return 'done' }
+            return 'missing'
+        }
+        'tailscale' {
+            $ts = Get-TailscaleExe
+            if ($ts -and (Test-Signed $ts $TailscalePublisher) -and (Get-TailscaleState $ts) -eq 'Running') { return 'done' }
+            return 'missing'
+        }
+        'startup' {
+            if (Test-StartupShortcut $Launch) { return 'done' }
+            return 'missing'
+        }
+        'phone' {
+            try {
+                $d = Invoke-RestMethod -Uri ($AppUrl + '/api/devices') -TimeoutSec 3 -UseBasicParsing
+                if (@($d.devices | Where-Object { -not $_.revoked }).Count -gt 0) { return 'done' }
+            } catch { }
+            return 'missing'
+        }
+    }
+    return 'missing'
+}
+
+# Parts turned down in an earlier run: an update doesn't offer them again (a plain run of Install still lists them).
+function Get-SkippedPartsFile([string]$Root) {
+    $data = Get-CustomDataDir $Root
+    if (-not $data) { $data = Join-Path $Root 'data' }
+    return (Join-Path $data 'setup-skipped.txt')
+}
+
+function Get-SkippedParts([string]$Root) {
+    $f = Get-SkippedPartsFile $Root
+    if (-not (Test-Path -LiteralPath $f)) { return @() }
+    return @([IO.File]::ReadAllLines($f) | ForEach-Object { $_.Trim() } | Where-Object { $PartOrder -contains $_ })
+}
+
+function Set-SkippedParts([string]$Root, [string[]]$Parts) {
+    $f = Get-SkippedPartsFile $Root
+    [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $f))
+    [IO.File]::WriteAllLines($f, [string[]]@($Parts | Sort-Object -Unique), (New-Object Text.UTF8Encoding($false)))
+}
+
+# The version in this folder (basil\release.py), for the one offer per update.
+function Get-AppVersion([string]$Root) {
+    $f = Join-Path $Root ($LIVE_NAMES.Module + '\release.py')
+    if (-not (Test-Path -LiteralPath $f)) { return '' }
+    $m = [regex]::Match([IO.File]::ReadAllText($f), '(?m)^VERSION\s*=\s*"([0-9.]+)"')
+    if ($m.Success) { return $m.Groups[1].Value }
+    return ''
+}
+# ---- end one-step setup -----------------------------------------------------------------------------------------
 
 # OLLAMA_HOST is Ollama's own setting. Unset, or this PC only, is what local chat expects.
 function Test-OllamaHostLocal {
