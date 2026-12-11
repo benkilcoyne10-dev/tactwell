@@ -95,7 +95,7 @@ export function WeatherPanel({ w, className = "mt-10" }: { w: Weather; className
       <div className="mt-6 grid max-w-[520px] grid-cols-4 gap-2">
         {(w.days ?? []).slice(0, 4).map((d, i) => (
           <div key={d.date} className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-2 py-3 backdrop-blur">
-            <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-faint">
+            <span className="text-[12px] font-semibold text-faint">
               {i === 0 ? "Today" : wd(d.date + "T12:00")}
             </span>
             <Icon name={d.icon} size={22} className="text-dim" />
@@ -126,7 +126,7 @@ export function Agenda({ events, now, unread = false }: { events: Ev[]; now: Dat
     <div className="flex flex-col gap-6">
       {groups.map(([label, evs]) => (
         <div key={label}>
-          <div className="mb-2 text-[13px] font-semibold uppercase tracking-[0.18em] text-faint">{label}</div>
+          <div className="mb-2 text-[13px] font-semibold text-faint">{label}</div>
           <ul className="flex flex-col gap-2.5">
             {evs.slice(0, 5).map((e) => {
               const s = new Date(e.start), en = new Date(e.end);

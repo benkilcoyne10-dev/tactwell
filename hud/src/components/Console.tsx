@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, withToken } from "../api";
 import { smooth } from "../a11y";
 import { bargeStart, bargeStep, encodeWav, FOLLOW_UP_MS, HANDS_FREE_MAX_MS, liftFloor, needsWake, onBasilsPc, opensFollowUp,
@@ -73,6 +73,8 @@ async function loadSharedImages(paths: string[]): Promise<string[]> {
 }
 
 /** Chat with Basil: presence orb, push-to-talk (button or hold Space), streaming replies, reasoning trace. */
+const Guide = lazy(() => import("./Guide"));
+
 export default function Console({ basil, onCollapse }: { basil: Basil; onCollapse?: () => void }) {
   const wit = useWit(basil.version);
   const [text, setText] = useState("");
@@ -613,7 +615,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
               <Avatar size={24} className="mt-0.5 shrink-0" />
               <div className={`prose-basil max-w-[88%] whitespace-pre-wrap pt-0.5 text-[14.5px] leading-relaxed ${m.error ? "rounded-xl border border-warn/30 bg-warn/5 px-3 py-2 text-warn" : "text-text"}`}>
                 {m.session && m.session !== "console" && !m.session.startsWith("voice") && (
-                  <span className="mb-1 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-faint">
+                  <span className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-faint">
                     <Icon name={m.session === "autonomous" ? "shield" : m.session === "briefing" ? "sun" : "spark"} size={11} />
                     {m.session === "autonomous" ? "On its own" : m.session === "briefing" ? "Briefing" : m.session}
                   </span>
@@ -661,7 +663,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
       )}
       {showTrace && basil.trace.length > 0 && (
         <div className="max-h-52 space-y-1 overflow-y-auto border-t border-edge bg-ink/60 px-5 py-3 font-mono text-[11.5px]">
-          <div className="pb-1 font-sans text-[10.5px] font-semibold uppercase tracking-[0.12em] text-faint">How {NAME} got that answer</div>
+          <div className="pb-1 font-sans text-[12px] font-semibold text-faint">How {NAME} got that answer</div>
           {basil.trace.map((t) => (
             <details key={t.id} open={t.kind === "error"} className="group">
               <summary className={`cursor-pointer list-none ${t.kind === "error" ? "text-bad" : t.kind === "tool" ? "text-glow" : "text-dim"}`}>
@@ -675,14 +677,15 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
       )}
 
       {/* composer */}
-      <div className="border-t border-edge p-3">
+      <div className="relative border-t border-edge p-3">
+        <Suspense fallback={null}><Guide input={inputRef} listening={orb === "listening"} /></Suspense>
         {micError && <p className="px-2 pb-2 text-xs text-warn">{micError}</p>}
         {appNote && <p className="px-2 pb-2 text-xs text-dim" aria-live="polite">{appNote}</p>}
         {shared && (
           <div className="mb-2 flex items-start gap-2.5 rounded-xl border border-glow/25 bg-glow/[0.06] p-2.5">
             <Icon name="send" size={14} className="mt-0.5 shrink-0 text-glow" />
             <div className="min-w-0 flex-1 text-[12.5px] leading-snug">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-glow">Shared from your phone</div>
+              <div className="text-[12px] font-semibold text-glow">Shared from your phone</div>
               {shared.title && <div className="truncate text-text">{shared.title}</div>}
               {shared.text && <div className="line-clamp-2 text-dim">{shared.text}</div>}
               {shared.url && <div className="truncate text-faint">{shared.url}</div>}

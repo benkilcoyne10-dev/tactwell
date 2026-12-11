@@ -9,7 +9,7 @@ export default function SourceChips({ actions }: { actions: Action[] }) {
   if (!chips.length) return null;
   return (
     <div className="not-prose mt-2 flex flex-wrap items-center gap-1.5" aria-label="Where that came from">
-      <span className="text-[10.5px] uppercase tracking-[0.12em] text-faint">from</span>
+      <span className="text-[12px] font-semibold text-faint">From</span>
       {chips.map((c) => {
         const title = c.details.length ? `${c.label}: ${c.details.join(" · ")}` : c.label;
         const body = (

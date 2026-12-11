@@ -79,7 +79,7 @@ export default function WeekPlanCard({ basil }: { basil: Basil }) {
               <li key={date} className="flex gap-3">
                 {/* the date block */}
                 <span className="flex w-11 shrink-0 flex-col items-center rounded-xl bg-white/[0.04] py-1.5">
-                  <span className="text-[10.5px] font-semibold uppercase text-faint">{d.toLocaleDateString("en-US", { weekday: "short" })}</span>
+                  <span className="text-[12px] font-semibold text-faint">{d.toLocaleDateString("en-US", { weekday: "short" })}</span>
                   <span className="num text-[17px] leading-tight">{d.getDate()}</span>
                 </span>
                 <ul className="flex min-w-0 flex-1 flex-col gap-1.5">

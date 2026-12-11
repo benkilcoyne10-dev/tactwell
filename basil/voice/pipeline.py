@@ -333,6 +333,7 @@ class VoicePipeline:
         if not self.answers(text, room, require_wake):
             # the words too (cut short): a missed wake can't be told from room talk by its length
             log.info("voice: no wake word in those %d chars (%r): ignored", len(text), text[:60])
+            self._overheard(room)
             return VoiceResult(text.strip(), "", "ignored")
         if implicit and not await self.addressed(text, room, lenient=sure_voice):
             return VoiceResult(text.strip(), "", "ignored")
@@ -514,6 +515,7 @@ class VoicePipeline:
         meant = (verdicts[-1] == "basil") if verdicts else (unchecked and not strict)
         if not meant:
             self._awake_until.pop(room, None)
+            self._overheard(room)
         elif not fresh:
             run[room] = run.get(room, 0) + 1
         log.info("voice: %s in %s (%r)%s was %s", "a wake without \"hey basil\" in its words" if fresh else "a follow-up",
@@ -534,6 +536,13 @@ class VoicePipeline:
         """Will these words get an answer: no wake word needed here, the wake word heard, or inside a follow-up?"""
         return (not require_wake or self.wake.match(text)[0]
                 or self._awake_until.get(room, 0) > self._time())
+
+    overheard_at = 0.0  # when a station mic last heard words that weren't for Basil (cos.alone reads it)
+
+    def _overheard(self, room: str | None) -> None:
+        """Speech at a house station that wasn't meant for Basil: a guest, a call, a TV. Not the phone app's mic."""
+        if room != "phone":
+            self.overheard_at = self._time()
 
     def own_echo(self, text: str, room: str) -> bool:
         """Basil's last reply in this room, heard back through a mic there (the speakerphone on the PC heard the main speaker say "It's 8:47 PM", took it for the user and Basil answered himself three times). Most of what was heard

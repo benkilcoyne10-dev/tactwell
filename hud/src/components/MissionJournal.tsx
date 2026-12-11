@@ -15,11 +15,11 @@ export default function MissionJournal({ id, version }: { id: string; version: n
         return (
           <li key={i} className="flex gap-3">
             <div className="w-9 shrink-0 text-center leading-none" aria-label={`${d.dow} ${d.month} ${d.num}`}>
-              <div className="text-[10.5px] uppercase text-faint">{d.dow}</div>
+              <div className="text-[12px] font-semibold text-faint">{d.dow}</div>
               <div className="num mt-1 text-[17px] text-text">{d.num}</div>
             </div>
             <div className="min-w-0">
-              <div className={`text-[11px] uppercase ${TONE[e.kind] ?? "text-faint"}`}>
+              <div className={`text-[12px] font-semibold ${TONE[e.kind] ?? "text-faint"}`}>
                 {e.kind} <span className="normal-case text-faint">· {d.month} · {e.source}</span>
               </div>
               <p className="text-[13px] leading-snug text-dim">{e.text}</p>

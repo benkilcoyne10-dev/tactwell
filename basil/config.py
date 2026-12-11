@@ -10,6 +10,21 @@ from typing import Mapping
 
 TRUE_VALUES = {"1", "true", "yes", "on"}
 
+# The hands-free mic's models. The one-click zip carries Silero VAD and Smart Turn in runtime/mic; the installer can
+# download the Vosk wake-word model into voices/. Used when the .env setting is empty and the file is there.
+APP_ROOT = Path(__file__).resolve().parent.parent
+MIC_DEFAULTS = {
+    "silero_vad": "runtime/mic/silero_vad.onnx",
+    "smart_turn": "runtime/mic/smart-turn-v3.2-cpu.onnx",
+    "wake": "voices/vosk-model-small-en-us-0.15",
+}
+
+
+def mic_default(kind: str, root: Path = APP_ROOT) -> str:
+    """The shipped or downloaded model for ``kind`` when it is on this PC, else "" (that extra stays off)."""
+    path = root / MIC_DEFAULTS[kind]
+    return str(path) if path.exists() else ""
+
 
 def load_dotenv(path: str | os.PathLike[str], environ: dict[str, str] | None = None) -> dict[str, str]:
     """Parse KEY=VALUE lines from a .env file into ``environ`` without overriding existing keys.
@@ -162,6 +177,7 @@ class Settings:
     backup_model: str = ""  # the backup brain's model folder (from_env: models/phi-3.5-mini-int4); empty = off
     env_file: str = ""  # the .env that was loaded, so the key box writes the same one; empty = none was
     local_llm_url: str = ""  # an OpenAI-compatible model server (from_env: Ollama on this PC); empty = off
+    local_llm_model_defaulted: bool = False  # no BASIL_LOCAL_LLM_MODEL: the app may prefer the installer's tactwell-fast
     local_llm_model: str = ""  # the model it serves (from_env: "tactwell", the installer's copy of llama3.2)
     local_playback: bool = False
     local_mic: bool = False
@@ -336,6 +352,7 @@ class Settings:
             # names the old copy again on an update. A bigger model with a 16k context (config/ollama/basil.Modelfile)
             # is set here by name. If the model isn't there, ready() is False and Claude answers.
             local_llm_model=env.get("BASIL_LOCAL_LLM_MODEL", "tactwell"),
+            local_llm_model_defaulted=not env.get("BASIL_LOCAL_LLM_MODEL", "").strip(),
             local_playback=_bool(env, "BASIL_LOCAL_PLAYBACK", False),
             local_mic=_bool(env, "BASIL_LOCAL_MIC", False),
             conversation_speaker=env.get("BASIL_CONVERSATION_SPEAKER", ""),
@@ -344,10 +361,10 @@ class Settings:
             local_webcam=_bool(env, "BASIL_LOCAL_WEBCAM", False),
             wake_word=env.get("BASIL_WAKE_WORD", IDENT),
             follow_up_s=_float(env, "BASIL_FOLLOW_UP_SECONDS", 8.0),
-            wake_model=env.get("BASIL_WAKE_MODEL", ""),
+            wake_model=env.get("BASIL_WAKE_MODEL", "").strip() or mic_default("wake"),
             wake_threshold=_float(env, "BASIL_WAKE_THRESHOLD", 0.7),
-            silero_vad_model=env.get("BASIL_SILERO_VAD_MODEL", ""),
-            smart_turn_model=env.get("BASIL_SMART_TURN_MODEL", ""),
+            silero_vad_model=env.get("BASIL_SILERO_VAD_MODEL", "").strip() or mic_default("silero_vad"),
+            smart_turn_model=env.get("BASIL_SMART_TURN_MODEL", "").strip() or mic_default("smart_turn"),
             ha_url=env.get("HA_URL", "").rstrip("/"),
             ha_token=env.get("HA_TOKEN", ""),
             ha_entity_map=env.get("HA_ENTITY_MAP", "config/ha_entities.json"),

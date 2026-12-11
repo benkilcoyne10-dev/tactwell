@@ -143,6 +143,6 @@ def test_a_model_switched_during_both_checks_is_judged_on_the_last_inventory_and
         eng = LocalEngine(None, None, "http://127.0.0.1:11434/v1", "A", lambda: "",
                           session_factory=lambda: _ModelsSession(Switching("A", asyncio.Event(), release)))
         assert await eng.ready() is (behind == 0)
-        assert len(checks) == 2 and eng._health == (0.0, False)
+        assert len(checks) == 2 and eng._health == (float("-inf"), False)  # not cached: never checked
 
     asyncio.run(run())

@@ -48,7 +48,7 @@ export default function AttentionQueue({ version, variant = "wall", exclude = []
   return (
     <div className={deck ? "deck-card p-5" : "rounded-3xl border border-warn/20 bg-black/35 p-5 backdrop-blur-md"}
       onClick={(e) => e.stopPropagation()}>
-      <div className={deck ? "mb-2 flex items-center gap-2" : "mb-3 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.18em] text-warn"}>
+      <div className={deck ? "mb-2 flex items-center gap-2" : "mb-3 flex items-center gap-2 text-[13px] font-semibold text-warn"}>
         {deck ? <><span className="deck-eyebrow text-warn">Right now</span><span className="chip chip-warn">{items.length}</span></>
           : <><span className="dot bg-warn" /> Needs you · {items.length}</>}
       </div>

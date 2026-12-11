@@ -70,3 +70,4 @@ Thumbs.db
 # written by the installer
 installer/last-run.txt
 installer/terms-accepted.txt
+basil/site.json

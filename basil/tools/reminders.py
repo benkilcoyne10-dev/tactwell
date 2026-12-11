@@ -298,8 +298,10 @@ def register_reminder_tools(registry: ToolRegistry, service: ReminderService, jo
         return {"cancelled": cancelled}
 
     specs = [
-        ("set_reminder", "Set a reminder. 'when' can be 'in 20 minutes', 'at 6:30 pm', 'tomorrow at 9', "
-                         "'friday at 7am' or an ISO time. Optional repeat: daily, weekdays, weekly.",
+        # no relative example to copy: a small model set "in 20 minutes" when no time was said (Dec 8 model run)
+        ("set_reminder", "Set a reminder for a time the user said. If they gave no time, don't call this: ask them "
+                         "when. 'when' is their time, such as 'at 6:30 pm', 'tomorrow at 9', 'friday at 7am', "
+                         "'in N minutes' or an ISO time. Optional repeat: daily, weekdays, weekly.",
          obj_schema({"text": {"type": "string", "minLength": 1}, "when": {"type": "string"},
                      "repeat": {"type": "string", "enum": list(REPEATS)}, "room": {"type": "string"}},
                     ["text", "when"]), set_reminder),

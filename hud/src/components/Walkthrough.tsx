@@ -101,7 +101,7 @@ export default function Walkthrough({ basil }: { basil: Basil }) {
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {data.meters.map((m) => (
           <div key={m.meter} className="rounded-xl border border-white/[0.06] p-3">
-            <div className="text-[11px] uppercase tracking-wide text-faint">{m.meter} · day one</div>
+            <div className="text-[12px] font-semibold text-faint">{m.meter} · day one</div>
             {m.first ? (
               <>
                 <div className="font-mono text-[24px] leading-tight text-glow">{m.first.reading}</div>

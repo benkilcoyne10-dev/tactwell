@@ -3,7 +3,7 @@ import { eventTitle } from "../lib";
 import Icon from "./Icon";
 import { useData } from "./useData";
 
-const HEAD = "mb-1 text-[11px] uppercase tracking-wide text-faint"; // the three section heads, written once
+const HEAD = "mb-1 text-[12px] font-semibold text-faint"; // the three section heads, written once
 
 type Prep = {
   threads: { from: string; subject: string; gist: string; msg_id: string }[];

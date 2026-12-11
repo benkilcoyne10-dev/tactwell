@@ -10,6 +10,8 @@ packages as Windows wheels. This script checks both, puts them together and writ
                                   --installer RENDERED --out RELEASE.zip [--folder NAME]
                                   [--allow-license DIST] [--dashboard-licenses DIR] [--stt-model DIR --vc-runtime DIR]
 
+--mic-models (with --stt-model) ships the hands-free mic's Silero VAD and Smart Turn models in runtime/mic and checks
+the wheels of pyproject's "mic" extra (sounddevice, vosk) the same way; its folder is pinned like the speech model's.
 --stt-model ships a speech model in runtime/stt/<folder name> (voice input with nothing to install) and checks the
 wheels of pyproject's "stt" extra (onnx-asr, onnxruntime) like the app's own. The folder needs the model's files,
 MODEL.json (name, source, revision, license) and its LICENSE text. onnxruntime also needs Microsoft's C++ runtime
@@ -126,39 +128,43 @@ def safe_member(name):
 def core_requirements(app, extra=None):
     with open(os.path.join(app, "pyproject.toml"), "rb") as f:
         project = tomllib.load(f)["project"]
-    return list(project.get("dependencies", [])) + (project["optional-dependencies"][extra] if extra else [])
+    extras = [extra] if isinstance(extra, str) else list(extra or [])
+    return list(project.get("dependencies", [])) + [r for e in extras for r in project["optional-dependencies"][e]]
 
 
 STT_EXTRA = "stt"  # the packages the built-in speech model runs on (pyproject.toml), checked like the app's own
+MIC_EXTRA = "mic"  # with --mic-models: the hands-free mic's packages (sounddevice, vosk), checked the same way
+MIC_FILES = ("silero_vad.onnx", "smart-turn-v3.2-cpu.onnx")  # the names the app looks for in runtime/mic
 
 
-def stt_model(path):
-    """The --stt-model folder: the model's files, MODEL.json (name, source, revision, license) and its LICENSE text."""
+def stt_model(path, what="the speech model", flag="--stt-model"):
+    """The --stt-model (or --mic-models) folder: the model's files, MODEL.json (name, source, revision, license) and
+    its LICENSE text."""
     try:
         with open(os.path.join(path, "MODEL.json"), encoding="utf-8") as f:
             info = json.load(f)
     except (OSError, ValueError) as e:
-        raise BuildError(f"--stt-model needs a MODEL.json with name, source, revision and license ({e})")
+        raise BuildError(f"{flag} needs a MODEL.json with name, source, revision and license ({e})")
     if not all(isinstance(info.get(k), str) and info[k] for k in ("name", "source", "revision", "license")):
-        raise BuildError("the speech model's MODEL.json needs name, source, revision and license")
+        raise BuildError(f"{what}'s MODEL.json needs name, source, revision and license")
     if not os.path.isfile(os.path.join(path, "LICENSE")):
-        raise BuildError("the speech model folder needs its LICENSE text")
+        raise BuildError(f"{what} folder needs its LICENSE text")
     if COPYLEFT.search(info["license"]):
-        raise BuildError(f"the speech model is under {info['license']}; not shipping it")
+        raise BuildError(f"{what} is under {info['license']}; not shipping it")
     # every model file pinned by SHA-256 in MODEL.json ({"sha256": {"<file>": "<hex>"}}), so the zip ships the
     # files that were checked, not whatever is in the folder on the day of the build
     pins = info.get("sha256")
     if not isinstance(pins, dict) or not pins:
-        raise BuildError("the speech model's MODEL.json needs sha256: {file: hex} for each model file")
+        raise BuildError(f"{what}'s MODEL.json needs sha256: {{file: hex}} for each model file")
     present = {os.path.relpath(os.path.join(dp, f), path).replace(os.sep, "/")
                for dp, _, fn in os.walk(path) for f in fn} - {"MODEL.json", "LICENSE"}
     if unpinned := sorted(present - set(pins)):
-        raise BuildError(f"the speech model folder has {', '.join(unpinned)}, which MODEL.json's sha256 doesn't list")
+        raise BuildError(f"{what} folder has {', '.join(unpinned)}, which MODEL.json's sha256 doesn't list")
     for name, want in sorted(pins.items()):
         if name not in present:
-            raise BuildError(f"MODEL.json pins {name}, which the speech model folder doesn't have")
+            raise BuildError(f"MODEL.json pins {name}, which {what} folder doesn't have")
         if not isinstance(want, str) or sha256_file(os.path.join(path, name)) != want.lower():
-            raise BuildError(f"the speech model's {name} isn't the file MODEL.json pins (SHA-256 differs)")
+            raise BuildError(f"{what}'s {name} isn't the file MODEL.json pins (SHA-256 differs)")
     return info
 
 
@@ -356,13 +362,19 @@ def install_wheel(w, site):
     return skipped
 
 
-def license_of(meta):
+# Packages whose wheel metadata names no license, checked by hand; their text is in LICENSES/packages/<name>.
+BY_HAND_LICENSES = {"vosk": "Apache-2.0"}
+
+
+def license_of(meta, dist=None):
     expr = meta.get("License-Expression") or ""
     lic = meta.get("License") or ""
+    if lic.strip().upper() in ("UNKNOWN", "NONE"):  # setuptools' placeholder, not a license
+        lic = ""
     if len(lic) > 120 or "\n" in lic:            # some packages paste the whole text here
         lic = lic.splitlines()[0][:120] + " (full text in the package)"
     cls = [c.split(" :: ")[-1] for c in meta["classifiers"] if c.startswith("License ::")]
-    return expr or lic or "; ".join(cls)
+    return expr or lic or "; ".join(cls) or BY_HAND_LICENSES.get(dist or "", "")
 
 
 def check_closure(wheels, roots):
@@ -423,6 +435,23 @@ def app_version(app):
     if not m:
         raise BuildError(f"no VERSION in {path}")
     return m.group(1)
+
+
+def read_site(path):
+    """--site: {"url": "https://...", "key": "..."} for the site's backend (the public page's AMPLIFY_BACKEND_URL and
+    its publishable key, which can only add rows). Kept outside the repository; copied in as basil/site.json."""
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            got = json.load(f)
+    except (OSError, ValueError) as e:
+        raise BuildError(f"--site {path}: {e}") from e
+    url = str(got.get("url") or "").strip().rstrip("/") if isinstance(got, dict) else ""
+    key = str(got.get("key") or "").strip() if isinstance(got, dict) else ""
+    if not url.startswith("https://") or not key or "?" in url or "#" in url:
+        raise BuildError("--site needs {\"url\": \"https://...\", \"key\": \"...\"}")
+    if KEY_PATTERN.search(key.encode()) or key.startswith(("sb_secret_", "service_role")):
+        raise BuildError("--site holds a secret key; use the publishable one the web page uses")
+    return {"url": url, "key": key}
 
 
 def stage_app(app, root):
@@ -514,12 +543,18 @@ VC_RUNTIME = ("msvcp140.dll", "msvcp140_1.dll")  # onnxruntime needs these; Pyth
 
 
 def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=None, allow_license=(),
-          dashboard_extra=None, report=print, stt=None, vc_runtime=None):
+          dashboard_extra=None, report=print, stt=None, vc_runtime=None, site_file=None, mic=None):
     if os.path.exists(out):
         raise BuildError(f"{out} exists; not overwriting")
     allow = {norm(a) for a in allow_license}
     check_python_zip(python_zip, python_sha256)
+    site_conf = read_site(site_file) if site_file else None
     stt_info = stt_model(stt) if stt else None
+    mic_info = stt_model(mic, "the hands-free mic models", "--mic-models") if mic else None
+    if mic and not stt:
+        raise BuildError("--mic-models runs on the speech model's onnxruntime: pass --stt-model too")
+    if mic and (lost := [n for n in MIC_FILES if n not in mic_info["sha256"]]):
+        raise BuildError(f"--mic-models needs {', '.join(lost)} (the names the app looks for)")
     if stt and not (vc_runtime and all(os.path.isfile(os.path.join(vc_runtime, n)) for n in VC_RUNTIME)):
         # a PC without the Visual C++ Redistributable (Windows Sandbox, a new install) can't load onnxruntime
         raise BuildError(f"the speech model runs on onnxruntime, which needs {' and '.join(VC_RUNTIME)}: pass "
@@ -544,7 +579,7 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
     dupes = sorted({d for d in dists if dists.count(d) > 1})
     if dupes:
         raise BuildError(f"more than one version of {dupes}")
-    roots = core_requirements(app, STT_EXTRA if stt else None)
+    roots = core_requirements(app, [e for e, on in ((STT_EXTRA, stt), (MIC_EXTRA, mic)) if on])
     missing, needed = check_closure(wheels, roots)
     if missing:
         raise BuildError(f"no wheel for {missing}, which the app needs on Windows")
@@ -552,7 +587,7 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
 
     lic_rows = []
     for w in wheels:
-        lic = license_of(w["meta"])
+        lic = license_of(w["meta"], w["dist"])
         if not lic and w["dist"] not in allow:
             raise BuildError(f"{w['file']} has no license information; check it by hand and pass --allow-license "
                              f"{w['dist']} if it's fine to ship")
@@ -564,6 +599,11 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
         root = os.path.join(tmp, "r")
         os.makedirs(root)
         app_files = stage_app(app, root)
+        if site_conf:  # in the app's folder, so the manifest covers it and an update brings it along
+            with open(os.path.join(root, APP_MODULE, "site.json"), "w", encoding="utf-8", newline="\n") as f:
+                json.dump(site_conf, f)
+                f.write("\n")
+            app_files.append(f"{APP_MODULE}/site.json")
         if not os.path.isdir(os.path.join(installer, "installer")):
             raise BuildError("--installer must be a folder written by render.py (with installer\\ inside)")
         for dp, dn, fn in os.walk(installer):
@@ -590,6 +630,8 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
                 if os.path.exists(os.path.join(rt, n)):
                     raise BuildError(f"the Python zip already has {n}; drop --vc-runtime")
                 shutil.copyfile(os.path.join(vc_runtime, n), os.path.join(rt, n))
+        if mic:  # runtime/mic/<file>: basil/config.py finds them there (mic_default)
+            shutil.copytree(mic, os.path.join(root, "runtime", "mic"))
 
         lic_dir = os.path.join(root, "licenses")
         os.makedirs(os.path.join(lic_dir, "python"))
@@ -636,8 +678,13 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
                         f"{stt_info['license']} |\n")
                 f.write(f"\nMicrosoft Visual C++ runtime ({', '.join(VC_RUNTIME)}, in runtime/python, for "
                         "onnxruntime): Microsoft Distributable Code, like the vcruntime140 files Python ships.\n")
+            if mic_info:
+                f.write("\n| Hands-free mic models (`runtime/mic`) | Revision | License |\n| --- | --- | --- |\n"
+                        f"| {mic_info['name']} ({mic_info['source']}) | {mic_info['revision'][:12]} | "
+                        f"{mic_info['license']} |\n")
             f.write("\nThe license texts each package ships are in packages/ and dashboard/"
-                    + (", the speech model's next to it in runtime/stt" if stt_info else "") + ".\n")
+                    + (", the speech model's next to it in runtime/stt" if stt_info else "")
+                    + (", the mic models' in runtime/mic" if mic_info else "") + ".\n")
             if no_text:
                 f.write("\nThese packages ship no license text of their own; add it by hand before release: "
                         + ", ".join(sorted(no_text)) + "\n")
@@ -656,6 +703,7 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
                 "packages": sorted(lic_rows, key=lambda r: r["name"]), "dashboard_packages": dash,
                 "not_installed_from_wheels": skipped, "wheels_not_needed": unused,
                 "no_license_text": sorted(no_text), "app_files": len(app_files), "stt_model": stt_info,
+                "mic_models": mic_info,
                 "vc_runtime": {n: sha256_file(os.path.join(rt, n)) for n in VC_RUNTIME} if stt else {}}
         with open(os.path.join(root, "BUILD-INFO.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(info, f, indent=1, sort_keys=True)
@@ -667,6 +715,8 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
         count = write_zip(root, out, folder or "release")
 
     size = os.path.getsize(out)
+    report("site: " + (f"{site_conf['url']} (in-app feedback and the daily install count)" if site_conf else
+                       "none, so this zip sends no install count and its feedback box points at GitHub issues"))
     report(f"wrote {out}: {size:,} bytes ({size / 1e6:.1f} MB), {count} files, {unpacked / 1e6:.1f} MB unpacked")
     report(f"  Python zip {os.path.getsize(python_zip) / 1e6:.1f} MB; {len(wheels)} packages; "
            f"{len(app_files)} app files; {len(lines)} files in the manifest")
@@ -687,6 +737,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("requirements")
     r.add_argument("app")
+    r.add_argument("--extra", action="append", default=[], help="add a pyproject extra's packages (stt, mic)")
     b = sub.add_parser("build")
     b.add_argument("--app", required=True)
     b.add_argument("--python-zip", required=True)
@@ -698,15 +749,19 @@ def main(argv=None):
     b.add_argument("--allow-license", action="append", default=[])
     b.add_argument("--dashboard-licenses")
     b.add_argument("--stt-model", help="a speech model folder (with MODEL.json and LICENSE) to ship in runtime\\stt")
+    b.add_argument("--site", help="a JSON file {url, key}: the site backend for in-app feedback and the install count")
+    b.add_argument("--mic-models", help="with --stt-model: a folder with silero_vad.onnx, smart-turn-v3.2-cpu.onnx, "
+                   "MODEL.json and LICENSE, shipped in runtime\\mic with the mic packages (sounddevice, vosk)")
     b.add_argument("--vc-runtime", help="with --stt-model: a folder with Microsoft's msvcp140.dll and msvcp140_1.dll")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "requirements":
-            for req in core_requirements(a.app):
+            for req in core_requirements(a.app, a.extra):
                 print(req)
             return 0
         build(a.app, a.python_zip, a.python_sha256.lower(), a.wheels, a.installer, a.out, a.folder,
-              a.allow_license, a.dashboard_licenses, stt=a.stt_model, vc_runtime=a.vc_runtime)
+              a.allow_license, a.dashboard_licenses, stt=a.stt_model, vc_runtime=a.vc_runtime, site_file=a.site,
+              mic=a.mic_models)
         return 0
     except (BuildError, OSError, zipfile.BadZipFile, KeyError) as e:
         print(f"not built: {e}", file=sys.stderr)

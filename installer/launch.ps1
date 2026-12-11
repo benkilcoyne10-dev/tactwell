@@ -1,11 +1,13 @@
 <#
 .SYNOPSIS
   Starts Tactwell if it isn't running, then opens it in your browser. The Start menu shortcut runs this.
+  -AtSignIn (the Startup folder shortcut Install adds when asked): starts it, and opens no browser window.
 #>
 [CmdletBinding()]
 param(
     [switch]$DryRun,
     [switch]$FromInstaller,
+    [switch]$AtSignIn,      # from the Startup folder: start it, open nothing
     [int]$WaitMinutes = 30,
     [string]$AppRoot   # set when this runs from a copy in %TEMP% to install an update
 )
@@ -43,6 +45,7 @@ function Test-StartUnderWay {
 }
 
 function Open-App {
+    if ($AtSignIn) { return }
     Invoke-Change "open $AppUrl in your browser" { Start-Process $AppUrl }
 }
 
@@ -109,6 +112,7 @@ if (Test-StartUnderWay) {
             $again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $tmp 'launch.ps1'), '-AppRoot', $Root,
                        '-WaitMinutes', [string]$WaitMinutes)
             if ($FromInstaller) { $again += '-FromInstaller' }
+            if ($AtSignIn) { $again += '-AtSignIn' }
             & $PsExe @again
             $code = $LASTEXITCODE
             Set-Location -LiteralPath $Root

@@ -8,9 +8,9 @@
       "Uninstall Tactwell.cmd"                    removes the shortcut and what setup made
       "Uninstall Tactwell.cmd" -DeleteEverything  also removes this whole folder, your settings and data too
 
-  Removed by default: the Start menu shortcut (only if it opens this folder), the .venv folder, the dashboard's
+  Removed by default: the Start menu shortcut and the Startup folder shortcut (each only if it opens this folder), the .venv folder, the dashboard's
   node_modules folder and the installer's own last-run.txt. All of these are made again by the next install.
-  Kept: everything else in the folder, including .env, data and config. Python, Node.js and Ollama stay installed;
+  Kept: everything else in the folder, including .env, data and config. Python, Node.js, Ollama and Tailscale stay installed;
   remove them in Settings, Apps if you want.
 #>
 [CmdletBinding()]
@@ -84,6 +84,18 @@ if (Test-Path -LiteralPath $ShortcutPath) {
     }
 }
 
+if (Test-Path -LiteralPath $StartupPath) {
+    $current = (New-Object -ComObject WScript.Shell).CreateShortcut($StartupPath).Arguments
+    if ($current -eq (Get-StartupArgs $Launch)) {
+        Invoke-Change "remove the Startup shortcut $StartupPath ($AppName no longer starts at sign-in)" {
+            Remove-Item -LiteralPath $StartupPath -Force
+            Say 'Removed the Startup shortcut.'
+        }
+    } else {
+        Say "Left the Startup shortcut alone: it opens another $AppName folder."
+    }
+}
+
 # ---- 3. What setup made ------------------------------------------------------------------------------------------
 
 Remove-Generated '.venv'
@@ -106,7 +118,10 @@ if (-not $DeleteEverything) {
     if (-not (Get-BundledPython $InstallRoot)) {   # a one-zip install put no Python or Node.js on the PC
         Say 'If you installed Python or Node.js for this, they stay; remove them in Settings, Apps if you want.'
     }
-    Say 'If you set up local chat, Ollama and its model stay too. To free the model''s space (about 2 GB), type: ollama rm basil llama3.2'
+    Say 'If you installed Tailscale for phone access, it stays; remove it in Settings, Apps if you want.'
+    Say "If you set up local chat, Ollama and its models stay too. To free their space, type: ollama rm $FastModel $FastBase"
+    Say "(an older version's model too: ollama rm $AppModel $LocalModel)"
+    Say "The hands-free mic's wake-word model and the natural voice are in voices\ here; they go with -DeleteEverything."
     exit 0
 }
 

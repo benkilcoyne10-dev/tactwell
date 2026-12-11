@@ -161,6 +161,8 @@ class BasilApp:
                            if settings.local_llm_url and settings.local_llm_model else None)
         if self.local_mind is not None and (picked := (self.db.get_setting("brain.local_model", "") or "").strip()):
             self.local_mind.use(picked)  # the model the user switched to on Systems (after its test run)
+        elif self.local_mind is not None and getattr(settings, "local_llm_model_defaulted", False):
+            self.local_mind.prefer_fast = True  # nobody chose: the installer's tactwell-fast once Ollama has it
         self.brain.local = self.local_mind
         from .brain.localeval import LocalEval, register_localeval_tools
 
@@ -1527,6 +1529,16 @@ class BasilApp:
 
         # "we have company": the shared screens show only time and weather, company lights on; the user's requests only
         self.guest = GuestMode(self.db, self.bus, self.clock, self.scenes)
+        from .cos.alone import Alone
+        from .cos.closeness import Closeness, register_closeness_tools
+        from .cos.pushes import Pushes
+
+        # personal in private channels (typed, the HUD, the phone app); a voice station only while they're home alone
+        self.closeness = Closeness(
+            self.db, self.clock, self.bond, self.mood, self.learning,
+            Alone(self.clock, self.presence, self.guest, self.hardware.home, self.bluetooth, self.voice, self.google),
+            Pushes(self.db, self.clock, self.strength_targets, self.habits, self.loops, self.memory, self.google))
+        register_closeness_tools(self.registry, self.closeness)
 
         from .cos.instant import Instant
 
@@ -2107,7 +2119,13 @@ class BasilApp:
         driving = getattr(self, "driving", None)
         if driving is not None and driving.active:  # in the truck: short and spoken, nothing to look at
             lines.append(driving.context_line())
-        learned = await self.learning.observe(text, source)
+        closeness = getattr(self, "closeness", None)
+        took_back = close_lines = None
+        if closeness is not None:  # the channel (private or a shared station), and in private what knowing them adds
+            took_back = closeness.take_back(text, source)  # "forget that" after an answer they gave
+            # alongside the rest of this context, so a slow calendar or house never adds to the wait
+            close_lines = asyncio.ensure_future(asyncio.wait_for(closeness.context(text, source, room, took_back), 2.0))
+        learned = None if took_back else await self.learning.observe(text, source)
         if learned and learned["type"] == "rule":
             lines.append(f"You just saved this as a standing rule, in their words: \"{learned['rule']}\". "
                          "Acknowledge it in a few words by saying it back.")
@@ -2148,6 +2166,9 @@ class BasilApp:
         from .brain.persona import wit_level, wit_line
 
         lines.append(wit_line(wit_level(self.db)))
+        from .brain.persona import closeness_level, closeness_line
+
+        lines.append(closeness_line(closeness_level(self.db)))  # reserved, warm or close: the user's choice
         where = self.presence.describe()
         if where:
             lines.append(f"presence: {where} (from the phone's Tailscale connection)")
@@ -2233,6 +2254,13 @@ class BasilApp:
                 lines.append(proj)
         except Exception:  # noqa: BLE001
             log.debug("project context skipped", exc_info=True)
+        if close_lines is not None:
+            try:
+                lines[1:1] = await close_lines
+            except Exception:  # noqa: BLE001 - a timeout included: the turn gets the discreet default
+                from .cos.closeness import channel, channel_line
+
+                lines[1:1] = [line for line in [channel_line(channel(source, room))] if line]
         return "\n".join(lines)
 
     async def day_read(self, events: list[dict[str, Any]] | None = None, heads_up: list[dict[str, Any]] | None = None,

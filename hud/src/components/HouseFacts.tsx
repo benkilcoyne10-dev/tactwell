@@ -42,7 +42,7 @@ export default function HouseFacts({ basil }: { basil: Basil }) {
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {filled.map((f) => (
             <button key={f.key} className="press rounded-2xl bg-raised px-3.5 py-2.5 text-left" onClick={() => edit(f)}>
-              <span className="block truncate text-[11px] uppercase tracking-wide text-faint">{f.label}</span>
+              <span className="block truncate text-[12px] font-semibold text-faint">{f.label}</span>
               <span className="line-clamp-2 text-[14px] leading-snug">{f.value}</span>
             </button>
           ))}
