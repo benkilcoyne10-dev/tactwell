@@ -15,8 +15,8 @@ export type Plan = { width: number; height: number; rooms: Room[]; openings: Ope
 export type Shape =
   | { kind: "wall"; seg: Seg }
   | { kind: "window"; seg: Seg }
-  | { kind: "door-leaf"; seg: Seg }
-  | { kind: "door-arc"; from: Pt; to: Pt; r: number; sweep: 0 | 1; center: Pt }
+  | { kind: "door-leaf"; seg: Seg; door?: string }
+  | { kind: "door-arc"; from: Pt; to: Pt; r: number; sweep: 0 | 1; center: Pt; door?: string }
   | { kind: "label"; at: Pt; text: string; small: boolean };
 
 export const OUTSIDE = "outside";
@@ -32,7 +32,7 @@ export const DEMO_PLAN: Plan = {
   rooms: [
     { id: "living", label: "Living", x: 0, y: 0, w: HX, h: 170, labelAt: p(80, 80) },
     { id: "kitchen", label: "Kitchen", x: 0, y: 170, w: HX, h: H - 170, labelAt: p(80, 240) },
-    { id: "hall", label: "Hall", x: HX, y: 0, w: BX - HX, h: H, labelAt: p((HX + BX) / 2, 40) },
+    { id: "hall", label: "Hall", x: HX, y: 0, w: BX - HX, h: H },
     { id: "bedroom", label: "Bedroom", x: BX, y: 0, w: W - BX, h: 125, labelAt: p(325, 58) },
     { id: "bath", label: "Bath", x: BX, y: 125, w: W - BX, h: 65, labelAt: p(325, 158), small: true },
     { id: "bedroom2", label: "Bedroom 2", x: BX, y: 190, w: W - BX, h: H - 190, labelAt: p(325, 248) },
@@ -105,10 +105,10 @@ export function planShapes(plan: Plan = DEMO_PLAN): Shape[] {
     if (o.kind !== "door" || !o.hinge || !o.leaf) continue;
     const far = o.gap.a.x === o.hinge.x && o.gap.a.y === o.hinge.y ? o.gap.b : o.gap.a; // the gap's free end
     const r = Math.hypot(far.x - o.hinge.x, far.y - o.hinge.y);
-    out.push({ kind: "door-leaf", seg: { a: o.hinge, b: o.leaf } });
+    out.push({ kind: "door-leaf", seg: { a: o.hinge, b: o.leaf }, door: o.id });
     // SVG sweep 1 turns clockwise on screen (y grows downward): the sign of the cross product picks it
     const cross = (far.x - o.hinge.x) * (o.leaf.y - o.hinge.y) - (far.y - o.hinge.y) * (o.leaf.x - o.hinge.x);
-    out.push({ kind: "door-arc", from: far, to: o.leaf, r, center: o.hinge, sweep: cross > 0 ? 1 : 0 });
+    out.push({ kind: "door-arc", from: far, to: o.leaf, r, center: o.hinge, sweep: cross > 0 ? 1 : 0, door: o.id });
   }
   for (const r of plan.rooms) out.push({ kind: "label", at: r.labelAt ?? p(r.x + r.w / 2, r.y + r.h / 2), text: r.label, small: !!r.small });
   return out;
@@ -198,4 +198,63 @@ export function checkPlan(plan: Plan = DEMO_PLAN, shapes: Shape[] = planShapes(p
   }
   for (const sh of shapes) if ((sh.kind as string) === "threshold") bad.push("a threshold is drawn");
   return bad;
+}
+
+// ---- the live demo: made-up lights, doors and motion for the sample house, so a new user sees what the app
+// does before any device is connected. Pure: no clock, no API, no devices. Room and door ids are DEMO_PLAN's.
+
+export type DemoState = { lights: string[]; open: string[]; motion: string | null; at: string; say: string };
+type Beat = { at: string; say: string; on?: string[]; off?: string[]; open?: string[]; shut?: string[]; motion: string | null };
+
+/** A made-up evening, one beat at a time; play loops it. */
+export const STORY: Beat[] = [
+  { at: "6:40 PM", say: "Front door opened", open: ["front-door"], motion: "hall" },
+  { at: "6:40 PM", say: "Hall light on", on: ["hall"], shut: ["front-door"], motion: "hall" },
+  { at: "6:42 PM", say: "Kitchen light on, hall off", on: ["kitchen"], off: ["hall"], motion: "kitchen" },
+  { at: "7:15 PM", say: "Living light on", on: ["living"], motion: "living" },
+  { at: "7:45 PM", say: "Kitchen empty: light off", off: ["kitchen"], motion: "living" },
+  { at: "10:30 PM", say: "Bedtime: living off, bedroom on", on: ["hall", "bedroom"], off: ["living"], open: ["bedroom-door"], motion: "hall" },
+  { at: "10:40 PM", say: "Bath light on", open: ["bath-door"], on: ["bath"], off: ["hall"], motion: "bath" },
+  { at: "11:00 PM", say: "Good night: all off", off: ["bath", "bedroom"], shut: ["bath-door", "bedroom-door"], motion: null },
+];
+
+export const demoStart = (): DemoState =>
+  ({ lights: [], open: ["living-door", "bedroom2-door"], motion: null, at: "6:30 PM", say: "Nobody home, every light off" });
+
+const add = (list: string[], more: string[] = []) => [...new Set([...list, ...more])];
+const drop = (list: string[], less: string[] = []) => list.filter((x) => !less.includes(x));
+
+/** The state after story beat i (looping), applied to s. */
+export function playBeat(s: DemoState, i: number): DemoState {
+  const b = STORY[((i % STORY.length) + STORY.length) % STORY.length];
+  return { lights: drop(add(s.lights, b.on), b.off), open: drop(add(s.open, b.open), b.shut), motion: b.motion, at: b.at, say: b.say };
+}
+
+const label = (id: string, plan: Plan) => plan.rooms.find((r) => r.id === id)?.label ?? id;
+
+/** A tap on a room: its light flips. */
+export function toggleLight(s: DemoState, room: string, plan: Plan = DEMO_PLAN): DemoState {
+  const on = !s.lights.includes(room);
+  return { ...s, lights: on ? add(s.lights, [room]) : drop(s.lights, [room]), at: "Now", say: `You turned the ${label(room, plan)} light ${on ? "on" : "off"}` };
+}
+
+/** A tap on a door: it opens or closes. */
+export function toggleDoor(s: DemoState, door: string, plan: Plan = DEMO_PLAN): DemoState {
+  const o = plan.openings.find((x) => x.id === door && x.kind === "door");
+  if (!o) return s;
+  const open = !s.open.includes(door);
+  const name = door === "front-door" ? "Front door" : `${label(o.from, plan)} door`;
+  return { ...s, open: open ? add(s.open, [door]) : drop(s.open, [door]), at: "Now", say: `${name} ${open ? "opened" : "closed"}` };
+}
+
+/** The plan's shapes with each door drawn as it stands: open doors keep their leaf and swing, a closed door's
+ *  leaf lies across its doorway and has no swing. */
+export function liveShapes(open: string[], plan: Plan = DEMO_PLAN): Shape[] {
+  const shapes = planShapes(plan);
+  const far = new Map(shapes.flatMap((x) => (x.kind === "door-arc" && x.door ? [[x.door, x.from] as const] : [])));
+  return shapes.flatMap((x): Shape[] => {
+    if (x.kind === "door-arc") return x.door && !open.includes(x.door) ? [] : [x];
+    if (x.kind === "door-leaf" && x.door && !open.includes(x.door)) return [{ ...x, seg: { a: x.seg.a, b: far.get(x.door) ?? x.seg.b } }];
+    return [x];
+  });
 }

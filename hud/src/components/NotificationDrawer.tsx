@@ -90,7 +90,7 @@ export default function NotificationDrawer({ basil, onTab, swipeTarget }: {
                 </div>
                 {d.groups.map((g) => (
                   <div key={g.label} className="mt-2">
-                    <div className="text-[11px] uppercase tracking-wide text-faint">{g.label}</div>
+                    <div className="text-[12px] font-semibold text-faint">{g.label}</div>
                     <ul className="mt-1 space-y-0.5">
                       {g.items.map((it) => (
                         <li key={it.id}>

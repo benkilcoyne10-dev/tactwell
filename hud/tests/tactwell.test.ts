@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { T } from "../src/tokens.ts";
 import { contrast } from "../src/a11y.ts";
 import { CHAT_LABEL, CHAT_PLACEHOLDER, CHAT_TAGLINE, PUBLIC_NAME } from "../src/brand.ts";
-import { DEMO_PLAN, arcPath, checkPlan, planShapes, type Plan, type Shape } from "../src/demoPlan.ts";
+import { DEMO_PLAN, STORY, arcPath, checkPlan, demoStart, liveShapes, planShapes, playBeat, toggleDoor, toggleLight, type Plan, type Shape } from "../src/demoPlan.ts";
 
 // The Tactwell restyle of Today: exact palette, contrast, the naming boundary, the mark,
 // and the sample floor plan's geometry.
@@ -178,11 +178,53 @@ test("sample plan: the checker catches what would stop it reading as a house", (
 
 test("sample plan: synthetic only: no state, no API, not the real renderer", () => {
   const demo = read("components/DemoFloorPlan.tsx"), plan = read("demoPlan.ts");
-  assert.deepEqual([...demo.matchAll(/^import .* from "(.+)";$/gm)].map((m) => m[1]), ["../tokens", "../demoPlan"]);
+  // React for its own play/pause state only: no api, no useBasil, no data hooks
+  assert.deepEqual([...demo.matchAll(/^import .* from "(.+)";$/gm)].map((m) => m[1]), ["react", "../tokens", "../demoPlan"]);
+  assert.doesNotMatch(demo, /fetch\(|useData|useBasil|\/api\//);
   assert.doesNotMatch(plan, /^import /m);
   assert.match(demo, /export default function DemoFloorPlan\(\)/); // no props: nothing of the house can be passed in
   for (const f of ["components/Floorplan.tsx", "components/HomeMap.tsx"]) assert.doesNotMatch(read(f), /demoPlan|DemoFloorPlan/);
   assert.match(read("components/HomePage.tsx"), /basil\.state\?\.hardware === "off" && <CardBoundary name="DemoFloorPlan"><DemoFloorPlan \/>/);
+});
+
+test("live demo: the story only touches the sample house's own rooms and doors, and ends with the house dark and shut", () => {
+  const rooms = new Set(DEMO_PLAN.rooms.map((r) => r.id)), doors = new Set(DEMO_PLAN.openings.filter((o) => o.kind === "door").map((o) => o.id));
+  for (const b of STORY) {
+    for (const id of [...(b.on ?? []), ...(b.off ?? []), ...(b.motion ? [b.motion] : [])]) assert.ok(rooms.has(id), id);
+    for (const id of [...(b.open ?? []), ...(b.shut ?? [])]) assert.ok(doors.has(id), id);
+  }
+  let s = demoStart();
+  assert.deepEqual(s.lights, []);
+  STORY.forEach((_, i) => { s = playBeat(s, i); });
+  assert.deepEqual(s.lights, []);
+  assert.equal(s.motion, null);
+  assert.ok(!s.open.includes("front-door"));
+  assert.deepEqual(playBeat(demoStart(), STORY.length), playBeat(demoStart(), 0)); // loops
+  assert.equal(playBeat(demoStart(), 0).say, STORY[0].say);
+});
+
+test("live demo: a tap flips one light or one door and says so", () => {
+  const on = toggleLight(demoStart(), "kitchen");
+  assert.deepEqual(on.lights, ["kitchen"]);
+  assert.equal(on.say, "You turned the Kitchen light on");
+  assert.deepEqual(toggleLight(on, "kitchen").lights, []);
+  const opened = toggleDoor(demoStart(), "front-door");
+  assert.ok(opened.open.includes("front-door"));
+  assert.equal(opened.say, "Front door opened");
+  assert.equal(toggleDoor(demoStart(), "living-door").say, "Living door closed");
+  assert.deepEqual(toggleDoor(demoStart(), "kitchen-opening"), demoStart());
+});
+
+test("live demo: a closed door lies across its doorway with no swing; an open one keeps its swing", () => {
+  const all = DEMO_PLAN.openings.filter((o) => o.kind === "door").map((o) => o.id);
+  assert.deepEqual(liveShapes(all), planShapes()); // all open = the drawing the checker passes
+  const shut = liveShapes([]);
+  assert.equal(shut.filter((x) => x.kind === "door-arc").length, 0);
+  for (const o of DEMO_PLAN.openings.filter((x) => x.kind === "door")) {
+    const leaf = shut.find((x): x is Extract<Shape, { kind: "door-leaf" }> => x.kind === "door-leaf" && x.door === o.id)!;
+    const ends = [leaf.seg.a, leaf.seg.b].map((q) => `${q.x},${q.y}`).sort();
+    assert.deepEqual(ends, [o.gap.a, o.gap.b].map((q) => `${q.x},${q.y}`).sort(), o.id);
+  }
 });
 
 test("the product avatar is shown as Tact and stored as mark", () => {

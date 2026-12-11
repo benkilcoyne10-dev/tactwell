@@ -36,9 +36,14 @@ def test_installer_never_touches_windows_settings_or_fetches_scripts():
 
 
 def test_names_the_model_the_app_asks_for():
+    # 0.1.5: the installer makes tactwell-fast from its Modelfile, and the app prefers it while nobody chose a model;
+    # an older version's "tactwell" copy is still what the app falls back to, and the installer never removes it
     assert "$AppModel = 'tactwell'" in text("installer/common.ps1")
+    assert "$FastModel = 'tactwell-fast'" in text("installer/common.ps1")
     assert 'env.get("BASIL_LOCAL_LLM_MODEL", "tactwell")' in text("basil/config.py")
-    assert "cp $LocalModel $AppModel" in text("installer/install.ps1")
+    install = text("installer/install.ps1")
+    assert "create $FastModel -f (Join-Path $Root $FastModelfile)" in install
+    assert "ollama rm $AppModel $LocalModel" in install and "& $ollama rm" not in install
 
 
 def test_start_ps1_checks_both_installs_and_skips_the_test_tools():

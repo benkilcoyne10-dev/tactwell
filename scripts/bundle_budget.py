@@ -34,14 +34,20 @@ DIST = Path(__file__).resolve().parent.parent / "hud" / "dist"
 # the build shrinks; never raise it silently.
 # Then: build_raw and TARGET_BUILD 1,000 -> 1,020 KB, for the highlights reel and
 # mission cards. Entry budgets unchanged.
-BUDGET = {"entry_gzip": 150_000, "entry_raw": 500_000, "chunk_gzip": 40_000, "total_raw": 1_000_000,
-          "build_raw": 1_020_000}
+# Then (Dec 7 2026, the owner's yes): build_raw and TARGET_BUILD 1,020 -> 1,024 KB, for the live sample house on Home
+# (1,021.9 KB with it). It loads with the Home page only; entry budgets unchanged.
+# Then (Dec 7 2026 evening, the owner's yes): build_raw and TARGET_BUILD 1,024 -> 1,536 KB (1.5 MB), room for the 0.1.5
+# HUD work and the avatar guide. Entry budgets (150 KB gzip) unchanged.
+# Then (same evening, the owner's yes): total_raw, all JS, 1,000 -> 2,000 KB, and on the owner's "make them the same" build_raw
+# and TARGET_BUILD 1,536 -> 2,000 KB too. Entry budgets unchanged.
+BUDGET = {"entry_gzip": 150_000, "entry_raw": 500_000, "chunk_gzip": 40_000, "total_raw": 2_000_000,
+          "build_raw": 2_000_000}
 # 999.4 KB in 51 files, so build_raw dropped to the 1,000 KB target. The cuts: the build slims
 # Tailwind's CSS for current Chrome (hud/scripts/cssslim.mjs: color-mix and @property fallbacks, stale -webkit- copies,
 # spaces after commas; 115 -> 95 KB), Today's mood line no longer pulls the whole Us page into the entry (482 -> 463 KB
 # raw, 148.8 -> 144.1 KB gzip) and module preloading is off (-2.7 KB). A feature that needs room
 # trims something first.
-TARGET_BUILD = 1_020_000
+TARGET_BUILD = 2_000_000
 
 
 def reachable(dist: Path, entry: Path) -> list[Path]:

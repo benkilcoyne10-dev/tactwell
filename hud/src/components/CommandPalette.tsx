@@ -161,7 +161,7 @@ export default function CommandPalette({ basil, tabs, onTab, onAmbient }: {
                 <Icon name={c.icon} size={16} className={i === sel ? "text-glow" : "text-faint"} />
                 <span className="flex-1 truncate">{c.title}</span>
                 {c.hint && <span className="text-xs text-faint">{c.hint}</span>}
-                <span className="text-[10px] uppercase tracking-wider text-faint">{c.group}</span>
+                <span className="text-[12px] font-semibold text-faint">{c.group}</span>
               </button>
             </li>
           ))}

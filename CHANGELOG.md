@@ -1,5 +1,75 @@
 # Changelog
 
+## v0.1.5-beta
+
+**After updating:** refresh any open Tactwell tab once. A tab opened on 0.1.4 doesn't check for a new version by
+itself; from 0.1.5 every tab does.
+
+**New**
+
+- **One step sets up everything.** After the short terms, **Install Tactwell.cmd** lists the optional parts, each with
+  what it does and how big it is: a natural voice (Supertonic, 267 MB, its license shown first), the hands-free mic
+  ("hey Tactwell", a 40 MB wake-word model), free local chat (Ollama and the `tactwell-fast` model, about 2.5 GB),
+  phone access with Tailscale, starting at sign-in, and pairing your phone. Press Enter to set them all up, or type
+  the numbers of the ones to leave out. Nothing is installed or downloaded that the list didn't name. It ends with a
+  QR code your phone scans to open the app, already signed in. After an update, the parts that version can add are
+  offered once.
+- **Tailscale for phone access** is one of those parts. winget installs Tailscale's own signed package (Windows asks
+  for an administrator once, because Tailscale installs for the whole PC), or the installer opens Tailscale's download
+  page. It never signs in for you, never runs `tailscale serve` or `funnel`, and Tactwell works the same without it.
+  `-NoTailscale` skips it.
+- **A guide and a short tour.** Your assistant's avatar sits above the chat box, and a six-step tour runs once after
+  first-run setup (Today, Plan, Home, Chat, Settings). Quiet tips come at most once a day, never while you type or
+  talk, and each has "Don't show again". Settings turns tips or the guide off. Reduced motion keeps it still.
+- **Pick how close your assistant is.** Reserved (the work and nothing personal), Warm (the default) or Close, at
+  first run and in Settings. Personal remarks only go where you alone see or hear them; a voice station stays
+  practical unless it's sure you're alone. Crisis words on any channel get care first: real people and a crisis line.
+  The memory panel is now "What I know about you", with edit and forget on each row.
+- **The sample house on Home moves.** Before you connect a house, Home shows a made-up evening: doors open, motion
+  shows up, and lights follow people from room to room. Tap a room to switch its light. With reduced motion on, it
+  starts paused.
+- **Open tabs pick up an update.** Any tab, not only a wall tablet, now checks for a new version every few minutes
+  and when you come back to it, and reloads then (never while you're talking or a confirmation is open).
+- **Send feedback from the app.** Settings has a **Send feedback** box: type what broke or what you want, add an email
+  if you want a note when a new version is out, and press Send. It goes to the same place as the web page's form,
+  with the version number added. Nothing is sent until you press Send. An install without the site address (from
+  source) shows a link to GitHub issues instead.
+- **Install count.** So we know how many installs are in use, the one-click install sends one request a day with a
+  random id made for this install and the version number, and nothing else. It starts after the first-run screen
+  (which says so; an install updated from 0.1.4 shows a one-time note first and sends nothing until it is answered),
+  skips days spent offline, and stops with Settings, **Count this install** (which also deletes the id),
+  `TACTWELL_NO_INSTALL_COUNT=1` or `DO_NOT_TRACK=1`. Details in PRIVACY.md.
+
+**Local models and offline mode**
+
+- **Offline, Tactwell only uses what it can actually do.** The local model can no longer run a tool it wasn't given,
+  such as email or Spotify while the internet is down. If it tries, Tactwell says it can't do that, rather than
+  passing on the model's guess. An unlock it wasn't offered is refused, not queued for your yes.
+- **Offline, it says what actually happened.** After an action, the reply comes from the action itself, or "That
+  didn't work:" and the reason. The local model's own wording is kept for questions.
+- **"Remind me to..." with no time asks when.** A local model no longer picks a time you didn't say.
+- **The local model is ready right after boot**, and `tactwell-fast` is used whenever Ollama has it and you haven't
+  picked a model. Small llama models (llama3.2 and the old `tactwell` copy) just chat: they're offered no tools.
+- **Smart Turn v3 (optional) cuts you off less.** It reads audio the way the model was trained, so it is better at
+  telling a pause from the end of a sentence.
+
+**Fixed**
+
+- **An update reaches the browser.** The dashboard page is now tagged by its contents, so the first page opened after
+  an update is the new one, with no Ctrl+F5.
+- **Uninstall Tactwell.cmd** hands back the uninstaller's exit code, and no longer prints "The system cannot find the
+  path specified." after removing everything.
+
+**Changed**
+
+- Small labels across the app are in sentence case instead of spaced-out capitals.
+
+**Know this first**
+
+- Voice is English only.
+- Offline mode needs the connectivity check turned on, and it takes about 10 seconds to notice the line is down.
+- The Tailscale and phone-pairing steps were not tried with a real Tailscale sign-in or a real phone in testing.
+
 ## v0.1.4-beta
 
 **New**

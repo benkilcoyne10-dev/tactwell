@@ -32,6 +32,8 @@ voice = [
 ]
 # what the one-click zip's built-in speech model runs on (scripts/build_release.py --stt-model)
 stt = ["onnx-asr>=0.12", "onnxruntime>=1.20"]
+# the hands-free PC mic in the one-click zip: sounddevice (MIT, PortAudio inside) and the Vosk wake word (Apache 2.0)
+mic = ["sounddevice>=0.4", "vosk>=0.3"]
 # the downloaded Supertonic voice ("python -m basil voice-download")
 voice-natural = ["onnxruntime>=1.20"]
 # GPL voices (Piper, Kokoro via espeak-ng). Not part of "voice" or "all": see requirements-voice-gpl.txt and NOTICE.md.

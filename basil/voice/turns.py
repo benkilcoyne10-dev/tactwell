@@ -81,6 +81,9 @@ def _session(path: Path) -> Any:
 
 
 # ------------------------------------------------------------------ Smart Turn
+SMART_TURN_SECONDS = 8.0  # the window Smart Turn v3 reads: the end of the turn, padded with silence at the start
+
+
 class SmartTurn:
     def __init__(self, model_path: str | Path, threshold: float = 0.5, session: Any = None) -> None:
         self.path = Path(model_path)
@@ -94,7 +97,15 @@ class SmartTurn:
         return self._session
 
     def probability(self, audio: np.ndarray) -> float:
-        feats = log_mel(audio)[None, ...]
+        # Smart Turn v3 was trained on Whisper's features of the last 8 s with the waveform first scaled to zero mean
+        # and unit variance (WhisperFeatureExtractor do_normalize=True, as Pipecat's own v3 analyzer does). Without that,
+        # a quiet mic and a loud one gave the model different pictures of the same sentence.
+        n = int(SMART_TURN_SECONDS * RATE)
+        x = np.asarray(audio, dtype=np.float32).reshape(-1)[-n:]
+        if x.size < n:
+            x = np.concatenate([np.zeros(n - x.size, dtype=np.float32), x])
+        x = (x - x.mean()) / np.sqrt(x.var() + 1e-7)
+        feats = log_mel(x, SMART_TURN_SECONDS)[None, ...]
         name = self.session.get_inputs()[0].name
         out = float(np.asarray(self.session.run(None, {name: feats})[0]).reshape(-1)[0])
         return out if 0.0 <= out <= 1.0 else float(1 / (1 + np.exp(-out)))

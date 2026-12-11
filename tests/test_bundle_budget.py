@@ -81,7 +81,8 @@ def test_budget_runs_at_the_end_of_every_build() -> None:
     import json
     build = json.loads((ROOT / "hud" / "package.json").read_text(encoding="utf-8"))["scripts"]["build"]
     assert build.rstrip().endswith("node scripts/budget.mjs")
-    assert bb.BUDGET["build_raw"] <= bb.TARGET_BUILD == 1_020_000  # raised only on the user's yes
+    assert bb.BUDGET["build_raw"] <= bb.TARGET_BUILD == 2_000_000  # raised only on the user's yes
+    assert bb.BUDGET["total_raw"] == bb.BUDGET["build_raw"] == 2_000_000 and bb.BUDGET["entry_gzip"] == 150_000  # raised only on the user's yes
 
 
 @pytest.mark.skipif(not (bb.DIST / "index.html").exists(), reason="HUD not built")

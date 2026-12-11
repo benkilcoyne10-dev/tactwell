@@ -53,7 +53,7 @@ export default function GymGlance({ basil, onClose }: { basil: Basil; onClose: (
   return (
     <div className="fixed inset-0 z-[80] flex flex-col overflow-y-auto bg-black px-5 pb-6 pt-[max(16px,env(safe-area-inset-top))] text-white" role="dialog" aria-label="Gym glance">
       <div className="flex items-center gap-3">
-        <span className="text-[14px] font-semibold uppercase tracking-[0.2em] text-white/60">Gym</span>
+        <span className="text-[14px] font-semibold text-white/60">Gym</span>
         {room.data?.session && <span className="text-[14px] text-glow">with {room.data.session.client}</span>}
         <button className="ml-auto rounded-full p-3 text-white/70 active:bg-white/10" onClick={onClose} aria-label="Leave gym glance"><Icon name="close" size={26} /></button>
       </div>
@@ -97,15 +97,15 @@ export default function GymGlance({ basil, onClose }: { basil: Basil; onClose: (
       </div>
 
       <form className="mt-auto flex flex-wrap items-end gap-3 pt-6" onSubmit={(e) => { e.preventDefault(); void log(); }}>
-        <label className="flex min-w-[10rem] flex-1 flex-col text-[13px] uppercase tracking-[0.14em] text-white/50">exercise
+        <label className="flex min-w-[10rem] flex-1 flex-col text-[13px] text-white/50">Exercise
           <input value={exercise} onChange={(e) => setExercise(e.target.value)} placeholder={l?.exercise ? title(l.exercise) : "Bench press"}
             className="mt-1 rounded-xl border border-white/25 bg-black px-3 py-3 text-[22px] normal-case tracking-normal text-white" />
         </label>
-        <label className="flex w-28 flex-col text-[13px] uppercase tracking-[0.14em] text-white/50">lb
+        <label className="flex w-28 flex-col text-[13px] text-white/50">lb
           <input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="0"
             className="mt-1 rounded-xl border border-white/25 bg-black px-3 py-3 text-[26px] text-white tabular-nums" />
         </label>
-        <label className="flex w-24 flex-col text-[13px] uppercase tracking-[0.14em] text-white/50">reps
+        <label className="flex w-24 flex-col text-[13px] text-white/50">Reps
           <input inputMode="numeric" value={reps} onChange={(e) => setReps(e.target.value)} placeholder="5"
             className="mt-1 rounded-xl border border-white/25 bg-black px-3 py-3 text-[26px] text-white tabular-nums" />
         </label>

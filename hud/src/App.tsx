@@ -42,8 +42,8 @@ import { openSection } from "./components/Sections";
 import { briefingToPlay, goChord, onBasilsPc, queueBriefing, roomFromUrl, wantsCapture } from "./lib";
 import { driftMinutes, startDrift } from "./drift";
 import { wallRemainingMs, wallScreen, wallThrow, type WallScreen } from "./wall";
-import { HEARTBEAT_MS, heartbeatBody, ownBuild, shouldReload } from "./heartbeat";
-import { post, signInNeeded } from "./api";
+import { BUILD_CHECK_MS, HEARTBEAT_MS, heartbeatBody, ownBuild, shouldReload, tabShouldReload } from "./heartbeat";
+import { api, post, signInNeeded } from "./api";
 import KeyboardHelp from "./components/KeyboardHelp";
 import PullToRefresh from "./components/PullToRefresh";
 import { useDaylight } from "./useDaylight";
@@ -415,6 +415,31 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { if (STATION) reloadIfIdle(); }); // a pending new build waits for the wall to go idle
+  // Every other tab asks for the build itself every few minutes. Every tab, a station too, also asks when it's shown,
+  // focused or resumed: a hidden tab's timers can be throttled or frozen (Edge's sleeping tabs), so a station's
+  // heartbeat alone may never run in time (integrated Sandbox run 2).
+  useEffect(() => {
+    const check = (shown: boolean) => {
+      void api<{ build?: string }>("/api/build").then((r) => {
+        serverBuild.current = r?.build ?? "";
+        const s = { hidden: document.hidden, shown, onAmbient: holding.current.ambient, busy: holding.current.busy };
+        if (tabShouldReload(mine, serverBuild.current, s)) location.reload();
+      }).catch(() => { /* offline or signed out: ask again later */ });
+    };
+    const onVisible = () => { if (!document.hidden) check(true); };
+    const onFocus = () => check(true);
+    const id = STATION ? 0 : window.setInterval(() => check(false), BUILD_CHECK_MS); // a station has its heartbeat
+    document.addEventListener("visibilitychange", onVisible);
+    document.addEventListener("resume", onFocus); // a frozen tab woke up (Page Lifecycle)
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("resume", onFocus);
+      window.removeEventListener("focus", onFocus);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="flex h-full" style={STATION && screen.brightness < 100 ? { filter: `brightness(${screen.brightness / 100})` } : undefined}>

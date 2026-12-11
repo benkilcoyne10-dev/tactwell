@@ -50,7 +50,7 @@ function Gauge({ label, value, sub, warnAt = 80, warnBelow }: {
         </g>
         <text x="42" y="46" textAnchor="middle" className="fill-current font-mono text-[15px]">{value == null ? "—" : Math.round(v)}</text>
       </svg>
-      <div className="-mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-dim">{label}</div>
+      <div className="-mt-2 text-[12px] font-semibold text-dim">{label}</div>
       <div className="text-[10.5px] text-faint">{sub}</div>
     </div>
   );

@@ -52,7 +52,7 @@ export default function MoveInCard({ basil, onPlan }: { basil: Basil; onPlan: ()
       )}
       {services.length > 0 && (
         <div className="relative mt-3 border-t border-white/[0.05] pt-2.5">
-          <div className="text-[11px] uppercase tracking-wide text-faint">From your email</div>
+          <div className="text-[12px] font-semibold text-faint">From your email</div>
           <ul className="mt-1 grid gap-1 sm:grid-cols-2">
             {services.map((s) => (
               <li key={s.kind} className={`flex items-start gap-2 text-[13px] leading-snug ${s.status === "unknown" ? "text-faint" : s.status === "needs_you" ? "text-warn" : "text-dim"}`}>

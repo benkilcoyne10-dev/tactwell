@@ -1,11 +1,14 @@
 # Privacy
 
 Tactwell runs on your own machine. Your data (the database, workspace files, backups, logs) stays in the data
-directory you choose. Nothing is sent anywhere unless you switch on a service that needs it.
+directory you choose. Nothing is sent anywhere unless you switch on a service that needs it, with one exception:
+the one-click install's daily install count (a random id and the version number), which you can turn off. See
+[Install count and in-app feedback](#install-count-and-in-app-feedback).
 
 ## What can leave your machine
 
-Each of these is off, or inert, until you set it up. The in-app Privacy page shows the real outbound log.
+Each of these is off, or inert, until you set it up, except the install count and the update check on the one-click
+install, which are on until you turn them off. The in-app Privacy page shows the real outbound log.
 Setup also downloads Python and npm packages from their registries.
 
 | Host | What goes there | When |
@@ -24,6 +27,7 @@ Setup also downloads Python and npm packages from their registries.
 | Your browser's push service (Google, Mozilla or Apple) | Encrypted notifications | Only after you turn on phone notifications |
 | gstatic.com, cloudflare.com | An empty request every 5 minutes, and a connection every 5 seconds that sends nothing (offline mode), to see whether the internet is up | Only if you turn on the connectivity check |
 | flightstats.com | A flight number and date | On the day of a flight found on your calendar |
+| Tactwell's site (tactwell.amplify.app's backend, Amazon Web Services, US) | A random install id and the version number (the install count, see below); feedback you write, with your email if you add one | Once a day on the one-click install after first run, unless you turn off Count this install; feedback only when you press Send |
 | api.github.com, github.com (and GitHub's download hosts) | A request for the list of releases, then the update's files | Once a day on the one-click install, unless you turn off Check for updates (see below) |
 | grants.gov, sba.gov, and pages you watch | Page and search requests | Only if you turn on the program radar or price watch |
 
@@ -43,6 +47,26 @@ Elsewhere, speech to text uses the Whisper `base.en` model (Systran/faster-whisp
     and makes no request at all.
 - **Fully offline install:** copy the model folder into the Hugging Face cache (`~/.cache/huggingface/hub`)
   before the first run, and set `HF_HUB_OFFLINE=1`.
+
+## Install count and in-app feedback
+
+So we know how many installs are actually in use, the one-click install sends one request a day to Tactwell's site.
+It carries exactly two things: a random id made for this install (a version 4 UUID kept in `data/install-id`; it is
+not derived from your PC, your account or your data) and the version number, such as 0.1.5. The site stores the day
+it arrived, not the time, and does not store your IP address with it. Nothing about how you use Tactwell is sent.
+
+- It starts only after you have answered the first-run screen, which mentions it. An install that updated itself
+  from 0.1.4 (whose first-run screen didn't) shows a one-time note first, and sends nothing until it is answered.
+- Turn it off in Settings: **Count this install**. That also deletes the id, so turning it on again later counts as
+  a new install.
+- Or set `TACTWELL_NO_INSTALL_COUNT=1` (or the common `DO_NOT_TRACK=1`) in `.env` or the environment.
+- While offline mode says the line is down, it isn't tried.
+- An install from source or Docker has no site address built in and sends nothing, unless you set
+  `TACTWELL_SITE_URL` and `TACTWELL_SITE_KEY` yourself.
+
+**Send feedback** (Settings) sends what you type, your email if you add one (used only to tell you about new
+versions), and the version number, to the same place as the feedback form on the web page. Nothing is sent until you
+press Send. Ask in an issue to have feedback deleted.
 
 ## Updates
 
