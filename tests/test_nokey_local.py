@@ -104,11 +104,13 @@ async def test_a_local_model_chats_and_the_gates_still_hold(tmp_path: Path, loop
         reply = await app.chat("how are you")
         assert reply["text"] == "Hello from this PC." and reply["engine"] == "local"
 
-        # an unlock the model asks for waits for the person's yes
+        # the local model isn't offered locks, so an unlock it names anyway is refused, not run or even queued
+        # (before 0.1.5 it ran into the confirmation gate; brain/local_engine.py runs only offered tools now)
         model.plan = [("set_lock", {"door": "front", "locked": False}), "It's waiting for your yes."]
         reply = await app.chat("unlock the front door")
         call = reply["tool_calls"][0]
-        assert call["name"] == "set_lock" and app.confirmations.list_pending(), call["result"]
+        assert call["name"] == "set_lock" and not call["ok"] and "isn't available" in call["result"], call
+        assert not app.confirmations.list_pending()
 
         # after reading other people's words, a change nobody asked for is held
         tasks = "SELECT COUNT(*) AS n FROM tasks"

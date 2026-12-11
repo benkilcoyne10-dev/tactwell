@@ -485,6 +485,31 @@ def cmd_voice_download(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_wake_download(settings: Settings, args: argparse.Namespace) -> int:
+    """The hands-free mic's wake-word model (basil/voice/wakemodel.py): asks first unless --yes."""
+    from .voice import wakemodel
+
+    if wakemodel.ready():
+        print(f"The wake-word model is already in {wakemodel.folder()}.")
+        return 0
+    print(wakemodel.TERMS)
+    if not args.yes:
+        try:
+            answer = input("Type yes to download it: ")
+        except EOFError:
+            answer = ""
+        if answer.strip().lower() != "yes":
+            print("Nothing was downloaded.")
+            return 1
+    try:
+        where = wakemodel.download(progress=lambda name: print(f"  {name}"))
+    except Exception as exc:  # noqa: BLE001 - offline, disk full, a zip that didn't check out
+        print(f"The download stopped ({exc}). Run this again to try once more.")
+        return 1
+    print(f"Done: {where}. Restart to use it.")
+    return 0
+
+
 def cmd_leftovers(settings: Settings, args: argparse.Namespace) -> int:
     """App files an older one-click release left behind after a new one was extracted over it (basil/leftovers.py)."""
     from . import leftovers
@@ -516,6 +541,28 @@ def cmd_updates(settings: Settings, args: argparse.Namespace) -> int:
         asyncio.run(updater.check(force=True))
     print(updater.line())
     return 0
+
+
+def cmd_phone_pair(settings: Settings, args: argparse.Namespace) -> int:
+    """The installer's last step: Connect a phone, then its link as a QR code here (basil/pairqr.py)."""
+    from .pairqr import READY, console_qr, pair
+
+    code, lines, link = pair(settings.port)
+    for line in lines:
+        if line:
+            print(line)
+    if code == READY:
+        try:
+            qr = console_qr(link)
+        except ImportError:
+            print("This install has no QR maker. Use Connections, This phone, Connect a phone in the app instead.")
+            return 1
+        print()
+        print(qr)
+        print()
+        print("Scan this with the phone's camera. It opens the app signed in with this phone's own key.")
+        print("Don't share this code or a photo of it. A lost phone: revoke its key under Systems, Device keys.")
+    return code
 
 
 # ---------------------------------------------------------------------------- parser
@@ -586,12 +633,17 @@ def build_parser() -> argparse.ArgumentParser:
     kasa.set_defaults(func=cmd_kasa_add)
     sub.add_parser("voice-download", help="get the free Supertonic voice (shows its license first)").set_defaults(
         func=cmd_voice_download)
+    wake = sub.add_parser("wake-download", help="get the hands-free mic's wake-word model (Vosk, Apache 2.0)")
+    wake.add_argument("--yes", action="store_true", help="don't ask first (the installer already listed it)")
+    wake.set_defaults(func=cmd_wake_download)
     left = sub.add_parser("leftovers", help="list (or --remove) app files an older one-click release left behind")
     left.add_argument("--remove", action="store_true", help="delete them")
     left.set_defaults(func=cmd_leftovers)
     upd = sub.add_parser("updates", help="check for an update, show the status, or verify the downloaded one")
     upd.add_argument("action", choices=["check", "status", "verify"])
     upd.set_defaults(func=cmd_updates)
+    sub.add_parser("phone-pair", help="connect a phone and show its link as a QR code here (the installer's last step)"
+                   ).set_defaults(func=cmd_phone_pair)
     startup = sub.add_parser("install-startup", help="start Tactwell at Windows sign-in (Startup folder shortcut)")
     startup.add_argument("--remove", action="store_true", help="stop starting Tactwell at sign-in")
     startup.set_defaults(func=cmd_install_startup)

@@ -1,6 +1,6 @@
 import { NAME } from "../brand";
 import { useState } from "react";
-import { del, post } from "../api";
+import { del, patch, post } from "../api";
 import { forgetAsk } from "../reviewActions";
 import type { Basil } from "../useBasil";
 import { EMPTY, useWit } from "../voice";
@@ -86,6 +86,7 @@ export default function MemoryPanel({ basil }: { basil: Basil }) {
   const [sel, setSel] = useState(0);
   const [more, setMore] = useState(false);
   const [tools, setTools] = useState(false);
+  const [edit, setEdit] = useState<{ id: number; words: string } | null>(null);
   const act = useAction();
   const rows = (all.data ?? []).filter((m) => m.kind !== "episode_summary" && (!filter || m.content.toLowerCase().includes(filter.toLowerCase())));
   const proposals = rows.filter((m) => m.status === "proposed" && !m.tags.includes("insight"));
@@ -135,7 +136,8 @@ export default function MemoryPanel({ basil }: { basil: Basil }) {
       </Card>
 
       <Card className="p-4">
-        <TileHead icon="memory" hue="violet" title="Memories"><span className="num text-[22px]">{facts.length}</span></TileHead>
+        <TileHead icon="memory" hue="violet" title="What I know about you"><span className="num text-[22px]">{facts.length}</span></TileHead>
+        <p className="mt-2 text-xs text-dim">Kept on this computer and nowhere else. Open one to edit it or have it forgotten.</p>
         <input aria-label="Filter" className="input mt-2" placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <ul className="mt-2 text-sm">
           {shown.map((m) => (
@@ -147,8 +149,19 @@ export default function MemoryPanel({ basil }: { basil: Basil }) {
               {sel === m.id && (
                 <div className="mt-1 flex items-center gap-2 pl-3.5 text-xs text-dim">
                   <span>{m.provenance} {m.kind}</span>
-                  <button className="ml-auto hover:text-bad" onClick={() => window.confirm(`Delete this memory?\n\n${m.content}`) && void act.run(() => del(`/api/memories/${m.id}`).then(done))}>Delete</button>
+                  <button className="ml-auto hover:text-text" onClick={() => setEdit({ id: m.id, words: m.content })}>Edit</button>
+                  <button className="hover:text-bad" onClick={() => window.confirm(`Forget this?\n\n${m.content}`) && void act.run(() => del(`/api/memories/${m.id}`).then(done))}>Forget</button>
                 </div>
+              )}
+              {sel === m.id && edit?.id === m.id && (
+                <form className="mt-2 flex gap-2 pl-3.5" onSubmit={(e) => {
+                  e.preventDefault();
+                  void act.run(() => patch(`/api/memories/${m.id}`, { content: edit.words }).then(() => { setEdit(null); done(); }));
+                }}>
+                  <input aria-label="Edit this memory" className="input flex-1" value={edit.words} onChange={(e) => setEdit({ id: m.id, words: e.target.value })} />
+                  <button className="btn" disabled={!edit.words.trim() || edit.words.trim() === m.content}>Save</button>
+                  <button type="button" className="btn-ghost" onClick={() => setEdit(null)}>Cancel</button>
+                </form>
               )}
             </li>
           ))}

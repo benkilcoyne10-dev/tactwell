@@ -21,7 +21,7 @@ const day = (iso: string) => {
 function Shell({ icon, title, tag, children }: { icon: string; title: string; tag?: string; children: React.ReactNode }) {
   return (
     <div className="mt-2.5 rounded-xl border border-edge bg-white/[0.025] p-3 not-prose animate-rise">
-      <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-faint">
+      <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-faint">
         <Icon name={icon} size={12} className="text-glow" /> {title}
         {tag && <span className="chip ml-auto py-0 text-[10px] normal-case tracking-normal text-warn">{tag}</span>}
       </div>

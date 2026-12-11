@@ -138,6 +138,27 @@ async def test_kokoro_errors_fall_back(settings):
 
 
 # ------------------------------------------------------------------ Smart Turn + VAD
+def test_smart_turn_sees_a_quiet_mic_and_a_loud_one_alike():
+    """Smart Turn v3 reads Whisper features of a waveform scaled to unit variance (Pipecat's v3 analyzer): the same
+    sentence at two mic levels must give the model the same picture."""
+    seen: list[np.ndarray] = []
+
+    class Spy:
+        def get_inputs(self):  # type: ignore[no-untyped-def]
+            return [type("I", (), {"name": "input_features"})()]
+
+        def run(self, _names, feeds):  # type: ignore[no-untyped-def]
+            seen.append(feeds["input_features"])
+            return [np.array([[0.7]], dtype=np.float32)]
+
+    t = np.arange(16000 * 3) / 16000
+    voice = (np.sin(2 * np.pi * 180 * t) * (1 + np.sin(2 * np.pi * 3 * t))).astype(np.float32)
+    turn = SmartTurn("x.onnx", session=Spy())
+    assert turn.probability(0.01 * voice) == pytest.approx(0.7) and turn.probability(0.3 * voice) == pytest.approx(0.7)
+    assert seen[0].shape == (1, 80, 800)
+    assert np.abs(seen[0] - seen[1]).max() < 0.05
+
+
 def test_log_mel_matches_whisper_shape():
     feats = log_mel(np.random.default_rng(0).normal(0, 0.1, 16000 * 3).astype(np.float32))
     assert feats.shape == (80, 800) and feats.dtype == np.float32

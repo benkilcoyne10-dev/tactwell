@@ -64,8 +64,16 @@ Nothing does without a key of your own. With one:
 - With a key, what you ask, plus the context needed to answer it, goes to Anthropic.
 - Services you switch on get what they need: [PRIVACY.md](PRIVACY.md) lists each one and what it is sent.
 - Setup downloads Python and npm packages from their usual registries.
-- Tactwell's own code sends no telemetry, analytics or crash reports. The libraries it uses may identify
-  themselves (version, platform) in the requests they make for it.
+- **Install count.** The one-click install sends one request a day to Tactwell's site so we know how many
+  installs are in use: a random id made for this install (in `data/install-id`, not taken from your PC or you) and
+  the version number. Nothing else: no usage, no crash reports, nothing you typed. The site keeps the day, not the
+  time or your address. It starts after the first-run screen (an install updated from 0.1.4 asks once first). Turn it off in Settings (**Count this install**,
+  which also deletes the id) or set `TACTWELL_NO_INSTALL_COUNT=1` or `DO_NOT_TRACK=1`. Offline, nothing is tried.
+  An install from source sends none unless you set `TACTWELL_SITE_URL` and `TACTWELL_SITE_KEY`.
+- **Feedback** you write in Settings (**Send feedback**) goes to the same site only when you press Send: your text,
+  your email if you add one, and the version number.
+- Apart from those two, Tactwell's own code sends no telemetry, analytics or crash reports. The libraries it uses may
+  identify themselves (version, platform) in the requests they make for it.
 
 ## Updates
 
@@ -92,10 +100,14 @@ Before you start:
   reach it.
 
 **If your folder has a `runtime` folder in it,** it carries its own Python and a built dashboard: double-click
-**Install Tactwell.cmd** and skip steps 1, 2 and 4. It checks the files, asks you to agree to short terms
-for the Microsoft files inside, offers free local chat (it asks before
-installing or downloading anything), adds a Start menu shortcut and opens Tactwell. To remove it, use
-**Uninstall Tactwell.cmd** in the `installer` folder.
+**Install Tactwell.cmd** and skip steps 1, 2 and 4. It checks the files and asks you to agree to short terms
+for the Microsoft files inside. Then it lists the optional parts, each with what it does and how big it is: a natural
+voice (Supertonic, 267 MB, its license shown first), the hands-free mic ("hey Tactwell", a 40 MB wake-word model),
+free local chat (Ollama and the `tactwell-fast` model, about 2.5 GB), phone access with Tailscale (Windows asks for an
+administrator once), starting at sign-in, and pairing your phone. Press Enter to set them all up, or type the numbers
+of the ones to leave out. Nothing is installed or downloaded that the list didn't name. It adds a Start menu shortcut,
+opens Tactwell and ends with a QR code your phone scans to open the app, already signed in. After an update, the
+parts that version can add are offered once. To remove it, use **Uninstall Tactwell.cmd** in the `installer` folder.
 
 Otherwise:
 
@@ -418,7 +430,7 @@ stands in for Claude, the clock is frozen, and the house is simulated.
 
 ## Known limitations
 
-This is an early beta (0.1.4). What to expect:
+This is an early beta (0.1.5). What to expect:
 
 - **Beta tested daily since day one.** Tactwell's builder has used it every day on a real Windows PC from the
   start. It hasn't been on many other people's PCs yet.

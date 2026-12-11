@@ -55,7 +55,7 @@ export default function DossierCard() {
           {out.sections.map((sec) => (
             <div key={sec.source}>
               <div className="mb-1 flex items-center gap-2">
-                <span className="text-[11px] uppercase tracking-wide text-faint">{LABEL[sec.source] ?? sec.source}</span>
+                <span className="text-[12px] font-semibold text-faint">{LABEL[sec.source] ?? sec.source}</span>
                 <span className="chip">{sec.items.length}</span>
               </div>
               <ul className="space-y-1">

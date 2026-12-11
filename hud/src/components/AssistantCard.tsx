@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, post } from "../api";
 import { PUBLIC_NAME, WORKED_URL, rememberAssistant } from "../brand";
 import Avatar from "./Avatar";
+import ClosenessPicker from "./ClosenessPicker";
 import { HouseFirstRun } from "./HouseSetup";
 import KeyCard from "./KeyCard";
 import { toast } from "./Toasts";
@@ -67,27 +68,68 @@ export default function AssistantCard() {
   const [now, setNow] = useState<Assistant | null>(null);
   useEffect(() => { loadAssistant().then(setNow).catch(() => {}); }, []);
   if (!now) return null;
-  return <AssistantForm key={`${now.name}/${now.avatar}`} now={now}
-    done={(a) => { if (!applied(a)) { setNow(a); toast("Saved", { tone: "done" }); } }} />;
+  return (
+    <>
+      <AssistantForm key={`${now.name}/${now.avatar}`} now={now}
+        done={(a) => { if (!applied(a)) { setNow(a); toast("Saved", { tone: "done" }); } }} />
+      <div className="mt-4 border-t border-white/[0.06] pt-3"><ClosenessPicker /></div>
+    </>
+  );
 }
 
 /** The first run asks once, then about the house; it also brings this screen up to date with a name chosen on another one. */
 export function FirstRun() {
   const [ask, setAsk] = useState<Assistant | null>(null);
   const [next, setNext] = useState(false);
+  const [fresh, setFresh] = useState(false); // this screen was just answered: it already said what the count sends
   useEffect(() => {
     loadAssistant().then((a) => { if (applied(a)) return; if (a.asked) setNext(true); else setAsk(a); }).catch(() => {});
   }, []);
-  if (!ask) return next ? <HouseFirstRun /> : null;
+  if (!ask) return next ? <><HouseFirstRun />{!fresh && <CountNote />}</> : null;
+  const answered = () => { void post("/api/feedback", { install_count_told: true }).catch(() => {}); setFresh(true); };
   return (
     <div className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/70 p-4">
       <div role="dialog" aria-modal="true" aria-label="Name your assistant" className="panel w-full max-w-sm p-5">
         <h2 className="title mb-3">Welcome to {PUBLIC_NAME}</h2>
-        <AssistantForm now={ask} firstRun done={(a) => { if (!applied(a)) { setAsk(null); setNext(true); } }} />
+        <AssistantForm now={ask} firstRun done={(a) => {
+          answered();
+          try { localStorage.setItem("tactwell.tour", "1"); } catch { /* no storage: no tour */ } // the tour follows the house step
+          if (!applied(a)) { setAsk(null); setNext(true); }
+        }} />
+        <div className="mt-4 border-t border-white/[0.06] pt-3"><ClosenessPicker /></div>
         <div className="mt-4 border-t border-white/[0.06] pt-3"><KeyCard firstRun /></div>
         <p className="mt-3 text-[11.5px] text-faint">You can change these later in Assistant, Settings.</p>
         <p className="mt-2 text-[11.5px] text-faint">Did the install work? <a className="text-glow underline" href={WORKED_URL}
           target="_blank" rel="noreferrer">Tell us in 30 seconds</a>, even if it went fine.</p>
+        <p className="mt-2 text-[11.5px] text-faint">The one-click install sends a random install id and its version once a day, so we can count installs. Nothing else. Turn it off in Settings.</p>
+      </div>
+    </div>
+  );
+}
+
+type CountStatus = { install_count: { available: boolean; on: boolean; told: boolean } };
+
+/** Once, on an install that updated itself from a version whose first-run screen didn't mention the install count:
+ *  what it sends, and a way to turn it off. Nothing is counted until this has been answered (basil/feedback.py). */
+function CountNote() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    api<CountStatus>("/api/feedback").then((s) => setShow(s.install_count.available && !s.install_count.told)).catch(() => {});
+  }, []);
+  if (!show) return null;
+  const answer = (on: boolean) => {
+    setShow(false);
+    void post("/api/feedback", { install_count_told: true, install_count: on }).catch(() => {});
+  };
+  return (
+    <div className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/70 p-4">
+      <div role="dialog" aria-modal="true" aria-label="Install count" className="panel w-full max-w-sm p-5">
+        <h2 className="title mb-3">New in this version: an install count</h2>
+        <p className="text-[13px] text-text">So we know how many installs are in use, {PUBLIC_NAME} can send a random id made for this install and its version number once a day. Nothing else. You can change this later in Settings, Feedback.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="btn-primary px-4 py-2 text-[13px]" onClick={() => answer(true)}>OK, count it</button>
+          <button type="button" className="btn px-4 py-2 text-[13px]" onClick={() => answer(false)}>Don't count it</button>
+        </div>
       </div>
     </div>
   );

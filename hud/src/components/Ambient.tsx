@@ -130,7 +130,7 @@ export default function Ambient({ basil, onClose }: { basil: Basil; onClose: () 
           <div className="flex min-w-0 flex-col justify-center gap-6">
             {brief && (
               <div className="rounded-3xl border border-white/[0.09] bg-black/40 p-6 backdrop-blur-md animate-rise motion-reduce:animate-none">
-                <div className="flex items-baseline gap-3 text-[12px] font-medium uppercase tracking-[0.16em] text-faint">
+                <div className="flex items-baseline gap-3 text-[12px] font-medium text-faint">
                   <Icon name="sun" size={14} className="text-glow" /> Your briefing
                   <span className="ml-auto font-mono text-[12px] font-normal normal-case tracking-normal text-faint">on screen {brief.minutesLeft} more min</span>
                 </div>
@@ -150,7 +150,7 @@ export default function Ambient({ basil, onClose }: { basil: Basil; onClose: () 
             </div>
             {f?.fresh?.next && (
               <div className="rounded-3xl border border-glow/20 bg-glow/[0.05] p-6 backdrop-blur-md">
-                <div className="text-[12px] font-medium uppercase tracking-[0.16em] text-glow">Next step</div>
+                <div className="text-[12px] font-medium text-glow">Next step</div>
                 <div className="deck-display mt-2 text-[24px] leading-snug">{f.fresh.next.title}</div>
                 <div className="mt-1.5 line-clamp-2 text-[15px] leading-relaxed text-dim">{f.fresh.next.first_action}</div>
               </div>

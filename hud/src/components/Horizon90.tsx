@@ -40,7 +40,7 @@ export default function Horizon90({ version }: { version: number }) {
         <div className="min-w-[620px]">
           <div className="relative ml-10 h-5" aria-hidden>
             {months.map((m) => (
-              <span key={m.label} className="absolute -translate-x-1/2 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint"
+              <span key={m.label} className="absolute -translate-x-1/2 text-[12px] font-semibold text-faint"
                 style={{ left: `${m.pos * 100}%` }}>{m.label}</span>
             ))}
           </div>

@@ -29,16 +29,16 @@ ROOT = Path(__file__).resolve().parents[1]
 class Ollama(FakeModelServer):
     """The fake model server, plus Ollama's own /api/show and /api/generate."""
 
-    def __init__(self, replies: list[Any], model: str, family: str, num_ctx: int) -> None:
+    def __init__(self, replies: list[Any], model: str, family: str, num_ctx: int, params: str = "") -> None:
         super().__init__(replies, model)
-        self.family, self.num_ctx, self.generate = family, num_ctx, []
+        self.family, self.num_ctx, self.params, self.generate = family, num_ctx, params, []
         app = self.server.app
         app.router.add_post("/api/show", self.show)
         app.router.add_post("/api/generate", self.gen)
 
     async def show(self, request: web.Request) -> web.Response:
         return web.json_response({"parameters": f"num_ctx {self.num_ctx}\nstop \"<|end|>\"",
-                                  "details": {"family": self.family}})
+                                  "details": {"family": self.family, "parameter_size": self.params}})
 
     async def gen(self, request: web.Request) -> web.Response:
         self.generate.append(await request.json())
@@ -105,6 +105,19 @@ async def test_a_4k_chat_only_model_is_still_the_plain_turn(bus) -> None:  # typ
         eng = LocalEngine(bus, _registry(), fake.url, "llama3.2", lambda: "S")
         await eng.turn(_convo("hi"), ToolContext(session="v", source="voice", user_text="hi"), voice=True)
     assert "tools" not in fake.requests[0]
+
+
+async def test_a_16k_llama32_copy_is_offered_no_tools(bus) -> None:  # type: ignore[no-untyped-def]
+    # the installer's "tactwell" is llama3.2 made with a 16k context: big enough for every tool, too small to use them
+    async with Ollama([words("Hello.")], "tactwell", "llama", 16384, "3.2B") as fake:
+        eng = LocalEngine(bus, _registry(), fake.url, "tactwell", lambda: "S")
+        await eng.turn(_convo("turn on the kitchen light"),
+                       ToolContext(session="v", source="voice", user_text="turn on the kitchen light"), voice=True)
+        assert await eng.tier("tactwell") == "small"
+    assert "tools" not in fake.requests[0]
+    async with Ollama([], "llama3.1:8b", "llama", 16384, "8.0B") as fake:  # a bigger llama keeps its tools
+        eng = LocalEngine(bus, ToolRegistry(), fake.url, "gpt-oss:20b", lambda: "S")
+        assert await eng.tier("llama3.1:8b") == "full"
 
 
 async def test_the_picker_takes_a_compact_model(bus) -> None:  # type: ignore[no-untyped-def]

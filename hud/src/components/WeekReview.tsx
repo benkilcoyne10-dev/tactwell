@@ -50,20 +50,20 @@ export default function WeekReview({ basil }: { basil: Basil }) {
       {open && <div className="mt-3 grid gap-4 sm:grid-cols-2">
         {!!r.wins?.length && (
           <div>
-            <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-glow/80">Wins</div>
+            <div className="mb-1.5 text-[12px] font-semibold text-glow/80">Wins</div>
             <ul className="flex flex-col gap-1 text-[13px] text-dim">{r.wins.map((w, i) => <li key={i}>✓ {w}</li>)}</ul>
           </div>
         )}
         {!!r.slipped?.length && (
           <div>
-            <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-warn/80">Slipped</div>
+            <div className="mb-1.5 text-[12px] font-semibold text-warn/80">Slipped</div>
             <ul className="flex flex-col gap-1 text-[13px] text-dim">{r.slipped.map((s, i) => <li key={i}>· {s}</li>)}</ul>
           </div>
         )}
       </div>}
       {!!r.moves?.length && (
         <div className="mt-4">
-          <div className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">Three moves for next week</div>
+          <div className="mb-2 text-[12px] font-semibold text-faint">Three moves for next week</div>
           <div className="grid gap-2 md:grid-cols-3">
             {r.moves.map((m, i) => (
               <div key={i} className="flex flex-col rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">

@@ -344,7 +344,7 @@
     const bar = document.createElement("div");
     bar.setAttribute("role", "region");
     bar.setAttribute("aria-label", "Demo");
-    bar.innerHTML = '<span>Demo with sample data. Clicks change only this tab, and nothing is saved. Preview of the next version; the download is 0.1.4.</span>' +
+    bar.innerHTML = '<span>Demo with sample data. Clicks change only this tab, and nothing is saved. Preview of the next version; the download is 0.1.5.</span>' +
       '<a class="dl" href="/download/">Download for Windows</a><a href="/">Back to the site</a>';
     bar.style.cssText = "position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147483647;display:flex;gap:14px;align-items:center;" +
       "padding:8px 10px 8px 16px;border-radius:999px;background:rgba(14,18,20,.92);border:1px solid rgba(255,255,255,.14);" +
@@ -353,7 +353,7 @@
     bar.querySelector(".dl").style.cssText += ";background:#d9f2a5;color:#10150f;padding:6px 12px;border-radius:999px;font-weight:600";
     // Phones: sit under the top bar, clear of the tab bar, the chat box and the tour.
     if (matchMedia("(max-width: 767px)").matches) {
-      bar.querySelector("span").textContent = "Demo with sample data; nothing is saved. Preview of the next version; the download is 0.1.4.";
+      bar.querySelector("span").textContent = "Demo with sample data; nothing is saved. Preview of the next version; the download is 0.1.5.";
       Object.assign(bar.style, { bottom: "auto", top: "56px", fontSize: "11.5px", gap: "6px 12px", padding: "6px 12px", borderRadius: "16px", width: "calc(100vw - 20px)" });
     }
     document.body.appendChild(bar);

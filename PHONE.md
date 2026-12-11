@@ -15,6 +15,12 @@ router or firewall settings. Never use `tailscale funnel`: that one does publish
 
 The **Connect a phone** button has automated tests only. It has not yet been tried on a real phone.
 
+`Install Tactwell.cmd` offers to install Tailscale on the PC (one of the parts it lists; type its number to leave it
+out): it uses winget and Tailscale's own signed installer, which installs for the whole PC, so Windows asks for an
+administrator once. It then opens Tailscale's own app for you to sign in there, and waits for that (Enter stops
+waiting). It never signs in for you. Its last step, **Pair your phone**, presses Connect a phone for you and shows the
+QR code in the install window; it is cleared from the window once you press Enter after scanning.
+
 It needs Tailscale installed and signed in on both the PC and the phone, with MagicDNS and HTTPS certificates turned
 on for your Tailscale account. The button tells you which of these is missing; it can't do them for you.
 

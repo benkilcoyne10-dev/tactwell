@@ -48,7 +48,7 @@ export default function HouseManual({ basil }: { basil: Basil }) {
         <div className="mt-2 space-y-2">
           {data.rooms.map((r) => (
             <div key={r.room}>
-              <div className="text-[11px] uppercase tracking-wide text-faint">{r.room}</div>
+              <div className="text-[12px] font-semibold text-faint">{r.room}</div>
               <ul className="divide-y divide-white/[0.05]">
                 {r.entries.map((e) => (
                   <li key={e.id} className="group flex items-start gap-2 py-1.5">
