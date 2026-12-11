@@ -332,7 +332,7 @@ Plans, not promises, and no dates.
 
 - [ ] A live sample house on the Home screen, so you can see it work before you connect anything
 - [ ] A **Send feedback** button inside the app
-- [ ] An optional Tailscale step in the installer, to make connecting your phone easier
+- [ ] A one-step installer: one run lists every optional part (natural voice, hands-free mic, free local chat, Tailscale for your phone), lets you skip any of them, and ends with a QR code to connect your phone
 - [ ] Better voice: knowing when you've finished talking, and hearing you over background noise
 - [ ] An animated guide that shows new users around
 - [ ] Animated looks: each of the twelve looks moves in its own way while it waits, listens, thinks and answers. You can already see them in the [browser demo](https://tactwell.amplify.app/demo/); they aren't in a download yet
