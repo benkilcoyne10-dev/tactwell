@@ -2,6 +2,7 @@
 set -eu
 rm -rf out && mkdir out
 cp *.html *.png *.svg *.mp4 out/ 2>/dev/null || true
+cp -r privacy out/   # privacy policy, linked from the Google sign-in screen
 cp -r demo out/   # "Try it in your browser": static files and sample data, nothing sent back
 sed -i "s#__BACKEND_URL__#${AMPLIFY_BACKEND_URL:-}#g; s#__BACKEND_KEY__#${AMPLIFY_BACKEND_PUBLISHABLE_KEY:-}#g" out/index.html
 
