@@ -83,7 +83,7 @@ Voice was tried with computer voices and recordings of one speaker. **No real sm
 <table>
   <tr>
     <td width="50%" valign="top"><b>☀️ Today screen</b><br>Your day at a glance in the browser: what's next, your tasks and your home.</td>
-    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered by Claude on your own API key. No key? Choose <b>Local</b> to chat with a small free model on your own PC through Ollama. It doesn't use tools, and its answers are often weak. With the connectivity check on, Tactwell knows when it's offline and says so at once instead of waiting on the cloud.</td>
+    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered by Claude on your own API key. No key? Choose <b>Local</b> to chat with a small free model on your own PC through Ollama. The model the installer sets up (<code>tactwell-fast</code>) can use a short list of tools, such as reminders, tasks, timers, notes and lights; small llama models from earlier betas only chat. Its answers are much weaker than Claude's and can be wrong. With the connectivity check on, Tactwell knows when it's offline and says so at once instead of waiting on the cloud.</td>
   </tr>
   <tr>
     <td valign="top"><b>🎙️ Voice input</b><br>Press the mic button and talk. The one-click zip carries a small English speech model (Whisper base.en), so your words are turned into text on this PC, offline. It only says it did something when it really did. Loud music with singing still confuses it.</td>
@@ -184,10 +184,10 @@ Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.
 - **It isn't code-signed**, so SmartScreen will warn the first time. See [Troubleshooting](#troubleshooting).
 - **The install terms haven't been reviewed by a lawyer**, and the name Tactwell hasn't been trademark-cleared.
 - **A Claude.ai plan (Free, Pro or Max) doesn't work as an API key.** Claude chat needs a separate key, billed per use.
-- **Free local chat is weak.** It answered in the test, but the small model's answers were poor. It doesn't use tools and can be wrong, especially at math.
+- **Free local chat is weak.** It is much weaker than Claude and can be wrong, especially at math. The installer's model (`tactwell-fast`) is offered only a short list of tools (reminders, tasks, timers, notes, lights); small llama models from earlier betas only chat.
 - **Real devices are mostly untested:** speakers, cameras, Hue, TP-Link and Garmin. The microphone was tried with computer voices and recordings of one speaker, not many real people. Home Assistant was only read, not controlled. Expect small fixes the first time you connect one.
 - **The one-click zip can't add Kasa or Tapo.** They need `python-kasa`, which Tactwell doesn't ship. The better free voice only needs `python -m basil voice-download` there, since the one-click zip already has `onnxruntime`. For Kasa and Tapo use the PowerShell zip (`.venv\Scripts\python -m pip install python-kasa`), or put `EXTRA_PIP=python-kasa onnxruntime` in `.env` with Docker; see [LINUX.md](LINUX.md). Hue works on every install. On the one-click zip there is no `python` to type: open PowerShell in the Tactwell folder and run `.\runtime\python\python.exe -m basil hue-pair <bridge address>` (the same goes for the other `python -m basil` commands).
-- **The wake word hasn't been tried with real voices.** The hands-free mic is off by default; the mic button works without it.
+- **The wake word hasn't been tried with real voices.** The hands-free mic is an optional part of the install; the mic button works without it.
 - **Health import:** WHOOP has been tested on made-up data only, and Apple Health on one public sample export.
 - **Garmin is unofficial.** Sync uses garminconnect, a community library, not a Garmin API. Garmin can change or block it at any time. No real Garmin sign-in, sync or export file has been tested on this build.
 - **The phone view is new.** It runs in your phone's browser and needs your access token. The **Connect a phone** button (Connections, This phone) sets up the token and Tailscale's private HTTPS address, then shows a QR code with a key for that phone only. Tailscale has to be installed and signed in on the PC and the phone, with MagicDNS and HTTPS certificates on; see [PHONE.md](PHONE.md). Neither has been tried on a real phone.
@@ -249,7 +249,7 @@ Free local chat needs Ollama, a separate free app. You can skip it and still ins
 
 1. Run Install again and choose to install Ollama, or get it from [ollama.com](https://ollama.com/download).
 2. Open **Ollama** from the Start menu once, so it's running.
-3. Run Install again. It offers the llama3.2 model, about 2 GB, and asks before downloading.
+3. Run Install again and keep **Free local chat**. It lists the `tactwell-fast` model, about 2.5 GB, before it downloads anything.
 
 Local chat is slower than Claude; that's expected.
 </details>
@@ -260,7 +260,7 @@ Local chat is slower than Claude; that's expected.
 1. Close Tactwell if it's open. The uninstaller stops if Tactwell is running.
 2. Double-click **Uninstall Tactwell.cmd** in the `installer` folder. Your settings and data stay.
 
-To remove Ollama's model too, run `ollama rm llama3.2`. Remove Ollama itself from **Settings → Apps → Installed apps**.
+To remove Ollama's models too, run `ollama rm tactwell-fast qwen3:4b-instruct-2507-q4_K_M`. If an earlier beta set up local chat, also run `ollama rm tactwell llama3.2`. Remove Ollama itself from **Settings → Apps → Installed apps**.
 </details>
 
 **Still stuck?** Copy the last message in the installer window and [open an issue](../../issues/new/choose). Leave out API keys, passwords and your home address.
