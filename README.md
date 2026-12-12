@@ -77,8 +77,8 @@ Replies come from Claude on your own API key, or from a free model on your PC th
 
 ## What's in the beta
 
-The beta was installed in a clean Windows Sandbox by script, not clicked through by hand, and tested on Linux and in demo mode.
-Voice was tried with computer voices and recordings of one speaker. **No real smart-home device or API key was tested on Windows yet.** That's what the beta is for. See [what has and hasn't been checked](INSTALL.md#whats-been-checked-and-what-hasnt).
+**Tactwell's builder has beta tested it every day since day one, on a real Windows PC.** On top of that, each release's clean install is run by script in a Windows Sandbox, and it's tested on Linux and in demo mode.
+Voice was tried with computer voices and recordings of one speaker. Some devices, like Hue, TP-Link and Garmin, have only been tested with stand-ins so far. That's what the beta is for. See [what has and hasn't been checked](INSTALL.md#whats-been-checked-and-what-hasnt).
 
 <table>
   <tr>
@@ -128,7 +128,7 @@ Voice was tried with computer voices and recordings of one speaker. **No real sm
 ## Install
 
 > [!NOTE]
-> Get both zips from the [v0.1.5-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.5-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
+> Get both zips from the [v0.1.5-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.1.5-beta.1). Each release's install is also run in a clean Windows Sandbox by script. Tell us where the steps trip you up on your PC.
 
 **You'll need**
 
@@ -180,12 +180,12 @@ Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.
 
 ## Beta limits
 
-- **Installed only in a clean Windows Sandbox, by script.** Nobody has clicked through it by hand on a real PC yet.
+- **Beta tested daily since day one, on one PC.** Tactwell's builder has used it every day on a real Windows PC from the start, and each release's clean install is also run by script in a Windows Sandbox. It hasn't been on many other people's PCs yet.
 - **It isn't code-signed**, so SmartScreen will warn the first time. See [Troubleshooting](#troubleshooting).
 - **The install terms haven't been reviewed by a lawyer**, and the name Tactwell hasn't been trademark-cleared.
 - **A Claude.ai plan (Free, Pro or Max) doesn't work as an API key.** Claude chat needs a separate key, billed per use.
 - **Free local chat is weak.** It is much weaker than Claude and can be wrong, especially at math. The installer's model (`tactwell-fast`) is offered only a short list of tools (reminders, tasks, timers, notes, lights); small llama models from earlier betas only chat.
-- **Real devices are mostly untested:** speakers, cameras, Hue, TP-Link and Garmin. The microphone was tried with computer voices and recordings of one speaker, not many real people. Home Assistant was only read, not controlled. Expect small fixes the first time you connect one.
+- **Some real devices are untested:** speakers, cameras, Hue, TP-Link and Garmin. The microphone was tried with computer voices and recordings of one speaker, not many real people. Home Assistant was only read, not controlled. Expect small fixes the first time you connect one.
 - **The one-click zip can't add Kasa or Tapo.** They need `python-kasa`, which Tactwell doesn't ship. The better free voice only needs `python -m basil voice-download` there, since the one-click zip already has `onnxruntime`. For Kasa and Tapo use the PowerShell zip (`.venv\Scripts\python -m pip install python-kasa`), or put `EXTRA_PIP=python-kasa onnxruntime` in `.env` with Docker; see [LINUX.md](LINUX.md). Hue works on every install. On the one-click zip there is no `python` to type: open PowerShell in the Tactwell folder and run `.\runtime\python\python.exe -m basil hue-pair <bridge address>` (the same goes for the other `python -m basil` commands).
 - **The wake word hasn't been tried with real voices.** The hands-free mic is an optional part of the install; the mic button works without it.
 - **Health import:** WHOOP has been tested on made-up data only, and Apple Health on one public sample export.

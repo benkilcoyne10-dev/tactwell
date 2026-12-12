@@ -432,6 +432,8 @@ stands in for Claude, the clock is frozen, and the house is simulated.
 
 This is an early beta (0.1.5). What to expect:
 
+- **Beta tested daily since day one.** Tactwell's builder has used it every day on a real Windows PC from the
+  start. It hasn't been on many other people's PCs yet.
 - **Setup needs developer tools.** Python 3.11 or newer and Node.js 22 LTS, and an internet connection for the
   first start. The latest clean install was tried on Windows 11 with Python 3.14 and Node 26 only.
 - **Chat needs a model.** Either an Anthropic API key (paid, see "What can cost money"), or a free local model
@@ -444,7 +446,7 @@ This is an early beta (0.1.5). What to expect:
   `.venv\Scripts\python -m pip install -e ".[voice]"`. The local microphone stays off until you set
   `BASIL_LOCAL_MIC=true`.
 - **No phone app in this download.** Use the browser. The "Get the app" button has nothing to download.
-- **Real devices are untested in this release**: see "What's been checked, and what hasn't".
+- **Some real devices are untested in this release**: see "What's been checked, and what hasn't".
 - **The wake word is untested with real voices.** Say "Hey Tactwell". It is matched on the speech-to-text transcript,
   tried only with two computer voices. A custom openWakeWord model for it does not exist.
 - **Old name inside the code.** The Python package, settings and source still use `basil`.
@@ -473,8 +475,9 @@ This is an early beta (0.1.5). What to expect:
 
 Wake words for chosen names are tested on text only. Nobody has spoken them to it yet.
 
-Checked here: the whole Python suite and the HUD tests pass, the HUD builds, and Tactwell
-runs end to end in simulator mode with a fake Claude.
+Checked here: Tactwell's builder has beta tested it every day on a real Windows PC since day one. On top of
+that, the whole Python suite and the HUD tests pass, the HUD builds, and Tactwell runs end to end in simulator
+mode with a fake Claude.
 
 Not checked yet, because there was no hardware or account to test with: a real
 microphone, speaker and webcam; a live Home Assistant; Frigate; Google Cast; Garmin sign-in and sync;
