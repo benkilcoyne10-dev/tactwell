@@ -44,6 +44,7 @@ NAP_WAKE_HOURS = range(10, 21)     # ...when it ends between 10:00 and 20:59 loc
 RANGES = {"sleep_hours": (0, 20), "sleep_score": (0, 100), "resting_hr": (20, 220), "hrv": (1, 400),
           "steps": (0, 200000), "sleep_deep_hours": (0, 20), "sleep_rem_hours": (0, 20),
           "sleep_light_hours": (0, 20), "sleep_awake_hours": (0, 20)}
+WORKOUT_RANGES = {"avg_hr": (20, 250), "calories": (0, 20000)}  # a workout's own numbers (D15-8)
 CHUNK = 1 << 20
 NAP_GAP = timedelta(hours=2)       # sleep samples further apart than this are separate sessions
 
@@ -219,6 +220,15 @@ SLEEP_STAGE = {
 ASLEEP = ("light", "deep", "rem", "asleep")
 
 
+def _sane_workout(w, counts):
+    """A heart rate or calorie count no workout can have is left out, like an impossible length (-1 kcal was saved)."""
+    for k, (lo, hi) in WORKOUT_RANGES.items():
+        if w.get(k) is not None and not lo <= w[k] <= hi:
+            w[k] = None
+            counts["out_of_range"] = counts.get("out_of_range", 0) + 1
+    return w
+
+
 def apple_time(text):
     """'2026-11-20 06:45:00 -0600' -> aware datetime, or None."""
     m = APPLE_DATE.match((text or "").strip())
@@ -355,6 +365,7 @@ class _AppleReader:
         w = {"date": start.date().isoformat(), "start": start.strftime("%H:%M"),
              "kind": _kind(a.get("workoutActivityType")), "duration_min": _r(dur, 1),
              "avg_hr": _r(avg_hr, 0), "calories": _r(kcal, 0)}
+        _sane_workout(w, self.counts)
         key = (w["date"], w["start"], w["kind"])
         if key in self._seen:
             self.counts["duplicates"] += 1
@@ -671,6 +682,7 @@ def parse_whoop_texts(named_texts, columns=None):
                      "kind": (row.get("w_kind") or "Workout").strip() or "Workout",
                      "duration_min": _r(dur, 1), "avg_hr": _r(_num(row.get("avg_hr"), dec), 0),
                      "calories": _r(_num(row.get("kcal"), dec), 0)}
+                _sane_workout(w, counts)
                 key = (w["date"], w["start"], w["kind"])
                 if key in seen_w:
                     counts["duplicates"] += 1

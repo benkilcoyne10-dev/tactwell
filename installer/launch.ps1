@@ -134,8 +134,11 @@ if (Test-StartUnderWay) {
             $applied = Install-StagedUpdate $Root $BundledPy
             $BundledPy = Get-BundledPython $Root
         } catch {
-            Say "The update wasn't installed and will be skipped, so $AppName starts as it was: $_"
-            Skip-StagedUpdate $Root
+            if ($UpdateWaits) { Say "The $AppName update waits, so $AppName starts as it was: $_" }
+            else {
+                Say "The update wasn't installed and will be skipped, so $AppName starts as it was: $_"
+                Skip-StagedUpdate $Root
+            }
             if (Test-RestoreNeeded $Root) {
                 Stop-Launch "The update couldn't finish and some files are still in use. Restart the PC, then start $AppName again."
             }

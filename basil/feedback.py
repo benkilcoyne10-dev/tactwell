@@ -80,7 +80,10 @@ def _today(now: float) -> str:
 
 def feedback_row(message: Any, email: Any = None) -> dict[str, Any]:
     """The row the site's feedback table gets, checked here so the user hears what's wrong in words."""
-    text = str(message or "").strip()
+    from .redact import redact
+
+    # a key or token pasted while asking for help ("my key sk-ant-... doesn't work") never leaves the PC
+    text = redact(str(message or "").strip())
     mail = str(email or "").strip() or None
     if not text:
         raise FeedbackError("Write something first.")

@@ -474,6 +474,10 @@ class Brain:
             ctx = ToolContext(session=session, source=source, room=room, turn_id=turn_id,
                               user_text=said, read_outside=(outside,) if outside else (),
                               context_outside=taint.CONTEXT_MARK in context)
+            from .linkguard import LinkGuard
+
+            ctx.links = LinkGuard(f"{text}\n{context}")  # a shared item is the message itself: its links can be quoted
+            ctx.links.active = bool(outside)
             backup = self.backup if self.backup is not None and self.backup.ready else None
             from .backup import ClaudeUnavailable, claude_unreachable
 
@@ -631,6 +635,8 @@ class Brain:
                                    "ok": not result.is_error, "result": result.content[:RESULT_PREVIEW]})
                 outside = taint.carries_outside(block["name"], self.registry.get(block["name"]), result.content,
                                                 result.is_error)
+                if ctx.links is not None:
+                    ctx.links.read(result.content, outside)
                 blocks.append({"type": "tool_result", "tool_use_id": block["id"],
                                "content": taint.fence(block["name"], result.content) if outside else result.content,
                                "is_error": result.is_error})
@@ -720,6 +726,8 @@ class Brain:
             from ..voice.tts import DeliveryTagStream
 
             cues = DeliveryTagStream()
+        if ctx.links is not None:
+            ctx.links.drain()  # held back from a stream that broke off: this one starts clean
 
         async def say(piece: str, voiced: str) -> None:
             if not any(t.strip() for t in texts):
@@ -742,6 +750,8 @@ class Brain:
             piece = "".join(pending)
             pending.clear()
             flushed = True
+            if ctx.links is not None:  # after outside text, a link must be one it read (D15-12); the cues stay
+                piece = ctx.links.feed(piece)
             if not piece:
                 return
             shown, voiced = cues.feed(piece) if cues is not None else (piece, piece)
@@ -757,6 +767,8 @@ class Brain:
                     block = _get(event, "content_block")
                     btype = _get(block, "type")
                     blocks[_get(event, "index", 0)] = {"type": btype, "name": _get(block, "name")}
+                    if str(btype).endswith("_tool_result") and ctx.links is not None:  # web search, web fetch
+                        ctx.links.read(json.dumps(block_to_dict(block), default=str, ensure_ascii=False), True)
                     if btype in ("tool_use", "server_tool_use"):
                         await self.bus.publish("brain.tool_start", {
                             "session": session, "id": _get(block, "id"), "name": _get(block, "name"),
@@ -785,6 +797,10 @@ class Brain:
             await self.bus.publish("brain.working", {"session": session, "text": held[:300]})  # dropped, for debugging
         elif pending:
             await flush()
+        rest = ctx.links.drain() if ctx.links is not None else ""
+        if rest:  # what could still have become a link when the reply ended
+            shown, voiced = cues.feed(rest) if cues is not None else (rest, rest)
+            await say(shown, voiced)
         if cues is not None and cues.held:
             rest = cues.rest()
             await say(rest, rest)  # an open bracket the reply ended on: ordinary text after all

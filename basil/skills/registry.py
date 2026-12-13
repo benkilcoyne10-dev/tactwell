@@ -22,6 +22,7 @@ class ToolContext:
     read_outside: tuple[str, ...] = ()  # the message itself carries other people's words (the briefing's mail)
     context_outside: bool = False  # this turn's context carries them too: calendar titles, senders (brain/taint.py)
     saw_outside: bool = False  # a tool or a web page has brought some in earlier this turn
+    links: Any = None  # brain/linkguard.py: links in the reply after outside text must be ones it read
 
 
 Handler = Callable[[dict[str, Any], ToolContext], Awaitable[Any]]

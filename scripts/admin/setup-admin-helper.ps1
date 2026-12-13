@@ -54,7 +54,9 @@ $Source = Join-Path (Split-Path -Parent $PSCommandPath) $HelperName
 $PowerShellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $Schtasks = Join-Path $env:SystemRoot 'System32\schtasks.exe'
 $Icacls = Join-Path $env:SystemRoot 'System32\icacls.exe'
-$SetupLog = Join-Path $env:TEMP 'basil-admin-setup.txt'   # both halves run as you, so both can read it
+# what the elevated half saw, for the normal window to show: in the data folder, where only administrators write and you
+# can read (never in TEMP, a folder your account controls, so an administrator's write there could land anywhere)
+$SetupLog = Join-Path $DataDir 'setup-log.txt'
 $SidSystem = 'S-1-5-18'
 $SidAdmins = 'S-1-5-32-544'
 $SidUsers = 'S-1-5-32-545'
@@ -105,11 +107,13 @@ if (-not $Elevated) {
     if ($NoConsoleReturn) { $argList += '-NoConsoleReturn' }
     if ($Uninstall) { $argList += '-Uninstall' }
     if ($Purge) { $argList += '-Purge' }
-    Remove-Item -LiteralPath $SetupLog -Force -ErrorAction SilentlyContinue
+    $askedAt = (Get-Date).AddSeconds(-2)   # only a log the elevated half writes now is shown (you can't delete the old one)
     Write-Host 'Windows will ask for administrator rights once (the UAC prompt). That yes is yours to give.'
     try { $p = Start-Process -FilePath $PowerShellExe -ArgumentList $argList -Verb RunAs -Wait -PassThru }
     catch { Write-Host 'No administrator yes, so nothing was changed.'; exit 1 }
-    if (Test-Path -LiteralPath $SetupLog) { Get-Content -LiteralPath $SetupLog | ForEach-Object { Write-Host $_ } }
+    if ((Test-Path -LiteralPath $SetupLog) -and (Get-Item -LiteralPath $SetupLog).LastWriteTime -ge $askedAt) {
+        Get-Content -LiteralPath $SetupLog | ForEach-Object { Write-Host $_ }
+    }
     if ($p.ExitCode -ne 0) { Write-Host "Setup stopped (exit $($p.ExitCode))."; exit $p.ExitCode }
     if ($Uninstall) { exit 0 }
     Write-Host ''
@@ -168,11 +172,32 @@ function Install-HelperFiles {
     Say "  Helper: $dest (owned by Administrators; only SYSTEM and Administrators can change it)"
 }
 
+function Assert-PlainFolder {
+    # a real folder that only SYSTEM, Administrators or TrustedInstaller owns, never a junction or link: any account
+    # may make folders in ProgramData, and icacls follows a junction, so a folder someone else made could aim the
+    # grants below (and the helper's clean-up, which runs as SYSTEM) at any folder on the PC
+    param([string]$Path)
+    $item = Get-Item -LiteralPath $Path -Force
+    if (-not $item.PSIsContainer -or ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        throw "$Path is a link or a file, not a folder. Nothing was changed; delete it and run the setup again."
+    }
+    $owner = (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+    if (@($SidSystem, $SidAdmins, $SidTrustedInstaller) -notcontains $owner) {
+        throw "$Path was made by $owner, not by an administrator. Nothing was changed; delete it and run the setup again."
+    }
+}
+
 function Install-DataFolders {
     $inbox = Join-Path $DataDir 'inbox'
     $results = Join-Path $DataDir 'results'
-    foreach ($d in @($DataDir, $inbox, $results)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    if (Test-Path -LiteralPath $DataDir) { Assert-PlainFolder $DataDir }
+    else { New-Item -ItemType Directory -Path $DataDir | Out-Null }
+    # locked first, so nobody can add an inbox or results of their own while the rest is set up
     Invoke-Icacls $DataDir '/inheritance:r' '/grant:r' "*${SidSystem}:(OI)(CI)F" "*${SidAdmins}:(OI)(CI)F" "*${UserSid}:(OI)(CI)RX"
+    Invoke-Icacls $DataDir '/setowner' "*$SidAdmins"
+    foreach ($d in @($inbox, $results)) {
+        if (Test-Path -LiteralPath $d) { Assert-PlainFolder $d } else { New-Item -ItemType Directory -Path $d | Out-Null }
+    }
     Invoke-Icacls $results '/reset' '/T' '/C'
     Invoke-Icacls $inbox '/reset' '/T' '/C'
     # add files, and change only the files you added; no folders (so no junctions), nothing else
@@ -475,7 +500,7 @@ try {
     Say ('FAILED: ' + $_.Exception.Message)
     $code = 1
 } finally {
-    try { [System.IO.File]::WriteAllLines($SetupLog, $lines) } catch { }
+    try { Assert-PlainFolder $DataDir; [System.IO.File]::WriteAllLines($SetupLog, $lines) } catch { }
 }
 if ($code -ne 0) { Start-Sleep -Seconds 10 }   # long enough to read before the window closes
 exit $code

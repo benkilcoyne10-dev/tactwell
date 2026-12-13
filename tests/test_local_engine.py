@@ -437,3 +437,14 @@ def test_string_booleans_and_numbers_get_the_schema_types() -> None:
     got = local_engine.coerce({"on": "true", "brightness": "30", "level": "0.5", "room": "30", "x": "y", "color": "", "y": "None"}, schema)
     assert got == {"on": True, "brightness": 30, "level": 0.5, "room": "30", "x": "y"}
     assert local_engine.coerce({"brightness": "dim"}, schema) == {"brightness": "dim"}
+
+
+async def test_tool_arguments_sent_as_an_object_still_run(bus) -> None:  # type: ignore[no-untyped-def]
+    as_object = [{"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_1", "type": "function",
+                  "function": {"name": "calendar_events", "arguments": {"offset_days": 1}}}]}}]}]
+    async with FakeModelServer([as_object, words("Done.")]) as fake:
+        reg, calls = registry_with_calendar()
+        engine = LocalEngine(bus, reg, fake.url, "gpt-oss:20b", system_fn=lambda: "S")
+        convo = Conversation("s", messages=[{"role": "user", "content": [{"type": "text", "text": "tomorrow?"}]}])
+        await engine.turn(convo, ToolContext(session="s", source="chat", user_text="tomorrow?"))
+    assert calls and calls[0][0] == {"offset_days": 1}

@@ -1,5 +1,51 @@
 # Changelog
 
+## v0.1.6-beta
+
+Fixes only: nothing new to set up, and nothing you set up changes.
+
+**Safety**
+
+- **A calendar invite can't make your assistant act.** Event titles ride along in almost every turn. A title that
+  says "set the heat to 50" can no longer change the house, the music, files on this PC, reminders or tasks, or send
+  work to Claude Code on a turn where you asked for none of that ("good morning", "what's the weather?"). Your own
+  words still work as before: "good night", "it's cold in here", "turn it off", or just "the bedroom" when it asks
+  which light. After a mail is read, "draft a reply saying thanks" no longer counts as asking to speak on the
+  speakers.
+- **Links after a mail or web page.** Once a turn has read a mail or a page, a link, picture or email address in
+  the reply has to be one it read or you said. Any other link shows as its label and the site's name, without the
+  address, so a mail can't hide your data in a link you might tap. Turns that read nothing from outside are not
+  changed.
+- **Other programs' pages on this PC.** Until now, a page from any port on this PC was trusted like the app's own
+  page. Now only the app's own page (and the dashboard's dev server on port 5173) is; any other local page needs the
+  token, like any website. `BASIL_DEV_ORIGIN_PORTS=3000,4173` in `.env` allows more ports. The phone, a tablet and
+  scripts on this PC work as before.
+- **Feedback never sends a key.** A key, token or password pasted into **Send feedback** is blanked before it
+  leaves the PC.
+
+**Fixed**
+
+- **Updates survive a closed window or a full disk.** If the window was closed or the power went out right after an
+  update started, the next start keeps the new version instead of putting the old files back. With too little disk
+  space, an update waits and installs at a later start instead of being skipped. A full disk no longer stops the
+  daily update check for good.
+- **A light that isn't responding says so.** A bulb Home Assistant can't reach is reported as not responding
+  instead of "done". "Turn off all the lights", scenes and undo skip it, finish the rest and name it. The
+  thermostat does the same.
+- **A wrong number in `.env` names the setting** (for example "BASIL_PORT must be a whole number"), so the log says
+  what to fix.
+- **Deleting is all or nothing.** Removing a person, a client or a kind of kept data never leaves half of it
+  behind.
+- **Daily and weekly reminders keep their time** across a daylight saving change when no time zone is set.
+- **Phone notices** that are too long are cut at a word and end in "…", and emoji no longer push a notice over the
+  size limit.
+- **Workouts with impossible numbers** (negative calories, a heart rate no one has) keep the workout and leave the
+  number out.
+- **Stopping the app stops everything it started:** a voice answer still being worked out, the surround speakers
+  coming back, and the mic's small jobs.
+- **Free local chat** no longer stops when a model server sends a tool's details in a different format.
+- **A malformed request to the app's API** gets a plain reason back instead of a server error.
+
 ## v0.1.5-beta
 
 **After updating:** refresh any open Tactwell tab once. A tab opened on 0.1.4 doesn't check for a new version by

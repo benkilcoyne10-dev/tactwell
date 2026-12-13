@@ -614,11 +614,11 @@ def add_routes(router: Any, basil: Any) -> None:
         """POST /api/surround/levels (this PC only; it plays a sound): the soft level check, or {"undo": true}."""
         from aiohttp import web
 
-        from .server import is_local_request
+        from .server import _body, is_local_request
 
         if not is_local_request(request):
             return web.json_response({"error": "check the levels from the PC running Basil"}, status=403)
-        data = await request.json() if request.can_read_body else {}
+        data = await _body(request)
         sur = basil.surround
         return web.json_response(await (sur.undo_levels("hud") if data.get("undo") else sur.check_levels("hud")))
 
@@ -629,16 +629,20 @@ def add_routes(router: Any, basil: Any) -> None:
         by ear, {"undo": true} undoes either."""
         from aiohttp import web
 
-        from .server import is_local_request
+        from .server import _body, is_local_request
 
         if not is_local_request(request):
             return web.json_response({"error": "set the timing from the PC running Basil"}, status=403)
-        data = await request.json() if request.can_read_body else {}
+        data = await _body(request)
         sur = basil.surround
         if data.get("undo"):
             return web.json_response(await sur.undo_timing("hud"))
         if data.get("lineup"):  # by ear, from what's playing on the main speaker
             return web.json_response(await sur.line_up("hud"))
-        return web.json_response(await sur.set_timing(float(data["delay_ms"]), "hud"))
+        try:
+            delay = float(data["delay_ms"])
+        except (KeyError, TypeError, ValueError):
+            return web.json_response({"error": "send {\"delay_ms\": n}, {\"lineup\": true} or {\"undo\": true}"}, status=400)
+        return web.json_response(await sur.set_timing(delay, "hud"))
 
     router.add_post("/api/surround/timing", timing)

@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable
 
 from ..clock import Clock
@@ -148,15 +148,24 @@ def parse_when(text: str, now: datetime) -> datetime:
     return moment
 
 
+def _days_later(moment: datetime, days: int) -> datetime:
+    """The same wall time ``days`` later. With no time zone set, the clock's time zone is a fixed offset
+    (datetime.now().astimezone()), which can't follow a daylight saving change: there the PC's own rules decide,
+    or a 9 PM reminder set before the change fires at 8 or 10 PM ever after (D15-7)."""
+    if type(moment.tzinfo) is timezone:
+        return (moment.replace(tzinfo=None) + timedelta(days=days)).astimezone()
+    return moment + timedelta(days=days)
+
+
 def next_repeat(moment: datetime, repeat: str) -> datetime | None:
     if repeat == "daily":
-        return moment + timedelta(days=1)
+        return _days_later(moment, 1)
     if repeat == "weekly":
-        return moment + timedelta(days=7)
+        return _days_later(moment, 7)
     if repeat == "weekdays":
-        nxt = moment + timedelta(days=1)
+        nxt = _days_later(moment, 1)
         while nxt.weekday() >= 5:
-            nxt += timedelta(days=1)
+            nxt = _days_later(nxt, 1)
         return nxt
     return None
 

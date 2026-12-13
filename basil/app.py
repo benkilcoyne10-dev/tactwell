@@ -2999,6 +2999,10 @@ class BasilApp:
         await self.escalator.stop()
         if self.mic is not None:
             await self.mic.stop()
+        try:  # a voice answer still being worked out doesn't outlive Basil (D15-6)
+            await self.voice.close()
+        except Exception:  # noqa: BLE001
+            log.exception("stopping voice answers failed")
         try:  # first, so nothing being stopped gets restarted
             await self.watchdog.stop()
             await self.letters.stop()
