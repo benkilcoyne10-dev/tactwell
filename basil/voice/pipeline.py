@@ -583,6 +583,14 @@ class VoicePipeline:
         await self.bus.publish("voice.interrupted", {"room": room or ""})
         return {"stopped": True}
 
+    async def close(self) -> None:
+        """Basil is stopping: answers still being worked out on the side are cancelled, not left running."""
+        tasks = [t for t in self.__dict__.get("_answering", set()) if not t.done()]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     def answering_since(self, room: str) -> float:
         """When the answer still being worked out (or spoken) in ``room`` was started (time.monotonic()); 0 when none
         is. A "stop" can come while a long answer is still being written, before anything is on the speaker."""
@@ -862,6 +870,11 @@ class VoicePipeline:
                 if claims.unbacked(reply, ran):  # said in one piece (a speaker that can't queue clips): the same check
                     claims.log_blocked(reply, "whole reply")
                     reply = claims.UNBACKED_REPLY
+            except asyncio.CancelledError:
+                if streamer is not None:  # Basil is stopping: the streamer lets go of the bus and its worker ends
+                    streamer.cancelled = True
+                    await asyncio.wait_for(streamer.finish(), 2)
+                raise
             except Exception as exc:  # noqa: BLE001
                 if streamer is not None:
                     streamer.cancelled = True

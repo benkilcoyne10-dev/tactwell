@@ -133,10 +133,11 @@ class ClientCRM:
 
     def remove(self, cid: int) -> bool:
         """The client and everything kept under them."""
-        gone = self.db.execute("DELETE FROM clients WHERE id=?", (int(cid),)).rowcount > 0
-        for table in ("client_forms", "client_report_words", "testimonials", "referral_asks"):
-            if gone and self.db.one("SELECT 1 AS x FROM sqlite_master WHERE type='table' AND name=?", (table,)):
-                self.db.execute(f"DELETE FROM {table} WHERE client_id=?", (int(cid),))
+        with self.db.transaction():  # never a client gone with their forms and words left behind
+            gone = self.db.execute("DELETE FROM clients WHERE id=?", (int(cid),)).rowcount > 0
+            for table in ("client_forms", "client_report_words", "testimonials", "referral_asks"):
+                if gone and self.db.one("SELECT 1 AS x FROM sqlite_master WHERE type='table' AND name=?", (table,)):
+                    self.db.execute(f"DELETE FROM {table} WHERE client_id=?", (int(cid),))
         return gone
 
     def _trial_day(self, name: str) -> str:

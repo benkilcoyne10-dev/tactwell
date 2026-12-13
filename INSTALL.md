@@ -430,7 +430,7 @@ stands in for Claude, the clock is frozen, and the house is simulated.
 
 ## Known limitations
 
-This is an early beta (0.1.5). What to expect:
+This is an early beta (0.1.6). What to expect:
 
 - **Beta tested daily since day one.** Tactwell's builder has used it every day on a real Windows PC from the
   start. It hasn't been on many other people's PCs yet.

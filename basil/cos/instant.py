@@ -20,7 +20,7 @@ import time
 from datetime import timedelta
 from typing import Any
 
-from ..hal.offline import HouseOffline
+from ..hal.offline import HouseOffline, NotResponding, not_responding
 from ..memory.store import light_action
 from ..tools.reminders import parse_duration, parse_when
 
@@ -316,15 +316,24 @@ class Instant:
             every = room in _EVERYWHERE or key in ("all", "all_the")
             return "No lights are set up yet." if every else f"There's no light set up for {room}."
         before = await self.undo.snapshot() if self.undo is not None else None
-        for r in targets:
-            await self.home.set_light(r, on=on, brightness=pct if on else None, source="voice")
+        silent: list[str] = []
+        for r in list(targets):
+            try:
+                await self.home.set_light(r, on=on, brightness=pct if on else None, source="voice")
+            except NotResponding:  # one dead bulb never leaves the rest of the house as it was
+                silent.append(r)
+                targets.remove(r)
+                continue
             if self.memory is not None:  # by hand: routines and the skill writer read this
                 self.memory.log_action(f"light.{r}", light_action(on, pct), source="voice")
         if self.undo is not None and targets:
             await self.undo.record_house(f"lights {'on' if on else 'off'}", before, source="voice")
-        where = (", ".join(t.replace("_", " ") for t in targets) if len(targets) <= 3 else f"all {len(targets)} rooms")
+        if not targets:
+            return not_responding(silent).strip()
+        where = (", ".join(t.replace("_", " ") for t in targets) if len(targets) <= 3 else
+                 f"{len(targets)} rooms" if silent else f"all {len(targets)} rooms")
         how = f"at {pct}%" if pct and on else ("on" if on else "off")
-        return f"Lights {how}: {where}.{self._tail()}"
+        return f"Lights {how}: {where}.{not_responding(silent)}{self._tail()}"
 
     async def _thermostat(self, deg: int) -> str:
         if self._mode() == "off":

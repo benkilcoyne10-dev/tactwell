@@ -101,13 +101,29 @@ PROXY_HEADERS = ("X-Forwarded-For", "Forwarded", "X-Forwarded-Host", "X-Real-IP"
 LOOPBACK = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]", "::1")
 LOCAL_ORIGIN = re.compile(r"^https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$", re.I)
+# a page from another port on this PC is another website (a dev server, another app's page): only Basil's own port
+# counts, and the HUD's dev server, which proxies to Basil (hud/vite.config.ts). BASIL_DEV_ORIGIN_PORTS adds others.
+DEV_ORIGIN_PORTS = frozenset({"5173"})
+
+
+def local_origin(origin: str, host_header: str) -> bool:
+    """A page on this PC, served by Basil itself (same port as the request) or the HUD's dev server (D15-13)."""
+    origin = origin.strip()
+    if not LOCAL_ORIGIN.match(origin):
+        return False
+    scheme, _, rest = origin.partition("://")
+    port = rest.rsplit(":", 1)[1] if re.search(r":\d{1,5}$", rest) else ("443" if scheme.lower() == "https" else "80")
+    host = host_header.strip()
+    own = host.rsplit(":", 1)[1] if re.search(r":\d{1,5}$", host) else "80"
+    extra = {p.strip() for p in os.environ.get("BASIL_DEV_ORIGIN_PORTS", "").split(",") if p.strip()}
+    return port == own or port in DEV_ORIGIN_PORTS | extra
 
 
 def from_another_site(request: web.Request) -> bool:
     """A request some other website's page made from a browser on this PC (browsers always say where a page
     came from on a cross-site POST or WebSocket). "null" counts: sandboxed frames and local files send it."""
     origin = request.headers.get("Origin")
-    if origin is not None and not LOCAL_ORIGIN.match(origin.strip()):
+    if origin is not None and not local_origin(origin, request.headers.get("Host", "")):
         return True
     return request.headers.get("Sec-Fetch-Site", "").strip().lower() == "cross-site"
 
@@ -189,7 +205,7 @@ def tokenless_refusal(request: web.Request) -> str | None:
     origin = (request.headers.get("Origin") or "").strip()
     if origin:
         same = origin.lower().split("://", 1)[-1].rstrip("/") == request.headers.get("Host", "").strip().lower()
-        if not same and not LOCAL_ORIGIN.match(origin):
+        if not same and not local_origin(origin, request.headers.get("Host", "")):
             return "request from another website"
     if request.headers.get("Sec-Fetch-Site", "").strip().lower() == "cross-site":
         return "request from another website"
@@ -1612,6 +1628,8 @@ def create_app(basil: BasilApp) -> web.Application:
             body = await request.json()
         except Exception:  # noqa: BLE001
             return _error("send JSON: {\"mission\": \"coaching\"}")
+        if not isinstance(body, (dict, type(None))):
+            return _error("send JSON: {\"mission\": \"coaching\"}")
         try:
             return _json(await basil.hourtrade.choose(str((body or {}).get("mission") or "")))
         except ValueError as exc:
@@ -2281,7 +2299,7 @@ def create_app(basil: BasilApp) -> web.Application:
                                               str(data.get("why") or ""), str(data.get("due") or ""),
                                               str(data.get("link") or ""), int(data.get("minutes") or 0),
                                               source=str(data.get("source") or "hud"))
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             return _json({"error": str(exc)}, status=400)
         return _json(item)
 
@@ -2597,6 +2615,10 @@ def create_app(basil: BasilApp) -> web.Application:
 
     async def add_task(request: web.Request) -> web.Response:
         data = await _body(request)
+        bad = [k for k in ("title", "state", "note", "next_action", "due", "question", "default_answer",
+                           "blocked_reason") if k in data and not isinstance(data[k], str)]
+        if bad:
+            return _error(f"{bad[0]} must be text", 400)
         return _json(await basil.board.add(data.get("title", ""), data.get("state", "working"), data.get("note", ""),
                                            data.get("next_action", ""), data.get("due", ""), data.get("question", ""),
                                            data.get("default_answer", ""), data.get("blocked_reason", "")), 201)
@@ -3077,7 +3099,12 @@ def create_app(basil: BasilApp) -> web.Application:
         session = "zz-test-brain-try"
         basil.brain.reset(session)
         started = time.monotonic()
-        reply = await basil.brain.ask(text, session=session, source="hud", prefer=engine)
+        from .brain.backup import ClaudeUnavailable
+
+        try:
+            reply = await basil.brain.ask(text, session=session, source="hud", prefer=engine)
+        except ClaudeUnavailable as exc:
+            return _error(str(exc), 503)
         out = reply.to_dict()
         return _json({"engine": out.get("engine") or "claude", "asked": engine, "text": out.get("text", ""),
                       "ms": round((time.monotonic() - started) * 1000),
@@ -4114,10 +4141,7 @@ def create_app(basil: BasilApp) -> web.Application:
         bt = getattr(basil, "bluetooth", None)
         if bt is None:
             return _json({"ok": False, "reason": "Bluetooth isn't set up"}, status=404)
-        try:
-            body = await request.json()
-        except (ValueError, json.JSONDecodeError):
-            body = {}
+        body = await _body(request)
         return _json(await bt.set_radio(bool(body.get("on")), "hud"))
 
     r.add_get("/api/bluetooth", bluetooth_get)
@@ -4159,7 +4183,7 @@ def create_app(basil: BasilApp) -> web.Application:
 
     async def spotify_setup(request: web.Request) -> web.Response:
         try:
-            body = await request.json()
+            body = await _body(request)
             cid = basil.spotify.set_client_id(str(body.get("client_id") or ""))
         except (ValueError, json.JSONDecodeError):
             return _error("send {client_id}", 400)
@@ -4203,10 +4227,7 @@ def create_app(basil: BasilApp) -> web.Application:
 
     async def spotify_control(request: web.Request) -> web.Response:
         """The Music card's buttons: The user's own taps."""
-        try:
-            body = await request.json()
-        except (ValueError, json.JSONDecodeError):
-            body = {}
+        body = await _body(request)
         action = str(body.get("action") or "")
         sp = basil.spotify
         try:
@@ -4240,10 +4261,7 @@ def create_app(basil: BasilApp) -> web.Application:
 
     async def driving_set(request: web.Request) -> web.Response:
         """The HUD's driving chip: The user's own tap."""
-        try:
-            body = await request.json()
-        except (ValueError, json.JSONDecodeError):
-            body = {}
+        body = await _body(request)
         return _json(await basil.driving.set(bool(body.get("on")), "hud"))
 
     r.add_get("/api/driving", driving_get)
@@ -4523,7 +4541,7 @@ def create_app(basil: BasilApp) -> web.Application:
         return _json(out)
 
     async def health_recovery(request: web.Request) -> web.Response:
-        body = await request.json()
+        body = await _body(request)
         tag = str(body.get("tag") or "")
         if tag not in ("sauna", "cold"):
             return web.json_response({"error": "tag must be sauna or cold"}, status=400)
