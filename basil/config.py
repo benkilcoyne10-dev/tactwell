@@ -67,14 +67,20 @@ def _int(env: Mapping[str, str], key: str, default: int) -> int:
     value = env.get(key)
     if value is None or value.strip() == "":
         return default
-    return int(value)
+    try:
+        return int(value)
+    except ValueError:
+        raise ValueError(f"{key} must be a whole number, got {value.strip()[:40]!r}") from None
 
 
 def _float(env: Mapping[str, str], key: str, default: float) -> float:
     value = env.get(key)
     if value is None or value.strip() == "":
         return default
-    return float(value)
+    try:
+        return float(value)
+    except ValueError:
+        raise ValueError(f"{key} must be a number, got {value.strip()[:40]!r}") from None
 
 
 def _pairs(value: str) -> dict[str, str]:

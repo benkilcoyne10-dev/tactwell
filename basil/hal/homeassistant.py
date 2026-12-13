@@ -30,7 +30,7 @@ import aiohttp
 from ..events import EventBus
 from ..security import PERSON_SOURCES
 from .base import DOOR_NAMES, ROOM_NAMES, SmartHomeProvider, normalize_key
-from .offline import HouseOffline, offline_state, unreachable_note
+from .offline import HouseOffline, NotResponding, offline_state, unreachable_note
 
 log = logging.getLogger(__name__)
 
@@ -481,9 +481,21 @@ class HomeAssistantHome(SmartHomeProvider):
         if self.states and self._state(entity).get("state") in (None, "unavailable"):
             raise HouseOffline(f"The {what} isn't responding, so nothing was sent.")
 
+    def _answering_lights(self, value: Any, room: str) -> Any:
+        """The room's bulbs Home Assistant still has and can reach: a renamed, removed or unavailable bulb gets 200
+        and nothing happens, so it isn't sent, and a room with none left says so (D15-9)."""
+        ids = _ids(value)
+        if not self.states:
+            return value
+        live = [e for e in ids if self._state(e).get("state") not in (None, "unavailable")]
+        if not live:
+            raise NotResponding(f"The {normalize_key(room).replace('_', ' ')} light isn't responding, "
+                               "so nothing was sent.")
+        return value if len(live) == len(ids) else (live if isinstance(value, list) else live[0])
+
     async def set_light(self, room: str, on: bool | None = None, brightness: int | None = None,
                         color: str | None = None, source: str = "user") -> dict[str, Any]:
-        entity = self._entity("rooms", room, "light")
+        entity = self._answering_lights(self._entity("rooms", room, "light"), room)
         if on is False or brightness == 0:
             await self.call_service("light", "turn_off", {"entity_id": entity})
             self._asked("light", normalize_key(room), on=False)
@@ -525,6 +537,7 @@ class HomeAssistantHome(SmartHomeProvider):
         entity = self.map.get("thermostat")
         if not entity:
             raise ValueError("no thermostat in the Home Assistant entity map")
+        self._answering(entity, "thermostat")
         if mode is not None:
             await self.call_service("climate", "set_hvac_mode", {"entity_id": entity, "hvac_mode": mode})
             self._asked("thermostat", "thermostat", mode=mode)

@@ -461,10 +461,12 @@ function Test-Signed([string]$Exe, [string]$Publisher) {
 # What an update replaces: all the zip ships that the app runs or reads. Your data\, .env, voices\ and your own files
 # in config\ are never part of it. The installer already on the PC installs the next version, so what this list
 # leaves out stays old one release longer.
+# installer\ comes last: an install moves the items out in this order and the new ones in the other way round, so
+# installer\launch.ps1 (what the Start menu runs, and what puts a cut-short install right) is gone for one move only
 function Get-UpdateItems {
-    return @('runtime', $LIVE_NAMES.Module, ($LIVE_NAMES.DashboardDir + '\dist'), 'installer', 'licenses', 'scripts',
+    return @('runtime', $LIVE_NAMES.Module, ($LIVE_NAMES.DashboardDir + '\dist'), 'licenses', 'scripts',
              'config\ollama', '.env.example', 'SECURITY.md',
-             $ManifestName, 'BUILD-INFO.json', "Start $AppName.cmd", "Install $AppName.cmd")
+             $ManifestName, 'BUILD-INFO.json', "Start $AppName.cmd", "Install $AppName.cmd", 'installer')
 }
 
 # The data folder .env or the environment names, when it is not <app>\data; otherwise ''. Read as the app reads it:
@@ -552,6 +554,7 @@ function Remove-UpdateFolders([string]$Root, [string[]]$Names = @()) {
 # done with: the new one said it started, or everything was put back. previous\ is only ever put back while that
 # file is there, so a previous\ that was partly deleted, or left by a delete that failed, is never taken for a version.
 $UndoMarker = 'can-undo'
+$UpdateWaits = $false   # set by Install-StagedUpdate when the update only has to wait (not enough disk space)
 
 function Remove-PreviousVersion([string]$Root) {
     Remove-Item -LiteralPath (Join-Path $Root "data\updates\$UndoMarker") -Force -ErrorAction SilentlyContinue
@@ -559,10 +562,28 @@ function Remove-PreviousVersion([string]$Root) {
 }
 
 # Run at every start: trash an earlier start couldn't delete, and a previous\ or failed\ nothing can be undone from.
+# An update whose version already said it started (ok-<version>) is kept, even if the launch that installed it was
+# closed or lost power before it could tidy up: its previous\ is trash, never put back over it. A ready update
+# that is already installed (the tidy-up was cut short) is dropped, not installed again or skipped.
 function Clear-UpdateTrash([string]$Root) {
-    $old = @('previous', 'failed')
-    if (Test-Path -LiteralPath (Join-Path $Root "data\updates\$UndoMarker")) { $old = @() }
-    Remove-UpdateFolders $Root $old
+    $u = Join-Path $Root 'data\updates'
+    $marker = Join-Path $u $UndoMarker
+    if (Test-Path -LiteralPath $marker) {
+        $v = ''
+        try { $v = ([IO.File]::ReadAllText($marker)).Trim() } catch { }
+        if (-not ($v -match '^\d+(\.\d+){1,3}$' -and (Test-Path -LiteralPath (Join-Path $u ('ok-' + $v))))) {
+            Remove-UpdateFolders $Root @()   # previous\ may still be put back: only old trash goes
+            return
+        }
+        Remove-Item -LiteralPath $marker -Force
+    }
+    $ready = ''
+    try { $ready = [string]([IO.File]::ReadAllText((Join-Path $u 'ready.json')) | ConvertFrom-Json).version } catch { }
+    $app = Get-AppVersion $Root
+    if ($app -and $ready -match '^\d+(\.\d+){1,3}$' -and ([version]$ready -le [version]$app)) {
+        Remove-UpdateFiles $Root $ready $true
+    }
+    Remove-UpdateFolders $Root @('previous', 'failed')
 }
 
 # Unpacks the release zip without its top folder. A path that could leave the folder stops it; your own files
@@ -606,8 +627,10 @@ function Move-Path([string]$From, [string]$To) {
     if (Test-Path -LiteralPath $From -PathType Container) { [IO.Directory]::Move($From, $To) } else { [IO.File]::Move($From, $To) }
 }
 
-function Move-AppItems([string]$From, [string]$To) {
-    foreach ($item in Get-UpdateItems) {
+function Move-AppItems([string]$From, [string]$To, [switch]$InstallerFirst) {
+    $items = @(Get-UpdateItems)
+    if ($InstallerFirst) { [array]::Reverse($items) }
+    foreach ($item in $items) {
         $src = Join-Path $From $item
         if (-not (Test-Path -LiteralPath $src)) { continue }
         $dst = Join-Path $To $item
@@ -654,7 +677,12 @@ function Test-RestoreNeeded([string]$Root) {
 
 # Installs data\updates\<version>.zip after $Python (the version installed now) checks it again. Returns the
 # version. Your databases are copied first; on any failure the files in use before are put back.
+# Free space on the app folder's drive, or $null when Windows can't say (a network share).
+function Get-FreeBytes([string]$Path) {
+    try { return (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($Path))).AvailableFreeSpace } catch { return $null }
+}
 function Install-StagedUpdate([string]$Root, [string]$Python) {
+    $script:UpdateWaits = $false
     $u = Join-Path $Root 'data\updates'
     $ready = [IO.File]::ReadAllText((Join-Path $u 'ready.json')) | ConvertFrom-Json
     $version = [string]$ready.version
@@ -665,6 +693,17 @@ function Install-StagedUpdate([string]$Root, [string]$Python) {
     Clear-UpdateTrash $Root
     if (-not $whole -or (Test-Path -LiteralPath (Join-Path $u 'previous'))) {
         throw 'Files from the last update are still in use.'
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $u 'ready.json'))) { return $null }   # already installed: dropped above
+    # room for the unpacked update and the database copy, checked before anything stops or moves: short of it, the
+    # update waits (it isn't skipped) and installs at a later start, once there's room
+    $need = 3 * (Get-Item -LiteralPath (Join-Path $u ($version + '.zip'))).Length
+    Get-ChildItem -LiteralPath (Join-Path $Root 'data') -File | Where-Object { $_.Name -match '\.db(-wal|-shm)?$' } |
+        ForEach-Object { $need += $_.Length }
+    $free = Get-FreeBytes $Root
+    if ($null -ne $free -and $free -lt $need) {
+        $script:UpdateWaits = $true
+        throw ('There is not enough free disk space to install it (about {0} MB needed, {1} MB free). It stays ready and installs at a later start, once there is room.' -f [math]::Ceiling($need / 1MB), [math]::Floor($free / 1MB))
     }
     Stop-AppProcesses $Root
     $ok = Join-Path $u ('ok-' + $version)
@@ -687,7 +726,7 @@ function Install-StagedUpdate([string]$Root, [string]$Python) {
     try {
         [IO.File]::WriteAllText((Join-Path $u $UndoMarker), $version)   # from here previous\ is what gets put back
         Move-AppItems $Root (Join-Path $u 'previous')
-        Move-AppItems $stage $Root
+        Move-AppItems $stage $Root -InstallerFirst
         foreach ($keep in @('terms-accepted.txt', 'last-run.txt')) {   # written here, not shipped
             $old = Join-Path $u ('previous\installer\' + $keep)
             $new = Join-Path $Root ('installer\' + $keep)

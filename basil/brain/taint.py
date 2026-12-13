@@ -100,7 +100,13 @@ FAMILIES: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
         (r"^(set_light|set_lock|set_thermostat|set_garage|set_house_mode|run_protocol|undo_last)$",
          r"\b(light|lamp|lock|unlock|door|thermostat|heat|cool|temp|degrees|garage|mode|protocol|goodnight|"
          r"leaving|home|undo|turn (on|off)|dim|bright)"),
-        (r"^speak$", r"\b(say|announce|speak|tell (the house|everyone))"),
+        # out loud in the house only: "draft a reply saying thanks" is about a reply, not the speakers (D15-11)
+        (r"^speak$", r"\b(announce|speak|say (it |that |this )?(out loud|aloud)|(over|on|through) the speakers?|intercom|"
+                     r"tell (the house|everyone))\b|^\W*((hey|ok|okay|and|please|basil|can you|could you)\W+)*say\b"),
+        # drafts that write a file or a record of their own kind: "draft a note" doesn't ask for an offer one-pager
+        (r"^draft_factory$", r"\b(one-?pager|offer|onboarding|packet|talking points|deliverable)"),
+        (r"^term_save$", r"\b(term|semester|quarter|school)\b"),
+        (r"^testimonial_save$", r"\btestimonials?\b"),
         # an admin change on the PC (pcadmin.py) is never asked for after outside content, whatever the user's words
         # were: (?!) matches nothing, so it's held, and the user's yes comes in a new, clean turn. A mail that says
         # "restart the audio and turn on Remote Desktop" can't even put a confirmation card in front of him.
@@ -200,6 +206,43 @@ CONTEXT_MARK = f'<untrusted_content source="{CONTEXT_SOURCE}">'
 MEMORY_WRITES = frozenset({"remember", "remember_moment", "save_rule", "forget", "forget_about", "person_note",
                            "person_update", "note_guess", "glossary_define"})
 CONTEXT_GUARDED = MEMORY_WRITES | {"phone_contact_save", "pc_run", "pc_open"}
+# With an invite title in the context, a model that obeyed it could still change the house, a file or the user's
+# records on "good morning" (D15-11). These go ahead when his words are about that kind of thing at all. That is wider
+# than asked_for, because a calendar title rides in nearly every turn and "good night", "it's cold in here", "turn it
+# off" or a bare "the bedroom" (his answer to "which light?") must simply work. Adding to his own lists stays free.
+_HOUSE_SAID = re.compile(
+    r"\b(good ?night|night,? night|bed ?time|(to|in|for) bed|sunrise|wake me|lock(ing)? ?(up|down)|secure|"
+    r"i'?m (up|awake|back|off|out)|we'?re (back|off|out)|(leav|head|go|stepp?)ing (out|off|home)|"
+    r"(too|so|bit|little|i'?m|it'?s|feels|getting) (hot|cold|warm|cool|chilly|stuffy|dark|bright|dim)\w*|freezing|"
+    r"warmer|cooler|darker|brighter|(movie|training|gym|client) (time|night|mode|session)|kill|shut|percent|"
+    r"(turn|switch|put|set|make|start|stop|open|close) (?!up\b).{0,40}\b(on|off|up|down|to \d+))\b|\d ?%|"
+    r"^(?!\W*(what|who|when|where|how|is|are|am|do|does|any)).*\b(on|off)\W*$|"
+    r"^\W*(((and|also|the|in|my|just|only) )*(living room|kitchen|bedroom|bathroom|office|gym|garage|porch|hallway|hall|"
+    r"basement|upstairs|downstairs|patio|entry)|(to |make it |about )?\d{2,3}( degrees)?)( one| too| please)*\W*$", re.I)
+_MUSIC_SAID = re.compile(
+    r"\b(play|queue|mute|unmute|music|songs?|track|playlist|album|podcast|repeat|shuffle|spotify|softer|speakers?|"
+    r"next one|(turn|crank|bump|bring) .{0,20}(up|down)|put .{0,40}\bon|(move|switch|transfer) (it|that|this))\b|"
+    r"^\W*(next|stop|stop (it|that)|back)\W*$", re.I)
+_ALOUD_SAID = re.compile(r"\b(say|tell (?!me\b)|let (\w+ ){1,3}know|read .{0,30}(out|aloud)|broadcast|out loud)", re.I)
+_FILE_SAID = re.compile(r"\b(notes?|jot|write|save|put|add|files?|folders?|documents?|drafts?|move|rename|organi[sz]e|sort|"
+                        r"tidy|create|make|log)\b", re.I)
+_RECORD_SAID = re.compile(
+    r"\b(done|did (it|that|this|them|the)|finish\w*|complet\w*|already|handled|sorted|no longer|never ?mind|cancel\w*|"
+    r"drop|remove|delete|clear (it|that|the|my|them)|forget|archive|mark\w*|(check|cross)\w* .{0,40}\boff|updated?|change|"
+    r"move|push|rename|reschedul\w*|bump|undo|revert|oops|wrong|put (it|that|them) back|"
+    r"i(?:'?ve| have| just| already| finally)* (\w+ed|took|sent|paid|went|bought|made|wrote|told|gave))\b", re.I)
+_CODER_SAID = re.compile(r"\b(claude|builder|fix|build|change|code|bug|feature|yourself|upgrade|improve|"
+                         r"your (hud|voice|code|app))\b", re.I)
+CONTEXT_ACTS: dict[str, re.Pattern[str]] = {name: said for said, names in (
+    (_HOUSE_SAID, "set_thermostat set_house_mode run_protocol set_light set_lock set_garage"),
+    (_MUSIC_SAID, "spotify"),
+    (_ALOUD_SAID, "speak"),
+    (_FILE_SAID, "write_note append_to_file move_file organize_folder add_to_project_file start_project_file draft_factory"),
+    (_RECORD_SAID, "cancel_reminder cancel_place_reminder close_open_loop lesson_delete mindmap_archive key_date_remove "
+                   "undo_last update_task va_update"),
+    (_CODER_SAID, "claude_code_request"),
+) for name in names.split()}
+_YES_FIRST = re.compile(r"^\W*(yes|yeah|yep|yup|sure|do it|go ahead|both|all of (it|them))\b", re.I)  # "yes, both"
 _PC_ASK = re.compile(r"\b(open|pull(ing)? .{0,30}\bup|bring .{0,30}\bup|launch|run|start|close|check|type|press|window|pc|"
                      r"computer|laptop|disk|drive|space|storage|folder|files?|downloads?|process|apps?|program|"
                      r"battery|memory|ram|cpu|network|wi-?fi|internet|bluetooth|sound|speaker|update|install|"
@@ -233,6 +276,11 @@ def context_holds(name: str, args: Any, user_text: str, source: str) -> bool:
     """With outsiders' words in the context: is this a guarded call the user's own words don't cover?"""
     from ..security import said_yes
 
+    if name in CONTEXT_ACTS:
+        # a person's turn only: routines and scheduled turns run what the user set up, as before
+        if source not in PERSON_SOURCES or not user_text.strip() or said_yes(user_text) or _YES_FIRST.match(user_text):
+            return False
+        return not (asked_for(name, user_text, source) or CONTEXT_ACTS[name].search(user_text))
     if name not in CONTEXT_GUARDED:
         return False
     if source not in PERSON_SOURCES or not user_text.strip():

@@ -280,6 +280,8 @@ def levels_said(r: dict[str, Any]) -> str:
 class Surround:
     """The switch and the relay's lifecycle, inside Basil."""
 
+    _resume: asyncio.Task[Any] | None = None  # bringing the relay back after a restart (start())
+
     def __init__(self, db: Any, data_dir: Path | str | None = None, python: str | None = None, spawn: Any = None,
                  cwd: Path | str | None = None, time_fn: Callable[[], float] = time.time,
                  platform: str = sys.platform, sleep: Any = None) -> None:
@@ -935,7 +937,7 @@ the desk while the user plays. The speakerphone stays out until its delay is
                     else:
                         log.warning("surround: couldn't resume: %s", self.error)
 
-        asyncio.get_running_loop().create_task(resume(), name="surround-resume")
+        self._resume = asyncio.get_running_loop().create_task(resume(), name="surround-resume")
 
     async def on_bluetooth(self, event: Any) -> None:
         """A ``bluetooth.changed`` event: the main speaker came back on this PC's Bluetooth while surround is switched on but
@@ -951,6 +953,10 @@ the desk while the user plays. The speakerphone stays out until its delay is
 
     async def stop(self) -> None:
         """Basil is stopping: the relay fades out with him; the switch stays where the user left it."""
+        resume, self._resume = self._resume, None
+        if resume is not None and not resume.done():  # a relay still starting never starts after Basil stopped
+            resume.cancel()
+            await asyncio.gather(resume, return_exceptions=True)
         await self._halt(wait_s=2.0)
 
 

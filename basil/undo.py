@@ -18,6 +18,8 @@ import re
 import time
 from typing import Any, Awaitable, Callable
 
+from .hal.offline import NotResponding, not_responding
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS undo_journal(
     id INTEGER PRIMARY KEY,
@@ -281,11 +283,19 @@ class UndoJournal:
             raise RuntimeError("the house isn't connected")
         if any(k in inv for k in ("locks", "lock", "garage", "door", "alarm")):
             raise RuntimeError("an undo never unlocks, opens or disarms anything")
+        silent: list[str] = []
         for room, light in (inv.get("lights") or {}).items():
-            if light.get("on"):
-                await self.home.set_light(room, True, light.get("brightness"), light.get("color"), source="undo")
-            else:
-                await self.home.set_light(room, False, source="undo")
+            try:
+                if light.get("on"):
+                    await self.home.set_light(room, True, light.get("brightness"), light.get("color"), source="undo")
+                else:
+                    await self.home.set_light(room, False, source="undo")
+            except NotResponding:  # one dead bulb never stops the rest of the undo
+                silent.append(room)
+        if silent:
+            inv = {**inv, "lights": {r: light for r, light in inv["lights"].items() if r not in silent}}
+            if not describe_inverse(inv):
+                raise NotResponding(not_responding(silent).strip())
         if inv.get("mode"):
             await self.home.set_house_mode(inv["mode"], source="undo")
         th = inv.get("thermostat") or {}
@@ -296,6 +306,7 @@ class UndoJournal:
         if inv.get("reclose") is True:
             await self.home.set_garage(False, source="undo")
         text = f"Done. I put the {describe_inverse(inv)}." if describe_inverse(inv) else "Done."
+        text += not_responding(silent)
         if inv.get("held"):
             text += f" I left {' and '.join(inv['held'])}."
         return text

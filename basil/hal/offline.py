@@ -27,6 +27,19 @@ class HouseOffline(RuntimeError):
     """A house change asked for while no house is connected."""
 
 
+class NotResponding(HouseOffline):
+    """One device doesn't answer; the rest of the house does. A change to several rooms skips it and says so."""
+
+
+def not_responding(rooms: list[str]) -> str:
+    """" The office light isn't responding." to add to a reply; empty when every room answered."""
+    names = [r.replace("_", " ") for r in rooms]
+    if not names:
+        return ""
+    return (f" The {names[0]} light isn't responding." if len(names) == 1 else
+            f" The {', '.join(names[:-1])} and {names[-1]} lights aren't responding.")
+
+
 def unreachable_note(why: str) -> str:
     """The note for a live house Basil can't read (no device map, Home Assistant not answering...)."""
     return (f"The house can't be reached: {why}. There are no live readings for lights, locks, the garage or the "

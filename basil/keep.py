@@ -194,14 +194,15 @@ class Keep:
         table = spec["table"]
         if not self._exists(table):
             return {"kind": key, "deleted": 0}
-        n = self.db.execute(f"DELETE FROM {table}{self._where(spec)}").rowcount
-        for other in spec.get("also", ()):  # the same kind of thing kept in a second place goes with it
-            if self._exists(other):
-                self.db.execute(f"DELETE FROM {other}")
-        if table in chainlog.TABLES:
-            chainlog.reset(self.db, table)
-        if key == "memories" and self._exists("mindmap_nodes"):
-            self.db.execute("UPDATE mindmap_nodes SET status='archived' WHERE source_ref LIKE 'memory:%'")
+        with self.db.transaction():  # all of it goes, or none of it: never half a delete
+            n = self.db.execute(f"DELETE FROM {table}{self._where(spec)}").rowcount
+            for other in spec.get("also", ()):  # the same kind of thing kept in a second place goes with it
+                if self._exists(other):
+                    self.db.execute(f"DELETE FROM {other}")
+            if table in chainlog.TABLES:
+                chainlog.reset(self.db, table)
+            if key == "memories" and self._exists("mindmap_nodes"):
+                self.db.execute("UPDATE mindmap_nodes SET status='archived' WHERE source_ref LIKE 'memory:%'")
         if key == "conversations" and self.on_conversations is not None:
             self.on_conversations()
         return {"kind": key, "label": spec["label"], "deleted": int(n or 0)}
