@@ -11,6 +11,7 @@ import re
 from typing import Any, Awaitable, Callable
 
 from ..hal.factory import Hardware
+from ..hal.offline import NotResponding
 from ..memory.store import light_action
 from ..security import PERSON_SOURCES, ConfirmationError, ConfirmationManager, said_yes
 from ..skills.registry import Tool, ToolContext, ToolRegistry, obj_schema
@@ -75,8 +76,14 @@ def register_house_tools(
         rooms = await home.light_ids() if args["room"] in ("all", "everywhere", "house") else [args["room"]]
         results = []
         for room in rooms:
-            results.append(await home.set_light(room, args.get("on"), args.get("brightness"), args.get("color"),
-                                                source=ctx.source))
+            try:
+                results.append(await home.set_light(room, args.get("on"), args.get("brightness"), args.get("color"),
+                                                    source=ctx.source))
+            except NotResponding as exc:  # one dead bulb never leaves the rest of the house as it was
+                results.append({"room": room, "error": str(exc)})
+                if all("error" in r for r in results) and len(results) == len(rooms):
+                    raise  # none answered
+                continue
             log_action(ctx, f"light.{room}", light_action(args.get("on", True), args.get("brightness")))
         return results if len(results) > 1 else results[0]
 

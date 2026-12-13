@@ -152,6 +152,18 @@ class LocalMicListener:
         self._task: asyncio.Task[Any] | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
 
+    _jobs: set[asyncio.Task[Any]] | None = None  # the small jobs below (a barge-in, the music going down)
+
+    def _bg(self, coro: Any, name: str | None = None) -> asyncio.Task[Any]:
+        """Run a short job on the mic's loop, kept until it ends (the loop only holds tasks weakly) and stopped with
+        the mic."""
+        assert self._loop is not None
+        task = self._loop.create_task(coro, name=name)
+        jobs = self._jobs = self._jobs if self._jobs is not None else set()
+        jobs.add(task)
+        task.add_done_callback(jobs.discard)
+        return task
+
     def _callback(self, indata: Any, frames: int, time_info: Any, status: Any) -> None:
         self._heard_at = time.monotonic()
         if status:
@@ -277,7 +289,7 @@ must not cut him off mid-answer)."""
             await self._barge_in('"hey basil" (finished)', listen=True, wake=True)
             self._chime()  # after the stop, so it isn't cut off with his answer
 
-        self._loop.create_task(go())
+        self._bg(go())
         if self._music_near():
             self._music_down("finished, over Basil")
 
@@ -477,7 +489,7 @@ must not cut him off mid-answer)."""
             if music:
                 self._music_down(why)
 
-        self._loop.create_task(go())
+        self._bg(go())
 
     def _song_on(self) -> bool:
         """A song playing on this PC right now (Spotify, as last seen): a "hey basil" Vosk finished can still be a lyric."""
@@ -505,7 +517,7 @@ must not cut him off mid-answer)."""
             except Exception:  # noqa: BLE001 - never in the way of listening
                 log.debug("turning the music down for a wake failed", exc_info=True)
 
-        self._loop.create_task(go())
+        self._bg(go())
 
     def _music_near(self) -> bool:
         """Is the main speaker in this mic's room (Basil → Settings, "desk speaker's room")? If not, its song plays on."""
@@ -550,7 +562,7 @@ must not cut him off mid-answer)."""
             except Exception:  # noqa: BLE001 - never in the way of listening
                 log.debug("keeping the music down while the user answers failed", exc_info=True)
 
-        self._loop.create_task(go())
+        self._bg(go())
 
     CHIME_EVERY_S = 4.0  # one tone per wake: Vosk reports the same phrase on several chunks in a row
     _chimed_at = 0.0
@@ -580,7 +592,7 @@ must not cut him off mid-answer)."""
             self._on_call = True
             log.info("pc mic: a phone call is on: not listening for \"hey basil\" until it ends")
             if self._loop is not None and getattr(self.pipeline, "duck", None) is not None and self._music_near():
-                self._loop.create_task(self._music_for_the_call(), name="pc-mic-call-music")
+                self._bg(self._music_for_the_call(), name="pc-mic-call-music")
         elif state == "ended" and self._on_call:
             self._on_call = False
             if self.wake_gate is not None:
@@ -1100,6 +1112,10 @@ must not cut him off mid-answer)."""
         log.info("listening on the default microphone for the wake word")
 
     async def stop(self) -> None:
+        jobs, self._jobs = list(self._jobs or ()), None
+        for job in jobs:  # nothing the mic started (Basil stopping mid-sentence, the music dip) runs on after it
+            job.cancel()
+        await asyncio.gather(*jobs, return_exceptions=True)
         if self._watcher is not None:
             self._watcher.cancel()
             await asyncio.gather(self._watcher, return_exceptions=True)

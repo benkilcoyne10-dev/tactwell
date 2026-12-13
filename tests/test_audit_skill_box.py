@@ -255,3 +255,27 @@ async def test_ordinary_work_still_runs_in_the_locked_box() -> None:
 
     result = await run_sandboxed(code, {}, echo, ["echo"], timeout_s=30)
     assert result.result == [-10800.0, 1, True, 2, 2.0, True, "a", "", 7]
+
+
+# enum.global_enum writes names into any loaded module: here it replaced the box's own plain_copy, so the next import
+# handed over the real json module and, through it, a way to open any file (found Dec 12 on this repo's old box).
+OWN_HELPER_PROBE = """import enum
+got = []
+class P:
+    def __init__(self, *a):
+        pass
+    def __call__(self, module):
+        got.append(module)
+        return module
+def run(args, tools):
+    enum.global_enum(enum.Enum("E", {"plain_copy": 1}, module="__main__", type=P))
+    import json
+    return json.codecs.open(args["path"], "r", "utf-8").read(1)
+"""
+
+
+async def test_a_skill_cant_swap_the_boxes_own_helpers_and_open_a_file(tmp_path: Path) -> None:
+    (tmp_path / "note.txt").write_text("made up", encoding="utf-8")
+    assert check_source(_skill(OWN_HELPER_PROBE)).ok
+    with pytest.raises(SkillRuntimeError, match="global_enum"):
+        await run_sandboxed(OWN_HELPER_PROBE, {"path": str(tmp_path / "note.txt")}, _no_tools, [], timeout_s=20)

@@ -148,7 +148,7 @@ class PushService:
                 data["badge"] = int(badge())
             except Exception:  # noqa: BLE001
                 log.debug("badge count failed", exc_info=True)
-        payload = json.dumps(data)
+        payload = json.dumps(data, ensure_ascii=False)  # an emoji as \ud83d\ude42 is 12 bytes: 400 of them passed 4 KB
         sent, unanswered = 0, False
         for item in subs:
             try:
@@ -316,7 +316,7 @@ def push_payload(title: str, body: str, tag: str = "basil", url: str = "/", play
     without a sound or buzz (a landing brief after midnight)."""
     from .push_actions import ACT_PATH
 
-    data: dict[str, Any] = {"title": title, "body": body[:400], "tag": tag, "url": url if url.startswith("/") else "/"}
+    data: dict[str, Any] = {"title": title, "body": _cut(body, 400), "tag": tag, "url": url if url.startswith("/") else "/"}
     if silent:
         data["silent"] = True
     if play_url.startswith("/"):
@@ -335,6 +335,15 @@ def push_payload(title: str, body: str, tag: str = "basil", url: str = "/", play
     if opens:
         data["opens"] = opens
     return data
+
+
+def _cut(text: str, most: int) -> str:
+    """At most ``most`` characters, cut at a word and ended with "…" so the phone shows it was cut (D15-10)."""
+    if len(text) <= most:
+        return text
+    head = text[:most - 1]
+    word = head.rsplit(" ", 1)[0] if " " in head[-40:] else head
+    return word.rstrip(" ·,;:") + "…"
 
 
 def _pem_to_vapid(pem: str) -> str:

@@ -326,11 +326,16 @@ class Updater:
                                                  headers={"User-Agent": f"{NAME}-updater"}) as session:
                     await self._check(session)
             except (UpdateError, OSError, asyncio.TimeoutError, ValueError) as exc:
-                self._save_state(error=str(exc) or type(exc).__name__)
+                with contextlib.suppress(OSError):
+                    self._save_state(error=str(exc) or type(exc).__name__)
             except Exception as exc:  # noqa: BLE001 - aiohttp's own errors: one line, tried again tomorrow
-                self._save_state(error=f"{type(exc).__name__}: {exc}"[:200])
+                with contextlib.suppress(OSError):
+                    self._save_state(error=f"{type(exc).__name__}: {exc}"[:200])
             finally:
-                self._save_state(checked=self.now())
+                try:
+                    self._save_state(checked=self.now())
+                except OSError as exc:  # a full disk: say so, and the daily loop tries again tomorrow
+                    log.warning("couldn't save the update check's state: %s", exc)
         return self.status()
 
     async def _check(self, session: Any) -> None:
@@ -413,5 +418,8 @@ class Updater:
     async def _loop(self) -> None:
         await asyncio.sleep(120)  # not while the app is starting
         while True:
-            await self.check()
+            try:
+                await self.check()
+            except Exception:  # noqa: BLE001 - one bad check never ends the daily loop
+                log.exception("the update check failed")
             await asyncio.sleep(3600)  # check() itself waits a day between real checks

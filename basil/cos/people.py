@@ -359,8 +359,9 @@ class People:
 
     def remove(self, ref: str | int) -> bool:
         person = self._need(ref)
-        self.db.execute("DELETE FROM person_notes WHERE person_id=?", (person["id"],))
-        return self.db.execute("DELETE FROM people WHERE id=?", (person["id"],)).rowcount > 0
+        with self.db.transaction():  # the person and their notes go together
+            self.db.execute("DELETE FROM person_notes WHERE person_id=?", (person["id"],))
+            return self.db.execute("DELETE FROM people WHERE id=?", (person["id"],)).rowcount > 0
 
     # ------------------------------------------------------------------ what surfaces by itself
     def attention(self, birthday_days: int = 7) -> list[dict[str, Any]]:

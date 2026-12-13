@@ -446,7 +446,8 @@ class LocalEngine:
         for _ in range(MAX_ROUNDS):
             messages = fit_messages(to_openai(system, convo.messages), tools, num_ctx=num_ctx)
             # offline, the words aren't streamed: what's said is decided once the tools have run (brain/receipts.py)
-            content, calls = await self._stream(messages, tools, convo.session, model, effort, publish=not offline)
+            content, calls = await self._stream(messages, tools, convo.session, model, effort, publish=not offline,
+                                                links=ctx.links)
             written = None if calls else text_call(content, offered)
             if written:  # never show the JSON: run it, and only if the user's own words ask for what it changes
                 content, calls = "", [written]
@@ -509,7 +510,10 @@ class LocalEngine:
                                    "result": content_text[:2000]})
                 if c["name"] not in offered:  # receipts say "can't do that", never the model's guess at a result
                     tool_calls[-1]["offered"] = False
-                if taint.carries_outside(c["name"], tool, content_text, is_error):
+                outside = taint.carries_outside(c["name"], tool, content_text, is_error)
+                if ctx.links is not None:
+                    ctx.links.read(content_text, outside)  # brain/linkguard.py
+                if outside:
                     read_now.append(c["name"])
                     content_text = taint.fence(c["name"], content_text[:20000])
                 results.append({"type": "tool_result", "tool_use_id": c["id"], "content": content_text[:20400],
@@ -532,6 +536,8 @@ class LocalEngine:
             texts = [NOT_DONE]  # never report a change that didn't happen
             convo.messages[-1] = {"role": "assistant", "content": [{"type": "text", "text": NOT_DONE}]}
         final = "".join(texts).strip()
+        if ctx.links is not None:
+            final = ctx.links.clean(final)  # after outside text, a link must be one it read (D15-12)
         if offline:
             from .receipts import receipt
 
@@ -724,7 +730,7 @@ class LocalEngine:
 
     async def _stream(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
                       session: str, model: str = "", effort: str = "",
-                      publish: bool = True) -> tuple[str, list[dict[str, str]]]:
+                      publish: bool = True, links: Any = None) -> tuple[str, list[dict[str, str]]]:
         """One streamed completion: the words (published as they arrive) and any tool calls, assembled."""
         import aiohttp
 
@@ -735,6 +741,14 @@ class LocalEngine:
             body["tools"] = tools
         text: list[str] = []
         calls: dict[int, dict[str, str]] = {}
+        if links is not None:
+            links.drain()  # held back from a stream that broke off
+
+        async def show(delta: str) -> None:
+            delta = links.feed(delta) if links is not None else delta  # brain/linkguard.py
+            if delta:
+                await self.bus.publish("brain.text", {"session": session, "delta": delta})
+
         async with self._session() as s:
             async with s.post(f"{self.url}/chat/completions", json=body,
                               timeout=aiohttp.ClientTimeout(total=TURN_TOTAL_S, sock_read=self.stall_s)) as r:
@@ -757,7 +771,7 @@ class LocalEngine:
                         if piece:
                             text.append(piece)
                             if publish:
-                                await self.bus.publish("brain.text", {"session": session, "delta": piece})
+                                await show(piece)
                         for tc in delta.get("tool_calls") or []:
                             slot = calls.setdefault(int(tc.get("index", len(calls))),
                                                     {"id": "", "name": "", "arguments": ""})
@@ -766,8 +780,11 @@ class LocalEngine:
                             fn = tc.get("function") or {}
                             if fn.get("name"):
                                 slot["name"] = fn["name"]
-                            if fn.get("arguments"):
-                                slot["arguments"] += fn["arguments"]
+                            if fn.get("arguments"):  # some servers send the arguments as an object, not text
+                                a = fn["arguments"]
+                                slot["arguments"] += a if isinstance(a, str) else json.dumps(a)
+        if links is not None and (rest := links.drain()) and publish:
+            await self.bus.publish("brain.text", {"session": session, "delta": rest})
         out = []
         for i in sorted(calls):
             c = calls[i]
