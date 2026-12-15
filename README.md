@@ -332,6 +332,8 @@ Plans, not promises, and no dates.
 
 - [ ] Better voice: knowing when you've finished talking, and hearing you over background noise
 - [ ] Animated looks: each of the twelve looks moves in its own way while it waits, listens, thinks and answers. You can already see them in the [browser demo](https://tactwell.amplify.app/demo/); they aren't in a download yet
+- [ ] A first-start choice of what you want it for (home by voice, life admin, fitness); the pages for what you skip stay hidden
+- [ ] Working on your own PC from the first start, without a key. A Claude key becomes an optional upgrade
 
 **Later**
 
