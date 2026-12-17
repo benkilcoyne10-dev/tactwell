@@ -277,7 +277,7 @@ To remove Ollama's models too, run `ollama rm tactwell-fast qwen3:4b-instruct-25
 
 ### What leaves your PC
 
-- **Nothing, until you add a key or turn a feature on.**
+- **By default, two small things.** The one-click install sends a daily install count (a random ID and the version number) and checks for updates. You can turn both off in Settings, or set `TACTWELL_NO_INSTALL_COUNT=1` to stop the install count. Apart from those two, nothing leaves until you add a key or turn a feature on.
 - **With a key:** the messages you send, plus the context Tactwell adds to answer them, go to Anthropic. That context can include your notes, tasks or health numbers when they help answer you. Anthropic's terms cover what happens next.
 - **Home Assistant, Hue and TP-Link devices** are contacted only if you connect them.
 - **Your voice stays on your PC.** Speech is turned into text here, by a model that ships in the zip. Only the text you send goes to Claude, as with typed chat.
