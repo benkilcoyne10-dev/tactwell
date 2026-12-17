@@ -144,7 +144,7 @@ CODECS = ("ascii", "latin-1", "cp1252", "utf-8-sig", "utf-16", "utf-16-le", "utf
           "unicode_escape", "raw_unicode_escape")
 
 
-def lock_down():
+def lock_down(code=""):
     """The second wall. The static check and the restricted builtins are name lists, and the standard library has
     places that turn a skill's text into code with the real builtins (dataclasses writes its methods from field names,
     a typing ForwardRef evaluates its string). So the process itself refuses to act: an audit hook, which Python code
@@ -177,6 +177,14 @@ def lock_down():
         roots.extend(tzdata.__path__)
     except ImportError:
         pass
+    # available_timezones() lists the time zone folders with os.walk, which the box refuses once locked. So its answer
+    # is read now and a skill gets a stand-in that hands back a new set of those names. functools.partial has no
+    # globals and no closure: nothing on it leads to the real function or to os. Reading every zone file takes about
+    # 100 ms, so only a skill whose source names it pays for it; any other way to reach it is refused, as before.
+    if "available_timezones" in code:
+        import functools
+
+        zoneinfo.available_timezones = functools.partial(set, frozenset(zoneinfo.available_timezones()))
     try:  # Python 3.14: ForwardRef.evaluate() is eval() under a public name
         import annotationlib
 
@@ -270,7 +278,7 @@ def main():
     namespace = {"__builtins__": safe, "__name__": "basil_skill"}
     _limit_resources()
     guard_reduce()
-    lock_down()
+    lock_down(init.get("code", ""))
     try:
         exec(compile(init["code"], "<skill>", "exec"), namespace)  # noqa: S102 - approved code only
         result = namespace["run"](init.get("args", {}), Tools())

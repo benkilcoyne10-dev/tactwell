@@ -147,41 +147,6 @@ jobs:
           done
           exit 1
 
-      - name: "Temporary: what the skill box refuses on this Mac"
-        if: success() || failure()
-        continue-on-error: true
-        run: |
-          R="$RUNNER_TEMP/home/Library/Application Support/Tactwell"
-          cat > "$RUNNER_TEMP/skill.py" <<'EOF'
-          import collections, dataclasses, datetime, enum, statistics, typing, urllib.parse, uuid, zoneinfo, json
-          def run(args, tools):
-              z = zoneinfo.ZoneInfo('America/Argentina/Salta')
-              d = datetime.datetime.fromisoformat('2026-12-05 10:00').replace(tzinfo=z)
-              D = dataclasses.make_dataclass('D', [('a', int)], order=True, frozen=True)
-              return [d.utcoffset().total_seconds(), D(1) < D(2), enum.Enum('E', 'a b').b.value,
-                      len(zoneinfo.available_timezones()) > 100, str(uuid.uuid1())[:0], str(uuid.uuid4())[:0],
-                      typing.get_args(typing.List['int'])[0].__forward_arg__]
-          EOF
-          "$R/python/bin/python3" -I - "$R/app/basil/skills/_child.py" "$RUNNER_TEMP/skill.py" <<'EOF'
-          import importlib.util, io, json, sys
-          spec = importlib.util.spec_from_file_location("_child", sys.argv[1])
-          c = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(c)
-          code, err, real_add = open(sys.argv[2]).read(), sys.__stderr__, sys.addaudithook
-          def add(hook):
-              def spy(event, args):
-                  try:
-                      hook(event, args)
-                  except PermissionError:
-                      err.write("REFUSED %s %s\n" % (event, str(args)[:300]))
-                      err.flush()
-                      raise
-              real_add(spy)
-          sys.addaudithook = add
-          sys.stdin = io.StringIO(json.dumps({"code": code, "args": {}, "allowed": []}) + "\n")
-          c.main()
-          EOF
-
       - name: Test suite, with the installed Python
         if: success() || failure()
         run: |
