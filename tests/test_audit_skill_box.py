@@ -266,6 +266,68 @@ async def test_what_the_box_loads_for_itself_is_not_a_skills_to_import(name: str
         await run_sandboxed(code, {}, _no_tools, [], timeout_s=20)
 
 
+# A Mac has no tzdata package: its time zones are files in /usr/share/zoneinfo, which available_timezones() lists with
+# os.walk. These run the box the same way, with a small zone folder on PYTHONTZPATH and tzdata made unimportable.
+def _mac_like(tmp_path: Path, args: list[str], stdin: str = "") -> str:
+    import os
+    import subprocess
+
+    tzdata = pytest.importorskip("tzdata")  # only as the source of three real zone files
+    zones = tmp_path / "zoneinfo"
+    for name in ("America/Argentina/Salta", "America/Chicago", "UTC"):
+        (zones / name).parent.mkdir(parents=True, exist_ok=True)
+        (zones / name).write_bytes((Path(tzdata.__path__[0]) / "zoneinfo" / name).read_bytes())
+    blocker = tmp_path / "site"
+    blocker.mkdir()
+    (blocker / "tzdata.py").write_text("raise ImportError('a Mac has no tzdata')\n", encoding="utf-8")
+    env = {**os.environ, "PYTHONTZPATH": str(zones), "PYTHONPATH": str(blocker)}
+    return subprocess.run([sys.executable, "-s", *args], input=stdin, capture_output=True, text=True, env=env,
+                          timeout=60, check=True).stdout.strip().splitlines()[-1]
+
+
+def test_a_skill_lists_time_zones_and_loads_one_on_a_mac(tmp_path: Path) -> None:
+    import json
+
+    code = ("import datetime, zoneinfo\ndef run(args, tools):\n"
+            "    names = zoneinfo.available_timezones()\n"
+            "    names.add('made up')\n"  # a new set each call: a skill can't change the next answer
+            "    z = zoneinfo.ZoneInfo('America/Argentina/Salta')\n"
+            "    return [sorted(zoneinfo.available_timezones()),\n"
+            "            datetime.datetime(2026, 12, 5, tzinfo=z).utcoffset().total_seconds()]")
+    reply = json.loads(_mac_like(tmp_path, [_child.__file__], json.dumps({"code": code, "args": {}}) + "\n"))
+    assert reply["result"] == [["America/Argentina/Salta", "America/Chicago", "UTC"], -10800.0], reply
+
+
+PROBE_STAND_IN = """import sys, zoneinfo
+sys.path.insert(0, sys.argv[1])
+from basil.skills import _child
+real = zoneinfo.available_timezones
+_child.lock_down(sys.argv[2])
+f = zoneinfo.available_timezones
+reach = [n for n in ("__globals__", "__closure__", "__wrapped__", "__code__") if hasattr(f, n)]
+held = [x for x in (f.func, *f.args, *f.keywords.values()) if x is not set and type(x) is not frozenset] if hasattr(f, "func") else "-"
+try:
+    real()
+    walk = "listed"
+except PermissionError:
+    walk = "refused"
+print(type(f).__name__, reach, held, walk)
+"""
+
+
+@pytest.mark.parametrize("code, want", [
+    ("zoneinfo.available_timezones()", "partial [] [] refused"),
+    ("", "function"),  # not named: the real one stays, and once locked its os.walk is refused
+])
+def test_the_time_zone_stand_in_reaches_nothing_and_the_folder_stays_unlisted(tmp_path: Path, code: str,
+                                                                              want: str) -> None:
+    root = str(Path(_child.__file__).parents[2])
+    probe = tmp_path / "probe.py"
+    probe.write_text(PROBE_STAND_IN, encoding="utf-8")
+    line = _mac_like(tmp_path, [str(probe), root, code])
+    assert line.startswith(want) and line.endswith("refused"), line
+
+
 # enum.global_enum writes names into any loaded module: here it replaced the box's own plain_copy, so the next import
 # handed over the real json module and, through it, a way to open any file (found Dec 12 on this repo's old box).
 OWN_HELPER_PROBE = """import enum
