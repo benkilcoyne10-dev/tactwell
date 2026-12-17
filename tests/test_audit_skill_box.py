@@ -257,6 +257,15 @@ async def test_ordinary_work_still_runs_in_the_locked_box() -> None:
     assert result.result == [-10800.0, 1, True, 2, 2.0, True, "a", "", 7]
 
 
+# The box loads these before it locks, because the standard library imports them on first use. A skill still can't.
+@pytest.mark.parametrize("name", ["contextlib", "importlib", "importlib.resources"])
+async def test_what_the_box_loads_for_itself_is_not_a_skills_to_import(name: str) -> None:
+    code = f"import {name}\ndef run(args, tools):\n    return 1"
+    assert not check_source(_skill(code)).ok
+    with pytest.raises(SkillRuntimeError, match="not allowed"):
+        await run_sandboxed(code, {}, _no_tools, [], timeout_s=20)
+
+
 # enum.global_enum writes names into any loaded module: here it replaced the box's own plain_copy, so the next import
 # handed over the real json module and, through it, a way to open any file (found Dec 12 on this repo's old box).
 OWN_HELPER_PROBE = """import enum

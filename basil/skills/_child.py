@@ -156,6 +156,12 @@ def lock_down():
     import warnings
     import zoneinfo
 
+    # The standard library imports these on first use, and an import after the lock is refused (found on Python
+    # 3.14): typing's string annotations need contextlib, and zoneinfo.available_timezones() needs
+    # importlib.resources where no tzdata package is installed (a Mac). Loading them is not a skill importing them.
+    import contextlib  # noqa: F401
+    import importlib.resources  # noqa: F401
+
     for name in ALLOWED_IMPORTS:
         importlib.import_module(name)
     for codec in CODECS:
