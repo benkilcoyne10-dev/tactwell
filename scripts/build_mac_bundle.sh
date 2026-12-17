@@ -30,7 +30,8 @@ newest() {  # the larger of two macOS versions
 }
 
 bundle() {
-  local app="$1" lock="$2" version="$3" out="$4" arch py py_sha min stage tarball tag
+  local app="$1" lock="$2" version="$3" out="$4" arch py py_sha min tarball tag
+  # stage stays global: the EXIT trap reads it after this function has returned
   arch="$(uname -m)"
   case "$arch" in
     arm64) py="$PBS_ARM64"; py_sha="$PBS_ARM64_SHA"; min="$PBS_MIN_ARM64" ;;
