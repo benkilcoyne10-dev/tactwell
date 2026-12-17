@@ -1,0 +1,164 @@
+# Tactwell's Mac install, end to end, on GitHub's standard macOS runners. Runs on a push to mac-install-test only.
+#
+# For each chip it builds the download, runs the one-line install the way a person would (curl | bash) with
+# Gatekeeper on, checks signatures and quarantine marks, answers one chat with a pretend model, starts Tactwell from
+# its app, runs the test suite, and uninstalls. Nothing is uploaded: the build stays inside the run. The facts the
+# run measured are printed at the end and in the run summary.
+# The tarballs come from this run, not from a release, so the install reads them from a file:// address
+# (TACTWELL_TEST=1). Everything else is the script a person runs.
+name: mac-install
+on:
+  push:
+    branches: [mac-install-test]
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15-intel]   # Apple silicon (macOS 26), Intel (macOS 15)
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      VERSION: 0.1.6-mactest
+      HARDWARE_MODE: simulator
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4.4.0
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, build machine only
+        with:
+          python-version: "3.14"
+      - name: Where the facts go
+        run: |
+          echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"
+          echo "FACTS=$RUNNER_TEMP/facts.txt" >> "$GITHUB_ENV"
+          { echo "runner: ${{ matrix.runner }}"; echo "macOS: $(sw_vers -productVersion)"; echo "chip: $(uname -m)"; } > "$RUNNER_TEMP/facts.txt"
+
+      - name: Build the dashboard
+        working-directory: hud
+        run: npm ci && npm run build
+
+      - name: Cut the Mac package list
+        run: |
+          pip install -e ".[dev]" >/dev/null
+          cd scripts && python - <<'EOF'
+          import build_mac_zip as m, build_release as br
+          lock = open("../requirements.lock", encoding="utf-8").read()
+          open("../requirements-mac.lock", "w", encoding="utf-8").write(m.mac_lock(lock, m.closure(br.core_requirements(".."))))
+          # the test runner, for the suite step only; never in the download
+          open("../requirements-mac-test.lock", "w", encoding="utf-8").write(m.mac_lock(lock, m.closure(["pytest", "pytest-asyncio"])))
+          EOF
+
+      - name: Build the download for this chip
+        run: |
+          bash scripts/build_mac_bundle.sh bundle . requirements-mac.lock "$VERSION" "$OUT"
+          a="$(uname -m)"
+          { echo "download: $(du -h "$OUT/tactwell-$VERSION-macos-$a.tar.gz" | cut -f1)"
+            echo "unpacked: $(cat "$OUT/$a.mb") MB"
+            echo "minimum macOS: $(cat "$OUT/$a.min-macos")"; } >> "$FACTS"
+
+      - name: Write install.sh for this download
+        run: bash scripts/build_mac_bundle.sh render "$VERSION" "$OUT" > "$OUT/install.sh" && grep -n '^SHA_\|^MIN_\|^NEED' "$OUT/install.sh"
+
+      - name: Gatekeeper is on, as on a person's Mac
+        run: |
+          before="$(spctl --status 2>&1)"
+          # a runner image may ship with it off; turning protection on is fine, the test means nothing without it
+          echo "$before" | grep -q "assessments enabled" ||
+            { sudo spctl --global-enable 2>/dev/null || sudo spctl --master-enable; }
+          after="$(spctl --status 2>&1)"
+          echo "Gatekeeper: before \"$before\", during the test \"$after\"" | tee -a "$FACTS"
+          echo "$after" | grep -q "assessments enabled"
+
+      - name: Install with the one line, the way a person does
+        run: |
+          # a clean home folder, like a new user account: nothing from this checkout or setup-python is used
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          t0=$(date +%s)
+          cat "$OUT/install.sh" | TACTWELL_TEST=1 TACTWELL_NO_OPEN=1 TACTWELL_DOWNLOAD_BASE="file://$OUT" bash
+          echo "install time: $(( $(date +%s) - t0 )) s (local file, no download time)" | tee -a "$FACTS"
+          test -x "$HOME/Applications/Tactwell.app/Contents/MacOS/Tactwell"
+          curl -fs -o /dev/null http://127.0.0.1:8765/
+
+      - name: Signatures and quarantine marks on what was installed
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          R="$HOME/Library/Application Support/Tactwell"
+          # Apple silicon kills native code without a valid signature (ad-hoc is enough): check every compiled file
+          n=0 bad=0
+          while IFS= read -r -d '' f; do
+            file -b "$f" | grep -q Mach-O || continue
+            n=$((n + 1))
+            codesign -v "$f" 2>/dev/null || { bad=$((bad + 1)); [ "$bad" -le 20 ] && echo "no valid signature: ${f#$R/}"; }
+          done < <(find "$R/python" -type f \( -perm -u+x -o -name '*.so' -o -name '*.dylib' \) -print0)
+          echo "codesign -v: $n compiled files, $bad without a valid signature" | tee -a "$FACTS"
+          [ "$n" -gt 0 ]
+          [ "$(uname -m)" = x86_64 ] || [ "$bad" = 0 ]   # Intel runs unsigned code; Apple silicon does not
+          # curl adds no quarantine mark and the app is made here: nothing installed may carry one
+          marks="$(xattr -rl "$R" "$HOME/Applications/Tactwell.app" 2>/dev/null || true)"   # no pipe: pipefail + grep -q could pass a hit
+          case "$marks" in *com.apple.quarantine*) echo "quarantine marks: FOUND" | tee -a "$FACTS"; exit 1 ;; esac
+          echo "quarantine marks: none" >> "$FACTS"
+          # for the record: Gatekeeper's verdict if the app were ever assessed (expected "rejected": it is unsigned)
+          echo "spctl on the app: $(spctl -a -vv -t exec "$HOME/Applications/Tactwell.app" 2>&1 | tr '\n' ' ')" | tee -a "$FACTS"
+
+      - name: Second run is safe
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          cat "$OUT/install.sh" | TACTWELL_TEST=1 TACTWELL_NO_OPEN=1 TACTWELL_DOWNLOAD_BASE="file://$OUT" bash | tee second.log
+          grep -q "already installed" second.log
+
+      - name: One chat with a pretend model
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          R="$HOME/Library/Application Support/Tactwell"
+          "$R/python/bin/python3" installer/mac/ci/fake_model.py 18767 &
+          printf 'BASIL_LOCAL_LLM_URL=http://127.0.0.1:18767/v1\nBASIL_LOCAL_LLM_MODEL=tactwell-fake\n' >> "$R/settings.env"
+          "$R/tactwell" stop && TACTWELL_NO_OPEN=1 "$R/tactwell" start
+          reply="$(curl -fs -m 120 -X POST http://127.0.0.1:8765/api/chat -H 'Content-Type: application/json' \
+                   -d '{"text":"say something","id":"ci-1"}')"
+          echo "$reply"
+          echo "$reply" | grep -q FAKE-MODEL-OK && echo "chat with a pretend model: answered" >> "$FACTS"
+
+      - name: Start from the app, as a double-click does
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          "$HOME/Library/Application Support/Tactwell/tactwell" stop
+          open -W "$HOME/Applications/Tactwell.app"   # it also opens the runner's browser, as it would for a person
+          for i in $(seq 1 60); do
+            curl -fs -o /dev/null http://127.0.0.1:8765/ && { echo "start from the app: running" >> "$FACTS"; exit 0; }
+            sleep 2
+          done
+          exit 1
+
+      - name: Test suite, with the installed Python
+        if: success() || failure()
+        run: |
+          R="$RUNNER_TEMP/home/Library/Application Support/Tactwell"
+          "$R/python/bin/python3" -m pip install -q --require-hashes --only-binary=:all: -r requirements-mac-test.lock
+          cd "$R/app"
+          code=0
+          "$R/python/bin/python3" -m pytest -q -p no:cacheprovider 2>&1 | tee "$RUNNER_TEMP/pytest.log" || code=$?
+          echo "suite: $(tail -n 1 "$RUNNER_TEMP/pytest.log")" >> "$FACTS"
+          exit $code
+
+      - name: Logs
+        if: failure()
+        run: cat "$RUNNER_TEMP/home/Library/Application Support/Tactwell/logs/"*.log || true
+
+      - name: Uninstall
+        if: success() || failure()
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          cat "$OUT/install.sh" | bash -s -- --uninstall --delete-data
+          test ! -e "$HOME/Library/Application Support/Tactwell" && test ! -e "$HOME/Applications/Tactwell.app"
+          ! curl -fs -m 2 -o /dev/null http://127.0.0.1:8765/
+          echo "uninstall: nothing left" >> "$FACTS"
+
+      - name: Facts
+        if: always()
+        run: |
+          cat "$FACTS"
+          { echo "### ${{ matrix.runner }}"; echo '```'; cat "$FACTS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
