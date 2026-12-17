@@ -12,6 +12,9 @@ on:
     branches: [mac-install-test]
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash   # GitHub then runs bash -eo pipefail: a failure inside a pipe (pytest | tee) fails the step
 jobs:
   mac:
     strategy:
@@ -48,8 +51,12 @@ jobs:
           import build_mac_zip as m, build_release as br
           lock = open("../requirements.lock", encoding="utf-8").read()
           open("../requirements-mac.lock", "w", encoding="utf-8").write(m.mac_lock(lock, m.closure(br.core_requirements(".."))))
-          # the test runner, for the suite step only; never in the download
-          open("../requirements-mac-test.lock", "w", encoding="utf-8").write(m.mac_lock(lock, m.closure(["pytest", "pytest-asyncio"])))
+          # the test runner, for the suite step only; never in the download. The app on a Mac does not need
+          # cryptography (updates.Updater.check stops at one_click(): no runtime/ folder), but two test files import
+          # it. The locked cryptography has Apple silicon wheels only, so Intel skips those two files.
+          import platform
+          extra = ["cryptography"] if platform.machine() == "arm64" else []
+          open("../requirements-mac-test.lock", "w", encoding="utf-8").write(m.mac_lock(lock, m.closure(["pytest", "pytest-asyncio"] + extra)))
           EOF
 
       - name: Build the download for this chip
@@ -67,11 +74,11 @@ jobs:
         run: |
           before="$(spctl --status 2>&1)"
           # a runner image may ship with it off; turning protection on is fine, the test means nothing without it
-          echo "$before" | grep -q "assessments enabled" ||
-            { sudo spctl --global-enable 2>/dev/null || sudo spctl --master-enable; }
+          case "$before" in *"assessments enabled"*) ;; *)
+            sudo spctl --global-enable 2>/dev/null || sudo spctl --master-enable ;; esac
           after="$(spctl --status 2>&1)"
           echo "Gatekeeper: before \"$before\", during the test \"$after\"" | tee -a "$FACTS"
-          echo "$after" | grep -q "assessments enabled"
+          case "$after" in *"assessments enabled"*) ;; *) exit 1 ;; esac
 
       - name: Install with the one line, the way a person does
         run: |
@@ -90,7 +97,7 @@ jobs:
           # Apple silicon kills native code without a valid signature (ad-hoc is enough): check every compiled file
           n=0 bad=0
           while IFS= read -r -d '' f; do
-            file -b "$f" | grep -q Mach-O || continue
+            case "$(file -b "$f")" in *Mach-O*) ;; *) continue ;; esac   # no pipe: grep -q + pipefail can miss one
             n=$((n + 1))
             codesign -v "$f" 2>/dev/null || { bad=$((bad + 1)); [ "$bad" -le 20 ] && echo "no valid signature: ${f#$R/}"; }
           done < <(find "$R/python" -type f \( -perm -u+x -o -name '*.so' -o -name '*.dylib' \) -print0)
@@ -120,7 +127,7 @@ jobs:
           reply="$(curl -fs -m 120 -X POST http://127.0.0.1:8765/api/chat -H 'Content-Type: application/json' \
                    -d '{"text":"say something","id":"ci-1"}')"
           echo "$reply"
-          echo "$reply" | grep -q FAKE-MODEL-OK && echo "chat with a pretend model: answered" >> "$FACTS"
+          case "$reply" in *FAKE-MODEL-OK*) echo "chat with a pretend model: answered" >> "$FACTS" ;; *) exit 1 ;; esac
 
       - name: Start from the app, as a double-click does
         run: |
@@ -139,9 +146,17 @@ jobs:
           R="$RUNNER_TEMP/home/Library/Application Support/Tactwell"
           "$R/python/bin/python3" -m pip install -q --require-hashes --only-binary=:all: -r requirements-mac-test.lock
           cd "$R/app"
+          skip=()
+          if [ "$(uname -m)" != arm64 ]; then   # no Intel wheel for the locked cryptography (see the package list)
+            skip=(--ignore=tests/test_updates.py --ignore=tests/test_d15_15_update_check_full_disk.py)
+            echo "suite: skipped on Intel, needs cryptography: ${skip[*]}" >> "$FACTS"
+          fi
           code=0
-          "$R/python/bin/python3" -m pytest -q -p no:cacheprovider 2>&1 | tee "$RUNNER_TEMP/pytest.log" || code=$?
-          echo "suite: $(tail -n 1 "$RUNNER_TEMP/pytest.log")" >> "$FACTS"
+          "$R/python/bin/python3" -m pytest -q -p no:cacheprovider "${skip[@]}" 2>&1 | tee "$RUNNER_TEMP/pytest.log" || code=$?
+          last="$(tail -n 1 "$RUNNER_TEMP/pytest.log")"
+          echo "suite: $last" >> "$FACTS"
+          passed="$(printf '%s\n' "$last" | sed -E -n 's/(^|.*[^0-9])([0-9]+) passed.*/\2/p')"
+          [ "${passed:-0}" -gt 0 ] || { echo "the suite passed no tests"; exit 1; }
           exit $code
 
       - name: Logs
