@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useData } from "./useData";
 
-type Entry = { day: string; label: string; lines: string[]; missions: Record<string, string>; text: string };
+type Entry = { day: string; label: string; lines: string[]; missions: Record<string, string>; text: string; notes?: string[] };
 type Log = { entries: Entry[]; today_so_far: Entry | null };
 
 /** The captain's log: five lines a day, written at 10 PM from Basil's own stores, newest first.
@@ -19,7 +19,7 @@ export default function CaptainsLog({ version }: { version: number }) {
         <input className="w-40 rounded-md border border-edge bg-transparent px-2 py-1 text-xs" placeholder="Search days"
           value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the captain's log" />
       </div>
-      {!days.length && <p className="mt-2 text-xs text-dim">{q ? "No day mentions that." : "The first entry is written at 10 PM."}</p>}
+      {!days.length && <p className="mt-2 text-xs text-dim">{q ? "No day mentions that." : "The first entry is written at 10 PM. Say \"captain's log\" to add your own."}</p>}
       <ol className="mt-2 space-y-1.5 border-l border-edge pl-3">
         {days.slice(0, 30).map((e, i) => {
           const isOpen = open === e.day || (open === null && i === 0);
@@ -32,6 +32,7 @@ export default function CaptainsLog({ version }: { version: number }) {
               </button>
               {isOpen && (
                 <ul className="mt-1 space-y-0.5 text-[12.5px] text-dim">
+                  {e.notes?.map((n, k) => <li key={`n${k}`} className="text-text">“{n}”</li>)}
                   {e.lines.map((l, k) => <li key={k}>{l}</li>)}
                 </ul>
               )}

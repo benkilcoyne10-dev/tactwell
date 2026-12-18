@@ -115,9 +115,10 @@ async def test_a_reminder_with_a_time_said_is_set(bus) -> None:  # type: ignore[
     assert out["text"] == "Set for 3 PM."
 
 
-@pytest.mark.parametrize("family,ctx,want", [("llama", 4096, "small"), ("llama", 8192, "small"),
+# 0.2.0 has no "small" tier: a tool-using model made with under 16k gets the compact turn, whatever its family
+@pytest.mark.parametrize("family,ctx,want", [("llama", 4096, "compact"), ("llama", 8192, "compact"),
                                              ("qwen3", 4096, "compact"), ("qwen3", 8192, "compact"),
-                                             ("mistral", 12000, "small"), ("llama", 16384, "full")])
+                                             ("mistral", 12000, "compact"), ("llama", 16384, "full")])
 async def test_under_16k_never_gets_the_full_toolbelt(bus, family: str, ctx: int, want: str) -> None:  # type: ignore[no-untyped-def]
     async with Ollama([], "m", family, ctx) as fake:
         eng = LocalEngine(bus, ToolRegistry(), fake.url, "m", lambda: "S")

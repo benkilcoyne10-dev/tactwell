@@ -16,6 +16,8 @@ import time
 from datetime import date, timedelta
 from typing import Any
 
+from ..localpack import L
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS clients(
     id INTEGER PRIMARY KEY,
@@ -235,7 +237,7 @@ def register_crm_tools(registry: Any, crm: ClientCRM) -> None:
             return {"error": str(exc)}
 
     registry.register(Tool(
-        "clients", "the user's Acme Coaching CRM: leads, trials, paying clients and alumni with goals, start dates, "
+        "clients", L("the user's Acme Coaching CRM: leads,") + " trials, paying clients and alumni with goals, start dates, "
         "notes, next touchpoints due, and paying clients he hasn't touched in 2+ weeks. Pass name for one client.",
         obj_schema({"name": {"type": "string"}}, []), clients, category="cos"))
     registry.register(Tool(

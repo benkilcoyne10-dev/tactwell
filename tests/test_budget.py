@@ -48,7 +48,7 @@ async def test_budget_stops_background_thinking_but_not_the_user(settings, fake_
         background = await app.brain.ask("check the house", session="autonomous", source="autonomous")
         assert background.stop_reason == "budget" and background.text == ""
         assert rec.of("brain.budget")
-        user = await app.chat("are you there?")
+        user = await app.chat("what do you think?")
         assert user["text"] == "Still here for you."
         assert len(fake_client.stream_calls) == 2  # the background turn never reached the API
         report = await app.scout.run(reason="weekly")

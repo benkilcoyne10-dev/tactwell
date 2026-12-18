@@ -46,7 +46,7 @@ function Test-StartUnderWay {
 
 function Open-App {
     if ($AtSignIn) { return }
-    Invoke-Change "open $AppUrl in your browser" { Start-Process $AppUrl }
+    $null = Open-Page $AppUrl "$AppName is at"
 }
 
 function Start-AppWindow {

@@ -8,16 +8,17 @@ It only proposes. A run does two model calls:
 2. **Structure**: the findings become a short JSON list (structured outputs), checked here,
    with repositories it already proposed filtered out.
 
-The ideas land as one task waiting on the user ("Which of these should we try?"). Approving
-one means asking Basil to draft it as a pending skill, which still needs approval before it
-runs, or bringing it to a developer session. The scout never edits Basil, installs anything,
-or changes settings by itself.
+The ideas land as one task waiting on the user ("Which of these should we try?"). Each idea on
+the Tasks page has two buttons: "Try this" (Basil plans it and saves the plan as a note) and
+"Build it" (Basil hands it to Claude Code, which still waits for the user's yes). The scout
+never edits Basil, installs anything, or changes settings by itself.
 """
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import re
 import time
 from datetime import datetime
 from typing import Any
@@ -308,9 +309,24 @@ class GitHubScout:
         for n, idea in enumerate(ideas, 1):
             lines.append(f"{n}. {idea['title']} ({idea['kind']}, {idea['effort']} effort)\n"
                          f"   {idea['repo_url']}\n   {idea['summary']}\n   Why: {idea['why']}\n   Risks: {idea['risks']}")
-        lines.append("Nothing here has been installed or changed. Pick one and I'll draft it as a pending skill "
-                     "for you to approve, or save it as a change to build in a developer session.")
+        lines.append("Nothing here has been installed or changed. Try this: I plan it and save the plan as a note. "
+                     "Build it: I hand it to Claude Code, after your yes.")
         return "\n\n".join(lines)
+
+
+_IDEA = re.compile(r"\d+\.\s+\S.*\n\s*https://github\.com/")  # one idea as _note writes it: a numbered title, then its repo
+
+
+def keep_ideas(old: str, new: str) -> str:
+    """A progress note on the scout's task goes under the idea list, never over it.
+
+    The Tasks page builds its idea cards and their buttons from this note. The first "Try this" used to end with
+    Basil replacing the whole list by one status line, and the other ideas left the page with it (Dec 14, and the
+    two lists before that). A note that brings its own idea list still replaces the old one."""
+    ideas = [b.strip("\n") for b in re.split(r"\n\s*\n", old or "") if _IDEA.match(b.strip())]
+    if not ideas or _IDEA.search(new or ""):
+        return new
+    return "\n\n".join(ideas + ([new.strip()] if (new or "").strip() else []))
 
 
 def register_scout_tools(registry: Any, scout: GitHubScout) -> None:

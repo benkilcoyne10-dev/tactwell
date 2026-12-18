@@ -133,7 +133,7 @@ class ConditionalReminders:
             data = await self.weather.get()
         except Exception:  # noqa: BLE001
             return None
-        return data if data.get("available") else None
+        return data if data.get("available") and not data.get("stale") else None  # old numbers decide nothing
 
     async def evaluate(self, cond: dict[str, Any]) -> tuple[bool | None, str]:
         """(holds, the data behind it). None means Basil couldn't check, and the reason says why."""

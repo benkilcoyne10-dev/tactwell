@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -40,7 +41,11 @@ NEVER = re.compile(
     # other places a sign-in or key is kept (security review, SR2)
     r"google_token|google_credentials|push_vapid|garmin_tokens?|emergency_kit|\bid_(?:rsa|ed25519)\b|[\\/]\.ssh\b|"
     # the Hue bridge's key (1.2): it runs every light on the bridge from anywhere on the home network
-    r"\bhue\.json\b", re.I)
+    r"\bhue\.json\b|"
+    # sign-ins other programs keep in plain files: git, cloud and package tools, Firefox, PowerShell's history
+    r"\.git-credentials\b|\.aws[\\/]|(?:\bgh|github cli)[\\/]hosts\.yml\b|\.docker[\\/]config\.json\b|"
+    r"\.npmrc\b|\.pypirc\b|[._]netrc\b|\.pgpass\b|\bpgpass\.conf\b|\blogins\.json\b|\bkey4\.db\b|"
+    r"\bconsolehost_history\.txt\b", re.I)
 RUNS_CODE = re.compile(r"\.(?:exe|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|msc|scr|scf|lnk|url|reg|com|cpl|"
                        r"inf|jar|py|pyw|chm|application|appref-ms)$", re.I)
 # the file types pc_open hands to Windows unasked: things that are read, looked at or listened to. Anything else,
@@ -195,7 +200,7 @@ def classify(command: str) -> str:
             return "change"  # nothing read from this PC goes into an address, and only well-known ones are asked
         if head in _CONTENT and (re.search(r"[*?\[$]", cmd) or (piped and _LISTERS & set(heads))
                                  or (piped and head not in ("select-string", "findstr", "more"))
-                                 or re.search(r"basil|(?:^|\s)/s\b", bare, re.I)):
+                                 or re.search(r"basil|tactwell|(?:^|\s)/s\b", bare, re.I)):
             # a wildcard, a variable, a file list or a recursive search could sweep up .env, and anything in Basil's
             # own folder (his data, his settings) waits for the user
             return "change"
@@ -336,12 +341,13 @@ class PC:
         # command must never press the button that approves the next one
         self.running += 1
         try:
-            proc = await asyncio.create_subprocess_exec(
-                "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command, env=clean_env(),
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, cwd=str(Path.home()))
+            # started and waited on in a thread: creating a process can hold the event loop for seconds
+            proc = await asyncio.to_thread(
+                subprocess.Popen, ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+                env=clean_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=str(Path.home()))
             try:
-                out, err = await asyncio.wait_for(proc.communicate(), timeout=TIMEOUT_S)
-            except asyncio.TimeoutError:
+                out, err = await asyncio.to_thread(proc.communicate, timeout=TIMEOUT_S)
+            except subprocess.TimeoutExpired:
                 await asyncio.to_thread(kill_tree, proc.pid)  # and whatever the command started
                 proc.kill()
                 return {"exit": None, "output": f"(stopped after {TIMEOUT_S} s)"}
@@ -434,7 +440,7 @@ def register_pc_tools(registry: Any, pc: PC) -> None:
             os.startfile(str(path))  # type: ignore[attr-defined]
             pc.record("open", str(path), c.source, "done")
             return {"status": "done", "opened": str(path)}
-        app = match_app(target, start_menu_apps())
+        app = match_app(target, await asyncio.to_thread(start_menu_apps))
         if app is None:
             return {"status": "not found", "reason": f"no app, file or folder called {target}"}
         os.startfile(str(app))  # type: ignore[attr-defined]

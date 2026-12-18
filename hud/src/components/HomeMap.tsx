@@ -134,7 +134,12 @@ function RoomSheet({ room, layout, basil, onClose }: { room: Room; layout: Layou
 
         {live ? (
           <>
-            <section className="panel-flat space-y-4">
+            {live.no_light ? (
+              <section className="panel-flat flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-faint"><Icon name="bulb" size={18} /></span>
+                <div className="flex-1 text-sm text-dim">No bulb here yet.</div>
+              </section>
+            ) : <section className="panel-flat space-y-4">
               <div className="flex items-center gap-3">
                 <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${live.light.on ? "bg-warm/15 text-warm" : "bg-ink text-faint"}`}><Icon name="bulb" size={18} /></span>
                 <div className="flex-1">
@@ -163,7 +168,7 @@ function RoomSheet({ room, layout, basil, onClose }: { room: Room; layout: Layou
                 </div>
                 <p className="mt-2 text-[11px] text-faint">Real bulbs may only do warm, white and daylight.</p>
               </div>
-            </section>
+            </section>}
             <section className="panel-flat flex items-center gap-3">
               <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${live.motion ? "bg-warn/15 text-warn" : "bg-ink text-faint"}`}><Icon name="walk" size={18} /></span>
               <div className="flex-1">

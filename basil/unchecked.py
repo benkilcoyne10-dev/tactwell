@@ -17,7 +17,7 @@ FEEDS = {
     "house": "locks, garage and house alerts",
     "brain": "the model's read on your day",
 }
-NOT_SET_UP = ("never synced", "not connected", "demo calendar", "simulator", "no API key")
+NOT_SET_UP = ("never synced", "not connected", "demo calendar", "simulator", "no model yet")
 
 
 def _ago(ts: float | None, now: float) -> str:

@@ -15,6 +15,7 @@ import asyncio
 import contextlib
 import csv
 import io
+import json
 import logging
 import re
 import time
@@ -394,6 +395,22 @@ class HealthStore:
         return {"type": "fit", "rows": count}
 
     # ------------------------------------------------------------------ Garmin Connect
+    SLEEP_START_KEY = "watch.sleep_start"
+
+    def note_sleep_start(self, day: str, stamp_ms: Any) -> None:
+        """The watch's reported sleep start for the night ending on ``day`` (UTC), the last 14 nights kept."""
+        try:
+            moment = datetime.fromtimestamp(int(stamp_ms) / 1000, timezone.utc)
+        except (TypeError, ValueError, OverflowError, OSError):
+            return
+        try:
+            kept = json.loads(self.db.get_setting(self.SLEEP_START_KEY, "") or "{}")
+        except ValueError:
+            kept = {}
+        kept = kept if isinstance(kept, dict) else {}
+        kept[day] = moment.isoformat()
+        self.db.set_setting(self.SLEEP_START_KEY, json.dumps(dict(sorted(kept.items())[-14:]), sort_keys=True))
+
     def real_days(self, since: str) -> int:
         """Days of the user's own numbers on file since a date (the simulator's samples don't count)."""
         row = self.db.one("SELECT COUNT(*) AS n FROM health_daily WHERE date>=? AND COALESCE(source, '') "
@@ -438,6 +455,8 @@ class HealthStore:
                     score = ((sleep.get("sleepScores") or {}).get("overall") or {}).get("value")
                     if score is not None:
                         values["sleep_score"] = score
+                    if sleep.get("sleepStartTimestampGMT"):  # the wake light counts from it
+                        self.note_sleep_start(day, sleep["sleepStartTimestampGMT"])
                 except Exception as exc:  # noqa: BLE001
                     _raise_if_limited(exc)
                     log.warning("Garmin sleep for %s failed: %s", day, exc)
@@ -723,7 +742,9 @@ def register_health_tools(registry: ToolRegistry, store: HealthStore, workspace:
                              "last four weeks against the four before. For 'how's my sleep been over the months' or "
                              "'what was my best week'.",
          obj_schema({"weeks": {"type": "integer", "minimum": 4, "maximum": 104}}), health_long_term),
-        ("log_food", "Add an item to the food log.",
+        ("log_food", "Add an item to the food log. From a meal photo, give the user the calorie and protein estimate as an "
+                     "estimate and ask first; call this only after his yes, with \"(est.)\" ending the item. Leave "
+                     "out any number you can't estimate, never zero.",
          obj_schema({"item": {"type": "string", "minLength": 1}, "calories": {"type": "number", "minimum": 0},
                      "protein_g": {"type": "number", "minimum": 0}, "carbs_g": {"type": "number", "minimum": 0},
                      "fat_g": {"type": "number", "minimum": 0}, "time": {"type": "string"},

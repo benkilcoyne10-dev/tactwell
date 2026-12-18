@@ -27,7 +27,7 @@ test("a new confirm request and its error are announced", () => {
 });
 
 test("a sheet takes focus, keeps Tab inside and gives focus back", () => {
-  const s = src("components/Sheet.tsx");
+  const s = src("components/Sheet.tsx") + src("components/useModalFocus.ts");  // the focus work lives in the shared hook
   assert.match(s, /ref=\{box\} tabIndex=\{-1\}/);
   assert.match(s, /box\.current\?\.focus\(\)/);
   assert.match(s, /back\.focus\(/);

@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 import json
 import logging
 import re
@@ -26,8 +27,9 @@ from .. import paid
 from ..brand import said
 from ..config import Settings
 from ..events import EventBus
+from ..security import no_pin, shown_text
 from ..skills.registry import ToolContext, ToolRegistry, ToolResult
-from . import taint
+from . import prune, taint, tool_tiers
 from .persona import build_system_prompt
 
 log = logging.getLogger(__name__)
@@ -144,7 +146,8 @@ class Conversation:
     summary: str = ""
     effort: str | None = None
     backup_used: bool = False  # the backup brain has already said it's standing in, this conversation
-    stale: bool = False  # The user had it forgotten while a turn was running: emptied before the next one
+    stale: bool = False  # the user had it forgotten while a turn was running: emptied before the next one
+    tools: list[dict[str, Any]] | None = None  # this turn's tool list, fixed for all its rounds (brain/tool_tiers.py)
 
 
 @dataclass
@@ -186,6 +189,9 @@ class Brain:
         self.bus = bus
         self.memory = memory
         self.context_fn = context_fn
+        # after_fn(said, source, room, reply) -> a line to add after the answer, or "": the app's wit (brain/wit.py)
+        self.after_fn: Any = None
+        self._asides: dict[str, asyncio.Future[str]] = {}  # session -> the aside being written after its answer
         self._client = client
         self._given = client is not None  # one made lazily below doesn't mean there is a key
         self.conversations: dict[str, Conversation] = {}
@@ -300,6 +306,10 @@ class Brain:
 
     def reset(self, session: str) -> None:
         self.conversations.pop(session, None)
+        if not session.startswith("zz-test"):
+            from . import pickup
+
+            pickup.mark_cleared(self.memory, session)  # a cleared chat stays gone after a restart
 
     def drop_history(self, term: str | None = None) -> None:
         """Empty the live history (all of it, or conversations that mention ``term``). Turn numbers stay: a pending
@@ -312,13 +322,17 @@ class Brain:
                     convo.stale = True  # a running turn needs its own messages to finish
                 else:
                     convo.messages, convo.summary = [], ""
+        from . import pickup
+
+        pickup.mark_cleared(getattr(self, "memory", None))  # nothing said before this comes back after a restart
 
     def current_turn(self, session: str) -> int:
         return self.conversation(session).turn_id
 
     # ------------------------------------------------------------------ request building
     def tools_payload(self) -> list[dict[str, Any]]:
-        tools = self.registry.api_tools(eager=True)
+        """The always-on tools in name order, then ``search_tools`` and the dormant ones deferred (tool_tiers.py)."""
+        tools = tool_tiers.payload(self.registry, eager=True)
         if self.settings.web_search:
             tools.append({"type": "web_search_20260209", "name": "web_search"})
             tools.append({"type": "web_fetch_20260209", "name": "web_fetch"})
@@ -341,7 +355,7 @@ class Brain:
             "model": self.settings.model,
             "max_tokens": max_tokens or self.settings.max_tokens,
             "system": said(self.system_blocks),
-            "tools": said(self.tools_payload()),
+            "tools": said(convo.tools or self.tools_payload()),
             "messages": convo.messages,
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": effort},
@@ -354,8 +368,8 @@ class Brain:
 
     def _skip_thinking(self, convo: Conversation, ctx: ToolContext) -> bool:
         """Spoken turns skip extended thinking: replies are one to three sentences, and thinking cost
-        about half a second before the first word even at low effort (measured). A conversation that
-        already holds thinking keeps it, so its history never switches mode halfway."""
+        about half a second before the first word even at low effort (measured). History that still
+        holds thinking (this turn's own earlier rounds) keeps it, so a turn never switches mode halfway."""
         if ctx.source != "voice" or not getattr(self.settings, "voice_fast", True):
             return False
         return not any(isinstance(b, dict) and b.get("type") in ("thinking", "redacted_thinking")
@@ -382,7 +396,10 @@ class Brain:
         """Earlier turns' context goes before a new turn: only the newest clock and house reach the model. Each old
         context carried its own time and house (a front door open an hour ago), and the model read the time of day
         and the open door off them ("night mode" at 1 PM, the door warning on every unrelated ask, Dec 7). Only the
-        last turn's request changes, so the cached prefix before it still holds."""
+        last turn's request changes, so the cached prefix before it still holds.
+
+        Earlier turns' thinking goes too: each block is signed against everything before it, so once a context is
+        removed the API refuses the next request (400, "bound to a different conversation", Dec 13)."""
         kept: list[dict[str, Any]] = []
         for m in messages:
             if m.get("role") == "system":
@@ -393,6 +410,12 @@ class Brain:
                 rest = [b for b in content
                         if not (isinstance(b, dict) and str(b.get("text", "")).startswith("<context>\n"))]
                 m = {**m, "content": rest or [{"type": "text", "text": "(earlier context)"}]}
+            elif m.get("role") == "assistant" and isinstance(content, list):
+                rest = [b for b in content
+                        if not (isinstance(b, dict) and b.get("type") in ("thinking", "redacted_thinking"))]
+                if not rest:
+                    continue
+                m = {**m, "content": rest}
             kept.append(m)
         messages[:] = kept
 
@@ -422,13 +445,16 @@ class Brain:
         purpose: str | None = None,
         outside: str = "",
         words: str = "",
+        heard: str = "",
     ) -> BrainReply:
         """``prefer`` ('claude' or 'local') overrides the user's brain.mode for this one turn (Systems → Try it).
         ``purpose`` names the feature in the usage ledger (default from the source and session; see turn_purpose).
         ``outside`` names what other people's words ``text`` already carries (the briefing's mail and calendar):
         the turn starts as if it had read them (brain/taint.py), and none of ``text`` counts as the user's own words: it
         isn't logged as him talking, isn't shown to what listens for his words, and builds no context (SR10).
-        ``words``, with ``outside``, is the part the user typed beside a shared item: that alone counts as his (SR9)."""
+        ``words``, with ``outside``, is the part the user typed beside a shared item: that alone counts as his (SR9).
+        ``heard`` is what the person said when ``text`` is that with a lesson put in (memory/corrections.py): every
+        gate reads ``heard``, the model answers ``text``."""
         purpose = " ".join(str(purpose).split())[:40] if purpose else turn_purpose(source, session)
         convo = self.conversation(session)
         refused = (self.guard is not None and bool(self.guard.refusal())  # a local mind costs nothing
@@ -439,16 +465,25 @@ class Brain:
                 await self.bus.publish("brain.budget", {"session": session, "source": source,
                                                         "budget": self.settings.daily_budget_usd})
             return BrainReply(text="", session=session, turn_id=convo.turn_id, stop_reason="budget")
+        pending = self._asides.get(session)
+        if pending is not None and source in USER_SOURCES:
+            pending.cancel()  # a new question never waits for the last answer's aside
         async with convo.lock:
             if convo.stale:
                 convo.messages, convo.summary, convo.stale = [], "", False
             if len(convo.messages) > self.settings.max_history_messages:
                 await self._compact(convo)
+            picked_up = False
+            if convo.turn_id == 0 and source in USER_SOURCES and self.memory is not None:
+                from . import pickup  # the first turn since a start: this conversation's last turns come back
+
+                convo.messages = pickup.restore(self.memory, session)
+                picked_up = bool(convo.messages)
             convo.turn_id += 1
             turn_id = convo.turn_id
             chosen_effort = self.choose_effort(text, source, effort)
             context = ""
-            said = words if outside else text  # The user's own words this turn
+            said = words if outside else (heard or text)  # The user's own words this turn
             if self.context_fn is not None:
                 session_token = TURN_SESSION.set(session)  # the context provider reads which surface asked
                 try:
@@ -457,26 +492,43 @@ class Brain:
                     log.exception("context provider failed")
                 finally:
                     TURN_SESSION.reset(session_token)
+            from . import secretguard
+
+            # a saved password or code goes to the model only when the user's own words ask for it
+            asking = secretguard.own_words(said, convo.messages)
+            context = secretguard.mask(context, asking)
             # "zz-test…" sessions are test traffic: they never enter the user's history (Rewind, counts, recall)
             logged = self.memory is not None and not session.startswith("zz-test")
             import time as _time
 
             turn_t0 = _time.monotonic()  # the reply time goes into the history (the local quality gate reads it)
+            first: list[float] = []  # when his first words showed or were spoken: the wait he actually felt
+
+            def first_words(event: Any) -> None:
+                if not first and event.data.get("session") == session and str(event.data.get("delta", "")).strip():
+                    first.append(_time.monotonic())
+
+            stop_first = self.bus.subscribe("brain.text", first_words)
+            # a PIN typed to confirm goes to the model (it passes it on) but not into the history or to other screens
+            shown = await shown_text(said, getattr(self.settings, "pin_hash", ""))
             if logged and said:
-                self.memory.log_episode(session, "user", said, {"source": source, "room": room})
+                self.memory.log_episode(session, "user", shown, {"source": source, "room": room})
             self._drop_old_photos(convo.messages, 0 if images else 1)
             self._retire_context(convo.messages)
             start_index = len(convo.messages)
             convo.messages.extend(self._user_message(text, images, context))
             user_end = len(convo.messages)
-            await self.bus.publish("brain.turn_start", {"session": session, "source": source, "text": said,
+            await self.bus.publish("brain.turn_start", {"session": session, "source": source, "text": shown,
                                                         "turn_id": turn_id, "effort": chosen_effort})
             ctx = ToolContext(session=session, source=source, room=room, turn_id=turn_id,
-                              user_text=said, read_outside=(outside,) if outside else (),
-                              context_outside=taint.CONTEXT_MARK in context)
+                              user_text=said, request="" if outside or not heard else text, read_outside=(outside,) if outside else (),
+                              # replies read back after a restart count like the ones carried from another
+                              # surface (cos/thread.py fences those): they may repeat a mail or an invite
+                              context_outside=taint.CONTEXT_MARK in context or picked_up)
             from .linkguard import LinkGuard
 
-            ctx.links = LinkGuard(f"{text}\n{context}")  # a shared item is the message itself: its links can be quoted
+            ctx.links = LinkGuard(f"{text}\n{context}",  # a shared item is the message itself: its links can be quoted
+                                  said=asking, seen=f"{context}\n{secretguard.history_text(convo.messages[:start_index])}")
             ctx.links.active = bool(outside)
             backup = self.backup if self.backup is not None and self.backup.ready else None
             from .backup import ClaudeUnavailable, claude_unreachable
@@ -528,6 +580,7 @@ class Brain:
                 if backup is None or not (failed_engine == "local" or claude_unreachable(exc)):
                     log.error("brain turn failed: %s: %s", type(exc).__name__, exc, exc_info=exc)
                     await self.bus.publish("brain.error", {"session": session, "error": f"{type(exc).__name__}: {exc}"})
+                    stop_first()
                     raise exc
                 log.warning("no brain answered (%s: %s); the backup brain answers", type(exc).__name__, exc)
                 try:
@@ -537,12 +590,53 @@ class Brain:
                     del convo.messages[start_index:]
                     await self.bus.publish("brain.error", {"session": session,
                                                            "error": f"{type(exc).__name__}: {exc}"})
+                    stop_first()
                     raise exc from backup_exc
+            from . import heldline
+
+            held = heldline.waiting(reply.tool_calls)
+            # what a held write waits for, as the last line of a reply to a person (a briefing has nobody to say
+            # yes); the held calls are kept with the reply either way, so a restart doesn't lose them
+            if held and source in USER_SOURCES:
+                ask = heldline.line(held, spoken=source == "voice")
+                reply.text = f"{reply.text}\n\n{ask}".strip()
+                last = convo.messages[-1] if convo.messages else {}
+                if last.get("role") == "assistant" and isinstance(last.get("content"), list):
+                    last["content"].append({"type": "text", "text": ask})
+                await self.bus.publish("brain.text", {"session": session, "delta": "\n\n" + ask})
+            elif (self.after_fn is not None and source in USER_SOURCES and reply.text.strip()
+                  and not (ctx.links is not None and ctx.links.active)):  # never after outside text: it may quote it
+                # after the whole answer, so the answer is what it would be without it and its first words aren't held
+                aside = asyncio.ensure_future(self.after_fn(said, source, room, reply))
+                self._asides[session] = aside  # the next question in this session cancels it (turn())
+                try:
+                    extra = await aside
+                except (Exception, asyncio.CancelledError):  # noqa: BLE001 - a nicety never costs the turn
+                    if not aside.cancelled():
+                        log.debug("the line after the answer failed", exc_info=True)
+                    elif (task := asyncio.current_task()) is not None and task.cancelling():
+                        raise  # this turn itself was cancelled, not only its aside
+                    extra = ""
+                finally:
+                    if self._asides.get(session) is aside:
+                        del self._asides[session]
+                if extra:
+                    reply.text = f"{reply.text.rstrip()} {extra}"
+                    last = convo.messages[-1] if convo.messages else {}
+                    if last.get("role") == "assistant" and isinstance(last.get("content"), list):
+                        last["content"].append({"type": "text", "text": extra})
+                    await self.bus.publish("brain.text", {"session": session, "delta": " " + extra})
+            if ctx.links is not None and ctx.links.active:  # kept as shown: no saved secret it wasn't asked for
+                reply.text = ctx.links.scrub(reply.text)
+                ctx.links.secrets.scrub(convo.messages[user_end:])
+            stop_first()
             if logged and reply.text:
                 self.memory.log_episode(session, "assistant", reply.text,
                                         {"tools": [c["name"] for c in reply.tool_calls],
+                                         **({"held": heldline.kept(held)} if held else {}),
                                          "failed": [c["name"] for c in reply.tool_calls if c.get("ok") is False],
                                          "ms": round((_time.monotonic() - turn_t0) * 1000),
+                                         **({"first_ms": round((first[0] - turn_t0) * 1000)} if first else {}),
                                          "engine": reply.engine})  # only Claude's replies grade the local mind
             await self.bus.publish("brain.done", {"session": session, **reply.to_dict()})
             return reply
@@ -553,7 +647,7 @@ class Brain:
         text = f"I got cut off partway. These already ran, so don't ask for them again: {names}."
         convo.messages.append({"role": "assistant", "content": [{"type": "text", "text": text}]})
         await self.bus.publish("brain.text", {"session": convo.session, "delta": " " + text})
-        calls = [{"id": c["id"], "name": c["name"], "input": c.get("input"), "ok": True, "result": ""} for c in ran]
+        calls = [{"id": c["id"], "name": c["name"], "input": no_pin(c.get("input")), "ok": True, "result": ""} for c in ran]
         return BrainReply(text=text, session=convo.session, turn_id=turn_id, stop_reason="interrupted",
                           tool_calls=calls, engine=engine)
 
@@ -589,6 +683,7 @@ class Brain:
         usage: dict[str, int] = {}
         stop_reason = "end_turn"
         max_tokens_retry = False
+        convo.tools = self.tools_payload()  # one list for the whole turn: a night re-check never lands mid-turn
         for _ in range(MAX_TOOL_ROUNDS):
             final = await self._stream_once(convo, ctx, effort, texts, thinking,
                                             self.settings.max_tokens * (2 if max_tokens_retry else 1))
@@ -631,14 +726,18 @@ class Brain:
             results = await asyncio.gather(*(self._run_or_hold(b, ctx, tainted_by) for b in tool_uses))
             blocks = []
             for block, result in zip(tool_uses, results):
-                tool_calls.append({"id": block["id"], "name": block["name"], "input": block.get("input"),
+                tool_calls.append({"id": block["id"], "name": block["name"], "input": no_pin(block.get("input")),
                                    "ok": not result.is_error, "result": result.content[:RESULT_PREVIEW]})
                 outside = taint.carries_outside(block["name"], self.registry.get(block["name"]), result.content,
                                                 result.is_error)
                 if ctx.links is not None:
                     ctx.links.read(result.content, outside)
+                refs = result.data.get("tool_reference") if (
+                    block["name"] == prune.SEARCH and isinstance(result.data, dict)) else None
                 blocks.append({"type": "tool_result", "tool_use_id": block["id"],
-                               "content": taint.fence(block["name"], result.content) if outside else result.content,
+                               # what search_tools found loads in this turn: the API expands the references
+                               "content": [{"type": "tool_reference", "tool_name": n} for n in refs] if refs else
+                               taint.fence(block["name"], result.content) if outside else result.content,
                                "is_error": result.is_error})
             # from the next round on, this turn has read outside text (calls in this round were decided before it)
             tainted_by.extend(b["name"] for b, r in zip(tool_uses, results)
@@ -757,6 +856,8 @@ class Brain:
             shown, voiced = cues.feed(piece) if cues is not None else (piece, piece)
             await say(shown, voiced)
 
+        # off the event loop: on a first turn this waits for the preload thread's import (~14 s cold)
+        await asyncio.to_thread(importlib.import_module, "anthropic")
         import anthropic
 
         patience = anthropic.Timeout(STREAM_SILENCE_S, connect=CONNECT_TIMEOUT_S)
@@ -786,7 +887,7 @@ class Brain:
                         piece = _get(delta, "thinking", "")
                         thinking.append(piece)
                         await self.bus.publish("brain.thinking", {"session": session, "delta": piece})
-                    elif dtype == "input_json_delta":
+                    elif dtype == "input_json_delta" and not self._takes_pin(blocks.get(_get(event, "index", 0))):
                         await self.bus.publish("brain.tool_input", {
                             "session": session, "index": _get(event, "index", 0),
                             "delta": _get(delta, "partial_json", "")})
@@ -809,6 +910,8 @@ class Brain:
     async def _run_or_hold(self, block: dict[str, Any], ctx: ToolContext, tainted_by: list[str]) -> ToolResult:
         """Run the call, unless outside text read earlier this turn could have prompted it (brain/taint.py)."""
         name = block["name"]
+        if name == prune.SEARCH and self.registry.get(name) is None:
+            return await self._run_tool(block, ctx)  # finding a tool runs nothing: never held
         seen = list(tainted_by)
         ctx.saw_outside = ctx.saw_outside or bool(seen)
         held = taint.should_hold(name, self.registry.get(name), seen, ctx.user_text, ctx.source, block.get("input"))
@@ -821,13 +924,31 @@ class Brain:
             return ToolResult(content=taint.held_message(name, seen), is_error=True)
         return await self._run_tool(block, ctx)
 
+    def _search_tools(self, block: dict[str, Any]) -> ToolResult:
+        """``search_tools`` on a Claude turn: the dormant tools that fit, as references the API loads."""
+        query = str((block.get("input") or {}).get("query") or "")
+        found = tool_tiers.search(self.registry, query)
+        log.info("tool tiers: search_tools(%r) found %s", query[:80], found)
+        if not found:
+            return ToolResult(content="No tool fits that. Tell the user you can't do it.", data={"tool_reference": []})
+        return ToolResult(content=json.dumps({"found": found}), data={"tool_reference": found})
+
+    def _takes_pin(self, block: dict[str, Any] | None) -> bool:
+        """A tool call that may carry the user's PIN: its input isn't streamed to the screens."""
+        tool = self.registry.get(str((block or {}).get("name") or ""))
+        return tool is not None and "pin" in (tool.input_schema or {}).get("properties", {})
+
     async def _run_tool(self, block: dict[str, Any], ctx: ToolContext) -> ToolResult:
         name = block["name"]
         args = block.get("input")
         started = time.monotonic()
         await self.bus.publish("brain.tool_call", {"session": ctx.session, "id": block["id"], "name": name,
-                                                   "input": args})
-        result = await self.registry.execute(name, args, ctx)
+                                                   "input": no_pin(args)})
+        if name == prune.SEARCH and self.registry.get(name) is None:
+            result = self._search_tools(block)
+        else:
+            result = await self.registry.execute(name, args, ctx)
+        tool_tiers.record(self.registry, name)
         end: dict[str, Any] = {
             "session": ctx.session, "id": block["id"], "name": name, "ok": not result.is_error,
             "result": result.content[:RESULT_PREVIEW], "ms": int((time.monotonic() - started) * 1000)}

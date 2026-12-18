@@ -29,7 +29,8 @@ TOOLS = (
     "business_compliance_set",
     "capability_map", "chain_status", "chain_step_done", "check_home_occupation",
     "client_add", "client_checkins", "client_report", "client_update", "clients", "coaching_math", "coaching_offer",
-    "coaching_trials", "coursework_due", "coursework_mark", "coursework_open", "coursework_plan",
+    "coaching_times", "coaching_trials", "content_calendar", "coursework_due", "coursework_mark", "coursework_open",
+    "coursework_plan",
     "end_gym_session", "evolution_log", "green_setup_next", "gym_sessions", "job_radar",
     "launch_list", "lead_capture", "lead_pipeline",
     "mission_network", "move_in_utilities", "note_gym_session",
@@ -39,8 +40,8 @@ TOOLS = (
 ) + extra("generic.tools", ())
 
 # BasilApp attributes whose spoken answers and heads-ups stay quiet
-QUIET = ("capmap", "chains", "clientcheckins", "evolution", "network",
-         "season", "surround", "terms", "testimonials", "walkthrough") + extra("generic.quiet", ())
+QUIET = ("booking", "capmap", "chains", "clientcheckins", "contentcalendar", "evolution", "jobradar", "network",
+         "player_notes", "programs", "season", "surround", "terms", "testimonials", "walkthrough") + extra("generic.quiet", ())
 _SPEAKS = ("answer", "instant", "heads_up")
 
 # tool descriptions give examples from the first owner's life; a new install reads neutral ones
@@ -142,7 +143,13 @@ def is_generic(db: Any, settings: Any) -> bool:
     return not settings.sample_data and db.get_setting(MARK, "") == "1"
 
 
+# under a hidden prefix, but every install has them: the fitness pack's workout log lives at /api/gym/log
+SHOWN = ("/api/gym/log",)
+
+
 def hidden_route(path: str) -> bool:
+    if any(path == p or path.startswith(p + "/") for p in SHOWN):
+        return False
     return any(path == p or path.startswith(p + "/") for p in ROUTES)
 
 

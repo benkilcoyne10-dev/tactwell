@@ -198,6 +198,11 @@ export function pcListens(onPc: boolean, state: { pc_mic?: boolean } | null | un
 /** The longest a hands-free sentence runs before it's sent anyway. */
 export const HANDS_FREE_MAX_MS = 12000;
 
+/** How long an always-listening mic waits before its next try to reopen: 2 s, doubling to a minute. */
+export function micRetryMs(tries: number): number {
+  return Math.min(60000, 2000 * 2 ** tries);
+}
+
 /** Steady sound (music, a fan, Chrome's auto-gain lifting a quiet room) never drops under the old background
  *  level, so a sentence never ended. After 4 s with no pause, the background rises to the quietest of the last
  *  stretch heard, so that level counts as quiet and the sentence ends. */
@@ -401,6 +406,14 @@ export function stationName(search: string): string {
  * or every station when nobody was heard recently (`active` is ""). */
 export function stationPlays(me: string, active: string): boolean {
   return !active || active === me;
+}
+
+/** An announcement nobody asked for: does this screen play it? An urgent one plays on every station. The screen on
+ * the PC that is already playing it (`local`) never does. `plays` is this screen's answer for ordinary ones. */
+export function hearsAnnouncement(d: { urgent?: unknown; local?: unknown }, station: string, plays: boolean,
+  onPc: boolean): boolean {
+  if (d.local === true && onPc) return false;
+  return plays || (d.urgent === true && station !== "");
 }
 
 /** "upstairs" -> "Upstairs", "main-floor" -> "Main floor". */
@@ -809,12 +822,13 @@ export function nightView(o: { hour: number; quiet: boolean; speaking: boolean; 
 /** What may break through the night clock: only what needs the user now. Unlocked doors, an open garage and urgent
  * heads-ups, nothing else (no packages, no agenda). */
 export function nightUrgent(house: { locks: Record<string, { name: string; locked: boolean | null }>;
-  garage: { open: boolean | null } } | undefined,
+  garage: { open: boolean | null }; doors?: Record<string, { name: string; open: boolean | null }> } | undefined,
   headsUp: { key: string; text: string; urgent?: boolean }[] = []): { key: string; text: string }[] {
   const out: { key: string; text: string }[] = [];
   const open = Object.values(house?.locks ?? {}).filter((l) => l.locked === false);
   if (open.length) out.push({ key: "locks", text: open.length === 1 ? `${open[0].name} unlocked` : `${open.length} doors unlocked` });
   if (house?.garage.open === true) out.push({ key: "garage", text: "Garage open" });
+  for (const [key, d] of Object.entries(house?.doors ?? {})) if (d.open === true) out.push({ key: `door:${key}`, text: `${d.name} open` });
   for (const h of headsUp) if (h.urgent) out.push({ key: h.key, text: h.text });
   return out.slice(0, 3);
 }
@@ -1262,6 +1276,24 @@ export function eventDays(e: Span): { first: string; last: string } {
   return { first: isoOf(start), last: isoOf(new Date(Math.max(start.getTime(), end))) };
 }
 
+/** Where "now" sits on a day line: the index of the first timed event still ahead (the list's length when all are
+ *  over), or -1 when there's no timed event or one is on right now (it carries its own "Now" chip). */
+export function nowSlot(events: { start: string; end: string; all_day?: boolean }[], now: Date): number {
+  const timed = events.filter((e) => !e.all_day);
+  if (!timed.length || timed.some((e) => new Date(e.start) <= now && now < new Date(e.end))) return -1;
+  const next = events.findIndex((e) => !e.all_day && new Date(e.start) > now);
+  return next < 0 ? events.length : next;
+}
+
+/** Today's line folds two or more finished events away until `open`. `slot` is where the now marker sits. */
+export function foldPast<E extends { start: string; end: string; all_day?: boolean }>(all: E[], now: Date, open = false) {
+  const left = all.filter((e) => e.all_day || new Date(e.end) > now);
+  const n = all.length - left.length;
+  const earlier = n > 1 ? n : 0;
+  const rows = earlier && !open ? left : all;
+  return { earlier, rows, slot: rows !== all && rows.every((e) => e.all_day) ? rows.length : nowSlot(rows, now) };
+}
+
 /** The day an event is listed under: today while it is running, else the day it starts. */
 export function listedDay(e: Span, now: Date): Date {
   const { first, last } = eventDays(e);
@@ -1283,6 +1315,22 @@ export function weekDays(now: Date, events: Span[], keydates: { date: string; ti
     });
   }
   return out;
+}
+
+/** Hold Space to talk: every release (or the window losing focus) stops the mic, even before it has opened.
+ *  Space on a button or link is left alone: it presses that. */
+export function spaceTalk(start: () => void, stop: () => void) {
+  let held = false;
+  const release = () => { if (held) { held = false; stop(); } };
+  return {
+    down(e: KeyboardEvent) {
+      if (e.code !== "Space" || (e.target as Element | null)?.closest?.("button,a,select,summary")) return;
+      e.preventDefault();
+      if (!held && !e.repeat) { held = true; start(); }
+    },
+    up(e: KeyboardEvent) { if (e.code === "Space" && held) { e.preventDefault(); release(); } },
+    release,
+  };
 }
 
 /** An online voice sends the words to its maker's servers, so it is used only when the user picked it. */

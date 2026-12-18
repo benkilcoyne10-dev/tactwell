@@ -74,6 +74,13 @@ class MCPError(RuntimeError):
     pass
 
 
+class SessionExpired(MCPError):
+    """The server no longer knows our session id (it restarted, or the session timed out)."""
+
+
+TIMEOUT_S = 60.0  # one request; aiohttp's own default is five minutes
+
+
 def parse_sse(text: str) -> list[dict[str, Any]]:
     """Return the JSON objects in the ``data:`` lines of an SSE body."""
     messages: list[dict[str, Any]] = []
@@ -120,7 +127,10 @@ class MCPClient:
         return headers
 
     async def _post(self, payload: dict[str, Any]) -> dict[str, Any] | None:
-        async with self.session.post(self.url, json=payload, headers=self._headers()) as resp:
+        async with self.session.post(self.url, json=payload, headers=self._headers(),
+                                     timeout=aiohttp.ClientTimeout(total=TIMEOUT_S)) as resp:
+            if resp.status == 404 and self.session_id and payload.get("method") != "initialize":
+                raise SessionExpired("MCP session expired")
             if resp.headers.get("Mcp-Session-Id"):
                 self.session_id = resp.headers["Mcp-Session-Id"]
             if resp.status == 202 or "id" not in payload:
@@ -137,7 +147,13 @@ class MCPClient:
 
     async def request(self, method: str, params: dict[str, Any] | None = None) -> Any:
         self._id += 1
-        message = await self._post({"jsonrpc": "2.0", "id": self._id, "method": method, "params": params or {}})
+        try:
+            message = await self._post({"jsonrpc": "2.0", "id": self._id, "method": method, "params": params or {}})
+        except SessionExpired:  # the server refused it unrun, so sending it once more is safe
+            self.session_id = None
+            await self.initialize()
+            self._id += 1
+            message = await self._post({"jsonrpc": "2.0", "id": self._id, "method": method, "params": params or {}})
         if message is None:
             raise MCPError(f"no response to {method}")
         if "error" in message:

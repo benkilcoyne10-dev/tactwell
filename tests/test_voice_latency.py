@@ -60,6 +60,19 @@ def test_summary_names_the_slowest_step(db) -> None:  # type: ignore[no-untyped-
     assert s["recent"][0]["thinking"] == 9000
 
 
+def test_p95_shows_the_slow_turns_once_there_are_enough(db) -> None:  # type: ignore[no-untyped-def]
+    log = LatencyLog(db)
+    for i in range(9):
+        log.record(timed(0.1, 1.0, 1.0), "phone", "brain")
+    assert log.summary()["p95_ms"] == {}  # too few turns to speak of a slow tail
+    for think in [1.0] * 10 + [8.0]:
+        log.record(timed(0.1, think, 1.0), "phone", "brain")
+    s = log.summary()  # 20 turns, one slow: the 19th of 20 is still ordinary
+    assert s["p95_ms"]["thinking"] == 1000
+    log.record(timed(0.1, 8.0, 1.0), "phone", "brain")
+    assert log.summary()["p95_ms"]["thinking"] == 8000
+
+
 def test_keeps_only_the_last_turns_and_no_words(db) -> None:  # type: ignore[no-untyped-def]
     log = LatencyLog(db)
     for _ in range(KEEP + 5):
@@ -100,7 +113,7 @@ async def test_phone_stream_records_a_turn(settings, clock) -> None:  # type: ig
     client = TestClient(TestServer(create_app(basil)))
     await client.start_server()
     try:
-        resp = await client.post("/api/voice/phone/stream", json={"text": "what is six times seven"})
+        resp = await client.post("/api/voice/phone/stream", json={"text": "what is the tallest mountain"})
         assert resp.status == 200
         await resp.read()
         summary = await (await client.get("/api/voice/latency")).json()

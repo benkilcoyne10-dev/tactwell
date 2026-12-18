@@ -7,8 +7,12 @@ packages as Windows wheels. This script checks both, puts them together and writ
 
     python build_release.py requirements APP              print the app's own package list, for pip download
     python build_release.py build --app APP --python-zip PY.zip --python-sha256 HEX --wheels WHEELS
-                                  --installer RENDERED --out RELEASE.zip [--folder NAME]
-                                  [--allow-license DIST] [--dashboard-licenses DIR] [--stt-model DIR --vc-runtime DIR]
+                                  [--installer RENDERED] --out RELEASE.zip [--folder NAME]
+                                  --vc-runtime DIR [--allow-license DIST] [--dashboard-licenses DIR] [--stt-model DIR]
+                                  [--no-voice]
+
+--installer is optional: without it the installer comes from the app folder itself (Install <name>.cmd and the files
+at the top of installer\\; installer\\mac is the Mac's own and stays out of this Windows zip).
 
 --mic-models (with --stt-model) ships the hands-free mic's Silero VAD and Smart Turn models in runtime/mic and checks
 the wheels of pyproject's "mic" extra (sounddevice, vosk) the same way; its folder is pinned like the speech model's.
@@ -17,6 +21,8 @@ wheels of pyproject's "stt" extra (onnx-asr, onnxruntime) like the app's own. Th
 MODEL.json (name, source, revision, license) and its LICENSE text. onnxruntime also needs Microsoft's C++ runtime
 (msvcp140.dll, msvcp140_1.dll), which a PC without the Visual C++ Redistributable lacks: --vc-runtime names a folder
 with Microsoft's signed copies, put next to python.exe.
+Every zip also ships the natural voice's packages (pyproject's "voice-natural" extra: onnxruntime), which the
+installer's voice step runs on, so --vc-runtime is needed for every build; --no-voice builds a zip without them.
 
 What `build` refuses (and nothing is written):
   - a Python zip whose SHA-256 isn't the one given, or that isn't an embeddable package for the expected version
@@ -25,6 +31,9 @@ What `build` refuses (and nothing is written):
   - a package the app needs (directly or through another package) that has no wheel in the folder
   - a package with no license information, or a GPL-family license, unless named with --allow-license
   - an app folder without its built dashboard, or with anything that looks like a Claude API key
+  - a zip that would miss a file a clean Windows PC needs (REQUIRED_IN_ZIP, a file of the app's code, or a
+    file in the source that the code names but the zip leaves out; NOT_SHIPPED_ON_PURPOSE lists the few
+    left out on purpose)
   - an existing output file (it never overwrites)
 
 What goes in the zip, under one top folder:
@@ -33,8 +42,13 @@ What goes in the zip, under one top folder:
   BUILD-INFO.json, and MANIFEST.sha256 (every shipped app and runtime file with its SHA-256, which the installer
   checks before the first start).
 
-Wheels:  python -m pip download --only-binary=:all: --platform win_amd64 --python-version 3.14
-         --implementation cp --abi cp314 --abi abi3 --abi none -d WHEELS -r requirements.txt
+Wheels:  python build_release.py requirements APP > app-requirements.txt
+         python -m pip download --only-binary=:all: --platform win_amd64 --python-version 3.14
+         --implementation cp --abi cp314 --abi abi3 --abi none -d WHEELS -r app-requirements.txt
+         The list comes from pyproject.toml, which is what the build checks the wheels against. The repository's
+         requirements.txt is a shorter developer list (no qrcode, and no tzdata, which Windows needs), so a folder
+         filled from it stops the build with "no wheel for ...". With --stt-model or --mic-models, add
+         --extra stt or --extra mic to the first line; add --extra voice-natural unless the build has --no-voice.
 APP is a clean `git archive` of the repository with the built hud/dist copied in, never a working folder.
 
 Standard library only.
@@ -42,6 +56,7 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import ast
 import base64
 import csv
 import hashlib
@@ -54,8 +69,9 @@ import re
 import shutil
 import sys
 import tempfile
-import tomllib
 import zipfile
+
+import tomllib
 
 # BEGIN LIVE_NAMES: the app's own folder names, as the installer's common.ps1 has them.
 APP_MODULE = "basil"
@@ -90,7 +106,7 @@ PRIVATE_MODULES, OWNER_MODULES = _private_modules()
 # the optional private words module marks the private build; the overnight builder's prompt names the owner and his
 # PC folders; none of these ever shipped publicly
 SKIP_FILES = ({f"{APP_MODULE}/cos/{m}.py" for m in PRIVATE_MODULES + OWNER_MODULES}
-              | {f"{APP_MODULE}/cos/_private.py", f"{APP_MODULE}/_private_routes.py", "scripts/private_modules.py", "scripts/public_export.py",
+              | {f"{APP_MODULE}/cos/_private.py", f"{APP_MODULE}/_private_local.py", f"{APP_MODULE}/_private_routes.py", "scripts/private_modules.py", "scripts/public_export.py",
                  "scripts/overnight_prompt.md"})
 MANIFEST = "MANIFEST.sha256"
 MANIFEST_PREFIXES = ("runtime/", APP_MODULE + "/", DASHBOARD_DIR + "/dist/", "installer/")
@@ -98,6 +114,10 @@ KEY_PATTERN = re.compile(rb"sk-ant-[A-Za-z0-9_\-]{20,}")
 COPYLEFT = re.compile(r"\b(A?GPL|LGPL|GNU (?:Affero |Lesser )?General Public)", re.I)
 LICENSE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE|AUTHORS)", re.I)
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
+# Windows (Explorer's Extract All, and Python without long paths on) stops at 259 characters for a full path.
+# Keeping the deepest path inside the zip under this leaves about 90 for the folder the user extracts it in.
+MAX_PATH = 259
+PATH_BUDGET = 170
 
 
 class BuildError(Exception):
@@ -134,6 +154,7 @@ def core_requirements(app, extra=None):
 
 STT_EXTRA = "stt"  # the packages the built-in speech model runs on (pyproject.toml), checked like the app's own
 MIC_EXTRA = "mic"  # with --mic-models: the hands-free mic's packages (sounddevice, vosk), checked the same way
+VOICE_EXTRA = "voice-natural"  # the installer's natural voice step (voice-download) runs on onnxruntime; on unless --no-voice
 MIC_FILES = ("silero_vad.onnx", "smart-turn-v3.2-cpu.onnx")  # the names the app looks for in runtime/mic
 
 
@@ -522,6 +543,17 @@ def dashboard_licenses(app, out, extra_dir=None):
     return sorted(found, key=lambda x: x["name"])
 
 
+def deepest_path(root, folder):
+    """The longest path a file has inside the zip (folder\\...), with its length, as Windows will count it."""
+    best = (0, "")
+    for dp, dn, fn in os.walk(root):
+        for f in fn:
+            rel = folder + "\\" + os.path.relpath(os.path.join(dp, f), root).replace(os.sep, "\\")
+            if len(rel) > best[0]:
+                best = (len(rel), rel)
+    return best
+
+
 def write_zip(root, out, folder):
     files = []
     for dp, dn, fn in os.walk(root):
@@ -539,11 +571,168 @@ def write_zip(root, out, folder):
     return len(files)
 
 
+# ------------------------------------------------------------------- what a clean Windows PC needs from the zip
+# Each entry: the path in the zip ({app} is the installer's $AppName), and what needs it. A build without one of them
+# fails before the zip is written, so a missing file shows on the release machine and not on a user's PC.
+REQUIRED_IN_ZIP = [
+    ("Install {app}.cmd", "what the user double-clicks; it runs installer\\install.ps1"),
+    ("installer/install.ps1", "Install {app}.cmd runs it"),
+    ("installer/common.ps1", "install.ps1, launch.ps1, run-bundled.ps1 and uninstall.ps1 load it"),
+    ("installer/launch.ps1", "the Start menu shortcut runs it; it also installs updates"),
+    ("installer/run-bundled.ps1", "launch.ps1 starts the app with it when runtime\\python is there"),
+    ("installer/run-server.ps1", "launch.ps1 starts the app with it otherwise"),
+    ("installer/uninstall.ps1", "Uninstall {app}.cmd runs it"),
+    ("installer/END-USER-TERMS.txt", "install.ps1 shows it and waits for agreement before the first change"),
+    ("installer/Start {app}.cmd", "install.ps1 points the user to it when the shortcut doesn't work"),
+    ("installer/Uninstall {app}.cmd", "how the user removes the app"),
+    ("start.ps1", "install.ps1 and uninstall.ps1 refuse a folder without it"),
+    ("pyproject.toml", "install.ps1 and uninstall.ps1 refuse a folder without it"),
+    (".env.example", "the first start copies it to .env (run-bundled.ps1, common.ps1)"),
+    ("SECURITY.md", "an update replaces it (common.ps1 Get-UpdateItems)"),
+    ("config/ollama/tactwell-fast.Modelfile", "install.ps1 makes the fast local model from it"),
+    (APP_MODULE + "/__init__.py", "the app itself"),
+    (APP_MODULE + "/__main__.py", "python -m " + APP_MODULE + " starts the app"),
+    (APP_MODULE + "/release.py", "the version the installer and updater read (common.ps1)"),
+    (DASHBOARD_DIR + "/dist/index.html", "the app's screen"),
+    ("runtime/python/python.exe", "run-bundled.ps1 starts the app with it"),
+    ("runtime/python/python3" + PY_TAG[1:] + "._pth", "lets that Python find the app and its packages"),
+    ("runtime/python/Lib/site-packages", "the app's packages"),
+    ("licenses/THIRD-PARTY.md", "the license table for what the zip ships"),
+    (MANIFEST, "the installer checks every shipped file against it before the first start"),
+    ("BUILD-INFO.json", "what was built, for an update and for support"),
+]
+# With the natural voice (every zip unless --no-voice): its step runs python -m basil voice-download, which needs
+# onnxruntime, and onnxruntime needs Microsoft's C++ runtime next to python.exe on a PC without the Redistributable.
+REQUIRED_FOR_VOICE = [
+    ("runtime/python/Lib/site-packages/onnxruntime/__init__.py", "the natural voice step runs on onnxruntime"),
+    ("runtime/python/msvcp140.dll", "onnxruntime can't load without it on a clean PC"),
+    ("runtime/python/msvcp140_1.dll", "onnxruntime can't load without it on a clean PC"),
+]
+# Shipped only with the package they come from (the package itself is checked by check_closure).
+REQUIRED_WITH_PACKAGE = {
+    "certifi": ("runtime/python/Lib/site-packages/certifi/cacert.pem",
+                "install.ps1 points Python at it, so downloads work before Windows' own list is filled in"),
+}
+# Files the app's code names that stay out on purpose, with why. Anything else it names that is in the source but not
+# in the zip fails the build.
+NOT_SHIPPED_ON_PURPOSE = {
+    DASHBOARD_DIR + "/package-lock.json": "the owner's npm advisory check; it is skipped quietly without it",
+    "BACKLOG.md": "the owner's own work notes",
+    "CHANGELOG_AUTO.md": "the owner's own work notes",
+}
+
+
+def app_name(root):
+    """$AppName as installer/common.ps1 has it, or None when that file isn't there (reported as missing)."""
+    path = os.path.join(root, "installer", "common.ps1")
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8-sig") as f:
+        m = re.search(r"^\$AppName = '([^']+)'", f.read(), re.M)
+    return m.group(1) if m else None
+
+
+def _named_paths(tree, tops):
+    """Paths in the app's folder that one Python file names in a string, or as a / chain of strings."""
+    found = set()
+
+    def add(text):
+        parts = text.replace("\\", "/").strip("/").split("/")
+        if parts and parts[0] in tops and all(p and p not in (".", "..") for p in parts) and " " not in text:
+            found.add("/".join(parts))
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and len(node.value) < 200:
+            add(node.value)
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            seq = []
+            stack = [node]
+            while stack:  # left to right
+                n = stack.pop()
+                if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div):
+                    stack += [n.right, n.left]
+                else:
+                    seq.append(n.value if isinstance(n, ast.Constant) and isinstance(n.value, str) else None)
+            run = []
+            for x in seq + [None]:
+                if x is None:
+                    if run:
+                        add("/".join(run))
+                    run = []
+                else:
+                    run.append(x)
+    return found
+
+
+def check_complete(root, app, packages=(), voice=False):
+    """Fails the build (BuildError, one line per item) when the staged folder lacks a file a clean Windows PC needs:
+    the REQUIRED_IN_ZIP list, a file of the app's code that the source has, or a file in the source that the code
+    names but the zip leaves out; with voice, REQUIRED_FOR_VOICE too. Returns how many items it checked."""
+    name = app_name(root)
+    lost = []
+    want = list(REQUIRED_IN_ZIP) + (REQUIRED_FOR_VOICE if voice else []) + [REQUIRED_WITH_PACKAGE[p] for p in sorted(set(packages)) if p in REQUIRED_WITH_PACKAGE]
+    for rel, why in want:
+        if "{app}" in rel:
+            if not name:
+                continue  # installer/common.ps1 is missing, which is reported below
+            rel = rel.replace("{app}", name)
+        if not os.path.exists(os.path.join(root, *rel.split("/"))):
+            lost.append(f"{rel} ({why.replace('{app}', name or '')})")
+    checked = len(want)
+    src = os.path.join(app, APP_MODULE)
+    tops = set(os.listdir(app))
+    for dp, dn, fn in os.walk(src):
+        dn[:] = sorted(x for x in dn if x not in SKIP_PARTS)
+        for f in sorted(fn):
+            rel = os.path.relpath(os.path.join(dp, f), app).replace(os.sep, "/")
+            if f in SKIP_NAMES or f.endswith((".pyc", ".pyo")) or rel in SKIP_FILES:
+                continue
+            checked += 1
+            if not os.path.isfile(os.path.join(root, *rel.split("/"))):
+                lost.append(f"{rel} (part of the app's code)")
+            if not f.endswith(".py"):
+                continue
+            with open(os.path.join(dp, f), encoding="utf-8") as fh:
+                try:
+                    tree = ast.parse(fh.read())
+                except SyntaxError:
+                    lost.append(f"{rel} (part of the app's code, and Python can't read it)")
+                    continue
+            for named in sorted(_named_paths(tree, tops)):
+                if named in NOT_SHIPPED_ON_PURPOSE or named.split("/")[0] in ("tests", ".git"):
+                    continue
+                checked += 1
+                if (os.path.exists(os.path.join(app, *named.split("/")))
+                        and not os.path.exists(os.path.join(root, *named.split("/")))):
+                    lost.append(f"{named} (named in {rel}, and the source has it)")
+    if not name and os.path.isfile(os.path.join(root, "installer", "common.ps1")):
+        lost.append("installer/common.ps1 has no $AppName line, so the installer's own file names can't be checked")
+    if lost:
+        raise BuildError("the zip would be missing what a new PC needs:\n  " + "\n  ".join(sorted(set(lost))))
+    return checked
+
+
 VC_RUNTIME = ("msvcp140.dll", "msvcp140_1.dll")  # onnxruntime needs these; Python's zip has only vcruntime140*.dll
 
 
+def installer_files(app):
+    """(source, path in the zip) for the installer the app folder carries: its one Install <name>.cmd and the files
+    at the top of installer\\ (not installer\\mac, which is the Mac's own)."""
+    cmds = sorted(f for f in os.listdir(app) if f.startswith("Install ") and f.endswith(".cmd"))
+    if len(cmds) != 1:
+        raise BuildError(f"the app folder needs one Install <name>.cmd at its top, not {cmds or 'none'}")
+    inst = os.path.join(app, "installer")
+    if not os.path.isdir(inst):
+        raise BuildError("the app folder has no installer\\ folder")
+    out = [(os.path.join(app, cmds[0]), cmds[0])]
+    for f in sorted(os.listdir(inst)):
+        if os.path.isfile(os.path.join(inst, f)) and f not in SKIP_NAMES:
+            out.append((os.path.join(inst, f), "installer/" + f))
+    return out
+
+
 def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=None, allow_license=(),
-          dashboard_extra=None, report=print, stt=None, vc_runtime=None, site_file=None, mic=None):
+          dashboard_extra=None, report=print, stt=None, vc_runtime=None, site_file=None, mic=None, voice=True):
     if os.path.exists(out):
         raise BuildError(f"{out} exists; not overwriting")
     allow = {norm(a) for a in allow_license}
@@ -555,11 +744,13 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
         raise BuildError("--mic-models runs on the speech model's onnxruntime: pass --stt-model too")
     if mic and (lost := [n for n in MIC_FILES if n not in mic_info["sha256"]]):
         raise BuildError(f"--mic-models needs {', '.join(lost)} (the names the app looks for)")
-    if stt and not (vc_runtime and all(os.path.isfile(os.path.join(vc_runtime, n)) for n in VC_RUNTIME)):
+    onnx = bool(stt or voice)
+    if onnx and not (vc_runtime and all(os.path.isfile(os.path.join(vc_runtime, n)) for n in VC_RUNTIME)):
         # a PC without the Visual C++ Redistributable (Windows Sandbox, a new install) can't load onnxruntime
-        raise BuildError(f"the speech model runs on onnxruntime, which needs {' and '.join(VC_RUNTIME)}: pass "
-                         "--vc-runtime with a folder holding Microsoft's signed copies")
-    if stt:
+        raise BuildError(f"the {'speech model' if stt else 'natural voice'} runs on onnxruntime, which needs "
+                         f"{' and '.join(VC_RUNTIME)}: pass --vc-runtime with a folder holding Microsoft's signed copies"
+                         + ("" if stt else " (or --no-voice for a zip without it)"))
+    if onnx:
         check_vc_runtime_source(vc_runtime)
 
     files = sorted(os.listdir(wheels_dir))
@@ -579,7 +770,7 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
     dupes = sorted({d for d in dists if dists.count(d) > 1})
     if dupes:
         raise BuildError(f"more than one version of {dupes}")
-    roots = core_requirements(app, [e for e, on in ((STT_EXTRA, stt), (MIC_EXTRA, mic)) if on])
+    roots = core_requirements(app, [e for e, on in ((STT_EXTRA, stt), (MIC_EXTRA, mic), (VOICE_EXTRA, voice)) if on])
     missing, needed = check_closure(wheels, roots)
     if missing:
         raise BuildError(f"no wheel for {missing}, which the app needs on Windows")
@@ -604,14 +795,22 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
                 json.dump(site_conf, f)
                 f.write("\n")
             app_files.append(f"{APP_MODULE}/site.json")
-        if not os.path.isdir(os.path.join(installer, "installer")):
-            raise BuildError("--installer must be a folder written by render.py (with installer\\ inside)")
-        for dp, dn, fn in os.walk(installer):
-            for f in fn:
-                rel = os.path.relpath(os.path.join(dp, f), installer)
-                dest = os.path.join(root, rel)
-                os.makedirs(os.path.dirname(dest), exist_ok=True)
-                shutil.copyfile(os.path.join(dp, f), dest)
+        if installer is None:
+            pairs = installer_files(app)
+        else:
+            if not os.path.isdir(os.path.join(installer, "installer")):
+                raise BuildError("--installer must be a folder written by render.py (with installer\\ inside)")
+            if any(os.path.exists(os.path.join(installer, n)) for n in (APP_MODULE, ".git", ".env", "tests")):
+                # a whole app folder would ship its tests, its .git and its .env with no key check
+                raise BuildError("--installer names a whole app folder; leave --installer out to use the app's own")
+            pairs = []
+            for dp, dn, fn in os.walk(installer):
+                for f in fn:
+                    pairs.append((os.path.join(dp, f), os.path.relpath(os.path.join(dp, f), installer)))
+        for src, rel in pairs:
+            dest = os.path.join(root, *rel.replace(os.sep, "/").split("/"))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copyfile(src, dest)
 
         rt = os.path.join(root, "runtime", "python")
         os.makedirs(rt)
@@ -626,6 +825,7 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
             skipped += install_wheel(w, site)
         if stt:  # next to the Python: an update replaces runtime\ whole, and the manifest lists it
             shutil.copytree(stt, os.path.join(root, "runtime", "stt", os.path.basename(os.path.normpath(stt))))
+        if onnx:
             for n in VC_RUNTIME:  # next to python.exe, where Windows looks first for an extension's DLLs
                 if os.path.exists(os.path.join(rt, n)):
                     raise BuildError(f"the Python zip already has {n}; drop --vc-runtime")
@@ -704,7 +904,7 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
                 "not_installed_from_wheels": skipped, "wheels_not_needed": unused,
                 "no_license_text": sorted(no_text), "app_files": len(app_files), "stt_model": stt_info,
                 "mic_models": mic_info,
-                "vc_runtime": {n: sha256_file(os.path.join(rt, n)) for n in VC_RUNTIME} if stt else {}}
+                "vc_runtime": {n: sha256_file(os.path.join(rt, n)) for n in VC_RUNTIME} if onnx else {}}
         with open(os.path.join(root, "BUILD-INFO.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(info, f, indent=1, sort_keys=True)
 
@@ -712,16 +912,23 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
         sizes = {}
         for w in wheels:
             sizes[w["dist"]] = os.path.getsize(w["path"])
+        checked = check_complete(root, app, [w["dist"] for w in wheels], voice=voice)
+        deep_len, deep_rel = deepest_path(root, folder or "release")
         count = write_zip(root, out, folder or "release")
 
     size = os.path.getsize(out)
     report("site: " + (f"{site_conf['url']} (in-app feedback and the daily install count)" if site_conf else
                        "none, so this zip sends no install count and its feedback box points at GitHub issues"))
     report(f"wrote {out}: {size:,} bytes ({size / 1e6:.1f} MB), {count} files, {unpacked / 1e6:.1f} MB unpacked")
+    report(f"  complete: {checked} needed files and folders checked, none missing")
     report(f"  Python zip {os.path.getsize(python_zip) / 1e6:.1f} MB; {len(wheels)} packages; "
            f"{len(app_files)} app files; {len(lines)} files in the manifest")
     for d, s in sorted(sizes.items(), key=lambda x: -x[1])[:8]:
         report(f"  largest wheels: {d} {s / 1e6:.1f} MB")
+    report(f"  deepest path: {deep_len} characters ({deep_rel}), so the folder it's extracted in can be up to "
+           f"{MAX_PATH - deep_len - 1} characters")
+    if deep_len > PATH_BUDGET:
+        report(f"  CHECK: the deepest path is over {PATH_BUDGET} characters; a deep Desktop or OneDrive folder can't hold it")
     if unused:
         report(f"  wheels in the folder the app doesn't need on Windows (shipped anyway): {unused}")
     if no_text:
@@ -729,7 +936,8 @@ def build(app, python_zip, python_sha256, wheels_dir, installer, out, folder=Non
     if skipped:
         report(f"  files from wheels not installed (scripts, headers, data): {len(skipped)}")
     return {"size": size, "files": count, "unpacked": unpacked, "packages": len(wheels), "unused": unused,
-            "skipped": skipped, "no_license_text": sorted(no_text), "sha256": sha256_file(out)}
+            "skipped": skipped, "no_license_text": sorted(no_text), "sha256": sha256_file(out),
+            "deepest_path": deep_len}
 
 
 def main(argv=None):
@@ -737,13 +945,13 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("requirements")
     r.add_argument("app")
-    r.add_argument("--extra", action="append", default=[], help="add a pyproject extra's packages (stt, mic)")
+    r.add_argument("--extra", action="append", default=[], help="add a pyproject extra's packages (stt, mic, voice-natural)")
     b = sub.add_parser("build")
     b.add_argument("--app", required=True)
     b.add_argument("--python-zip", required=True)
     b.add_argument("--python-sha256", required=True)
     b.add_argument("--wheels", required=True)
-    b.add_argument("--installer", required=True)
+    b.add_argument("--installer", help="a rendered installer folder; without it, the app folder's own installer")
     b.add_argument("--out", required=True)
     b.add_argument("--folder")
     b.add_argument("--allow-license", action="append", default=[])
@@ -752,7 +960,8 @@ def main(argv=None):
     b.add_argument("--site", help="a JSON file {url, key}: the site backend for in-app feedback and the install count")
     b.add_argument("--mic-models", help="with --stt-model: a folder with silero_vad.onnx, smart-turn-v3.2-cpu.onnx, "
                    "MODEL.json and LICENSE, shipped in runtime\\mic with the mic packages (sounddevice, vosk)")
-    b.add_argument("--vc-runtime", help="with --stt-model: a folder with Microsoft's msvcp140.dll and msvcp140_1.dll")
+    b.add_argument("--vc-runtime", help="a folder with Microsoft's msvcp140.dll and msvcp140_1.dll (onnxruntime needs them)")
+    b.add_argument("--no-voice", action="store_true", help="a zip without the natural voice's onnxruntime")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "requirements":
@@ -761,7 +970,7 @@ def main(argv=None):
             return 0
         build(a.app, a.python_zip, a.python_sha256.lower(), a.wheels, a.installer, a.out, a.folder,
               a.allow_license, a.dashboard_licenses, stt=a.stt_model, vc_runtime=a.vc_runtime, site_file=a.site,
-              mic=a.mic_models)
+              mic=a.mic_models, voice=not a.no_voice)
         return 0
     except (BuildError, OSError, zipfile.BadZipFile, KeyError) as e:
         print(f"not built: {e}", file=sys.stderr)

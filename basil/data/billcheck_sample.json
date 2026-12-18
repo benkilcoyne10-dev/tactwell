@@ -1,0 +1,11 @@
+{
+ "about": "An invented case: the clinic, the patient, the insurer and every number are made up. The bill is typed text and the insurer's paper is a CSV, so both readers are shown.",
+ "bill": {
+  "name": "sample-bill.txt",
+  "text": "Placeholder Family Clinic\nbilling@placeholder-clinic.example.invalid\nStatement date: 12/01/2026\nPatient: Sample Patient\nAccount: XXXX-0000\n\nLine  Date        Code   Description                    Charge     You owe\n1     11/04/2026  99213  Office visit                   $180.00    $30.00\n2     11/04/2026  36415  Blood draw                     $25.00     $5.00\n3     11/04/2026  36415  Blood draw                     $25.00     $5.00\n4     11/04/2026  80053  Lab panel                      $90.00     $18.00\n5     11/04/2026  J1100  Injection, 2 x $15.00          $40.00     $8.00\n6     11/04/2026  99000  Specimen handling              $12.00     $12.00\n\nTotal charges                                           $372.00\nTotal you owe                                                      $78.00\nAmount due                                                         $78.00\n"
+ },
+ "eob": {
+  "name": "sample-eob.csv",
+  "text": "Example Health Plan,Explanation of benefits\nClaim: XXXX-0000-01\nPatient: Sample Patient\nProvider: Placeholder Family Clinic\nLine,Date of service,Code,Service,Billed,Allowed,Plan paid,You owe\n1,11/04/2026,99213,Office visit,$180.00,$120.00,$100.00,$20.00\n2,11/04/2026,36415,Blood draw,$25.00,$15.00,$10.00,$5.00\n3,11/04/2026,80053,Lab panel,$90.00,$60.00,$42.00,$18.00\n4,11/04/2026,J1100,Injection,$40.00,$30.00,$22.00,$8.00\nTotal,,,,$335.00,$225.00,$174.00,$51.00\n"
+ }
+}

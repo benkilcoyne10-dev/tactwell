@@ -7,7 +7,7 @@ import math
 import struct
 import wave
 
-from basil.voice.stations import ACTIVE_S, StationArbiter, clean_name, wav_level
+from basil.voice.stations import ACTIVE_S, StationArbiter, clean_name, wake_snr, wav_level
 
 
 def _wav(amp: float, seconds: float = 0.5) -> bytes:
@@ -95,6 +95,55 @@ def test_the_station_that_heard_the_wake_louder_answers() -> None:
     assert faint.louder("pc") == ""  # long after: that wake was another question
 
 
+def test_the_station_that_heard_the_wake_more_clearly_answers_not_the_louder_one() -> None:
+    """Dec 7 research (round 3): raw loudness favours a hotter mic, or one beside the TV. With both stations sending
+    their room's background, the one whose "hey basil" stood further above it answers."""
+    mono = _Clock()
+    arb = StationArbiter(time_fn=mono)
+    arb.woke("tablet", 0.06, 0.03)  # louder at the mic, but only 6 dB over the TV beside it
+    mono.t += 0.3
+    arb.woke("pc", 0.03, 0.002)  # quieter at the mic, 24 dB over a quiet office: the user is there
+    assert arb.louder("tablet") == "pc" and arb.louder("pc") == ""
+    assert round(wake_snr(0.03, 0.002)) == 24 and round(wake_snr(0.06, 0.03)) == 6
+    mono.t += 0.2
+    arb.woke("pc", 0.025, 0.004)  # the same phrase again: the quietest room it heard still counts
+    assert arb.louder("tablet") == "pc"
+
+
+def test_digital_silence_and_older_stations_still_compare() -> None:
+    mono = _Clock()
+    arb = StationArbiter(time_fn=mono)
+    arb.woke("pc", 0.02, 0.0)  # a USB mic's pure silence: counted as a -60 dB room, not an infinitely clear wake
+    arb.woke("tablet", 0.2, 0.004)
+    assert arb.louder("pc") == "tablet"  # 34 dB over its room beats 26 dB
+    old = StationArbiter(time_fn=mono)
+    old.woke("tablet", 0.08)  # an app that doesn't send its background: loudness, as before
+    old.woke("pc", 0.02, 0.001)
+    assert old.louder("pc") == "tablet"
+
+
+def test_a_long_question_keeps_the_two_stations_paired() -> None:
+    """The PC repeats its wake on every chunk of a long question; the tablet reports once."""
+    mono = _Clock()
+    arb = StationArbiter(time_fn=mono)
+    arb.woke("tablet", 0.08)
+    for _ in range(28):  # 14 s of repeats, half a second apart
+        arb.woke("pc", 0.02)
+        mono.t += 0.5
+    assert arb.louder("pc") == "tablet" and arb.louder("tablet") == ""  # exactly one answers
+    mono.t += 60.0  # long after both: nothing left to compare
+    assert arb.louder("pc") == "" and arb.louder("tablet") == ""
+
+
+def test_a_long_question_with_one_report_each_still_gets_one_answer() -> None:
+    mono = _Clock()
+    arb = StationArbiter(time_fn=mono)
+    arb.woke("tablet", 0.08)
+    arb.woke("pc", 0.02)
+    mono.t += 16.0  # 12 s of question, then the upload
+    assert arb.louder("pc") == "tablet" and arb.louder("tablet") == ""
+
+
 def test_announcements_follow_where_owner_was_heard() -> None:
     wall = _Clock()
     arb = StationArbiter(wall_fn=wall)
@@ -108,6 +157,18 @@ def test_announcements_follow_where_owner_was_heard() -> None:
     wall.t += ACTIVE_S + 1
     assert arb.active() == ""  # stale: back to every station
     assert not any(s["online"] for s in arb.status()["stations"])
+
+
+def test_an_offline_station_is_not_the_only_one_that_speaks() -> None:
+    wall = _Clock()
+    arb = StationArbiter(wall_fn=wall)
+    arb.heard("upstairs")
+    wall.t += 9 * 60
+    assert arb.active() == "upstairs"  # one missed 4-minute check-in is normal
+    wall.t += 2 * 60
+    assert arb.active() == ""  # gone quiet: every station plays
+    arb.seen("upstairs")
+    assert arb.active() == "upstairs"
 
 
 async def test_voice_api_answers_on_one_station_only(settings, clock) -> None:  # type: ignore[no-untyped-def]

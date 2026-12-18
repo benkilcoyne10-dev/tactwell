@@ -63,6 +63,8 @@ BAD_NAMES = [
     ("credentials file", re.compile(r"(?i)(?:^|/)(?:\.npmrc|\.pypirc|\.netrc|credentials(?:\.json)?|"
                                     r"\.aws/credentials|secrets?\.(?:json|ya?ml|toml))$"), None),
     ("history file", re.compile(r"(?:^|/)\.(?:bash|zsh|python|node_repl|psql|mysql)_history$"), None),
+    # recorded model replies from a bench run on someone's own house and day (scripts/voice_bench.py --out)
+    ("recorded bench replies", re.compile(r"(?:^|/)evals/voice_bench/[^/]+\.json$"), None),
 ]
 
 

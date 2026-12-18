@@ -3,11 +3,11 @@
 A shared voice station may be personal only while the user is alone. So a station is personal
 only when every signal that can speak says alone, and discreet (answer and stop) on any doubt:
 
-* presence: the user is home (a voice at home while they're away isn't their);
+* presence: the user is home (a voice at home while they're away isn't theirs);
 * guest mode ("we have company") is off;
 * Home Assistant ``person.*`` entities: no more than one person home;
 * motion: no other room has motion right now;
-* Bluetooth: no phone but their is connected to this PC;
+* Bluetooth: no phone but theirs is connected to this PC;
 * the station mics: no speech that wasn't for Basil in the last 15 minutes (a guest, a call, a TV);
 * the calendar: nothing today that reads as visitors.
 
@@ -70,7 +70,7 @@ class Alone:
         if not rooms:
             return SKIP
         busy = [k for k, r in rooms.items() if r.get("motion") and k != room]
-        return len(busy) <= (0 if room in rooms else 1)  # with no sensor where they're talking, one busy room is their
+        return len(busy) <= (0 if room in rooms else 1)  # with no sensor where they're talking, one busy room is theirs
 
     def _bluetooth(self) -> Any:
         bt = self.bluetooth

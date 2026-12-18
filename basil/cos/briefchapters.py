@@ -13,6 +13,8 @@ import re
 import time
 from typing import Any
 
+from ..localpack import L
+
 CHAPTERS: tuple[tuple[str, str], ...] = (("schedule", "Schedule"), ("needs", "Needs you"), ("health", "Health"),
                                          ("house", "House"), ("plan", "Plan"))
 LABELS = {"intro": "Start", **dict(CHAPTERS)}
@@ -25,9 +27,9 @@ _KEYWORDS: dict[str, tuple[str, ...]] = {
               "overnight i held", "your yes"),
     "health": ("sleep", "slept", "readiness", "recovery", "hrv", "resting heart", "body battery", "training",
                "workout", "lift", "run ", "steps", "health"),
-    "house": ("house", "garage", "door", "lock", "thermostat", "furnace", "porch", "maple", "lights", "degrees inside"),
+    "house": ("house", "garage", "door", "lock", "thermostat", "furnace", "porch", L("maple"), "lights", "degrees inside"),
     "plan": ("next step", "fresh start", "the plan", "start with", "first action", "mission",
-             "acme coaching", "focus"),
+             L("acme coaching"), "focus"),
 }
 CHARS_PER_S = 14.0  # Basil's speaking rate, near enough for "which chapter was playing"
 ACTIVE_S = 600.0

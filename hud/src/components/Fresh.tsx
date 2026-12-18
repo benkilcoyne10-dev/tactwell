@@ -9,7 +9,7 @@ export default function Fresh({ at, error = "", className = "" }: { at: number |
   const f = freshness(at, now);
   const warn = f.stale || !!error;
   return (
-    <span className={`text-[10.5px] tabular-nums ${warn ? "text-warn" : "text-faint"} ${className}`}
+    <span className={`text-[11px] tabular-nums ${warn ? "text-warn" : "text-faint"} ${className}`}
       title={error ? `Last refresh failed: ${error}` : at ? new Date(at).toLocaleString() : ""}>
       {error ? `couldn't refresh · ${f.text.replace("updated ", "")}` : f.text}
     </span>

@@ -1,3 +1,4 @@
+import { transit } from "../motion";
 import { NAME } from "../brand";
 import { hm, wd, wdl } from "../clock";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -8,6 +9,7 @@ import { appBridge, captionLine, inAppStation, PANEL_IDLE_MS, upNext, type UpNex
 import { EMPTY } from "../empty";
 import Icon from "./Icon";
 import Orb, { AppMark } from "./Orb";
+import SpokenLayer from "./SpokenLayer";
 import HudRings from "./HudRings";
 import { useData } from "./useData";
 import ActivityTicker from "./ActivityTicker";
@@ -24,6 +26,7 @@ import { deckMissions } from "../wall";
 import { daysLeftLabel, ringLabel, type Mission } from "../missions";
 
 const NowPlaying = lazy(() => import("./NowPlaying"));
+const SpokenCard = lazy(() => import("./SpokenCard"));
 
 export type Ev = { id: string; title: string; start: string; end: string; location?: string; all_day?: boolean };
 export type Feed = {
@@ -100,7 +103,7 @@ export function WeatherPanel({ w, className = "mt-10" }: { w: Weather; className
             </span>
             <Icon name={d.icon} size={22} className="text-dim" />
             <span className="text-[15px]">{Math.round(d.high_f)}° <span className="text-faint">{Math.round(d.low_f)}°</span></span>
-            {(d.precip_pct ?? 0) >= 30 && <span className="text-[11px] text-sky">{d.precip_pct}%</span>}
+            {(d.precip_pct ?? 0) >= 30 && <span className="text-[14px] text-sky">{d.precip_pct}%</span>}
           </div>
         ))}
       </div>
@@ -253,8 +256,9 @@ export default function StationHome({ basil, now, shift, feed, weather, brief, g
     <>
       <div className="relative flex min-h-full flex-col gap-4 p-[clamp(18px,3vw,44px)] transition-transform duration-[2000ms] lg:h-full"
         style={{ transform: `translate(${shift.x}px, ${shift.y}px)` }}>
-        <div className="flex items-center justify-end gap-2 text-[13px] text-faint">
-          <button className="chip press mr-auto px-4 py-2 text-[15px] text-dim" onClick={() => setPanel("scan")}>
+        <div className="flex items-center justify-end gap-2 text-[16px] text-faint">
+          {/* in the app, the top-left 72 px is the hidden hold-to-leave corner: start clear of it */}
+          <button className={`chip press mr-auto px-4 py-2 text-[15px] text-dim ${inApp ? "ml-[calc(80px-clamp(18px,3vw,44px))]" : ""}`} onClick={() => setPanel("scan")}>
             <Icon name="vision" size={15} /> Scan mail
           </button>
           <span className={`dot ${!basil.connected ? "bg-warn" : state === "listening" ? "bg-bad" : "bg-glow/70"}`} />
@@ -269,7 +273,7 @@ export default function StationHome({ basil, now, shift, feed, weather, brief, g
               <div className="mt-7 flex items-center gap-4">
                 <Icon name={w.now.icon} size={44} className="text-warm" />
                 <span className="num text-[52px] leading-none">{Math.round(w.now.temp_f)}°</span>
-                <span className="text-[17px] leading-snug text-dim">
+                <span className="text-[21px] leading-snug text-dim">
                   {w.now.label}<br />
                   {today ? `High ${Math.round(today.high_f)}° · low ${Math.round(today.low_f)}°` : `Feels ${Math.round(w.now.feels_f)}°`}
                 </span>
@@ -287,15 +291,15 @@ export default function StationHome({ basil, now, shift, feed, weather, brief, g
               <div className="flex flex-wrap items-center gap-2.5 empty:hidden">
                 <HouseChip basil={basil} alert />
                 {needs.length > 0 && (
-                  <button className="chip chip-warn press px-4 py-2 text-[15px]" onClick={() => setPanel("today")}>
+                  <button className="chip chip-warn press px-4 py-2 text-[17px]" onClick={() => setPanel("today")}>
                     <span className="dot bg-warn" /> {needs.length === 1 ? "1 thing needs you" : `${needs.length} things need you`}
                   </button>
                 )}
                 {urgent.map((x) => (
-                  <span key={x.key} className="chip chip-warn px-4 py-2 text-[15px]"><Icon name={x.icon} size={15} /> {x.text}</span>
+                  <span key={x.key} className="chip chip-warn px-4 py-2 text-[17px]"><Icon name={x.icon} size={15} /> {x.text}</span>
                 ))}
                 {waiting > 0 && (
-                  <button className="chip chip-glow press px-4 py-2 text-[15px]" onClick={() => setPanel("today")}>
+                  <button className="chip chip-glow press px-4 py-2 text-[17px]" onClick={() => setPanel("today")}>
                     <Icon name="send" size={15} /> {waiting} waiting for your yes
                   </button>
                 )}
@@ -309,14 +313,15 @@ export default function StationHome({ basil, now, shift, feed, weather, brief, g
         <MissionRow version={basil.version} />
 
         {/* Basil's words get their own band above the dock, so they never land on top of anything */}
-        <div className="flex min-h-[64px] items-center justify-center px-2 text-center">
+        <div className="flex min-h-[64px] items-center justify-center gap-4 px-2 text-center">
+          {!tip && state === "speaking" && <Suspense fallback={null}><SpokenCard last={last} now={now.getTime()} simulated={basil.state?.hardware === "simulator"} /></Suspense>}
           {tip ? (
             <p className="max-w-3xl text-[18px] text-dim animate-rise motion-reduce:animate-none" aria-live="polite">
               {inApp ? `Say “Hey ${NAME}”, wait for the tone, then talk. Or tap Ask to type.` : `Say “${NAME}, …” to talk, or tap Ask to type.`}
             </p>
           ) : line ? (
             <button className="max-w-4xl" onClick={() => setPanel("ask")} aria-label="Show the conversation">
-              <p key={line} className={`line-clamp-2 leading-snug animate-rise motion-reduce:animate-none ${basil.caption ? "text-[24px] text-text" : "text-[18px] text-dim"}`}>
+              <p key={line} className={`line-clamp-2 leading-snug animate-rise motion-reduce:animate-none ${basil.caption ? "text-[28px] text-text" : "text-[22px] text-dim"}`}>
                 {basil.caption ? line : `“${line}”`}
               </p>
             </button>
@@ -346,6 +351,7 @@ export default function StationHome({ basil, now, shift, feed, weather, brief, g
       {panel === "music" && <MusicPanel basil={basil} onClose={close} />}
       {panel === "ask" && <AskPanel basil={basil} onClose={close} />}
       {panel === "scan" && <Sheet title="Scan" onClose={close} idleMs={PANEL_IDLE_MS * 2}><ScanPanel /></Sheet>}
+      {!panel && <SpokenLayer basil={basil} state={state} />}
     </>
   );
 }
@@ -354,6 +360,17 @@ function DockButton({ icon, label, onClick }: { icon: string; label: string; onC
   return (
     <button className="btn h-16 w-full gap-2.5 px-3 text-[16px] sm:text-[18px]" onClick={onClick}>
       <Icon name={icon} size={22} className="text-dim" /> {label}
+    </button>
+  );
+}
+
+/** A step cut to a few lines; a tap shows the rest (and never closes the wall behind it). */
+export function FullStep({ text, className }: { text: string; className: string }) {
+  const [all, setAll] = useState(false);
+  return (
+    <button type="button" aria-expanded={all} onClick={(e) => { e.stopPropagation(); setAll(!all); }}
+      className={`mt-1.5 w-full cursor-pointer text-left leading-relaxed text-dim ${className} ${all ? "!line-clamp-none" : ""}`}>
+      {text}
     </button>
   );
 }
@@ -402,10 +419,10 @@ function Sheet({ title, onClose, idleMs = PANEL_IDLE_MS, children }: { title: st
     return () => { window.clearTimeout(timer); kinds.forEach((k) => window.removeEventListener(k, poke, true)); };
   }, [onClose, idleMs]);
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-ink animate-rise motion-reduce:animate-none" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-[60] flex flex-col bg-ink animate-rise motion-reduce:animate-none" style={{ viewTransitionName: "overlay" }} role="dialog" aria-modal="true" aria-label={title}>
       <header className="flex items-center gap-4 px-[clamp(18px,3vw,44px)] pb-3 pt-[clamp(14px,2.4vw,30px)]">
         <h2 className="page-title text-[30px]">{title}</h2>
-        <button className="btn ml-auto h-14 px-8 text-[18px]" onClick={onClose}>Done</button>
+        <button className="btn ml-auto h-14 px-8 text-[18px]" onClick={() => transit(onClose)}>Done</button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-[clamp(18px,3vw,44px)] pb-10">{children}</div>
     </div>
@@ -440,7 +457,7 @@ function TodayPanel({ basil, feed, weather, trends, now, mindQuestion, onClose, 
             <section className="deck-card p-6">
               <div className="deck-eyebrow text-glow">Next step</div>
               <div className="deck-display mt-2 text-[24px] leading-snug">{f.fresh.next.title}</div>
-              <div className="mt-1.5 line-clamp-3 text-[16px] leading-relaxed text-dim">{f.fresh.next.first_action}</div>
+              <FullStep text={f.fresh.next.first_action} className="line-clamp-3 text-[16px]" />
             </section>
           )}
           {weather && <WeatherPanel w={weather} className="" />}

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { hearsAnnouncement } from "../src/lib.ts";
 import { captionLine, inAppStation, upNext } from "../src/station.ts";
+import { spokenCard } from "../src/spokenCard.ts";
 
 const at = (h: number, m = 0, day = 28) => new Date(2026, 10, day, h, m).getTime();
 const ev = (title: string, s: number, e: number, all_day = false) =>
@@ -45,4 +47,29 @@ test("the caption band: live words, then the last reply for a while, then quiet"
   assert.equal(captionLine("", last, 1_030_000), "Here's what I found.");
   assert.equal(captionLine("", last, 1_100_000), "");
   assert.equal(captionLine("", undefined, 1_000_000), "");
+});
+
+test("an urgent alert plays on every station, never twice on Basil's PC", () => {
+  assert.equal(hearsAnnouncement({ urgent: true, local: true }, "living", false, false), true);
+  assert.equal(hearsAnnouncement({ urgent: true, local: true }, "office", true, true), false);
+  assert.equal(hearsAnnouncement({ urgent: true }, "", false, false), false); // a phone stays as it was
+  assert.equal(hearsAnnouncement({}, "living", false, false), false);
+  assert.equal(hearsAnnouncement({}, "", true, false), true);
+});
+
+test("the wall shows personal cards only when alone, only while he speaks, only for a fresh answer", () => {
+  const card = (kind: string) => ({ id: kind, name: kind, input: {}, card: { kind, days: [{}] } });
+  const last = { ts: 1000, actions: [card("weather"), card("calendar"), card("house")] as never };
+  const shown = spokenCard(true, last, 1_010_000);
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].card?.kind, "weather");
+  assert.deepEqual((shown[0].card as { days: unknown[] }).days, []);
+  assert.equal(spokenCard(false, last, 1_010_000).length, 0);
+  assert.equal(spokenCard(true, last, 1_060_000).length, 0);
+  // personal cards: only with a real yes that he's alone, and cut to three rows
+  const events = [1, 2, 3, 4, 5].map((i) => ({ title: `e${i}`, start: "2026-11-28", end: "2026-11-28" }));
+  const cal = { ts: 1000, actions: [{ name: "x", card: { kind: "calendar", events, more: 1 } }] as never };
+  assert.equal(spokenCard(true, cal, 1_010_000).length, 0);
+  const mine = spokenCard(true, cal, 1_010_000, true)[0].card as { events: unknown[]; more: number };
+  assert.deepEqual([mine.events.length, mine.more], [3, 3]);
 });

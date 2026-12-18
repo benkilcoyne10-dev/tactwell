@@ -23,6 +23,9 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from basil import atomic  # noqa: E402
+
 ENV = ROOT / ".env"
 API = "https://api.elevenlabs.io"
 MODEL = "eleven_v4_turbo"
@@ -50,7 +53,7 @@ def env_set(**values: str) -> None:
             lines.append(row)
         else:
             lines[at] = row
-    ENV.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    atomic.write_text(ENV, "\n".join(lines) + "\n")
 
 
 def call(path: str, key: str, body: dict | None = None) -> tuple[int, bytes]:

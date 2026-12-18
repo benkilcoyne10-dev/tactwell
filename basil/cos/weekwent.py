@@ -9,23 +9,22 @@ Plain code, no model call. A demo calendar is never read and demo health rows ne
 """
 from __future__ import annotations
 
-from ._extra import extra
-
 import asyncio
 import logging
 import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from ..localpack import L, own
 from .bedtime import REAL, usual_sleep
 from .missionhours import MAX_EVENT_MIN, classify
 
 log = logging.getLogger(__name__)
 
 CAL_TIMEOUT_S = 8.0
-AREA = {**extra("weekwent.area", {}), "coaching": "Coaching", "maple-ave": "Home", "strength": "Training"}
-WORK = re.compile(r"\b(?:work|shift|acmeco|ymca|job|interview|meeting with (?:hr|recruiter)|onboarding call)\b", re.I)
-FAMILY = re.compile(r"\b(?:mom|dad|family|sister|brother|date night)\b", re.I)
+AREA = {"coaching": "Coaching", L("maple-ave"): "Home", "strength": "Training"}
+WORK = re.compile(L(r"\b(?:work|shift|acmeco|ymca|job|interview|meeting with (?:hr|recruiter)|onboarding call)\b"), re.I)
+FAMILY = re.compile(own("weekwent.family", r"\b(?:mom|dad|family|sister|brother|date night)\b"), re.I)
 _ASK = re.compile(r"^(?:basil[, ]+)?(?:where (?:did|has) (?:my|the) week go(?:ne)?|where's (?:my|the) week gone|"
                   r"(?:my )?week in hours|hours by area(?: this week)?|how did i spend (?:my|the|this) week)\??$")
 

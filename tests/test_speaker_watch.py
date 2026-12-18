@@ -87,3 +87,35 @@ async def test_a_scan_says_what_sound_played_through_before_a_change() -> None:
     await bt.scan()
     assert seen and seen[-1]["speaker_before"] == "desk speaker D12"  # what sound played through until this scan
     assert seen[-1]["default_out"] == "Speakers (Senary Audio)" and seen[-1]["devices"][0]["connected"] is False
+
+
+@pytest.mark.asyncio
+async def test_with_his_voice_pinned_to_the_emeet_a_drop_is_a_quiet_note_about_the_music_only() -> None:
+    told = Told()
+    watch = SpeakerWatch(told, time_fn=lambda: 1000.0)
+    watch.voice_follows = False
+    await watch.on_event(event(False))
+    assert told.notes[-1] == ("speaker", "The desk speaker D12 dropped off Bluetooth. Until it's back, Spotify on this PC "
+                                         "plays through Senary Audio.", False)
+    await watch.on_event(event(True, before=None))
+    assert told.notes[-1] == ("speaker", "The desk speaker D12 is back on Bluetooth: Spotify plays there again.", False)
+
+
+@pytest.mark.asyncio
+async def test_a_headset_switched_off_again_the_same_day_stays_off_the_phone() -> None:
+    pushed: list[bool] = []
+
+    async def tell(kind: str, text: str, speak: bool = True, push: bool = True) -> None:
+        pushed.append(push)
+
+    now = [1000.0]
+    watch = SpeakerWatch(tell, time_fn=lambda: now[0])
+    watch.voice_follows = False  # his voice is pinned to the EMEET: drops are quiet notices
+    for _ in range(2):
+        await watch.on_event(event(False))
+        await watch.on_event(event(True, before=None))
+        now[0] += 3600
+    assert pushed == [True, True, False, False]
+    now[0] += 24 * 3600
+    await watch.on_event(event(False))
+    assert pushed[-1] is True

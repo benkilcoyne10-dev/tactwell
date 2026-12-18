@@ -4,6 +4,8 @@ import { api } from "../api";
 import { Card, TileHead } from "./Tile";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
+import CountUp from "./CountUp";
+import { useGlide } from "../glide";
 
 type Row = { id: string; what: string; who: string; days: number; late: boolean; source: string; unblocks?: string;
   since?: string; by?: string; arrived?: { on: string; sender: string; subject: string } };
@@ -17,6 +19,7 @@ export default function Waiting({ version }: { version: number }) {
   const { data, error, reload } = useData<Board>("/api/waiting", version, 5 * 60000);
   const [at, setAt] = useState("");
   const [form, setForm] = useState<typeof EMPTY | null>(null);
+  const rows = useGlide<HTMLUListElement>();
   if (!data) {
     return error ? <Card className="p-4 text-[13px] text-dim">The waiting list shows up after {NAME}'s next restart.</Card>
       : <div className="deck-card h-40 animate-pulse" />;
@@ -26,7 +29,7 @@ export default function Waiting({ version }: { version: number }) {
     catch (e) { toast((e as Error).message || "Couldn't save that", { tone: "warn" }); }
   };
   const row = (r: Row) => (
-    <li key={r.id} className="py-2.5">
+    <li key={r.id} data-glide={r.id} className="py-2.5">
       <button className="flex w-full items-start gap-3 text-left" aria-expanded={at === r.id}
         onClick={() => setAt(at === r.id ? "" : r.id)}>
         <span className="min-w-0 flex-1">
@@ -61,10 +64,10 @@ export default function Waiting({ version }: { version: number }) {
   return (
     <Card className="p-4">
       <TileHead icon="send" hue="amber" title="Waiting on others">
-        <span className="text-[12px] text-faint">{open} waiting{data.arrived.length ? ` · ${data.arrived.length} arrived` : ""}</span>
+        <span className="text-[12px] text-faint"><CountUp value={open} /> waiting{data.arrived.length ? <> · <CountUp value={data.arrived.length} /> arrived</> : ""}</span>
       </TileHead>
       {open + data.arrived.length === 0 && <p className="mt-3 text-[13px] text-dim">Nothing on the list.</p>}
-      <ul className="mt-1 divide-y divide-white/[0.05]">{[...data.arrived, ...data.waiting, ...data.mail].map(row)}</ul>
+      <ul ref={rows} className="mt-1 divide-y divide-white/[0.05]">{[...data.arrived, ...data.waiting, ...data.mail].map(row)}</ul>
       {form ? (
         <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); void send("/api/waiting", form); }}>
           {([["what", "What you're waiting for"], ["who", "From whom"], ["unblocks", "What it unblocks"]] as const).map(([k, label]) => (

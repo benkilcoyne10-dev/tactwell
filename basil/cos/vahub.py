@@ -28,6 +28,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from ..localpack import L
 from .utilities import _sent, _when
 
 log = logging.getLogger(__name__)
@@ -293,7 +294,7 @@ class VAHub:
         transfer = sorted((r for r in rows if r["kind"] == "transfer"), key=lambda r: (r["status"] != "open", r["id"]))
         if transfer:
             moved = sum(r["status"] == "done" for r in transfer)
-            parts.append(f"care transfer to Springfield: {moved} of {len(transfer)} moved")
+            parts.append(f"care transfer to {L('Springfield')}: {moved} of {len(transfer)} moved")
         return {"transfer": transfer, "submitted": sent[:50], "appointments": appts[:8], "tasks": tasks, "timeline": timeline[:20], "line": "; ".join(parts),
                 "evidence": evidence, "evidence_needed": len(needed),
                 "open_tasks": len(open_tasks), "mail_connected": self.google is not None,
@@ -353,16 +354,16 @@ def register_va_tools(registry: Any, hub: VAHub) -> None:
 
     registry.register(Tool(
         "va_hub", "the user's VA hub: upcoming VA appointments (calendar and VA mail), VR&E (Chapter 31) counselor tasks "
-        "with due dates, a dated claim/appeal timeline, what he sent the VA with his kept copies, and the care transfer to Springfield. Use for 'what's going on with the VA?', 'what does my "
+        + L("with due dates, a dated claim/appeal timeline, what he sent the VA with his kept copies, and the care transfer to Springfield.") + " Use for 'what's going on with the VA?', 'what does my "
         "VR&E counselor need?', 'when's my next VA appointment?'.", obj_schema({}, []), va_hub, category="cos",
         timeout_s=30))
     registry.register(Tool(
-        "va_add", "Add to the user's VA hub when he says so: kind vre (a counselor task, with its due date), claim or "
-        "appeal (a dated note on where it stands), appointment (one not on his calendar), evidence (a document a "
-        "claim still needs, e.g. 'nexus letter for the knee claim'; note = which claim; date = when it's needed by), "
-        "submitted (something he sent the VA; date = the day sent, note = how, file = its path in the Basil folder "
-        "and Basil keeps a copy), transfer (one service or provider moving from the old VA to the Springfield "
-        "clinic; note = who has it now; va_update status done once Springfield has it), or note.",
+        "va_add", "Add to the user's VA hub when they say so. kind: vre (counselor task, with due date), claim or "
+                  "appeal (dated status note), appointment (one not on their calendar), evidence (document a "
+                  "claim still needs; note = which claim, date = needed by), submitted (sent to the VA; date "
+                  "= day sent, note = how, file = path in the Basil folder, a copy is kept), transfer (a "
+                  + L("service moving from the old VA to the Springfield clinic; note = who has it now; va_update "
+                    "status done once Springfield has it), or note."),
         obj_schema({"kind": {"type": "string", "enum": list(KINDS)}, "title": {"type": "string", "minLength": 3},
                     "date": {"type": "string", "description": "YYYY-MM-DD: due date, appointment day or event day"},
                     "note": {"type": "string"},

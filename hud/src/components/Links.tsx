@@ -3,6 +3,7 @@ import { api } from "../api";
 import { branches, kindColor, type Node, type Overview, type View } from "../lifegraph";
 import type { Basil } from "../useBasil";
 import { toast } from "./Toasts";
+import CountUp from "./CountUp";
 import { useData } from "./useData";
 
 /** "Everything about X": one connected view from the life graph, a branch per kind, each link with why. */
@@ -65,7 +66,7 @@ export default function Links({ basil }: { basil: Basil }) {
                 <button className="flex w-full items-center gap-2 text-[13px]" aria-expanded={open === b.kind} onClick={() => setOpen(open === b.kind ? "" : b.kind)}>
                   <span aria-hidden className="h-0.5 w-4" style={{ background: b.color }} />
                   <span className="flex-1 text-left">{b.name}</span>
-                  <span className="chip font-mono">{b.count}</span>
+                  <span className="chip font-mono"><CountUp value={b.count} /></span>
                 </button>
                 {open === b.kind && (
                   <ul className="ml-6 mt-1">

@@ -7,14 +7,14 @@ said once. Nothing else is ever pushed. Rules only, no model call, and no tool: 
 """
 from __future__ import annotations
 
-from ..localpack import L
-
 import json
 import logging
 import re
 import secrets
 from datetime import date
 from typing import Any
+
+from ..localpack import L
 
 log = logging.getLogger(__name__)
 
@@ -25,10 +25,12 @@ MAX_ITEMS = 60
 SUGGESTIONS = (
     {"what": L("Jefferson clearance letter"), "who": L("Jefferson Driver and Vehicle Services"),
      "unblocks": L("Your Franklin license"), "match": L("driver and vehicle services, dvs.state.jf")},
-    {"what": "Example Charity reply", "who": "Example Charity", "unblocks": "The next step on your application",
+    {"what": L("Example Charity reply"), "who": L("Example Charity"), "unblocks": "The next step on your application",
      "match": L("example charity, examplecharity")},
 )
 _ASK = re.compile(r"^(?:what|who) am i (?:still )?waiting (?:on|for)(?: from (?:others|people))?$|"
+                  r"^what am i (?:still )?waiting to hear(?: back)?(?: (?:on|about|from))?$|"
+                  r"^who (?:still )?owes me (?:a reply|a response|an answer|an email)$|"
                   r"^what(?:'s| is) on my waiting(?: on)? list$", re.I)
 _ADD = re.compile(r"^add (?P<what>.+?)(?: from (?P<who>.+?))? to (?:my |the )?waiting(?: on)? list$", re.I)
 
@@ -66,6 +68,7 @@ class WaitingOn:
     suggestions: tuple[dict[str, str], ...] = SUGGESTIONS  # none on a new install
 
     def __init__(self, db: Any, clock: Any, loops: Any = None, notifier: Any = None) -> None:
+        self.undo: Any = None  # set by the app
         self.db = db
         self.clock = clock
         self.loops = loops
@@ -177,7 +180,10 @@ class WaitingOn:
         m = _ADD.match(t)
         if m:
             what = m["what"][:1].upper() + m["what"][1:]
+            old = self.db.get_setting(KEY)
             self.add(what, who=(m["who"] or "").title())
+            if self.undo is not None:
+                await self.undo.record_setting(KEY, old, f"waiting list item: {what}")
             return f"On your waiting list: {what}.", "waiting_add"
         return None
 

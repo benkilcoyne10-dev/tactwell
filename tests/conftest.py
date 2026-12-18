@@ -352,3 +352,21 @@ def run_env(**extra: str) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("BASIL_", "HARDWARE_MODE"))}
     env.update(extra)
     return env
+
+
+@pytest.fixture
+async def api(settings, clock):  # type: ignore[no-untyped-def]
+    """The full app with the simulator behind a test client, for the HUD's REST and WebSocket tests."""
+    from aiohttp.test_utils import TestClient, TestServer
+
+    from basil.app import BasilApp
+    from basil.server import create_app
+
+    basil = BasilApp(settings, FakeAnthropic(), clock=clock, background=False, mcp_config={})
+    await basil.start()
+    client = TestClient(TestServer(create_app(basil)))
+    await client.start_server()
+    client.basil = basil  # type: ignore[attr-defined]
+    yield client
+    await client.close()
+    await basil.stop()

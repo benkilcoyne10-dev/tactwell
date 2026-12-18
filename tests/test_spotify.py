@@ -1,6 +1,7 @@
 """Spotify for Basil: PKCE sign-in, token refresh, play / pause / skip on the user's devices, instant voice, safety."""
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -8,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from basil import vault
-from basil.integrations.spotify import (ACCOUNT_KEY, CLIENT_KEY, TOKENS_KEY, Spotify, SpotifyError, pkce_pair,
+from basil.integrations.spotify import (ACCOUNT_KEY, ALIASES_KEY, CLIENT_KEY, TOKENS_KEY, Spotify, SpotifyError, pkce_pair,
                                         register_spotify_tools)
 from basil.skills.registry import ToolContext, ToolRegistry
 
@@ -64,8 +65,9 @@ class FakeHttp:
         if path == "/me/playlists":
             return 200, {"items": [{"name": "Lifting", "uri": "spotify:playlist:lift"}, {"name": "Focus", "uri": "spotify:playlist:focus"}]}
         if path == "/search":
-            return 200, {"tracks": {"items": [TRACK]}, "artists": {"items": [{"name": "Eminem", "uri": "spotify:artist:em"}]},
-                         "playlists": {"items": [{"name": "Beast Mode", "uri": "spotify:playlist:beast"}]}}
+            return 200, getattr(self, "found", None) or {
+                "tracks": {"items": [TRACK]}, "artists": {"items": [{"name": "Eminem", "uri": "spotify:artist:em"}]},
+                "playlists": {"items": [{"name": "Beast Mode", "uri": "spotify:playlist:beast"}]}}
         if not self.premium and method in ("PUT", "POST"):
             return 403, {"error": {"status": 403, "message": "Player command failed: Premium required", "reason": "PREMIUM_REQUIRED"}}
         if path == "/me/player/volume" and (self.player or {}).get("device"):
@@ -332,6 +334,85 @@ async def test_music_on_the_pc_goes_down_while_basil_talks_then_comes_back(db) -
     assert volumes(http) == [24, 80] and http.player["device"]["volume_percent"] == 80  # type: ignore[index]
 
 
+async def test_a_slow_volume_reply_still_brings_the_music_back_up(db) -> None:  # type: ignore[no-untyped-def]
+    sp, http = ducking(db, dict(PC_PLAYING))
+    await connect(sp)
+    await sp.prepare()
+    fast = sp._http
+
+    async def slow(*a):  # type: ignore[no-untyped-def]  # Spotify turns it down, then answers late
+        out = await fast(*a)
+        if a[1].endswith("/me/player/volume") and a[3]["volume_percent"] < 80:
+            await asyncio.sleep(5)
+        return out
+
+    sp._http = slow
+    with pytest.raises(asyncio.TimeoutError):
+        await asyncio.wait_for(sp.duck(3.0), 0.05)
+    await sp._unducker  # type: ignore[misc]
+    assert volumes(http) == [24, 80]
+
+
+async def test_stopping_during_a_dip_brings_the_music_back_up(db) -> None:  # type: ignore[no-untyped-def]
+    sp, http = ducking(db, dict(PC_PLAYING))
+    await connect(sp)
+    await sp.prepare()
+    await sp.duck(60.0)
+    await sp.stop()
+    assert volumes(http) == [24, 80]
+
+
+@pytest.mark.parametrize("failures, expected", [(4, [24, 80]), (5, [24])])
+async def test_bringing_the_music_back_up_outlasts_a_network_blip(db, failures, expected) -> None:  # type: ignore[no-untyped-def]
+    import copy
+
+    sp, http = ducking(db, dict(PC_PLAYING))
+    await connect(sp)
+    await sp.prepare()
+    fast, left = sp._http, [failures]
+
+    async def flaky(*a):  # type: ignore[no-untyped-def]  # the network drops for the first tries on the way back up
+        if a[1].endswith("/me/player/volume") and a[3]["volume_percent"] == 80 and left[0]:
+            left[0] -= 1
+            raise OSError("network down")
+        return copy.deepcopy(await fast(*a))  # a real reply is a new object every time
+
+    sp._http = flaky
+    await sp.duck(3.0)
+    await sp._unducker  # type: ignore[misc]
+    assert volumes(http) == expected
+
+
+async def test_talking_again_during_a_retry_leaves_the_music_down_until_hes_done(db) -> None:  # type: ignore[no-untyped-def]
+    import copy
+
+    sp, http = ducking(db, dict(PC_PLAYING))
+    await connect(sp)
+    await sp.prepare()
+    fast, clock, left = sp._http, sp._sleep, [1]
+    until, up_at = [], []  # when the second clip ends, and when the music came back up
+
+    async def flaky(*a):  # type: ignore[no-untyped-def]
+        if a[1].endswith("/me/player/volume") and a[3]["volume_percent"] == 80 and left[0]:
+            left[0] -= 1
+            raise OSError("network down")
+        if a[1].endswith("/me/player/volume") and a[3]["volume_percent"] == 80:
+            up_at.append(sp._time())
+        return copy.deepcopy(await fast(*a))
+
+    async def talks_again(s: float) -> None:
+        await clock(s)
+        if s == 2 and sp._ducked is None:  # the first wait between tries: he's talking again
+            await sp.duck(30.0)
+            until.append(sp._ducked["until"])  # type: ignore[index]
+
+    sp._http, sp._sleep = flaky, talks_again
+    await sp.duck(3.0)
+    await sp._unducker  # type: ignore[misc]
+    await sp._unducker  # type: ignore[misc]  # the second dip's own way back up
+    assert volumes(http) == [24, 24, 80] and up_at[0] >= until[0]  # not turned up over him
+
+
 async def test_his_own_volume_during_the_dip_stands(db) -> None:  # type: ignore[no-untyped-def]
     sp, http = ducking(db, dict(PC_PLAYING))
     await connect(sp)
@@ -415,6 +496,22 @@ async def test_a_dip_that_starts_as_the_last_one_ends_keeps_his_volume(db) -> No
     await sp.duck(3.0)  # Basil starts talking right then
     await sp._unducker  # type: ignore[misc]
     assert volumes(http) == [8, 24, 80]  # a third of HIS 80, then his 80 again
+
+
+@pytest.mark.parametrize("still_dipped", [True, False])
+async def test_up_and_down_start_from_his_volume_not_the_dip(db, still_dipped) -> None:  # type: ignore[no-untyped-def]
+    """Bug review Nov 30: "hey basil" dips to a tenth, then "turn the music up" added 15 to the dip."""
+    sp, http = ducking(db, dict(PC_PLAYING))
+    await connect(sp)
+    await sp.prepare()
+    await sp.listen(3.0)  # a tenth of his 80
+    http.player["device"]["volume_percent"] = 8  # type: ignore[index]
+    if not still_dipped:  # the dip just ended and Spotify still reports its level
+        sp._unducker.cancel()  # type: ignore[union-attr]
+        sp._ducked = None
+    assert await sp.instant("turn the music up", True) == ("Music volume 95%.", "spotify_volume")
+    assert sp._ducked is None and sp._last_dip is None and volumes(http) == [8, 95]
+    sp._unducker.cancel()  # type: ignore[union-attr]
 
 
 async def test_music_on_the_phone_or_nothing_playing_is_left_alone(db) -> None:  # type: ignore[no-untyped-def]
@@ -538,6 +635,7 @@ async def test_instant_music(sp) -> None:  # type: ignore[no-untyped-def]
         assert await sp.instant(t, True) is None, t
     sp.http.player = None  # nothing playing anywhere: "pause the music" goes to the PC's media keys
     assert await sp.instant("pause the music", True) is None
+    assert await sp.instant("volume 5", True) is None  # no music: not claimed
 
 
 async def test_the_tool_lets_only_owner_change_the_music(sp) -> None:  # type: ignore[no-untyped-def]
@@ -619,6 +717,7 @@ async def test_playing_is_said_only_once_spotify_shows_it_playing_there(quiet) -
     await connect(sp)
     said = await sp.play("my lifting playlist", "the pc")
     assert not said.startswith("Playing") and "isn't playing" in said and "TOWERPC" in said
+    assert not said.startswith("Playing") and "isn't playing" in said and "TOWERPC" in said
     moved = await sp.transfer("my phone")
     assert not moved.startswith("Moved") and "isn't playing" in moved
 
@@ -628,3 +727,221 @@ async def test_when_it_does_start_the_reply_is_as_before(quiet) -> None:  # type
     await connect(sp)
     assert await sp.play("my lifting playlist", "the pc") == "Playing your Lifting playlist on TOWERPC."
     assert await sp.transfer("my phone") == "Moved the music to Pixel 10."
+
+
+# ---------------------------------------------------------------- Dec 11: "play my morning mix" played the wrong thing
+MORNING = "spotify:playlist:37i9dQZF1EIdNK9vIbNBMb"
+WAKE_UP = "spotify:playlist:37i9dQZF1EIfEjKERoVwUX"
+
+
+def plays(http: FakeHttp) -> list[tuple[Any, Any]]:
+    return [(c[2], c[4]) for c in http.calls if c[0] == "PUT" and c[1].endswith("/me/player/play")]
+
+
+def searched(http: FakeHttp) -> bool:
+    return any(c[1].endswith("/search") for c in http.calls)
+
+
+async def test_a_mix_is_never_one_song(sp, db) -> None:  # type: ignore[no-untyped-def]
+    """Failure 1: "play a morning mix on the desk speaker" played one track ("Hustler Musik")."""
+    await connect(sp)
+    said = (await sp.instant("play a morning mix on the desk speaker", True))[0]
+    assert "couldn't find a morning mix" in said and "save this as" in said
+    assert not plays(sp.http)  # the search had a track; a mix never falls back to it
+    db.set_setting(ALIASES_KEY, json.dumps({"Morning Mix": MORNING, "Wake Up Mix": WAKE_UP}))
+    sp.http.calls.clear()
+    said = (await sp.instant("play a morning mix on the desk speaker", True))[0]
+    assert said == "Playing your Morning Mix on Pixel 10."
+    assert plays(sp.http) == [({"device_id": "dev-pixel"}, {"context_uri": MORNING})] and not searched(sp.http)
+    assert (await sp.play("my wake up mix"))  # any wording of the saved name
+    assert plays(sp.http)[-1][1] == {"context_uri": WAKE_UP}
+
+
+async def test_my_morning_mix_playlist_on_shuffle_is_the_morning_mix(sp, db) -> None:  # type: ignore[no-untyped-def]
+    """Failure 2: "..., the whole playlist on shuffle" glued onto the name searched the whole sentence, and the
+    first playlist Spotify sent back ("Dope The Playlist") was played without a look at its name."""
+    await connect(sp)
+    db.set_setting(ALIASES_KEY, json.dumps({"Morning Mix": MORNING}))
+    said = (await sp.instant("play my Morning Mix playlist on the desk speaker, the whole playlist on shuffle", True))[0]
+    assert said == "Playing your Morning Mix on Pixel 10, on shuffle."
+    assert plays(sp.http) == [({"device_id": "dev-pixel"}, {"context_uri": MORNING})]
+    shuffle = [c for c in sp.http.calls if c[1].endswith("/me/player/shuffle")]
+    assert shuffle and shuffle[0][2] == {"state": "true", "device_id": "dev-pixel"}
+    # the ranking: a playlist's name has to share the words asked for
+    sp.http.found = {"playlists": {"items": [{"name": "Dope The Playlist", "uri": "spotify:playlist:dope"},
+                                             {"name": "Good Morning Jams", "uri": "spotify:playlist:gmj"}]}}
+    assert (await sp._search("good morning vibes playlist"))["context_uri"] == "spotify:playlist:gmj"
+    assert await sp._search("my sunrise mix playlist") is None
+    q = [c[2]["q"] for c in sp.http.calls if c[1].endswith("/search")]
+    assert q == ["good morning vibes", "sunrise mix"]  # "my", "the", "playlist" aren't sent as words of the name
+
+
+async def test_spotify_links_play_as_they_are(sp, db) -> None:  # type: ignore[no-untyped-def]
+    """Failure 3: "play spotify:playlist:37i9... on the desk speaker" was searched as words ("Pizza Making Playlist")."""
+    await connect(sp)
+    said = (await sp.instant("play spotify:playlist:37i9dQZF1EIdNK9vIbNBMb on the desk speaker", True))[0]
+    assert said == "Playing that playlist on Pixel 10."
+    assert plays(sp.http) == [({"device_id": "dev-pixel"}, {"context_uri": MORNING})] and not searched(sp.http)
+    await sp.play("https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC?si=abc")
+    assert plays(sp.http)[-1][1] == {"uris": ["spotify:track:4uLU6hMCjMI75M1A2tKUQC"]}
+    await sp.play("https://open.spotify.com/album/1DFixLWuPkv3KT3TnV35m3")
+    assert plays(sp.http)[-1][1] == {"context_uri": "spotify:album:1DFixLWuPkv3KT3TnV35m3"}
+    db.set_setting(ALIASES_KEY, json.dumps({"Morning Mix": MORNING}))
+    assert await sp.play(MORNING) == "Playing your Morning Mix on Pixel 10."
+    assert not searched(sp.http)
+
+
+async def test_a_good_search_still_plays_the_playlist(sp) -> None:  # type: ignore[no-untyped-def]
+    """Case 4, which worked: "good morning vibes playlist" played "Good Morning Jams"."""
+    await connect(sp)
+    sp.http.found = {"playlists": {"items": [{"name": "Good Morning Jams", "uri": "spotify:playlist:gmj"}]}}
+    assert await sp.play("good morning vibes playlist") == "Playing the Good Morning Jams playlist on Pixel 10."
+
+
+async def test_playing_something_else_is_said_not_hidden(sp) -> None:  # type: ignore[no-untyped-def]
+    await connect(sp)
+
+    async def no_wait(seconds: float) -> None:
+        return None
+
+    sp._sleep = no_wait  # type: ignore[method-assign]
+    pizza = {"uri": "spotify:track:pz", "name": "Pizza Song", "artists": [{"name": "Chef"}]}
+    sp.http.player = {"is_playing": False, "context": {"uri": "spotify:playlist:pizza"}, "item": pizza}
+    said = await sp.play(MORNING, "the desk speaker")
+    assert said == "I asked Spotify for that playlist on Pixel 10, but it's playing “Pizza Song” by Chef instead."
+    sp.http.player = {"is_playing": False, "context": {"uri": "spotify:user:spotify:playlist:37i9dQZF1EIdNK9vIbNBMb"},
+                      "item": pizza}
+    assert (await sp.play(MORNING)).startswith("Playing that playlist")  # the same playlist, older URI form
+    sp.http.player = {"is_playing": False, "item": pizza}
+    assert "but it's playing “Pizza Song”" in await sp.play("till i collapse by eminem")
+
+
+async def test_save_this_as_my_mix_names_what_is_playing(sp, db) -> None:  # type: ignore[no-untyped-def]
+    await connect(sp)
+    sp.http.player = {"is_playing": True, "item": TRACK, "device": {"id": "dev-pc", "name": "TOWERPC"}}
+    said = (await sp.instant("save this as my daily mix 2", True))[0]
+    assert "Nothing's playing from a playlist" in said and not db.get_setting(ALIASES_KEY, "")
+    sp.http.player["context"] = {"uri": "spotify:playlist:37i9dQZF1E37fa3zdWtvQY"}
+    assert (await sp.instant("save this as my daily mix 2", True)) == (
+        "Saved. “daily mix 2” plays this from now on (kept in Basil; nothing changed on your Spotify).", "spotify_save")
+    assert sp.aliases() == {"daily mix 2": "spotify:playlist:37i9dQZF1E37fa3zdWtvQY"}
+    assert not [c for c in sp.http.calls if c[0] in ("PUT", "POST", "DELETE") and "/v1/" in c[1]]  # nothing sent to Spotify
+    assert await sp.instant("save this as my daily mix 2", False) is None  # changing things is the user's alone
+    reg = ToolRegistry()
+    register_spotify_tools(reg, sp)
+    sp.http.player["context"] = {"uri": WAKE_UP}
+    ok = await reg.get("spotify").handler({"action": "remember", "query": "Wake Up Mix"}, ToolContext(source="chat"))
+    assert ok["said"].startswith("Saved.") and sp.aliases()["Wake Up Mix"] == WAKE_UP
+
+
+async def test_the_old_music_for_a_moment_after_the_play_is_not_a_mismatch(sp) -> None:  # type: ignore[no-untyped-def]
+    """Dec 11 live: Morning Mix started on TOWERPC, but the first look still showed the song before it."""
+    await connect(sp)
+    old = {"uri": "spotify:track:jj", "name": "Upside Down", "artists": [{"name": "Jack Johnson"}]}
+    sp.http.player = {"is_playing": True, "context": {"uri": "spotify:playlist:before"}, "item": old,
+                      "device": {**PC, "is_active": True}}
+    looks: list[float] = []
+
+    async def no_wait(seconds: float) -> None:
+        looks.append(seconds)
+        if len(looks) == 2:  # Spotify catches up on the second look
+            sp.http.player = {**sp.http.player, "context": {"uri": MORNING}, "item": TRACK}
+
+    sp._sleep = no_wait  # type: ignore[method-assign]
+    assert await sp.play(MORNING, "the pc") == "Playing that playlist on TOWERPC."
+    assert len(looks) == 2
+
+
+async def test_stand_by_me_is_a_song_not_stand_by_me_the_artist(sp) -> None:  # type: ignore[no-untyped-def]
+    await connect(sp)
+    sp.http.found = {"tracks": {"items": [{"name": "Stand by Me - Remastered", "uri": "spotify:track:sbm",
+                                           "artists": [{"name": "Otis Redding"}]}]}}
+    assert "Stand by Me - Remastered” by Otis Redding" in await sp.play("Stand by Me", "the pc")
+    searched = [c[2]["q"] for c in sp.http.calls if c[1].endswith("/search")]
+    assert searched == ["Stand by Me"]
+    sp.http.calls.clear()
+    await sp.play("Stand by Me by Otis Redding", "the pc")  # the artist comes after the last "by"
+    assert [c[2]["q"] for c in sp.http.calls if c[1].endswith("/search")][-1] == "track:Stand by Me artist:Otis Redding"
+
+
+async def test_two_refreshes_at_once_send_one_request(sp, db) -> None:  # type: ignore[no-untyped-def]
+    db.set_setting(CLIENT_KEY, "a" * 32)
+    db.set_setting(TOKENS_KEY, json.dumps({"refresh": "r", "access": "", "expires_at": 0}))
+    sent = []
+
+    async def http(*a):  # type: ignore[no-untyped-def]
+        sent.append(1)
+        await asyncio.sleep(0)
+        return 200, {"access_token": "new", "expires_in": 3600}
+
+    sp._http = http
+    assert await asyncio.gather(sp._token(), sp._token()) == ["new", "new"] and len(sent) == 1
+
+
+async def test_a_refused_old_token_keeps_a_newer_sign_in(sp, db) -> None:  # type: ignore[no-untyped-def]
+    db.set_setting(CLIENT_KEY, "a" * 32)
+    db.set_setting(TOKENS_KEY, json.dumps({"refresh": "old", "access": "", "expires_at": 0}))
+
+    async def http(*a):  # type: ignore[no-untyped-def]
+        db.set_setting(TOKENS_KEY, json.dumps({"refresh": "newer", "access": "", "expires_at": 0}))
+        return 400, {"error": "invalid_grant"}
+
+    sp._http = http
+    with pytest.raises(SpotifyError):
+        await sp._token()
+    assert tokens(db)["refresh"] == "newer"
+
+
+async def test_waiting_for_the_phone_keeps_the_volume_restore(sp) -> None:  # type: ignore[no-untyped-def]
+    unducker = sp._unducker = asyncio.create_task(asyncio.sleep(60))
+    sp._wait_for_phone(lambda phone: None)
+    old = sp._waiter
+    sp._wait_for_phone(lambda phone: None)  # a newer request replaces the old one
+    await asyncio.sleep(0)
+    assert old.cancelled() and not unducker.done()
+    await sp.stop()
+
+
+async def test_own_playlist_is_exact_first_then_whole_words_across_pages(sp) -> None:  # type: ignore[no-untyped-def]
+    pages = [{"items": [{"name": "Brunch", "uri": "spotify:playlist:brunch"},
+                        {"name": "Run Club", "uri": "spotify:playlist:club"}], "next": "more"},
+             {"items": [{"name": "Run", "uri": "spotify:playlist:run"}], "next": None}]
+
+    async def api(method, path, params=None, body=None):  # type: ignore[no-untyped-def]
+        if path == "/me/playlists":
+            return pages[params["offset"] // 50]
+        return {"tracks": {"items": [{"name": "My Girl", "uri": "spotify:track:g", "artists": []}]}}
+
+    sp._api = api
+    assert (await sp._search("my run playlist"))["context_uri"] == "spotify:playlist:run"
+    pages[1]["items"] = []
+    assert (await sp._search("my run playlist"))["context_uri"] == "spotify:playlist:club"
+    pages[1]["items"] = [{"name": "Girl Dinner", "uri": "spotify:playlist:dinner"}]
+    assert (await sp._search("My Girl"))["uris"] == ["spotify:track:g"]
+
+
+async def test_a_later_play_move_or_pause_drops_the_waiting_request(db) -> None:  # type: ignore[no-untyped-def]
+    for later in (lambda s: s.play("my lifting playlist", "computer"), lambda s: s.transfer("computer"),
+                  lambda s: s.control("pause")):
+        http = FakeHttp()
+        clock, sleep, _ = waking(http, after=99)
+        sp = Spotify(db, http=http, time_fn=clock, sleep_fn=sleep)
+        sp.open_desktop = None
+        await connect(sp)
+        http.devices = [PC]
+        await sp.play("my lifting playlist", "my phone")
+        waiter = sp._waiter
+        assert waiter and not waiter.done()
+        await later(sp)
+        with pytest.raises(asyncio.CancelledError):
+            await waiter
+
+
+async def test_moving_the_music_off_a_dipped_pc_brings_the_pc_back_up_first(db) -> None:  # type: ignore[no-untyped-def]
+    sp, http = ducking(db, dict(PC_PLAYING))
+    await connect(sp)
+    await sp.prepare()
+    await sp.duck(30.0)
+    await sp.transfer("phone")
+    puts = [u for m, u, *_ in http.calls if m == "PUT"]
+    assert volumes(http) == [24, 80] and puts[-1].endswith("/me/player")  # up again, then moved

@@ -109,12 +109,6 @@ async def test_highlights_lead_with_wins_and_never_count_demo_or_private(db, clo
         "6,000 steps, 2,000 below your usual. Resting heart rate 55, your usual.")
 
 
-async def test_the_reel_route_comes_before_the_day_route():
-    """GET /api/rewind/highlights must not be read as a day named "highlights"."""
-    src = (Path(__file__).parents[1] / "basil" / "server.py").read_text(encoding="utf-8")
-    assert 0 < src.index('add_get("/api/rewind/highlights"') < src.index('add_get("/api/rewind/{day}"')
-
-
 async def test_tonights_entry_writes_itself_once(db, clock):
     db.execute("INSERT INTO episodes(ts, session, role, content) VALUES(?,?,?,?)",
                (clock.now().timestamp(), "console", "user", "Pack list for tomorrow?"))

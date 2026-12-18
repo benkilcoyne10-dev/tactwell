@@ -622,9 +622,11 @@ def test_losing_the_desk_speaker_mid_song_keeps_the_speakers_running_on_silence(
     io = FakeIO()
     relay, _ = _relay(io, calibrate=False)
     _run(relay, io, 1.0)
+    closed: list[bool] = []
+    relay.volume.close = lambda: closed.append(True)  # its handle is let go with the capture's
     io.source_gone = True
     _run(relay, io, 0.5)
-    assert relay.capture is None and "lost" in relay.error
+    assert relay.capture is None and "lost" in relay.error and closed == [True]
     assert set(relay.outputs) == {"desk mic", "laptop"}
 
 
@@ -1067,6 +1069,74 @@ async def test_it_comes_back_after_a_restart_and_after_a_crash(db) -> None:  # t
     await s2.turn_off("voice")
 
 
+async def test_a_relay_that_goes_quiet_is_ended_and_started_again(db, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(sur, "SILENT_S", 0.05)
+    s, procs = _surround(db)
+
+    async def no_wait(t: float) -> None:
+        pass
+
+    s._sleep = no_wait
+    await s.turn_on("voice")
+    for _ in range(40):  # it says "started", then nothing
+        await asyncio.sleep(0.01)
+        if len(procs) > 1:
+            break
+    assert procs[0].returncode == -9 and len(procs) > 1 and s.running
+    await s.turn_off("voice")
+
+
+@pytest.mark.parametrize("kind", ["Capture", "Render"])
+def test_a_device_that_fails_to_open_is_let_go(monkeypatch, kind) -> None:  # type: ignore[no-untyped-def]
+    from basil import wasapi
+
+    released: list[bool] = []
+
+    class Dev:
+        def call(self, *a: Any, **k: Any) -> None:
+            raise wasapi.WasapiError(-1, "Activate")
+
+        def release(self) -> None:
+            released.append(True)
+
+    monkeypatch.setattr(wasapi, "_device_by_id", lambda _id: Dev())
+    monkeypatch.setattr(wasapi, "_friendly_name", lambda _dev: "gone speaker")
+    part = wasapi.Capture("x", endpoint_id="e") if kind == "Capture" else wasapi.Render("e")
+    with pytest.raises(wasapi.WasapiError):
+        part.open()
+    assert released == [True]
+
+
+@pytest.mark.parametrize("failure, tries, told", [
+    ({"event": "started", "source_ok": False, "outputs": [], "error": "the speaker is busy"}, 3, 1),
+    (NO_DESK_SPEAKER, 1, 0),  # switched off: its Bluetooth coming back restarts surround, nothing to say
+])
+async def test_a_relaunch_that_fails_is_retried_then_said_once(db, failure, tries, told) -> None:  # type: ignore[no-untyped-def]
+    s, procs = _surround(db)
+    sleeps: list[float] = []
+    said: list[str] = []
+
+    async def no_wait(t: float) -> None:
+        sleeps.append(t)
+
+    async def notify(text: str) -> None:
+        said.append(text)
+
+    s._sleep, s.notify = no_wait, notify
+    await s.turn_on("voice")
+
+    async def spawn(argv: list[str], cwd: str, log_path: Any) -> FakeProc:
+        procs.append(FakeProc(failure))
+        return procs[-1]
+
+    s._spawn_fn = spawn
+    procs[0].die(1)
+    for _ in range(200):
+        await _yield()
+    assert len(procs) == 1 + tries and sleeps == list(sur.RETRY_PAUSES_S[:tries]) and len(said) == told
+    assert s.on and not s.running
+
+
 async def test_it_starts_again_when_the_desk_speaker_comes_back(db) -> None:  # type: ignore[no-untyped-def]
     """Basil restarted with the main speaker off, and surround stayed silent until the next restart."""
     from types import SimpleNamespace
@@ -1368,3 +1438,78 @@ async def test_homework_mode_is_desk_surround_and_focus_music(db) -> None:  # ty
     said, _ = await s.instant("end homework mode", True)  # type: ignore[misc]
     assert said == "Homework mode off: the music's back on the desk speaker alone." and not s.on and played == [1]
     assert await s.instant("homework mode on", False) is None
+
+
+async def test_the_hud_card_shows_the_switch_and_each_playing_speaker(db) -> None:  # type: ignore[no-untyped-def]
+    s, _ = _surround(db)
+    off = s.card()
+    assert off["available"] and not off["on"] and off["speakers"] == [] and off["lag_measured_at"] is None
+    await s.turn_on("hud")
+    on = s.card()
+    assert on["on"] and on["running"] and on["speakers"]
+    assert all({"key", "name", "muted", "off_ms", "behind_ms"} == set(o) for o in on["speakers"])
+    await s.turn_off("hud")
+    assert not s.card()["on"]
+
+
+async def test_the_hud_switch_needs_a_plain_true_or_false() -> None:
+    from aiohttp import web
+    from aiohttp.test_utils import TestClient, TestServer
+
+    from basil import surround_tablet
+
+    asked: list[tuple[str, str]] = []
+
+    async def turn_on(source: str) -> dict[str, Any]:
+        asked.append(("on", source))
+        return {"ok": True, "said": "Surround's on."}
+
+    async def turn_off(source: str) -> dict[str, Any]:
+        asked.append(("off", source))
+        return {"ok": True, "said": "Surround's off."}
+
+    app = web.Application()
+    surround = SimpleNamespace(turn_on=turn_on, turn_off=turn_off, card=lambda: {"on": False})
+    surround_tablet.add_routes(app.router, SimpleNamespace(surround=surround))
+    async with TestClient(TestServer(app)) as client:
+        assert (await client.post("/api/surround", json={"on": "false"})).status == 400 and not asked
+        assert (await client.post("/api/surround", json={"on": True})).status == 200
+        assert (await client.post("/api/surround", json={"on": False})).status == 200
+        assert (await (await client.get("/api/surround")).json()) == {"on": False}
+    assert asked == [("on", "hud"), ("off", "hud")]
+
+
+def test_a_speaker_whose_delay_changes_mid_song_is_heard_and_re_centred(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(rel, "CHECK_EVERY_S", 2.0)
+    io = FakeIO()
+    relay, events = _relay(io)
+    _run(relay, io, 9.0)
+    laptop = relay.outputs["laptop"]
+    assert laptop.heard_ms == pytest.approx(44.0, abs=1.0) and laptop.engine_ms == pytest.approx(44.0, abs=0.5)
+    heard = len([e for e in events if e["event"] == "output"])
+    io.speakers["s1"].engine_s = 0.056  # a driver update: 12 ms more on the way out
+    _run(relay, io, 22.0)
+    assert laptop.engine_ms == pytest.approx(56.0, abs=1.0)
+    moved = [e for e in events if e["event"] == "output"][heard:]
+    assert moved and {e["key"] for e in moved} == {"laptop"} and moved[-1]["calibrated"]  # kept for next time
+    lag, conf = _lag_ms(io, io.speakers["s1"], 27.0, 30.0)
+    assert conf > 20 and lag == pytest.approx(198.0, abs=1.5)  # lined up with the desk speaker again, with no marker
+    assert relay.outputs["desk mic"].engine_ms == pytest.approx(27.0, abs=1.0)
+    assert laptop.status()["heard_ms"] == pytest.approx(56.0, abs=1.0)
+    loop = laptop.loop
+    relay.close()
+    assert loop.closed
+
+
+def test_silence_moves_nothing(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(rel, "CHECK_EVERY_S", 1.0)
+    io = FakeIO()
+    io.playing = lambda t: t < 3.0
+    relay, _ = _relay(io)
+    _run(relay, io, 3.0)
+    for out in relay.outputs.values():
+        out._check, out.heard_ms = None, None
+    before = {k: o.engine_ms for k, o in relay.outputs.items()}
+    _run(relay, io, 9.0)
+    assert {k: o.engine_ms for k, o in relay.outputs.items()} == before
+    assert all(o.heard_ms is None for o in relay.outputs.values())

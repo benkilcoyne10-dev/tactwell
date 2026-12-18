@@ -1,6 +1,7 @@
 """What I keep: counts and date ranges per kind, export without blobs, and delete only on two taps."""
 from __future__ import annotations
 
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -155,6 +156,22 @@ async def test_api_round_trip(settings, clock) -> None:  # type: ignore[no-untyp
         assert done["deleted"] >= 1
         assert (await client.post("/api/keep/notes/delete", json={})).status == 409
         assert (await client.get("/api/keep/passwords/export")).status == 404
+    finally:
+        await client.close()
+        await basil.stop()
+
+
+async def test_the_list_is_counted_off_the_event_loop(settings, clock) -> None:  # type: ignore[no-untyped-def]
+    basil = BasilApp(settings, FakeAnthropic(), clock=clock, background=False, mcp_config={})
+    await basil.start()
+    seen: list[int] = []
+    real = basil.keep.inventory
+    basil.keep.inventory = lambda: (seen.append(threading.get_ident()), real())[1]  # type: ignore[method-assign]
+    client = TestClient(TestServer(create_app(basil)))
+    await client.start_server()
+    try:
+        assert (await client.get("/api/keep")).status == 200
+        assert seen and seen[0] != threading.get_ident()
     finally:
         await client.close()
         await basil.stop()

@@ -21,6 +21,7 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from ..localpack import own
 from .utilities import _sent
 
 log = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ FORMS: dict[str, tuple[str, tuple[int, int]]] = {
     "1098-E": ("1098-E student loan interest", (1, 31)),
     "1095-A": ("1095-A marketplace health coverage", (1, 31)),
 }
-DEFAULT_EXPECTED: list[dict[str, str]] = []  # no form is expected until the user names one
+DEFAULT_EXPECTED: list[dict[str, str]] = own("taxdocs.expected", [])  # no form is expected until the user names one
 FORM_RE = re.compile(r"\b(?:form\s+)?(W-?2|1099-?(?:NEC|K|MISC|INT|DIV|B|R|G)|1098-?[TE]?|1095-?A)\b", re.I)
 READY = re.compile(r"\b(available|ready|now online|attached|enclosed|has been (posted|issued|sent)|view|download|"
                    r"access your|tax (form|document|statement)s?)\b", re.I)

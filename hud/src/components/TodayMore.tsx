@@ -1,8 +1,9 @@
 import { NAME } from "../brand";
 import { houseHeadline } from "../truth";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { post } from "../api";
 import type { Basil } from "../useBasil";
+import CardBoundary from "./CardBoundary";
 import CouldntLoad from "./CouldntLoad";
 import Icon from "./Icon";
 import Sheet from "./Sheet";
@@ -12,11 +13,28 @@ import Sparkline, { useTrends } from "./Sparkline";
 import { Card, TileHead } from "./Tile";
 import { useData } from "./useData";
 import { openSection } from "./Sections";
-import { cleanSender, type TodayFeed } from "./Today";
+import { cleanSender, type Ev, type TodayFeed } from "./Today";
 import { dueLabel } from "../reviewToday";
+import { hm } from "../clock";
+import { eventTitle, placeName } from "../lib";
 
 /* Today's below-the-fold tiles, in their own chunk: they mount only when scrolled near (NearView), so the phone's
    first paint doesn't pay for them (scripts/bundle_budget.py). */
+
+/** Cards of features that are off by default, by the name the server lists in /api/flags "cards". */
+const EXTRA = {
+  automations: lazy(() => import("./AutomationsCard")),
+  bill_check: lazy(() => import("./BillCheckCard")),
+  docs_in: lazy(() => import("./DocsInCard")),
+  senses: lazy(() => import("./SensesCard")),
+};
+
+export function ExtraCards({ cards, version }: { cards: string[]; version: number }) {
+  return (Object.keys(EXTRA) as (keyof typeof EXTRA)[]).filter((k) => cards.includes(k)).map((k) => {
+    const Card = EXTRA[k];
+    return <CardBoundary key={k} name={k}><Suspense fallback={null}><Card version={version} /></Suspense></CardBoundary>;
+  });
+}
 
 export function InboxSheet({ msgId, onClose, version }: { msgId: string | null; onClose: () => void; version: number }) {
   const inbox = useData<{ can_send: boolean; pending: InboxItem[]; recent: InboxItem[] }>("/api/inbox", version);
@@ -140,5 +158,29 @@ export function Dock({ basil, onTab }: { basil: Basil; onTab: (tab: string) => v
         </button>
       )}
     </Card>
+  );
+}
+
+/** One calendar event, opened from the timeline (here so Today's first chunk stays small). */
+export function EventSheet({ ev, onClose }: { ev: Ev | null; onClose: () => void }) {
+  if (!ev) return null;
+  const s = new Date(ev.start), e = new Date(ev.end);
+  const when = ev.all_day ? s.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })
+    : `${s.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })} · ${hm(s)} to ${hm(e)}`;
+  return (
+    <Sheet open onClose={onClose} eyebrow="Calendar" title={eventTitle(ev.title)}>
+      <div className="flex flex-col gap-2.5 text-[13.5px]">
+        <div className="flex items-center gap-2.5 text-dim"><Icon name="calendar" size={15} className="text-glow" /> {when}</div>
+        {ev.location && (
+          <a className="flex items-center gap-2.5 text-dim hover:text-text" target="_blank" rel="noreferrer"
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location)}`}>
+            {/* the full address only goes to Maps; the screen shows the place */}
+            <Icon name="pin" size={15} className="text-glow" /> {placeName(ev.location) || "Open in Maps"}
+          </a>
+        )}
+        {ev.attendees && ev.attendees.length > 0 && <div className="text-[12px] text-faint">{ev.attendees.length} invited</div>}
+        {ev.description && <p className="whitespace-pre-wrap rounded-2xl bg-white/[0.03] p-3 text-[12.5px] leading-relaxed text-dim">{ev.description}</p>}
+      </div>
+    </Sheet>
   );
 }

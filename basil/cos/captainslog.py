@@ -8,6 +8,9 @@ decisions (the decision log), and what slipped (missions behind or at risk at th
 Plain templates, never a model call, so it's free and it can't make anything up. Entries are kept in SQLite, one
 per day, searchable from Memory and by voice ("what did I do last Tuesday?"); the per-mission lines are kept apart
 so each mission's journal can read its own history.
+
+The user can also dictate their own entry (Dec 3): "captain's log, ..." in one breath, or "captain's log", then talk after
+"Go ahead." His words are stored as he said them, in their own table, so the 10 PM write never replaces them.
 """
 from __future__ import annotations
 
@@ -17,6 +20,8 @@ import re
 import time as _time
 from datetime import date, datetime, time, timedelta
 from typing import Any
+
+from ..voice import audio
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +33,17 @@ CREATE TABLE IF NOT EXISTS captains_log(
     text TEXT NOT NULL DEFAULT '',
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS captains_log_notes(
+    day TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
 """
+GO_AHEAD, LOGGED, DROPPED = "Go ahead.", "Logged.", "Okay, nothing logged."
+PENDING_S = 120.0  # how long "Go ahead." waits for the entry
+_DICTATE = re.compile(r"^\s*(?:(?:hey |ok |okay )?basil[,.! ]+)?(?:(?:start|record|take|begin) (?:a |my |the )?)?"
+                      r"captain'?s?'? log\b[\s,.:;!?-]*(.*)$", re.IGNORECASE | re.DOTALL)
+_NEVER_MIND = re.compile(r"^(?:basil[, ]+)?(?:never ?mind|cancel(?: that| it)?|stop|forget it)[.!]?$", re.IGNORECASE)
 WRITE_AT = time(22, 0)
 HIST_KEY = "missions.history"
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -73,6 +88,48 @@ class CaptainsLog:
         self.db, self.clock, self.missions = db, clock, missions
         self.kpis, self.focus, self.decisions, self.nightshift = kpis, focus, decisions, nightshift
         self.db.conn.executescript(SCHEMA)
+        self._pending_until = 0.0
+
+    # ------------------------------------------------------------------ the user's own words
+    def _notes(self, day: str) -> list[str]:
+        return [r["text"] for r in self.db.query(
+            "SELECT text FROM captains_log_notes WHERE day=? ORDER BY created_at", (day,))]
+
+    def add_note(self, words: str) -> None:
+        now = self.clock.now()
+        day = (now - timedelta(hours=4)).date()  # dictated at 1 AM: still the day before's log
+        self.db.execute("INSERT INTO captains_log_notes(day, text, created_at) VALUES(?,?,?)",
+                        (day.isoformat(), words[:4000], _time.time()))
+        if day != now.date() and self.get(day) is None:
+            self.write(day)
+
+    def dictate(self, text: str, person: bool) -> str | None:
+        """"Captain's log, ..." saves the words; a bare "captain's log" makes the next thing said the entry."""
+        if not person:  # only the user writes in their own log
+            return None
+        words = str(text or "").strip()
+        m = _DICTATE.match(words)
+        waiting = _time.monotonic() < self._pending_until
+        if m:
+            words = m.group(1).strip()
+            if words and parse_day(words, self.clock.now().date()) is not None:
+                return None  # "captain's log for yesterday" asks to hear it
+        elif not waiting:
+            return None
+        elif _NEVER_MIND.match(words):
+            self._listen(0.0)
+            return DROPPED
+        words = re.sub(r"[\s,.]*\bend (?:of )?log[.!]?$", "", words, flags=re.IGNORECASE).strip()
+        if not words:
+            self._listen(PENDING_S)
+            return GO_AHEAD
+        self._listen(0.0)
+        self.add_note(words)
+        return LOGGED
+
+    def _listen(self, seconds: float) -> None:
+        self._pending_until = _time.monotonic() + seconds if seconds else 0.0
+        audio.long_take(seconds)  # the desk mic stops cutting him off at 15 s while he dictates
 
     # ------------------------------------------------------------------ the day's lines, from real data
     def _mission_lines(self, day: date) -> tuple[list[str], dict[str, str], list[str]]:
@@ -176,7 +233,7 @@ class CaptainsLog:
         if slipped:
             lines.append("Behind pace: " + "; ".join(slipped))  # neutral words, never a verdict on the user
         return {"day": day.isoformat(), "label": _label(day), "lines": lines[:5], "missions": per,
-                "text": "\n".join(lines[:5])}
+                "text": "\n".join(lines[:5]), "notes": self._notes(day.isoformat())}
 
     # ------------------------------------------------------------------ storage
     def write(self, day: date | None = None) -> dict[str, Any]:
@@ -197,11 +254,11 @@ class CaptainsLog:
         except Exception:  # noqa: BLE001
             log.debug("captainslog: write failed", exc_info=True)
 
-    @staticmethod
-    def _row(r: dict[str, Any]) -> dict[str, Any]:
+    def _row(self, r: dict[str, Any]) -> dict[str, Any]:
         d = date.fromisoformat(r["day"])
         return {"day": r["day"], "label": _label(d), "lines": json.loads(r.get("lines") or "[]"),
-                "missions": json.loads(r.get("missions") or "{}"), "text": r.get("text", "")}
+                "missions": json.loads(r.get("missions") or "{}"), "text": r.get("text", ""),
+                "notes": self._notes(r["day"])}
 
     def get(self, day: date) -> dict[str, Any] | None:
         r = self.db.one("SELECT * FROM captains_log WHERE day=?", (day.isoformat(),))
@@ -210,8 +267,9 @@ class CaptainsLog:
     def entries(self, limit: int = 30, q: str = "") -> list[dict[str, Any]]:
         limit = max(1, min(int(limit), 365))
         if q.strip():
-            rows = self.db.query("SELECT * FROM captains_log WHERE text LIKE ? ORDER BY day DESC LIMIT ?",
-                                 (f"%{q.strip()[:80]}%", limit))
+            like = f"%{q.strip()[:80]}%"
+            rows = self.db.query("SELECT * FROM captains_log WHERE text LIKE ? OR day IN (SELECT day FROM "
+                                 "captains_log_notes WHERE text LIKE ?) ORDER BY day DESC LIMIT ?", (like, like, limit))
         else:
             rows = self.db.query("SELECT * FROM captains_log ORDER BY day DESC LIMIT ?", (limit,))
         return [self._row(r) for r in rows]
@@ -240,9 +298,13 @@ class CaptainsLog:
         entry = self.get(day)
         if entry is None and day == today:
             entry = self.compose(today)  # today so far, not saved until 10 PM
-            return f"So far today: " + ". ".join(entry["lines"]) + "."
+            return f"So far today: " + ". ".join(entry["lines"]) + "." + self._said(entry)
         if entry is None:
             first = self.db.one("SELECT MIN(day) AS d FROM captains_log")
             since = f" The log starts {_label(date.fromisoformat(first['d']))}." if first and first.get("d") else ""
             return f"I don't have a captain's log for {_label(day)}.{since}"
-        return f"{entry['label']}: " + ". ".join(entry["lines"]) + "."
+        return f"{entry['label']}: " + ". ".join(entry["lines"]) + "." + self._said(entry)
+
+    @staticmethod
+    def _said(entry: dict[str, Any]) -> str:
+        return " Your log: " + " ".join(entry["notes"]) if entry.get("notes") else ""

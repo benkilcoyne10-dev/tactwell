@@ -1,0 +1,15 @@
+{
+  "about": "What the app keeps on this PC, by category, as paths under the install folder (the folder that holds app). Both delete_my_data.ps1 and delete_model.py read this file. The layout follows the update design (D10-14) and diagnostics (D10-13) packages; it is Not verified against the live app.",
+  "categories": [
+    {"id": "chat", "default": true, "what": "Chat history, including voice transcripts and the demo chat", "paths": ["app/data/chat"]},
+    {"id": "memory", "default": true, "what": "Things the assistant was told to remember", "paths": ["app/data/memory"]},
+    {"id": "reminders", "default": true, "what": "Reminders and their history", "paths": ["app/data/reminders"]},
+    {"id": "health", "default": true, "what": "Health summary notes and their cache", "paths": ["app/data/health"]},
+    {"id": "house", "default": true, "what": "Smart home device list, rooms and last known states", "paths": ["app/data/house"]},
+    {"id": "voice", "default": true, "what": "Voice samples and the speaker profile", "paths": ["app/voices"]},
+    {"id": "phone", "default": true, "what": "Phone link pairing records (hashed codes, paired devices)", "paths": ["app/data/pairing"]},
+    {"id": "logs", "default": true, "what": "App logs and the watchdog status file", "paths": ["app/data/logs", "app/data/status.json"]},
+    {"id": "update_copies", "default": true, "what": "Copies of the above kept by updates (previous, failed and discarded versions)", "paths": ["app.previous/data", "app.previous/voices", "app.failed/data", "app.failed/voices", "app.discard/data", "app.discard/voices"]},
+    {"id": "settings", "default": false, "what": "Settings file with any cloud key you added; removing it means setting the app up again", "paths": ["app/.env", "app.previous/.env", "app.failed/.env", "app.discard/.env"]}
+  ]
+}

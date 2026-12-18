@@ -16,6 +16,8 @@ import logging
 import re
 from typing import Any
 
+from ..localpack import L, own
+
 log = logging.getLogger(__name__)
 KEY = "launch.list"
 NICHE_KEY = "launch.niche"
@@ -30,6 +32,7 @@ SYSTEM = (
     "warm, dry not salesy, first person as the user. Open with something real from how they know each other, say what "
     "he's starting in one sentence, connect it to their goal, and end with one low-pressure ask (a quick call "
     "or a free first session). No hype, no discounts, no emojis, no invented details, no sign-off name.")
+SYSTEM = own("launchlist.system", SYSTEM)  # the private build: the owner's own business
 
 
 class LaunchList:
@@ -195,7 +198,7 @@ def register_launch_tools(registry: Any, launch: LaunchList) -> None:
 
     registry.register(Tool(
         "launch_list",
-        "Acme Coaching's network-first launch list: people the user already knows who might want coaching. "
+        L("Acme Coaching's network-first launch list:") + " people the user already knows who might want coaching. "
         "Actions: list, add (name + how he knows them + why they fit), draft (a personal note for the user to send "
         "himself), sent / replied / not_now (track it), remove, niche (set who he coaches, one line). Basil never "
         "sends anything. Use for 'put Jake on my launch list', 'draft something for Jake', 'who's left to reach?'.",

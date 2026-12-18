@@ -80,6 +80,16 @@ class LoopWatch:
     def recent(self) -> list[dict[str, Any]]:
         return list(self._recent)
 
+    def summary(self) -> dict[str, Any]:
+        """For Systems: pauses since start, the longest kept one, and where it was (Basil's own line when there is one)."""
+        kept = self.recent()
+        worst = max(kept, key=lambda h: h["ms"], default=None)
+        where = ""
+        if worst:
+            stack = worst["stack"]
+            where = next((f for f in reversed(stack) if f.startswith("basil:")), stack[-1] if stack else "")
+        return {"count": self.count, "worst_ms": worst["ms"] if worst else 0, "where": where.removeprefix("basil:")}
+
     def _run(self) -> None:
         while not self._stop.is_set():
             beat = threading.Event()

@@ -12,9 +12,11 @@ import numpy as np
 
 from .. import chainlog
 from ..db import Database
+from ..security import mask_pin
 from .embeddings import Embedder, HashingEmbedder, cosine
 
 KINDS = ("fact", "preference", "rule", "routine", "note", "episode_summary", "profile")
+LESSON = "lesson"  # what a correction taught (memory/corrections.py): saved here, but no tool may write one
 PROVENANCE = ("stated", "inferred")
 STATUSES = ("active", "proposed", "rejected")
 
@@ -63,7 +65,7 @@ class MemoryStore:
         content = content.strip()
         if not content:
             raise ValueError("memory content is empty")
-        if kind not in KINDS:
+        if kind not in KINDS and kind != LESSON:
             raise ValueError(f"kind must be one of {KINDS}")
         if provenance not in PROVENANCE:
             raise ValueError(f"provenance must be one of {PROVENANCE}")
@@ -220,7 +222,7 @@ class MemoryStore:
     def log_episode(self, session: str, role: str, content: str, meta: dict[str, Any] | None = None) -> None:
         self.db.execute(
             "INSERT INTO episodes(ts, session, role, content, meta) VALUES(?,?,?,?,?)",
-            (self._time(), session, role, content[:20000], json.dumps(meta or {}, default=str)),
+            (self._time(), session, role, mask_pin(content)[:20000], json.dumps(meta or {}, default=str)),
         )
 
     def recent_episodes(self, limit: int = 20, session: str | None = None) -> list[dict[str, Any]]:
@@ -230,6 +232,7 @@ class MemoryStore:
             rows = self.db.query("SELECT * FROM episodes ORDER BY id DESC LIMIT ?", (limit,))
         for row in rows:
             row["meta"] = json.loads(row["meta"] or "{}")
+            row["content"] = mask_pin(row["content"])  # rows kept before history was masked (0.1.6) are shown masked
         return list(reversed(rows))
 
     # --------------------------------------------------------------- routines

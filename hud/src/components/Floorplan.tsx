@@ -3,6 +3,7 @@ import { post } from "../api";
 import type { Basil } from "../useBasil";
 import HomeMap from "./HomeMap";
 import Protocols from "./Protocols";
+import LightShows from "./LightShows";
 import { photoUrl } from "./homePhotos";
 import Icon from "./Icon";
 import { useAction, useData } from "./useData";
@@ -94,7 +95,7 @@ export default function Floorplan({ basil }: { basil: Basil }) {
             </div>
             <div className="text-xs text-dim">
               {sim && "Simulated until Home Assistant is set up · "}
-              {lightsOn ? `${lightsOn} of ${rooms.length} lights on` : "All lights off"} {hasReading(t.current_f) && ` · ${degrees(t.current_f)}F inside`}
+              {lightsOn ? `${lightsOn} of ${rooms.length} lights on` : "All lights off"} {hasReading(t.current_f) && ` · ${degrees(t.current_f)}F inside`}{basil.state?.gym_occupied && " · In the gym"}
             </div>
           </div>
         </div>
@@ -109,6 +110,7 @@ export default function Floorplan({ basil }: { basil: Basil }) {
       </div>
 
       <Protocols basil={basil} />
+      <LightShows />
       <HomeMap basil={basil} />
 
       {/* rooms */}
@@ -129,10 +131,10 @@ export default function Floorplan({ basil }: { basil: Basil }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{room.name}</div>
-                  <div className="text-xs text-dim">{room.light.on ? `${room.light.brightness}%` : "Off"}</div>
+                  <div className="text-xs text-dim">{room.no_light ? "No bulb yet" : room.light.on ? `${room.light.brightness}%` : "Off"}</div>
                 </div>
-                <button className="switch switch-warm" role="switch" aria-checked={room.light.on} data-on={room.light.on} aria-label={`${room.name} light`}
-                  onClick={() => void device({ kind: "light", room: key, on: !room.light.on })} />
+                {!room.no_light && <button className="switch switch-warm" role="switch" aria-checked={room.light.on} data-on={room.light.on} aria-label={`${room.name} light`}
+                  onClick={() => void device({ kind: "light", room: key, on: !room.light.on })} />}
               </div>
               <div className="mt-auto flex items-center gap-2">
                 {room.motion ? (
@@ -166,6 +168,18 @@ export default function Floorplan({ basil }: { basil: Basil }) {
               <div className={`text-xs ${lock.locked === true ? "text-dim" : lock.locked === false ? "text-bad" : "text-warn"}`}>{lock.locked === true ? "Locked" : lock.locked === false ? "Unlocked" : "Unknown"}</div>
             </div>
           </button>
+        ))}
+        {Object.entries(house.doors ?? {}).map(([key, door]) => (
+          // a contact sensor: it reports, nothing to press
+          <div key={key} className={`panel flex items-center gap-3 p-4 ${door.open === true ? "border-warn/50" : ""}`}>
+            <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${door.open === false ? "bg-glow/10 text-glow" : "bg-warn/10 text-warn"}`}>
+              <Icon name="home" size={18} />
+            </span>
+            <div>
+              <div className="text-sm font-medium">{door.name}</div>
+              <div className={`text-xs ${door.open === false ? "text-dim" : "text-warn"}`}>{door.open === true ? "Open" : door.open === false ? "Closed" : "Unknown"}</div>
+            </div>
+          </div>
         ))}
         <button disabled={!garageSet} onClick={() => void device({ kind: "garage", open: garageOpen === false })}
           className={`panel flex items-center gap-3 p-4 text-left transition-colors hover:border-edge-strong ${garageOpen === true ? "border-bad/50" : garageSet && garageOpen !== false ? "border-warn/50" : ""}`}>

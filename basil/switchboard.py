@@ -14,15 +14,29 @@ from __future__ import annotations
 from . import paid
 
 import json
+import logging
 import re
 from typing import Any
 
 from .brain.persona import WIT_LEVELS, WIT_SETTING, wit_level
 from .voice import speed as voice_speed
+from .voice.tts import ElevenLabsTTS, KokoroLocalTTS, KokoroTTS, LineBank
 
+log = logging.getLogger(__name__)
 PREFIX = "switch."
 AUTONOMY = ("auto", "suggest", "act", "off")
 MUSIC_NEAR = ("pc", "tablet", "both", "none")  # which mic is in the main speaker's room (it moved to the kitchen)
+# the user names a room; the setting names the mic that shares it (the tablet station is downstairs, the PC mic at the desk)
+ROOM_MIC = (("none", ("gym", "garage", "outside", "patio", "porch", "yard", "truck", "car", "phone", "away")),
+            ("tablet", ("kitchen", "living", "dining", "downstairs", "family", "tablet", "lounge")),
+            ("pc", ("office", "desk", "upstairs", "computer", "pc", "laptop", "study")))
+
+
+def mic_for_room(room: str) -> str | None:
+    """The music_near value for the room the main speaker is in now, or None for a room Basil can't place."""
+    said = room.strip().lower().replace("_", " ")
+    return next((mic for mic, words in ROOM_MIC if any(w in said for w in words)), None)
+BACKUP_VOICES = ("george", "fable", "lewis", "daniel")  # Kokoro's four British male voices, without "bm_"
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 # key → (label, kind, what it does, where it's saved, extra spec)
@@ -33,6 +47,9 @@ SERVER: dict[str, dict[str, Any]] = {
     "voice_speed": {"label": "Speaking speed", "kind": "number", "min": 0.8, "max": 1.6, "step": 0.1, "unit": "×",
                     "what": "How fast Basil talks, in every voice he has. 1.0 is the voice's own pace; you can also "
                             "say \"talk faster\", \"slow down\" or \"normal speed\"."},
+    "backup_voice": {"label": "Backup voice", "kind": "choice", "choices": list(BACKUP_VOICES),
+                     "what": "The British male voice on this PC (Kokoro) that speaks when the cloud voice is used up "
+                             "or unreachable. No effect if the backup is set to Piper."},
     "night_volume": {"label": "Night voice volume", "kind": "number", "min": 0.1, "max": 1.0, "step": 0.1,
                      "what": "How loud replies play in quiet hours (1.0 is full). Urgent alerts always play "
                              "at full volume."},
@@ -48,11 +65,36 @@ SERVER: dict[str, dict[str, Any]] = {
                           "unit": "min",
                           "what": "Minutes the garage may stand open before Basil closes it. 0 turns "
                                   "auto-close off. Basil never opens it on his own."},
+    "door_open_alert": {"label": "Door left open", "kind": "number", "min": 0, "max": 120, "step": 5, "unit": "min",
+                        "what": "Minutes a door with a sensor may stand open before Basil says so. 0 turns it off. "
+                                "The gym's door waits while someone is moving in there."},
+    "sensor_lights": {"label": "Sensor lights", "kind": "choice", "choices": ["on", "off"],
+                      "what": "After dark, walking past a motion sensor or opening the front door turns that room's "
+                              "light on. Basil never turns a light off this way."},
+    "leave_arrive": {"label": "Leaving and arriving", "kind": "choice", "choices": ["on", "off"],
+                     "what": "When your phone reads away, the lights and plugs listed for it go off, and you get one "
+                             "private push if a door reads open. Coming home after dark turns the ones listed for "
+                             "that on. Locks, the garage, the alarm and cameras are never touched."},
+    "glow": {"label": "Light level", "kind": "number", "min": 5, "max": 100, "step": 5, "unit": "%",
+             "what": "How bright a light comes on when nobody names a level: the soft warm glow."},
     "music_near": {"label": "Music speaker's room", "kind": "choice", "choices": list(MUSIC_NEAR),
                    "what": "Which mic shares a room with your music speaker: pc is this computer's mic, tablet the "
                            "station's. Talking to Basil there turns the music down while he listens "
                            "and answers; at the other mics it plays on. What Basil says with nobody asking comes out "
                            "of that speaker itself, so the song always dips for that."},
+    "morning_mix": {"label": "Morning mix", "kind": "choice", "choices": ["on", "off"],
+                    "what": "Each morning, when Basil finishes the spoken briefing, your Spotify Morning Mix starts on "
+                            "your music speaker. Skipped when music is already playing anywhere (your phone, say), "
+                            "in quiet hours, and when that speaker isn't on this PC's Bluetooth."},
+    "request_stats": {"label": "Request measurement", "kind": "choice", "choices": ["off", "on"],
+                      "what": "Counts how requests go, per day and kind: worked, failed or unknown, how fast, and how "
+                              "often you corrected one. No words or audio, kept 7 days on this PC. Export or clear it "
+                              "in Memory → What I keep."},
+    "confirm_device_state": {"label": "Check devices after a command", "kind": "choice", "choices": ["off", "on"],
+                             "what": "After Basil switches a light, plug or the thermostat, he reads the device back and "
+                                     "says what is true: it worked, it didn't answer, or it is still on. A room with "
+                                     "several lamps names the one that failed. Locks, the garage and cameras keep their "
+                                     "own confirmations."},
     "spend_cap": {"label": "Daily spend cap", "kind": "number", "min": 0, "max": 100, "step": 0.5,
                   "unit": "USD",
                   "what": "Basil's estimated API spend per day. Past it he stops thinking on his own "
@@ -99,6 +141,53 @@ class Switchboard:
     def __init__(self, app: Any) -> None:
         self.app = app
         self.db = app.db
+        self.cloud_voices: dict[str, str] = {}  # name -> id, filled when Settings is opened
+
+    # ------------------------------------------------------------------ the cloud voice (choices come from the account)
+    def _cloud(self) -> ElevenLabsTTS | None:
+        backend = getattr(getattr(self.app, "tts", None), "backend", None)
+        return backend if isinstance(backend, ElevenLabsTTS) else None
+
+    async def load_cloud_voices(self) -> None:
+        cloud = self._cloud()
+        if cloud is None or self.cloud_voices:
+            return
+        try:
+            self.cloud_voices = await cloud.voices()
+        except Exception as exc:  # noqa: BLE001 - offline or refused: Settings just has no voice row
+            log.warning("couldn't list the cloud voices (%s)", type(exc).__name__)
+
+    async def voice_sample(self) -> tuple[bytes, str]:
+        """One line in the voice now chosen, for the tap that picked it (never on a speaker)."""
+        cloud = self._cloud()
+        if cloud is None:
+            raise ValueError("there's no cloud voice set up")
+        try:
+            return await cloud.synthesize("This is how I sound.")
+        except Exception as exc:  # noqa: BLE001 - offline or out of credits: say so, keep the choice
+            log.warning("no voice sample (%s)", type(exc).__name__)
+            raise ValueError("saved, but the sample couldn't be made just now") from None
+
+    def _cloud_row(self) -> dict[str, Any] | None:
+        cloud = self._cloud()
+        if cloud is None or len(self.cloud_voices) < 2:
+            return None
+        current = next((n for n, i in self.cloud_voices.items() if i == cloud.voice_id), "")
+        what = "Which of your ElevenLabs voices Basil speaks with, from the next sentence on."
+        bank = LineBank(getattr(self.app.settings, "voice_lines", "voices/lines"))
+        if bank.voice_id and bank.voice_id != cloud.voice_id:
+            what += " Your stored lines were recorded in a different voice, so they're off."
+        return {"key": "cloud_voice", "label": "Voice", "kind": "choice", "choices": list(self.cloud_voices),
+                "what": what, "value": current,
+                "where": "Basil's settings table" if _override(self.db, "cloud_voice") else "default (.env) until you change it"}
+
+    def _use_voice(self, voice_id: str) -> None:
+        cloud, tts = self._cloud(), getattr(self.app, "tts", None)
+        if cloud is None or not voice_id:
+            return
+        cloud.voice_id = voice_id
+        bank = LineBank(getattr(self.app.settings, "voice_lines", "voices/lines"))
+        tts.lines = bank if bank.voice_id == voice_id else None  # never a different man answering
 
     # ------------------------------------------------------------------ reading
     def values(self) -> dict[str, Any]:
@@ -107,14 +196,28 @@ class Switchboard:
         return {
             "wit": wit_level(self.db),
             "voice_speed": voice_speed.get(self.db),
+            "backup_voice": str(_override(self.db, "backup_voice")
+                                or getattr(s, "kokoro_voice", "bm_george")).removeprefix("bm_"),
             "night_volume": round(float(getattr(self.app.voice, "night_volume", 0.4)), 2),
             "quiet_hours": {"start": s.quiet_start, "end": s.quiet_end},
             "autonomy": s.autonomy,
             "garage_auto_close": float(getattr(rules, "garage_auto_close_minutes", 60) or 0),
+            "door_open_alert": float(getattr(rules, "door_open_minutes", 10) or 0),
+            "sensor_lights": "on" if getattr(getattr(self.app, "motion_lights", None), "enabled", True) else "off",
+            "leave_arrive": "on" if getattr(getattr(self.app, "leave_arrive", None), "enabled", True) else "off",
+            "glow": float((self._glow() or {}).get("brightness_pct", 100)),
             "music_near": str(getattr(self.app.voice, "music_near", getattr(s, "music_near", "pc")) or "pc"),
+            "morning_mix": "off" if _override(self.db, "morning_mix") == "off" else "on",
+            "request_stats": "on" if _override(self.db, "request_stats") == "on" else "off",
+            "confirm_device_state": "on" if _override(self.db, "confirm_device_state") == "on" else "off",
             "spend_cap": float(getattr(s, "daily_budget_usd", 0) or 0),
             "paid_background": "off" if paid.state(self.db) == "off" else "on",
         }
+
+    def _glow(self) -> dict[str, Any] | None:
+        """The entity map's light_default, where the house adapter reads it. None in the simulator."""
+        home_map = getattr(getattr(getattr(self.app, "hardware", None), "home", None), "map", None)
+        return home_map.setdefault("light_default", {}) if isinstance(home_map, dict) else None
 
     def page(self) -> dict[str, Any]:
         vals = self.values()
@@ -128,6 +231,9 @@ class Switchboard:
             if key == "autonomy":
                 row["effective"] = self.app.settings.effective_autonomy
             server.append(row)
+        cloud_row = self._cloud_row()
+        if cloud_row:
+            server.insert(0, cloud_row)
         return {"server": server, "device": DEVICE}
 
     # ------------------------------------------------------------------ writing
@@ -158,6 +264,13 @@ class Switchboard:
         return round(v, 2)
 
     def set(self, key: str, value: Any) -> dict[str, Any]:
+        if key == "cloud_voice":
+            name = str(value).strip().lower()
+            if self._cloud() is None or name not in self.cloud_voices:
+                raise ValueError("that isn't one of the account's voices")
+            self.db.set_setting(PREFIX + key, json.dumps({"name": name, "id": self.cloud_voices[name]}))
+            self._use_voice(self.cloud_voices[name])
+            return {"key": key, "value": name}
         v = self.validate(key, value)
         if key == "wit":
             self.db.set_setting(WIT_SETTING, v)
@@ -173,6 +286,10 @@ class Switchboard:
     def apply_saved(self) -> list[str]:
         """At startup: lay the saved overrides over the .env defaults. Bad rows are skipped, never fatal."""
         applied = []
+        voice = _override(self.db, "cloud_voice")
+        if isinstance(voice, dict) and self._cloud() is not None:
+            self._use_voice(str(voice.get("id", "")))
+            applied.append("cloud_voice")
         for key in SERVER:
             if key in ("wit", "voice_speed", "paid_background"):  # these live in their own rows, read where they're used
                 continue
@@ -188,7 +305,12 @@ class Switchboard:
 
     def _apply(self, key: str, v: Any) -> None:
         app, s = self.app, self.app.settings
-        if key == "night_volume":
+        if key == "backup_voice":
+            tts = getattr(app, "tts", None)
+            for engine in (getattr(tts, "backend", None), getattr(tts, "fallback", None)):
+                if isinstance(engine, (KokoroLocalTTS, KokoroTTS)):
+                    engine.voice = f"bm_{v}"
+        elif key == "night_volume":
             app.voice.night_volume = float(v)
         elif key == "quiet_hours":
             s.quiet_start, s.quiet_end = v["start"], v["end"]
@@ -206,6 +328,21 @@ class Switchboard:
         elif key == "garage_auto_close":
             if getattr(app, "rules", None) is not None:
                 app.rules.garage_auto_close_minutes = float(v)
+        elif key == "door_open_alert":
+            if getattr(app, "rules", None) is not None:
+                app.rules.door_open_minutes = float(v)
+        elif key == "sensor_lights":
+            if getattr(app, "motion_lights", None) is not None:
+                app.motion_lights.enabled = v == "on"
+        elif key == "leave_arrive":
+            if getattr(app, "leave_arrive", None) is not None:
+                app.leave_arrive.enabled = v == "on"
+        elif key == "glow":
+            if self._glow() is not None:
+                self._glow()["brightness_pct"] = int(v)
+        elif key == "request_stats":
+            if getattr(app, "measure", None) is not None:
+                app.measure.forget()
         elif key == "spend_cap":
             s.daily_budget_usd = float(v)
         elif key == "music_near":

@@ -9,6 +9,8 @@ ONE FILE TO OPEN: "Test Tactwell.command"
      then confirm. On macOS 14 or older: right-click the file, choose Open, then Open.
   4. If it asks to let Terminal reach a folder (Downloads or Desktop), click Allow.
   5. If it says the Mac needs Python: install it from the page that opens, then double-click the same file again.
+     Installing Python needs an administrator's name and password. Without one, ask the person who gave you
+     Tactwell for the one-line install instead: it brings its own Python and needs no password.
   6. Wait a few minutes. A report called "Tactwell test report.txt" appears on your Desktop and Tactwell opens
      in your browser. Email that report to the person who gave you Tactwell.
 

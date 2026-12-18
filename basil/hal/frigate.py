@@ -1,10 +1,12 @@
-"""Live cameras: RTSP streams (OpenCV), Frigate snapshots over HTTP, Frigate events over MQTT."""
+"""Live cameras: RTSP streams (OpenCV), Frigate snapshots over HTTP, Frigate events over MQTT, and stills from
+Home Assistant camera entities (the entity map's ``camera_images``)."""
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
-from typing import Any
+import time
+from typing import Any, Awaitable, Callable
 
 import aiohttp
 
@@ -12,6 +14,7 @@ from ..events import EventBus
 from .base import CameraProvider
 
 log = logging.getLogger(__name__)
+RETRY_S = 60.0  # between tries while Frigate's camera list is still empty
 
 
 def parse_frigate_event(payload: bytes | str) -> dict[str, Any] | None:
@@ -41,15 +44,20 @@ class FrigateCameras(CameraProvider):
     mode = "live"
 
     def __init__(self, bus: EventBus, rtsp: dict[str, str] | None = None, frigate_url: str = "",
-                 mqtt: dict[str, Any] | None = None, session: aiohttp.ClientSession | None = None) -> None:
+                 mqtt: dict[str, Any] | None = None, session: aiohttp.ClientSession | None = None,
+                 ha_images: dict[str, str] | None = None,
+                 ha_fetch: Callable[[str], Awaitable[bytes | None]] | None = None) -> None:
         super().__init__(bus)
         self.rtsp = dict(rtsp or {})
+        self.ha_images = dict(ha_images or {}) if ha_fetch else {}
+        self._ha_fetch = ha_fetch
         self.frigate_url = frigate_url.rstrip("/")
         self.mqtt_cfg = mqtt or {}
         self._session = session
         self._own = session is None
         self._captures: dict[str, Any] = {}
         self._frigate_cameras: list[str] = []
+        self._tried_at = float("-inf")
         self._mqtt: Any = None
         self._loop: asyncio.AbstractEventLoop | None = None
 
@@ -63,16 +71,20 @@ class FrigateCameras(CameraProvider):
     async def start(self) -> None:
         self._loop = asyncio.get_running_loop()
         if self.frigate_url:
-            try:
-                async with self.session.get(f"{self.frigate_url}/api/config",
-                                            timeout=aiohttp.ClientTimeout(total=5)) as resp:
-                    resp.raise_for_status()
-                    config = await resp.json()
-                self._frigate_cameras = sorted(config.get("cameras", {}))
-            except Exception as exc:  # noqa: BLE001
-                log.warning("could not read Frigate config: %s", exc)
+            await self._read_frigate_cameras()
         if self.mqtt_cfg.get("host"):
             self._start_mqtt()
+
+    async def _read_frigate_cameras(self) -> None:
+        self._tried_at = time.monotonic()
+        try:
+            async with self.session.get(f"{self.frigate_url}/api/config",
+                                        timeout=aiohttp.ClientTimeout(total=5)) as resp:
+                resp.raise_for_status()
+                config = await resp.json()
+            self._frigate_cameras = sorted(config.get("cameras", {}))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("could not read Frigate config: %s", exc)
 
     def _start_mqtt(self) -> None:
         try:
@@ -110,10 +122,14 @@ class FrigateCameras(CameraProvider):
             await self._session.close()
 
     async def list_cameras(self) -> list[dict[str, Any]]:
+        if self.frigate_url and not self._frigate_cameras and time.monotonic() - self._tried_at >= RETRY_S:
+            await self._read_frigate_cameras()  # it was unreachable when Basil started
         cams = [{"id": cid, "name": cid.replace("_", " ").title(), "room": None, "source": "rtsp"}
                 for cid in self.rtsp]
+        cams += [{"id": cid, "name": cid.replace("_", " ").title(), "room": None, "source": "home_assistant"}
+                 for cid in self.ha_images if cid not in self.rtsp]
         for cid in self._frigate_cameras:
-            if cid not in self.rtsp:
+            if cid not in self.rtsp and cid not in self.ha_images:
                 cams.append({"id": cid, "name": cid.replace("_", " ").title(), "room": None, "source": "frigate"})
         return cams
 
@@ -138,6 +154,8 @@ class FrigateCameras(CameraProvider):
     async def get_frame(self, camera_id: str) -> bytes | None:
         if camera_id in self.rtsp:
             return await asyncio.to_thread(self._grab_rtsp, camera_id)
+        if camera_id in self.ha_images:
+            return await self._ha_fetch(self.ha_images[camera_id])
         if self.frigate_url:
             async with self.session.get(f"{self.frigate_url}/api/{camera_id}/latest.jpg") as resp:
                 if resp.status == 404:

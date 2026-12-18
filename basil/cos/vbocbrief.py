@@ -5,10 +5,10 @@ drafts; booking the call and sending anything stay the user's.
 """
 from __future__ import annotations
 
-from ..localpack import L
-
 import re
 from typing import Any
+
+from ..localpack import L
 
 CALL = re.compile(L(r"\b(vboc|msbc|dana)\b"), re.I)  # a meeting that gets the brief in its prep card
 ASK = re.compile(L(r"\b(?:vboc|msbc|dana)(?: call)? brief\b|\bbrief for (?:dana|vboc|msbc)\b"), re.I)
@@ -28,8 +28,8 @@ def brief(page: dict[str, Any]) -> str:
     return " ".join([
         L("Dana, what I'm looking for from VBOC and MSBC is leads and funding: ways to reach my first clients, and "
         "funding I can apply for."),
-        "Acme Coaching is my veteran-owned strength coaching business in the Springfield area, not launched yet: "
-        "coached sessions with every lift logged, starting with a two-week trial.",
+        L("Acme Coaching is my veteran-owned strength coaching business in the Springfield area, not launched yet: ")
+        + "coached sessions with every lift logged, starting with a two-week trial.",
         *own,
     ])
 

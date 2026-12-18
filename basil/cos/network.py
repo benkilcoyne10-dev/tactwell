@@ -2,45 +2,41 @@
 
 It's built from the records Basil already keeps, so nothing is typed twice and nothing is guessed:
 
-* **Volunteering**: helpers who offered a hand and people who were promised a call back, when those records exist.
 * **Acme Coaching launch**: leads, trials, paying clients and alumni (``cos/crm.py``).
 * **Any mission**: people on the user's people cards (``cos/people.py``) whose relation or notes say how they fit
   ("mentor", "VBOC advisor", "lifting partner", "landlord").
 
-Each person carries the date the user last talked to them and one next ask that fits where they stand (an offered
-volunteer gets asked for the help they offered; a trial gets asked to join; a happy paying client gets asked for a
-referral). The list leads with the people going cold, because that's what a contact list hides. Nothing is sent
+Each person carries the date the user last talked to them and one next ask that fits where they stand (a trial gets
+asked to join; a happy paying client gets asked for a referral). The list leads with the people going cold, because that's what a contact list hides. Nothing is sent
 to anyone: the ask is for the user to make. He can have it written out ("draft the ask for Sam", "draft an intro between
 Sam and Dana"): a plain-code draft in his voice, with the lines only he can write left in [brackets]. Family on the people cards (Sam, Pat, Nia) only appear when their
 card says how they help a mission.
 """
 from __future__ import annotations
 
-from ..localpack import L
-from ._extra import extra
-
 import re
 from datetime import date
 from typing import Any
 
-COLD_DAYS = 14
-_HELP_MISSION = extra("network.mission", "volunteering")  # the mission that volunteers and call-backs count toward
+from ..localpack import L
 
-MISSION_NAMES = {**extra("network.names", {}), "coaching": "Acme Coaching launch",
-                 "maple-ave": "Maple Ave as home base", "strength": "Strength"}
+COLD_DAYS = 14
+
+MISSION_NAMES = {"coaching": L("Acme Coaching launch"),
+                 L("maple-ave"): L("Maple Ave as home base"), "strength": "Strength"}
 # a people card's relation + notes -> the missions it helps (word-boundary, case-insensitive)
-_FITS: tuple[tuple[str, re.Pattern[str]], ...] = extra("network.fits", ()) + (
+_FITS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("coaching", re.compile(L(r"\b(?:mentor|advisor|adviser|vboc|msbc|sba|score|business|coaching|client|referr\w*|"
                             r"accountant|lawyer|attorney|marketing|website)\b"), re.I)),
-    ("maple-ave", re.compile(r"\b(?:landlord|realtor|movers?|moving|maple|neighbou?r|contractor|plumber|"
-                               r"electrician|handyman|utility)\b", re.I)),
+    (L("maple-ave"), re.compile(L(r"\b(?:landlord|realtor|movers?|moving|maple|neighbou?r|contractor|plumber|"
+                                  r"electrician|handyman|utility)\b"), re.I)),
     ("strength", re.compile(r"\b(?:trainer|lifting|lift partner|spotter|gym|physio|physical therapist|"
                             r"training partner|powerlift\w*|team coach)\b", re.I)),
 )
 _ASK = re.compile(r"^(?:basil[, ]+)?(?:show me |open |what'?s |give me )?(?:the |my )?network(?: map)?[.?!]*$"
                   r"|^(?:basil[, ]+)?who can help (?:me )?(?:with |on )?(?:the |my )?(?P<what>[\w &'-]+?)[.?!]*$", re.I)
-_WHAT = extra("network.what", ()) + (("coaching", r"coaching|business|launch|clients?"),
-         ("maple-ave", r"move|moving|maple|house|home"), ("strength", r"training|lifting|strength|gym"))
+_WHAT = (("coaching", r"coaching|business|launch|clients?"),
+         (L("maple-ave"), L(r"move|moving|maple|house|home")), ("strength", r"training|lifting|strength|gym"))
 
 
 def mission_for(text: str) -> str | None:
@@ -56,17 +52,13 @@ _DRAFT = re.compile(r"^(?:basil[, ]+)?(?:draft|write)(?: me)? (?:(?:the|an?|my) 
                     r"|(?:of|for) (?P<c>[\w .'-]+?) to (?P<d>[\w .'-]+?)))[.?!]*$", re.I)
 
 # what the user would write, by where the person stands; [brackets] are the lines only he can write
-_VOLUNTEER = {"offered": "Thank you for offering to help with {helps}. Could you start soon? [When and where.]",
-              "asked": "Checking in about helping with {helps}. Does [date] work for you?",
-              "confirmed": "I have a first shift for {helps}: [date, time and place]. Can you make it?",
-              "active": "Thank you for the help with {helps}. Who else do you know who might want to pitch in?"}
 _CLIENT = {"lead": "I would like to offer you a two-week coaching trial. Want to give it a try? [Start date.]",
            "trial": "How is the trial going for you? I would like to keep working together once it ends. Are you in?",
            "paying": "[One thing they have done well lately.] Is there someone you know who would get something out "
                      "of coaching? I would be glad to meet them.",
            "alumni": "Would you write two or three sentences about what coaching did for you, for me to share?"}
-_WORK = {**extra("network.work", {}), "coaching": "getting Acme Coaching started",
-         "maple-ave": "getting the new place set up", "strength": "my training"}
+_WORK = {"coaching": L("getting Acme Coaching started"),
+         L("maple-ave"): "getting the new place set up", "strength": "my training"}
 
 
 def parse_draft(text: str) -> tuple[str, str] | None:
@@ -78,12 +70,6 @@ def parse_draft(text: str) -> tuple[str, str] | None:
 
 
 def _body(row: dict[str, Any]) -> str:
-    if row["source"] == "helpers":
-        return _VOLUNTEER.get(row["stage"], "I wanted to check in. [Your one ask.]").format(
-            helps=row["about"])
-    if row["source"] == "call-backs":
-        about = f" about {row['about']}" if row["about"] else ""
-        return f"This is [your name]. I said I would get back to you{about}. [Your answer.]"
     if row["source"] == "clients":
         return _CLIENT.get(row["stage"], "I wanted to check in. [Your one ask.]")
     return f"[One line about them.] I am working on {_WORK[row['mission']]}, and I would like to ask you for " \
@@ -145,9 +131,8 @@ def parse_request(text: str) -> tuple[bool, str | None] | None:
 
 
 class NetworkMap:
-    def __init__(self, clock: Any, helpers: Any = None, callbacks: Any = None, crm: Any = None,
-                 people: Any = None) -> None:
-        self.clock, self.helpers, self.callbacks, self.crm, self.people = clock, helpers, callbacks, crm, people
+    def __init__(self, clock: Any, crm: Any = None, people: Any = None) -> None:
+        self.clock, self.crm, self.people = clock, crm, people
 
     def _today(self) -> date:
         return self.clock.now().date()
@@ -173,25 +158,6 @@ class NetworkMap:
 
     def entries(self) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
-        sup = self._safe(lambda: self.helpers.list()) if self.helpers is not None else None
-        for p in sup or []:
-            if p.get("status") == "declined":
-                continue
-            raw = p.get("helps") or ""
-            helps = ", ".join(raw) if isinstance(raw, (list, tuple)) else str(raw).replace(",", ", ").strip()
-            helps = helps or "help"
-            ask = {"offered": f"Ask {p['name']} to start on {helps}",
-                   "asked": f"Confirm {p['name']} for {helps} and give them a date",
-                   "confirmed": f"Give {p['name']} a first shift: {helps}",
-                   "active": f"Thank {p['name']} and ask who else would help"}.get(p.get("status", ""), f"Check in with {p['name']}")
-            out.append(self._entry(p["name"], _HELP_MISSION, "volunteer", "helpers",
-                                   p.get("last_contact") or p.get("offered_on", ""), ask,
-                                   p.get("status", ""), helps))
-        brief = self._safe(lambda: self.callbacks.brief()) if self.callbacks is not None else None
-        for f in (brief or {}).get("follow_ups", []):
-            out.append(self._entry(f["who"], _HELP_MISSION, "contact", "call-backs", f.get("day", ""),
-                                   f"Call {f['who']} back as promised" + (f": {f['text']}" if f.get("text") else ""),
-                                   about=f.get("text") or ""))
         board = self._safe(lambda: self.crm.board()) if self.crm is not None else None
         for c in (board or {}).get("clients", []):
             stage = c.get("stage")
@@ -241,7 +207,7 @@ class NetworkMap:
         v = self.view(mission)
         if not v["total"]:
             where = MISSION_NAMES.get(mission or "", "any mission").lower()
-            return (f"No one on file for {where} yet. Add volunteers, clients or a people card that says how "
+            return (f"No one on file for {where} yet. Add clients or a people card that says how "
                     "someone helps, and I'll map them.")
         parts = [f"{g['name']}: {g['line']}." for g in v["missions"] if g["count"]]
         if v["asks"]:
@@ -274,7 +240,7 @@ def register_network_tools(registry: Any, net: NetworkMap) -> None:
         return net.view(mid if mid in MISSION_NAMES else None)
 
     registry.register(Tool(
-        "mission_network", "Who can help each of the user's missions (volunteers, people owed a call back, coaching leads "
-        "and clients, people cards that say how someone helps), when he last talked to each, who's going cold, and "
+        "mission_network", "Who can help each of the user's missions (coaching leads and clients,"
+        " people cards that say how someone helps), when he last talked to each, who's going cold, and "
         "the next ask. Optional mission id.",
         obj_schema({"mission": {"type": "string"}}), mission_network))

@@ -57,6 +57,11 @@ def test_old_sleep_is_dated_or_left_out(db, bus, clock) -> None:  # type: ignore
     assert "sleep" not in _plain(db, bus, clock, health=health("2026-11-27"))
 
 
+def test_a_lock_is_named_in_words(db, bus, clock) -> None:  # type: ignore[no-untyped-def]
+    text = _plain(db, bus, clock, house={"locks": {"front_door": "UNLOCKED", "garage_entry": "unknown"}})
+    assert "House: the front door is unlocked, I can't read the garage entry door." in text
+
+
 def test_an_all_day_event_has_no_clock_time(db, bus, clock) -> None:  # type: ignore[no-untyped-def]
     event = {"title": "Birthday", "start": "2026-12-01T00:00:00-06:00", "end": "2026-12-02T00:00:00-06:00",
              "all_day": True}

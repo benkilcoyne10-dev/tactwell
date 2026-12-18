@@ -98,7 +98,10 @@ def _from_beat(key: str, label: str, beat: dict[str, Any], now: float, fresh_s: 
 
 def _brain(basil: Any, beats: Heartbeats, now: float) -> dict[str, Any]:
     if not basil.brain.available:
-        return _node("brain", "Brain", "red", "no API key")
+        # no key is not a fault: the model on this PC answers, or setup hasn't got to the model yet
+        if getattr(basil.brain, "mode", lambda: "claude")() == "local":
+            return _node("brain", "Brain", "green", "on this PC")
+        return _node("brain", "Brain", "amber", "no model yet")
     n = _from_beat("brain", "Brain", beats.get("brain"), now, 24 * 3600, "quiet today")
     n["detail"] = basil.settings.model if n["status"] == "green" else n["detail"]
     return n

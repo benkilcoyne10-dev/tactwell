@@ -15,6 +15,7 @@ from typing import Any
 from ..clock import Clock
 from ..db import Database
 from ..events import Event, EventBus
+from ..localpack import L
 from ..skills.registry import Tool, ToolContext, ToolRegistry, obj_schema
 
 log = logging.getLogger(__name__)
@@ -35,7 +36,52 @@ def client_from_title(title: str) -> str:
     return name or text
 
 
+class GymPresence:
+    """Is the user in the gym? From the gym's door sensor, so a long still stretch (rest between sets, stretching) doesn't
+    read as an empty room. The door opens: quiet in the rest of the house for SETTLE_S after
+    it means he went in, motion in another room means he came back.
+    shortcut: anyone else moving in the house within SETTLE_S of the door reads as "came back"; a presence sensor in the
+    gym replaces this when there is one."""
+    SETTLE_S = 180
+
+    def __init__(self, bus: EventBus, clock: Clock, room: str = "gym", door: str = "") -> None:
+        self.bus, self.clock, self.room, self.door = bus, clock, room, door
+        self.ignore: set[str] = set()  # rooms whose motion sensor fires with nobody there (a big monitor)
+        self.inside = False
+        self.since: float | None = None
+        self._door_at: float | None = None
+
+    def attach(self) -> list[Any]:
+        return [self.bus.subscribe("device.changed", self._on_device), self.bus.subscribe("sensor.motion", self._on_motion)]
+
+    async def _on_device(self, event: Event) -> None:
+        d = event.data
+        if self.door and d.get("kind") == "door" and d.get("id") == self.door and (d.get("state") or {}).get("open"):
+            self.occupied()  # settle an earlier opening first
+            self._door_at = self.clock.now().timestamp()
+
+    async def _on_motion(self, event: Event) -> None:
+        if not event.data.get("active") or self._door_at is None or event.data.get("room") in self.ignore:
+            return
+        now = self.clock.now().timestamp()
+        if now - self._door_at > self.SETTLE_S:
+            self.occupied()
+        elif event.data.get("room") == self.room:  # door, then motion in the gym: he walked in
+            self.inside, self.since, self._door_at = True, self._door_at, None
+        else:  # door, then motion in the house: he is back inside
+            self.inside, self.since, self._door_at = False, None, None
+
+    def occupied(self) -> bool:
+        if self._door_at is not None and self.clock.now().timestamp() - self._door_at > self.SETTLE_S:
+            if not self.inside:  # the house stayed quiet after the door: he went in
+                self.inside, self.since = True, self._door_at
+            self._door_at = None  # inside and the house stayed quiet: he opened the door and stayed
+        return self.inside
+
+
 class GymMode:
+    presence: GymPresence | None = None  # set by the app when the gym has a door sensor
+
     def __init__(self, db: Database, bus: EventBus, clock: Clock, google: Any, room: str = "gym",
                  keywords: tuple[str, ...] = ("session", "training", "client", "pt ", "coaching"),
                  idle_minutes: int = 15) -> None:
@@ -107,9 +153,10 @@ class GymMode:
                 self.db.execute("UPDATE gym_sessions SET last_motion=? WHERE id=?", (now.timestamp(), current["id"]))
                 return None
             await self.end(current["id"], "slot_over", current["scheduled_end"])
-        if self.google is None:
+        booked = await self._events_now(now)
+        if booked is None:
             return None
-        events = [e for e in await self.google.events_now(now, START_GRACE_MIN) if self.is_client_event(e)]
+        events = [e for e in booked if self.is_client_event(e)]
         if not events:
             await self.bus.publish("gym.motion_unbooked", {"ts": now.timestamp()})
             return None
@@ -136,11 +183,21 @@ class GymMode:
 
     async def _next_slot_started(self, current: dict[str, Any], now: datetime) -> bool:
         """Back-to-back clients: past this slot's end, and another client's slot has begun."""
-        if self.google is None or not current["scheduled_end"] or now.timestamp() < current["scheduled_end"]:
+        if not current["scheduled_end"] or now.timestamp() < current["scheduled_end"]:
             return False
         return any(self.is_client_event(e) and e["id"] != current["event_id"]
                    and datetime.fromisoformat(e["start"]) <= now < datetime.fromisoformat(e["end"])
-                   for e in await self.google.events_now(now, START_GRACE_MIN))
+                   for e in await self._events_now(now) or [])
+
+    async def _events_now(self, now: datetime) -> list[dict[str, Any]] | None:
+        """None when the calendar can't say (not connected, signed out, offline): a running session still counts."""
+        if self.google is None:
+            return None
+        try:
+            return await self.google.events_now(now, START_GRACE_MIN)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("gym mode: calendar read failed: %s", exc)
+            return None
 
     async def check(self) -> list[dict[str, Any]]:
         current = self.active()
@@ -149,7 +206,7 @@ class GymMode:
         now = self.clock.now().timestamp()
         reason = None
         ended_at = now
-        if current["last_motion"] and now - current["last_motion"] >= self.idle_minutes * 60:
+        if current["last_motion"] and now - current["last_motion"] >= self.idle_minutes * 60                 and not (self.presence and self.presence.occupied()):  # lifting doesn't trip the motion sensor
             reason, ended_at = "idle", current["last_motion"] + 60
         elif current["scheduled_end"] and now >= current["scheduled_end"] + END_GRACE_MIN * 60:
             reason = "slot_over"
@@ -241,7 +298,7 @@ def register_gym_tools(registry: ToolRegistry, gym: GymMode) -> None:
         return gym.add_note(int(a["id"]), a["note"])
 
     specs = [
-        ("gym_sessions", "Acme Coaching home-gym sessions: the active one, recent ones and totals.",
+        ("gym_sessions", L("Acme Coaching home-gym sessions: the active one, recent ones and totals."),
          obj_schema({"days": {"type": "integer", "minimum": 1, "maximum": 365}, "client": {"type": "string"}}),
          gym_sessions),
         ("end_gym_session", "End the running gym session (or one by id).",

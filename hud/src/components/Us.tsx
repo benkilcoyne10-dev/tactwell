@@ -6,6 +6,7 @@ import type { Basil } from "../useBasil";
 import { EMPTY, useWit, WIT_HELP, type Wit } from "../voice";
 import Avatar from "./Avatar";
 import { toast } from "./Toasts";
+import CountUp from "./CountUp";
 import { useData } from "./useData";
 import { MOOD, T, withAlpha } from "../tokens";
 import { clamp, clearSaved, groupMoments, initials, learnedChips, needsHint, relationHue } from "../us";
@@ -98,14 +99,16 @@ function Muted({ version }: { version: number }) {
 }
 
 type Cooldown = { kind: string; name: string; wait: string; since: number };
+type Bar = { kind: string; name: string; days_left: number; reason: string };
 
 /** Kinds of notice the user kept marking "not useful": Basil waits longer between them. Undo resets the wait. */
 function Cooldowns({ version }: { version: number }) {
-  const { data, reload } = useData<{ cooldowns: Cooldown[] }>("/api/cooldowns", version, 10 * 60000);
+  const { data, reload } = useData<{ cooldowns: Cooldown[]; bars?: Bar[] }>("/api/cooldowns", version, 10 * 60000);
   const [busy, setBusy] = useState<string | null>(null);
   const list = data?.cooldowns ?? [];
-  if (!list.length) return null;
-  const undo = (c: Cooldown) => {
+  const bars = data?.bars ?? [];
+  if (!list.length && !bars.length) return null;
+  const undo = (c: { kind: string; name: string }) => {
     setBusy(c.kind);
     void del(`/api/cooldowns?kind=${encodeURIComponent(c.kind)}`)
       .then(() => { toast(`${c.name}: back to normal`); void reload(); })
@@ -123,8 +126,15 @@ function Cooldowns({ version }: { version: number }) {
             <button className="chip shrink-0 py-0.5 text-[12px]" disabled={busy === c.kind} onClick={() => undo(c)}>Undo</button>
           </li>
         ))}
+        {bars.map((b) => (
+          <li key={`bar-${b.kind}`} className="flex items-center gap-3" title={b.reason}>
+            <span className="min-w-0 flex-1 truncate text-[13.5px]">{b.name}</span>
+            <span className="chip shrink-0 py-0.5 text-[12px]">only the specific ones, {b.days_left} d</span>
+            <button className="chip shrink-0 py-0.5 text-[12px]" disabled={busy === b.kind} onClick={() => undo(b)}>Undo</button>
+          </li>
+        ))}
       </ul>
-      <p className="mt-2.5 text-[11.5px] text-faint">You marked these “not useful” twice in a week, so I wait longer between them. A “useful” tap resets it.</p>
+      <p className="mt-2.5 text-[11.5px] text-faint">You marked these “not useful” twice in a week, so I wait longer between them. Three dismissals in a row raise the bar for a week: only lines with a number, a time or a change get through. A “useful” tap resets it.</p>
     </div>
   );
 }
@@ -172,7 +182,7 @@ function LearnedToday({ version }: { version: number }) {
     <div className="deck-card p-4">
       <div className="deck-eyebrow mb-2">What I learned today</div>
       <button className="flex flex-wrap items-center gap-2 text-left hover:brightness-125" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={data.line}>
-        <span className="deck-display text-[24px] leading-none">{data.items.length}</span>
+        <span className="deck-display text-[24px] leading-none"><CountUp value={data.items.length} /></span>
         {learnedChips(data.items).map((c) => <span key={c} className="chip py-0.5 text-[11.5px]">{c}</span>)}
         <span className="text-[12px] text-faint">{open ? "hide" : "review"}</span>
       </button>
@@ -189,6 +199,44 @@ function LearnedToday({ version }: { version: number }) {
                   .then(() => { toast("Undone: I won't keep that"); void reload(); })
                   .catch(() => toast("Couldn't undo that one"))}>
                 undo
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+type Lesson = { id: number; text: string; uses: number; correction: string };
+
+/** What corrections taught: one line each, where it came from, and one tap to forget it. Hidden until there is one. */
+function Lessons({ version }: { version: number }) {
+  const { data, reload } = useData<{ items: Lesson[] }>("/api/lessons-learned", version, 10 * 60000);
+  const [open, setOpen] = useState(false);
+  const items = data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <div className="deck-card p-4">
+      <div className="deck-eyebrow mb-2">What I've learned from you</div>
+      <button className="flex flex-wrap items-center gap-2 text-left hover:brightness-125" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="deck-display text-[24px] leading-none"><CountUp value={items.length} /></span>
+        <span className="text-[13px] text-dim">{items.length === 1 ? "correction kept" : "corrections kept"}</span>
+        <span className="text-[12px] text-faint">{open ? "hide" : "review"}</span>
+      </button>
+      {open && (
+        <ul className="mt-3 flex flex-col gap-2">
+          {items.map((l) => (
+            <li key={l.id} className="flex items-start gap-3">
+              <span className="min-w-0 flex-1 text-[13px] leading-snug">
+                {l.text}
+                {l.correction && <span className="block text-[11.5px] text-faint">From: "{l.correction}"{l.uses ? ` · used ${l.uses}×` : ""}</span>}
+              </span>
+              <button className="shrink-0 text-[11px] text-faint hover:text-bad" aria-label={`Forget: ${l.text}`}
+                onClick={() => void api(`/api/lessons-learned/${l.id}`, { method: "DELETE" })
+                  .then(() => { toast("Forgotten: I'll go by your words"); void reload(); })
+                  .catch(() => toast("Couldn't forget that one"))}>
+                forget
               </button>
             </li>
           ))}
@@ -378,7 +426,7 @@ export default function Us({ basil }: { basil: Basil }) {
         <div className="deck-card p-4">
           <div className="deck-eyebrow mb-3">You and {NAME}</div>
           <div className="flex gap-6">
-            <div><div className="deck-display text-[28px] leading-none">Day {us.days_together + 1}</div><div className="mt-1 text-[11.5px] text-faint">together</div></div>
+            <div><div className="deck-display text-[28px] leading-none">Day <CountUp value={us.days_together + 1} /></div><div className="mt-1 text-[11.5px] text-faint">together</div></div>
             <div><div className="deck-display text-[28px] leading-none">{us.conversations}</div><div className="mt-1 text-[11.5px] text-faint">messages</div></div>
           </div>
           <div className="mt-3 text-[12px] text-faint">Since {met}</div>
@@ -407,6 +455,7 @@ export default function Us({ basil }: { basil: Basil }) {
 
       <PendingQuestions version={basil.version} />
       <LearnedToday version={basil.version} />
+      <Lessons version={basil.version} />
       <People version={basil.version} />
       <Decisions version={basil.version} />
       <Muted version={basil.version} />
@@ -420,7 +469,8 @@ export default function Us({ basil }: { basil: Basil }) {
               onClick={() => pickWit(w)}>{w}</button>
           ))}
         </div>
-        <p className="mt-2 text-[12px] text-faint">{WIT_HELP[wit]} He's still brief, honest and never naggy at every setting.</p>
+        <p className="mt-2 text-[12px] text-faint">{WIT_HELP[wit]} He's still brief, honest and never naggy at every setting.
+          {wit !== "off" && " Asides in answers come from the local model: with only Claude connected, answers stay plain."}</p>
       </div>
     </div>
   );

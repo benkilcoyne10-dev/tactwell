@@ -10,6 +10,9 @@ from __future__ import annotations
 import re
 from typing import Any, Awaitable, Callable
 
+from ..hal import readback
+from ..hal.base import normalize_key
+from ..hal.devicematch import match
 from ..hal.factory import Hardware
 from ..hal.offline import NotResponding
 from ..memory.store import light_action
@@ -19,21 +22,55 @@ from ..skills.registry import Tool, ToolContext, ToolRegistry, obj_schema
 USER_SOURCES = {"chat", "voice", "hud", "user", "cli"}
 SpeakFn = Callable[[str, str | None], Awaitable[dict[str, Any]]]
 AnalyzeFn = Callable[[str, str | None], Awaitable[dict[str, Any]]]
+# devicematch tiers that act without asking: same words, all spoken words in the name, and either with synonyms.
+# A plug can feed anything, so part of its name isn't enough. A name that only sounds close always asks.
+ACT_TIERS = {"light": (1, 2, 3, 4), "switch": (1, 3)}
+
+
+async def spoken_key(home: Any, name: str, domain: str, source: str) -> str:
+    """The room (``domain`` "light") or plug ("switch") meant by a name that isn't one of the house's own keys:
+    "kitchen lights" is kitchen. Anything unclear raises the question to ask; no match leaves the name as it was,
+    so the house gives its usual error. Only for a person's words, and never for locks or the garage."""
+    plugs = [] if source not in PERSON_SOURCES else list((await home.get_state()).get("switches") or {})
+    keys = {"light": await home.room_ids(), "switch": plugs}
+    if source not in PERSON_SOURCES or normalize_key(name) in keys[domain]:
+        return name
+    # both kinds are in the pool, so "office lamp" stays the plug of that name and never becomes the office light
+    noun = {"light": "light", "switch": "plug"}
+    pool = [{"entity_id": f"{d}.{k}{tail}", "name": k.replace("_", " ") + tail}
+            for d, ids in keys.items() for k in ids for tail in ("", f" {noun[d]}")]
+    found = match(name.replace("_", " "), pool)
+    hits = sorted({tuple(m.split(" ")[0].split(".", 1)) for m in found["matches"]})
+    if not hits:
+        if not keys[domain]:
+            return name
+        have = ", ".join(k.replace("_", " ") for k in keys[domain][:6]) + (", and more" if len(keys[domain]) > 6 else "")
+        raise ValueError(f"Nothing was switched: I have no {noun[domain]} called '{name}'. The ones I have: {have}.")
+    if len(hits) == 1 and found["tier"] in ACT_TIERS[hits[0][0]]:
+        return hits[0][1] if hits[0][0] == domain else name
+    names = " or ".join(f"the {k.replace('_', ' ')} {noun[d]}" for d, k in hits)
+    raise ValueError(f"Nothing was switched: no {noun[domain]} is called '{name}'. Ask if they mean {names}.")
 
 
 def summarize_state(state: dict[str, Any]) -> dict[str, Any]:
     """A compact view of the house for the model (no camera scene internals)."""
     if state.get("connected") is False:  # no house yet: say so, never a made-up "locked" or "68 inside"
         return {"connected": False, "note": state.get("note", "The house isn't connected yet.")}
+    switches = state.get("switches") or {}
     return {
+        **({"plugs": {k: "on" if s.get("on") else "off" for k, s in switches.items()}} if switches else {}),
         "mode": state.get("mode"),
         "time": state.get("time"),
         "lights": {room: ("on" if r["light"]["on"] else "off") + (
             f" {r['light']['brightness']}% {r['light']['color']}" if r["light"]["on"] else "")
-            for room, r in state["rooms"].items()},
+            for room, r in state["rooms"].items() if not r.get("no_light")},
+        **({"no_bulbs": [room for room, r in state["rooms"].items() if r.get("no_light")]}
+           if any(r.get("no_light") for r in state["rooms"].values()) else {}),
         "motion": [room for room, r in state["rooms"].items() if r.get("motion")],
         "locks": {door: {True: "locked", False: "UNLOCKED"}.get(d["locked"], "unknown")
                   for door, d in state["locks"].items()},
+        **({"doors": {k: {True: "OPEN", False: "closed"}.get(d.get("open"), "unknown")
+                      for k, d in state["doors"].items()}} if state.get("doors") else {}),
         **({"garage": {True: "OPEN", False: "closed"}.get(state["garage"].get("open"), "unknown")}
            if state["garage"].get("available", True) else {}),
         "thermostat": state.get("thermostat"),
@@ -68,6 +105,8 @@ def register_house_tools(
         return summarize_state(await home.get_state())
 
     async def set_light(args: dict[str, Any], ctx: ToolContext) -> Any:
+        if args["room"] not in ("all", "everywhere", "house"):
+            args = {**args, "room": await spoken_key(home, args["room"], "light", ctx.source)}
         on = args.get("on", True) and args.get("brightness", 1) != 0
         label = f"{str(args['room']).replace('_', ' ')} light{'s' if args['room'] in ('all', 'everywhere', 'house') else ''} {'on' if on else 'off'}"
         return await journaled(label, ctx, lambda: _set_light(args, ctx))
@@ -85,7 +124,23 @@ def register_house_tools(
                     raise  # none answered
                 continue
             log_action(ctx, f"light.{room}", light_action(args.get("on", True), args.get("brightness")))
+        if readback.is_on(home):  # Settings: check devices after a command
+            on = bool(args.get("on", True)) and args.get("brightness", 1) != 0
+            return await readback.tool_lights(home, results, on, args.get("brightness") if on else None)
         return results if len(results) > 1 else results[0]
+
+    async def set_switch(args: dict[str, Any], ctx: ToolContext) -> Any:
+        if ctx.source not in PERSON_SOURCES:
+            return {"status": "refused", "message": "A plug is only switched when the user asks."}
+        name, on = await spoken_key(home, args["name"], "switch", ctx.source), args["on"]
+
+        async def call() -> Any:
+            result = await home.set_switch(name, on, source=ctx.source)
+            log_action(ctx, f"switch.{name}", "on" if on else "off")
+            if readback.is_on(home):  # Settings: check devices after a command
+                return await readback.tool_result(home, result, "switch", normalize_key(name), {"on": bool(on)})
+            return result
+        return await journaled(f"{name.replace('_', ' ')} plug {'on' if on else 'off'}", ctx, call)
 
     async def set_lock(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         door = args["door"]
@@ -93,6 +148,9 @@ def register_house_tools(
             async def lock() -> dict[str, Any]:
                 result = await home.set_lock(door, True, source=ctx.source)
                 log_action(ctx, f"lock.{door}", "locked")
+                if readback.is_on(home):  # Settings: check devices after a command (locking only; unlocking still asks)
+                    return await readback.tool_result(home, result, "lock", normalize_key(door).replace("_door", ""),
+                                                      {"locked": True}, f"{door} door")
                 return result
             return await journaled(f"lock the {door} door", ctx, lock)
         if ctx.source not in PERSON_SOURCES:
@@ -114,6 +172,8 @@ def register_house_tools(
             async def close() -> dict[str, Any]:
                 result = await home.set_garage(False, source=ctx.source)
                 log_action(ctx, "garage", "closed")
+                if readback.is_on(home):  # Settings: check devices after a command (closing only; opening still asks)
+                    return await readback.tool_result(home, result, "garage", "garage", {"open": False}, "garage door")
                 return result
             return await journaled("close the garage", ctx, close)
         if ctx.source not in PERSON_SOURCES:
@@ -163,6 +223,9 @@ def register_house_tools(
             result = await home.set_thermostat(args.get("target_f"), args.get("mode"), source=ctx.source)
             if args.get("target_f") is not None:
                 log_action(ctx, "thermostat", f"{round(args['target_f'])}F")
+                if readback.is_on(home):  # Settings: check devices after a command
+                    return await readback.tool_result(home, result, "thermostat", "thermostat",
+                                                      {"target_f": float(args["target_f"])}, "thermostat")
             return result
         what = f"{round(args['target_f'])}°F" if args.get("target_f") is not None else str(args.get("mode") or "")
         return await journaled(f"thermostat to {what}", ctx, call)
@@ -199,6 +262,8 @@ def register_house_tools(
                      "brightness": {"type": "integer", "minimum": 0, "maximum": 100},
                      "color": {"type": "string", "description": "warm, white, daylight, red, green, blue, purple, orange"}},
                     ["room"]), set_light, True),
+        ("set_switch", "Turn a smart plug on or off, only when the user asks. get_house_state lists the plugs.",
+         obj_schema({"name": {"type": "string"}, "on": {"type": "boolean"}}, ["name", "on"]), set_switch, False),
         ("set_lock", "Lock or unlock a door (front or back). Locking happens at once. Unlocking returns a "
                      "pending action that the user must confirm.",
          obj_schema({"door": {"type": "string"}, "locked": {"type": "boolean"}}, ["door", "locked"]), set_lock, True),

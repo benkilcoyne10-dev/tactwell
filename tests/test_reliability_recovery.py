@@ -125,6 +125,30 @@ def test_a_big_log_rotates_between_runs(tmp_path) -> None:  # type: ignore[no-un
     assert not log.exists() and (tmp_path / "basil.log.1").exists()
 
 
+def test_supervisor_keeps_watching_after_a_child_exit(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Another copy answers after the child exits: wait, then start Basil again once it stops."""
+    monkeypatch.setattr(supervise, "LOGS", tmp_path)
+    monkeypatch.setattr(supervise.os, "chdir", lambda _p: None)
+    starts: list[int] = []
+
+    def fake_popen(*_a, **_k):  # type: ignore[no-untyped-def]
+        starts.append(1)
+        return SimpleNamespace(wait=lambda timeout=None: 0)
+
+    def fake_sleep(_s):  # type: ignore[no-untyped-def]
+        if len(starts) >= 2:
+            raise StopIteration  # second launch reached: stop the endless loop
+    monkeypatch.setattr(supervise.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(supervise.time, "sleep", fake_sleep)
+    import pytest
+    # before the first start, then after the child exits: another copy answers twice, then stops
+    ups = iter([False, True, True, False, False])
+    monkeypatch.setattr(supervise, "basil_up", lambda port=8765: next(ups))
+    with pytest.raises(StopIteration):
+        supervise.main([])
+    assert len(starts) == 2
+
+
 def test_two_writes_to_a_new_health_day_merge(db) -> None:  # type: ignore[no-untyped-def]
     store = HealthStore(db)
     store.upsert_daily("2026-11-26", steps=10)

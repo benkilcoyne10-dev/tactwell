@@ -15,8 +15,6 @@ are kept in kpi_history for the trend lines.
 """
 from __future__ import annotations
 
-from ._extra import extra
-
 import asyncio
 import json
 import logging
@@ -74,13 +72,13 @@ def kpi(key: str, group: str, label: str, value: float | None, display: str, *, 
 class KPIs:
     skip: tuple[str, ...] = ()  # tiles a new install does not show
 
-    def __init__(self, db: Any, clock: Any, *, health: Any = None, habits: Any = None, filing: Any = None,
+    def __init__(self, db: Any, clock: Any, *, health: Any = None, habits: Any = None,
                  crm: Any = None, coursework: Any = None, loops: Any = None, fresh: Any = None, tasks: Any = None,
                  usage: Any = None, budget: Callable[[], float] = lambda: 0.0, selfcheck: Any = None,
                  log_path: Path | None = None) -> None:
         self.db = db
         self.clock = clock
-        self.health, self.habits, self.filing, self.crm = health, habits, filing, crm
+        self.health, self.habits, self.crm = health, habits, crm
         self.coursework, self.loops, self.fresh, self.tasks = coursework, loops, fresh, tasks
         self.usage, self.budget, self.selfcheck, self.log_path = usage, budget, selfcheck, log_path
         db.conn.executescript(HISTORY_SCHEMA)
@@ -187,11 +185,6 @@ class KPIs:
                    target=target, target_text=f"{int(target)}% of check-offs",
                    note=f"{done} of {7 * len(listed)} check-offs across {len(listed)} habits, last 7 days",
                    delta=float(pct - last), delta_text=f"{pct - last:+d} pts vs the week before")
-
-    def filing_kpi(self) -> dict[str, Any] | None:
-        if self.filing is None:
-            return None
-        return extra("kpis.filing", lambda kp: None)(self)
 
     def clients(self) -> dict[str, Any] | None:
         if self.crm is None:
@@ -385,7 +378,7 @@ class KPIs:
     # ------------------------------------------------------------------ the scorecard
     async def scorecard(self) -> dict[str, Any]:
         items: list[dict[str, Any]] = []
-        sync: list[Callable[[], Any]] = [self.sleep, self.training, self.habits_kpi, self.filing_kpi, self.clients,
+        sync: list[Callable[[], Any]] = [self.sleep, self.training, self.habits_kpi, self.clients,
                                          self.promises, self.move_and_launch]
         for fn in sync:
             items.append(self._safe(fn))

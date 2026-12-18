@@ -7,6 +7,7 @@ import { TileHead } from "./Tile";
 import { useAction, useData } from "./useData";
 import { EMPTY } from "../empty";
 import Fresh from "./Fresh";
+import CountUp from "./CountUp";
 import Streaks from "./Streaks";
 import { SERIES, scoreColor } from "../tokens";
 import { garminChip, reasonChips, seriesStats, verdict, weekTotals, type Tone } from "../health";
@@ -53,7 +54,7 @@ const METRICS: [string, string, string, string, boolean, (v: number) => string][
 /** A 14-day line with a soft fill and the latest point marked. Days with no data break the line. */
 function Spark({ values, color }: { values: (number | null)[]; color: string }) {
   const nums = values.filter((v): v is number => v != null);
-  if (nums.length < 2) return <div className="h-9 text-[10.5px] leading-9 text-faint">trend after a few days</div>;
+  if (nums.length < 2) return <div className="h-9 text-[11px] leading-9 text-faint">trend after a few days</div>;
   const lo = Math.min(...nums), hi = Math.max(...nums), span = hi - lo || 1;
   const w = 120, h = 36;
   const x = (i: number) => (values.length === 1 ? w : (i / (values.length - 1)) * w);
@@ -117,10 +118,10 @@ function ReadinessGauge({ score, label }: { score: number | null; label: string 
         <path d="M14 70 A52 52 0 0 1 118 70" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="11" strokeLinecap="round" />
         <path d="M14 70 A52 52 0 0 1 118 70" fill="none" stroke={color} strokeWidth="11" strokeLinecap="round"
           strokeDasharray={len} strokeDashoffset={len * (1 - pct)}
-          style={{ transition: "stroke-dashoffset 1s ease" }} />
+          style={{ transition: "stroke-dashoffset 700ms var(--ease-out)" }} />
       </svg>
       <div className="absolute inset-x-0 bottom-0 text-center">
-        <div className="deck-display text-[30px] leading-none">{score ?? "–"}</div>
+        <div className="deck-display text-[30px] leading-none"><CountUp value={score ?? "–"} /></div>
         <div className="mt-1 text-[11px] text-faint">{label}</div>
       </div>
     </div>
@@ -133,7 +134,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 function Fact({ value, label, sub, warn }: { value: string; label: string; sub?: string; warn?: boolean }) {
   return (
     <div className="rounded-xl bg-raised px-3 py-2">
-      <div className={`num text-[22px] leading-none ${warn ? "text-warn" : ""}`}>{value}</div>
+      <div className={`num text-[22px] leading-none ${warn ? "text-warn" : ""}`}><CountUp value={value} /></div>
       <div className="mt-1 text-[11px] text-dim">{label}</div>
       {sub && <div className="text-[11px] tabular-nums text-faint">{sub}</div>}
     </div>
@@ -221,7 +222,7 @@ function SleepDebt({ debt }: { debt: NonNullable<Summary["sleep_debt"]> }) {
           </div>
         ))}
       </div>
-      <div className="mt-1 flex gap-1.5 text-center tabular-nums text-[10px] text-faint">
+      <div className="mt-1 flex gap-1.5 text-center tabular-nums text-[11px] text-faint">
         {debt.nights.map((n) => <span key={n.date} className="flex-1">{new Date(`${n.date}T12:00`).toLocaleDateString([], { weekday: "narrow" })}</span>)}
       </div>
     </div>
@@ -366,7 +367,7 @@ export default function Health({ basil }: { basil: Basil }) {
                 <span className="truncate text-[12px] text-faint">{label}</span>
               </div>
               <div className="flex items-baseline gap-1">
-                <span className="num text-[26px] leading-none">{value == null ? "–" : fmt(value)}</span>
+                <span className="num text-[26px] leading-none"><CountUp value={value == null ? "–" : fmt(value)} /></span>
                 {unit && value != null && <span className="text-xs text-faint">{unit}</span>}
               </div>
               <div className={`h-4 tabular-nums text-[11px] ${good == null ? "text-faint" : good ? "text-glow" : "text-warn"}`}
@@ -418,7 +419,7 @@ export default function Health({ basil }: { basil: Basil }) {
                   <div className="text-[11px] capitalize text-faint">{d}</div>
                   {f?.items ? (
                     <>
-                      <div className="num mt-1 text-[22px] leading-none">{f.calories ?? "?"}<span className="ml-1 text-xs text-faint">kcal</span></div>
+                      <div className="num mt-1 text-[22px] leading-none"><CountUp value={f.calories ?? "?"} /><span className="ml-1 text-xs text-faint">kcal</span></div>
                       <div className="mt-1 tabular-nums text-[11px] text-dim">{f.protein_g ?? "?"} g protein</div>
                     </>
                   ) : <div className="mt-1 text-sm text-dim">nothing logged</div>}

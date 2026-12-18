@@ -141,6 +141,10 @@ def parse_sets(text: str) -> dict[str, Any] | None:
     if m:
         return {"exercise": norm_exercise(m["ex"]), "sets": int(m[1]), "reps": int(m[2]),
                 "weight": float(m[4] or 0)}
+    m = re.match(r"^(?P<ex>[a-z][a-z \-']*?)\s*,?\s*(\d{1,4}(?:\.\d)?)\s*(?:pounds)?\s*for\s*(\d{1,2})\s*sets? of\s*"
+                 r"(\d{1,3})$", t)
+    if m:  # "bench 185 for 3 sets of 5"
+        return {"exercise": norm_exercise(m["ex"]), "sets": int(m[3]), "reps": int(m[4]), "weight": float(m[2])}
     m = SETS_RX.match(t)
     if not m:
         return None
@@ -220,6 +224,7 @@ class LiftLog:
     def __init__(self, db: Any, clock: Any) -> None:
         self.db = db
         self.clock = clock
+        self.drafts: Any = None  # voicelog.WorkoutDrafts: while it is on, log_set holds the sets until confirmed
         self.db.conn.executescript(SCHEMA)
         have = {r[1] for r in self.db.conn.execute("PRAGMA table_info(lift_sets)").fetchall()}
         for column, decl in GARMIN_COLUMNS:
@@ -405,8 +410,11 @@ def register_lift_tools(registry: Any, lifts: LiftLog, readiness: Any = None) ->
     async def log_set(a: dict[str, Any], c: Any) -> Any:
         from ..security import PERSON_SOURCES
 
-        if getattr(c, "source", "") not in PERSON_SOURCES:  # only the user logs his own sets
+        if getattr(c, "source", "") not in PERSON_SOURCES:  # only the user logs their own sets
             return {"error": "sets are only logged from the user's own conversation"}
+        if lifts.drafts is not None and lifts.drafts.on():
+            return lifts.drafts.hold({"kind": "strength", "exercise": a["exercise"], "sets": int(a.get("sets") or 1),
+                                      "reps": int(a["reps"]), "weight_lb": float(a.get("weight", 0) or 0), "raw": ""})
         try:
             saved = lifts.add_many(a["exercise"], int(a.get("sets") or 1), int(a["reps"]), float(a.get("weight", 0) or 0))
         except ValueError as e:

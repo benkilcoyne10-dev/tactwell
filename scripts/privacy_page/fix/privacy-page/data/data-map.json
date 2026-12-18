@@ -1,0 +1,109 @@
+{
+  "about": "D12-2: the D10-18 data map changed to follow LAYOUT.md. Each category lists where its data is beside app (where it lives now) and inside app (installs with no safe update yet), so a delete removes it in either layout. Paths are under the install folder. Settings stay out unless -IncludeSettings.",
+  "categories": [
+    {
+      "id": "chat",
+      "default": true,
+      "what": "Chat history, including voice transcripts and the demo chat",
+      "paths": [
+        "data/chat",
+        "app/data/chat"
+      ]
+    },
+    {
+      "id": "memory",
+      "default": true,
+      "what": "Things the assistant was told to remember",
+      "paths": [
+        "data/memory",
+        "app/data/memory"
+      ]
+    },
+    {
+      "id": "reminders",
+      "default": true,
+      "what": "Reminders and their history",
+      "paths": [
+        "data/reminders",
+        "app/data/reminders"
+      ]
+    },
+    {
+      "id": "health",
+      "default": true,
+      "what": "Health summary notes and their cache",
+      "paths": [
+        "data/health",
+        "app/data/health"
+      ]
+    },
+    {
+      "id": "house",
+      "default": true,
+      "what": "Smart home device list, rooms and last known states",
+      "paths": [
+        "data/house",
+        "app/data/house"
+      ]
+    },
+    {
+      "id": "voice",
+      "default": true,
+      "what": "Voice samples and the speaker profile",
+      "paths": [
+        "voices",
+        "app/voices"
+      ]
+    },
+    {
+      "id": "phone",
+      "default": true,
+      "what": "Phone link pairing records (hashed codes, paired devices)",
+      "paths": [
+        "data/pairing",
+        "app/data/pairing"
+      ]
+    },
+    {
+      "id": "logs",
+      "default": true,
+      "what": "App logs and the watchdog status file",
+      "paths": [
+        "data/logs",
+        "data/status.json",
+        "app/data/logs",
+        "app/data/status.json"
+      ]
+    },
+    {
+      "id": "update_copies",
+      "default": true,
+      "what": "Copies of the above kept by updates (previous, failed and discarded versions)",
+      "paths": [
+        "app.previous/data",
+        "app.previous/voices",
+        "app.failed/data",
+        "app.failed/voices",
+        "app.discard/data",
+        "app.discard/voices",
+        "app.new/data",
+        "app.new/voices"
+      ]
+    },
+    {
+      "id": "settings",
+      "default": false,
+      "what": "Settings file with any cloud key you added; removing it means setting the app up again",
+      "paths": [
+        "data/settings.json",
+        ".env",
+        "app/data/settings.json",
+        "app/.env",
+        "app.previous/.env",
+        "app.failed/.env",
+        "app.discard/.env",
+        "app.new/.env"
+      ]
+    }
+  ]
+}

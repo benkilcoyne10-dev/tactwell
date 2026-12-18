@@ -32,6 +32,11 @@ from ..skills.registry import Tool, ToolContext, ToolRegistry, obj_schema
 
 log = logging.getLogger(__name__)
 MAX_EVENTS = 2500  # the most events one calendar window reads
+METADATA_TTL_S = 300  # how long a message's headers (and its unread flag) are reused
+OLD_MAIL_S = 7 * 86400  # mail this old rarely changes, and the long scans read it over and over
+OLD_MAIL_TTL_S = 3600  # the longest a change to old mail can go unseen if Gmail's change list fails
+HISTORY_EVERY_S = 60  # how often Basil asks Gmail what changed
+RATE_LIMIT_PAUSE_S = 5  # the wait before the one retry after Gmail refuses a burst
 
 SCOPES = [
     "https://www.googleapis.com/auth/calendar.readonly",
@@ -203,6 +208,8 @@ class FixtureGoogle(GoogleProvider):
 
 class GoogleWorkspace(GoogleProvider):
     name = "google"
+    lapsed = False  # True from a call refused for the sign-in until the next call that works
+    header_file: Path | None = None  # where week-old mail headers wait out a restart (sealed); None: memory only
 
     def __init__(self, credentials_path: str | Path, token_path: str | Path,
                  service_factory: Callable[[str, str, Any], Any] | None = None, write: bool = False) -> None:
@@ -238,7 +245,35 @@ class GoogleWorkspace(GoogleProvider):
                 log.info("Google call failed (%s); retrying on a fresh connection", exc)
                 return fn(*args)
 
-        return await asyncio.get_running_loop().run_in_executor(self._io, attempt)
+        loop = asyncio.get_running_loop()
+        try:
+            try:
+                result = await loop.run_in_executor(self._io, attempt)
+            except Exception as exc:
+                # by name: googleapiclient is an optional import
+                if once or type(exc).__name__ != "HttpError" or "ratelimitexceeded" not in str(exc).lower():
+                    raise
+                # shortcut: one short pause; Gmail's limit is per minute, so a long burst can still be refused
+                log.info("Google asked Basil to slow down; trying once more in %s s", RATE_LIMIT_PAUSE_S)
+                await asyncio.sleep(RATE_LIMIT_PAUSE_S)  # off Google's thread, so other calls aren't held
+                result = await loop.run_in_executor(self._io, attempt)
+        except Exception as exc:
+            # by name: google-auth is an optional import. PermissionError also means "no write access", which isn't this
+            if type(exc).__name__ == "RefreshError" or (
+                    isinstance(exc, PermissionError) and "isn't authorised yet" in str(exc)):
+                self.lapsed = True
+            raise
+        self.lapsed = False
+        return result
+
+    def lapsed_heads_up(self, now: datetime) -> list[dict[str, Any]]:
+        if not self.lapsed:
+            return []
+        text = ("Google signed Basil out, so your calendar and mail aren't updating. "
+                "To reconnect, run on the PC: python -m basil google-auth")
+        return [{"key": f"google:lapsed:{now.date().isoformat()}", "kind": "system", "icon": "calendar",
+                 "tone": "warn", "text": text, "short": "Google sign-in expired", "rank": 1, "urgent": False,
+                 "say": "Google signed me out, so your calendar and mail aren't updating."}]
 
     @property
     def can_write(self) -> bool:
@@ -280,8 +315,8 @@ class GoogleWorkspace(GoogleProvider):
         if self.token_path.exists():
             try:
                 info = self._read_token()
-            except vault.VaultError:  # sealed on another PC or for another user: as good as signed out
-                log.info("the saved Google sign-in won't open for this user on this PC")
+            except (vault.VaultError, ValueError):  # sealed elsewhere or damaged: as good as signed out
+                log.info("the saved Google sign-in can't be opened")
                 info = {}
             # the access Google actually granted, as saved: never what this run happens to ask for, which would
             # make a read-only sign-in look like it can write, and save it that way
@@ -338,6 +373,9 @@ class GoogleWorkspace(GoogleProvider):
         for item in items:
             if any(a.get("self") and a.get("responseStatus") == "declined" for a in item.get("attendees", [])):
                 continue  # an invite the user declined is not a plan
+            # an invite the user hasn't answered: anyone can put one on the calendar, so it never starts a house rule
+            unanswered = any(a.get("self") and a.get("responseStatus") == "needsAction"
+                             for a in item.get("attendees", [])) and not item.get("organizer", {}).get("self")
             all_day = "date" in item.get("start", {})
             s = item["start"].get("dateTime") or item["start"].get("date")
             e = item["end"].get("dateTime") or item["end"].get("date")
@@ -349,21 +387,101 @@ class GoogleWorkspace(GoogleProvider):
                         "all_day": all_day,
                         # everyone but the user himself (Google marks his own row "self")
                         "attendees": [a.get("email") for a in item.get("attendees", [])
-                                      if a.get("email") and not a.get("self")]})
+                                      if a.get("email") and not a.get("self")],
+                        **({"unanswered": True} if unanswered else {})})
         return out
+
+    def _metadata_sync(self, msg_id: str, headers: list[str]) -> dict[str, Any]:
+        """One message's headers, kept for 5 minutes (an hour once the mail is a week old). Many scans read the
+        same mail, and Gmail refuses a burst (403 rateLimitExceeded): what was fetched before the refusal isn't
+        asked for again."""
+        cache = self.__dict__.setdefault("_meta_cache", {})
+        key = (msg_id, tuple(headers))
+        hit = cache.get(key)
+        if hit:
+            old = time.time() - int(hit[1].get("internalDate") or time.time() * 1000) / 1000 > OLD_MAIL_S
+            if time.monotonic() - hit[0] < (OLD_MAIL_TTL_S if old else METADATA_TTL_S):
+                return hit[1]
+        msg = self._gmail.users().messages().get(
+            userId="me", id=msg_id, format="metadata", metadataHeaders=headers).execute()
+        if len(cache) >= 2000:
+            cache.clear()
+        cache[key] = (time.monotonic(), msg)
+        self._headers_dirty = True
+        return msg
+
+    def _load_headers_sync(self) -> None:
+        """Once per start: the week-old headers saved last time, with the cursor that says what changed since."""
+        if self.__dict__.get("_headers_loaded") or not self.header_file or not vault.available():
+            return
+        self._headers_loaded = True
+        try:
+            saved = json.loads(vault.unseal(self.header_file.read_text(encoding="utf-8")))
+            now = time.monotonic()
+            self._meta_cache = {(i, tuple(h)): (now, msg) for i, h, msg in saved["mail"]}
+            self._history_id = saved["history_id"]
+        except FileNotFoundError:
+            pass
+        except Exception:  # noqa: BLE001 - damaged or from another PC: Gmail still has it all
+            log.info("the saved mail headers won't open; reading them from Gmail again")
+
+    def _save_headers_sync(self) -> None:
+        if not self.__dict__.get("_headers_dirty") or not self.header_file or not vault.available():
+            return
+        since = self.__dict__.get("_history_id")
+        if not since:  # without a cursor a restart couldn't tell what changed
+            return
+        old_before = (time.time() - OLD_MAIL_S) * 1000
+        mail = [[k[0], list(k[1]), hit[1]] for k, hit in self.__dict__.get("_meta_cache", {}).items()
+                if int(hit[1].get("internalDate") or old_before) < old_before]
+        try:
+            tmp = self.header_file.with_name(self.header_file.name + ".tmp")
+            tmp.write_text(vault.seal(json.dumps({"history_id": since, "mail": mail})), encoding="utf-8")
+            tmp.replace(self.header_file)
+            self._headers_dirty = False
+        except (OSError, vault.VaultError):
+            log.debug("couldn't save mail headers", exc_info=True)
+
+    def _drop_changed_sync(self) -> None:
+        """Forget the cached headers of any mail Gmail says changed (read on the phone, archived, deleted)."""
+        now = time.monotonic()
+        if now - self.__dict__.get("_history_at", -HISTORY_EVERY_S) < HISTORY_EVERY_S:
+            return
+        self._history_at = now
+        since = self.__dict__.get("_history_id")
+        cache = self.__dict__.get("_meta_cache", {})
+        try:
+            if not since:  # taken before the first fetch, so no change can slip in between
+                self._history_id = self._gmail.users().getProfile(userId="me").execute()["historyId"]
+                cache.clear()
+                return
+            changed: set[str] = set()
+            token = None
+            while True:
+                page = self._gmail.users().history().list(userId="me", startHistoryId=since, pageToken=token).execute()
+                changed.update(m["id"] for h in page.get("history", []) for m in h.get("messages", []))
+                token = page.get("nextPageToken")
+                if not token:
+                    break
+            self._history_id = page["historyId"]
+            for key in [k for k in cache if k[0] in changed]:
+                del cache[key]
+        except Exception:  # noqa: BLE001 - mail still loads, and the timers still expire what's cached
+            log.debug("couldn't ask Gmail what changed", exc_info=True)
+            self._history_id = None  # too old (404) or unreachable: start over next time
 
     def _emails_sync(self, hours: float, limit: int, query: str) -> list[dict[str, Any]]:
         if self._gmail is None:
             self._gmail = self._service("gmail", "v1")
+        self._load_headers_sync()
+        self._drop_changed_sync()
         # Not "category:primary": accounts with inbox tabs turned off match nothing with it.
         # after:<epoch seconds>, because newer_than: only counts whole days
         q = f"after:{int(time.time() - hours * 3600)} " + (query or "in:inbox -category:promotions -category:social -category:forums")
         listing = self._gmail.users().messages().list(userId="me", q=q.strip(), maxResults=limit).execute()
         out = []
         for ref in listing.get("messages", []):
-            msg = self._gmail.users().messages().get(
-                userId="me", id=ref["id"], format="metadata",
-                metadataHeaders=["From", "Subject", "Date"]).execute()
+            msg = self._metadata_sync(ref["id"], ["From", "Subject", "Date"])
             headers = {h["name"].lower(): h["value"] for h in msg.get("payload", {}).get("headers", [])}
             name, address = parseaddr(headers.get("from", ""))
             labels = msg.get("labelIds", [])
@@ -372,6 +490,7 @@ class GoogleWorkspace(GoogleProvider):
                         "snippet": html.unescape(msg.get("snippet", ""))[:300], "date": headers.get("date", ""),
                         "unread": "UNREAD" in labels, "important": "IMPORTANT" in labels,
                         "from_me": "SENT" in labels})  # a note to self isn't something that "needs you"
+        self._save_headers_sync()
         return out
 
     async def events(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
@@ -440,9 +559,7 @@ class GoogleWorkspace(GoogleProvider):
                 break
         out = []
         for ref in refs[:limit]:
-            msg = self._gmail.users().messages().get(
-                userId="me", id=ref["id"], format="metadata",
-                metadataHeaders=["From", "Subject", "List-Unsubscribe", "List-Unsubscribe-Post"]).execute()
+            msg = self._metadata_sync(ref["id"], ["From", "Subject", "List-Unsubscribe", "List-Unsubscribe-Post"])
             headers = {h["name"].lower(): h["value"] for h in msg.get("payload", {}).get("headers", [])}
             name, address = parseaddr(headers.get("from", ""))
             labels = msg.get("labelIds", [])
@@ -596,6 +713,7 @@ class GoogleWorkspace(GoogleProvider):
         self._require_write()
         self._gmail_svc().users().messages().modify(
             userId="me", id=msg_id, body={"addLabelIds": add, "removeLabelIds": remove}).execute()
+        self.__dict__.pop("_meta_cache", None)  # read/unread just changed
         return {"ok": True, "id": msg_id}
 
     def _create_event_sync(self, event: dict[str, Any]) -> dict[str, Any]:
@@ -646,8 +764,10 @@ def build_google(settings: Any, clock: Clock) -> GoogleProvider | None:
         return FixtureGoogle(settings.google_fixture or None, clock)
     has_google = Path(settings.google_token).exists() or Path(settings.google_credentials).exists()
     if choice == "google" or (choice == "auto" and has_google):
-        return GoogleWorkspace(settings.google_credentials, settings.google_token,
-                               write=bool(getattr(settings, "google_write", False)))
+        google = GoogleWorkspace(settings.google_credentials, settings.google_token,
+                                 write=bool(getattr(settings, "google_write", False)))
+        google.header_file = Path(settings.google_token).with_name("gmail_headers.sealed")
+        return google
     if choice == "auto" and settings.hardware_mode == "simulator":
         return FixtureGoogle(settings.google_fixture or None, clock)
     return None

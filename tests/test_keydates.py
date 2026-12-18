@@ -1,4 +1,4 @@
-"""Key dates: seeded with the STEC garden club dates, counted down in heads-up, editable by Basil."""
+"""Key dates: the user's deadlines, counted down in heads-up, editable by Basil."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -14,13 +14,16 @@ from basil.skills.registry import ToolContext, ToolRegistry
 CHI = ZoneInfo("America/Chicago")
 
 
-def test_seeded_with_garden_club_dates_and_counted_down(tmp_path, clock):
+def lease(kd: KeyDates) -> None:
+    kd.add("2027-01-05", "Lease renewal due", "17:00", warn_days=21)
+
+
+def test_a_missing_file_starts_empty_and_added_dates_count_down(tmp_path, clock):
     kd = KeyDates(tmp_path / "key_dates.yaml", clock)
-    titles = [i["title"] for i in kd.all()]
-    assert "Garden club application papers due" in titles and (tmp_path / "key_dates.yaml").is_file()
-    due = next(i for i in kd.upcoming(60) if i["title"] == "Garden club application papers due")
-    assert due["days_left"] == 40 and countdown_text(due) == ("Garden club application papers due in 40 days "
-                                                              "(Tue Jan 5 5 PM)")
+    assert kd.all() == [] and (tmp_path / "key_dates.yaml").is_file()
+    lease(kd)
+    due = next(i for i in kd.upcoming(60) if i["title"] == "Lease renewal due")
+    assert due["days_left"] == 40 and countdown_text(due) == "Lease renewal due in 40 days (Tue Jan 5 5 PM)"
 
 
 @pytest.mark.parametrize("broken", ["- date: 2027-01-05\n  title: [oops\n", "- date: 2027-13-01\n  title: x\n",
@@ -47,6 +50,7 @@ def test_a_mistyped_entry_stays_in_the_file(tmp_path, clock):
 
 async def test_heads_up_shows_it_in_the_window_and_says_it_the_day_before(tmp_path, db, clock):
     kd = KeyDates(tmp_path / "key_dates.yaml", clock)
+    lease(kd)
 
     class Notes:
         said: list = []
@@ -57,12 +61,12 @@ async def test_heads_up_shows_it_in_the_window_and_says_it_the_day_before(tmp_pa
     hu = HeadsUp(clock, db, notifier=Notes())
     hu.keydates = kd
     texts = [i["text"] for i in await hu.items()]
-    assert not any("papers due" in t for t in texts)  # 40 days out: outside its 21-day window
+    assert not any("Lease renewal" in t for t in texts)  # 40 days out: outside its 21-day window
     clock.freeze(datetime(2026, 12, 20, 9, tzinfo=CHI))
-    assert any(t.startswith("Garden club application papers due in 16 days") for t in [i["text"] for i in await hu.items()])
+    assert any(t.startswith("Lease renewal due in 16 days") for t in [i["text"] for i in await hu.items()])
     clock.freeze(datetime(2027, 1, 4, 9, tzinfo=CHI))
     await hu.tick()
-    assert Notes.said == ["Heads up: Garden club application papers due tomorrow (Tue Jan 5 5 PM)."]
+    assert Notes.said == ["Heads up: Lease renewal due tomorrow (Tue Jan 5 5 PM)."]
 
 
 async def test_basil_can_add_and_remove_dates(tmp_path, clock):
@@ -88,11 +92,11 @@ def test_an_unquoted_or_unreadable_time_keeps_the_date() -> None:
 
 def test_the_file_is_parsed_only_when_it_changes(tmp_path, clock, monkeypatch):
     kd = KeyDates(tmp_path / "key_dates.yaml", clock)
-    kd.all()  # seeds the file
+    kd.all()  # creates the file
     parses = []
     real = yaml.safe_load
     monkeypatch.setattr(yaml, "safe_load", lambda text: parses.append(1) or real(text))
     first = kd.all()
-    assert kd.all() == first and parses == []  # the seeding call already parsed it
+    assert kd.all() == first and parses == []  # the creating call already parsed it
     kd.path.write_text("- date: 2026-12-09\n  title: Edited by hand\n", encoding="utf-8")
     assert [i["title"] for i in kd.all()] == ["Edited by hand"] and len(parses) == 1

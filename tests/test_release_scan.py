@@ -109,6 +109,14 @@ class Finds(Tmp):
         self.assertNotIn("id_ed25519.pub", out)
         self.assertNotIn("HEAD", out)                       # the .git folder is reported once, not walked
 
+    def test_recorded_bench_replies_are_a_hit_by_name(self):
+        self.put("evals/voice_bench/after-run.json", "{}")
+        self.put("evals/voice_bench/README.md", "how to run it\n")
+        code, out, _ = self.cli(self.rel)
+        self.assertEqual(code, 1)
+        self.assertIn("after-run.json:0: recorded bench replies", out)
+        self.assertNotIn("README.md", out)
+
     def test_links_reported(self):
         target = self.put("real.txt", "fine\n")
         try:

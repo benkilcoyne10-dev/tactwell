@@ -231,7 +231,10 @@ class WeeklyReview:
             self._save(review)
             if reason == "scheduled":
                 self.db.set_setting("review.scheduled_week", review["week_of"])
-            if self.notifier is not None and reason == "scheduled":
+            # a week with nothing in it (a new install) is written but not announced
+            quiet = not (facts.get("plan_done_this_week") or facts.get("mail_handled_this_week") or facts.get("owner_told_basil")
+                         or any(h.get("days_done_last_7") for h in facts.get("habits") or []))
+            if self.notifier is not None and reason == "scheduled" and not quiet:
                 try:
                     await self.notifier.notify("review", f"Your week in review is ready: {review['headline']} "
                                                f"{len(moves)} moves for next week are on the Plan page.", speak=False)

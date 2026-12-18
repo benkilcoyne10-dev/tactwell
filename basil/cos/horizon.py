@@ -35,7 +35,7 @@ def _day(value: Any) -> date | None:
 
 
 def _same(a: str, b: str) -> bool:
-    """Two titles for one thing: they share a real word ("papers", "primary"), not just a date."""
+    """Two titles for one thing: they share a real word ("move-in", "license"), not just a date."""
     return bool(set(_WORD.findall(a.lower())) & set(_WORD.findall(b.lower())))
 
 

@@ -13,8 +13,14 @@ from aiohttp.test_utils import unused_port
 from basil import server
 
 
+@pytest.fixture(autouse=True)
+def _data_dir(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    Fake.settings = SimpleNamespace(data_dir=tmp_path)
+
+
 class Fake:
     hardware, brain = SimpleNamespace(mode="off"), SimpleNamespace(available=False)
+    settings: SimpleNamespace
 
     def __init__(self, fail: bool = False) -> None:
         self.fail, self.calls = fail, []

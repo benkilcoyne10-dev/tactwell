@@ -108,3 +108,57 @@ def job_costs(db: Any, today: date, days: int = 7) -> dict[str, Any]:
     out = sorted(rows.values(), key=lambda r: (-r["cost"], -r["runs"]))
     return {"days": days, "jobs": out, "cost": round(sum(r["cost"] for r in out), 4),
             "local_share": round(sum(r["local"] for r in out) / max(1, sum(r["runs"] for r in out)), 2)}
+
+
+class NoModel(RuntimeError):
+    """No model can answer right now. The message says why, in plain words."""
+
+
+async def ask(brain: Any, purpose: str, system: str, user: str, max_tokens: int = 400, *, waiting: bool = False,
+              on_text: Any = None) -> tuple[str, str]:
+    """One answer from the active model: (text, "local" or "claude"). When the owner's switch says Local (for
+    conversations or for background jobs), the line is down, or there's no Claude key, the model on this PC answers
+    and nothing leaves it; Claude is only asked then if he allowed the paid fallback. Raises NoModel."""
+    if brain is None:
+        raise NoModel("No model is set up.")
+    local = getattr(brain, "local", None)
+    local_first = local is not None and (brain.mode() == "local" or brain.background_mode() == "local"
+                                         or brain.is_offline() or not brain.available)
+    if local_first:
+        try:
+            # a person waiting gets the model their turns keep warm, and the words as they come
+            more = {"role": "voice", "on_text": on_text} if waiting else {}
+            text = await local.complete(system, user, max_tokens, **more) if await local.ready() else ""
+        except Exception as exc:  # noqa: BLE001
+            log.warning("local brain failed on the %s job", purpose, exc_info=True)
+            text = ""
+            if not brain.claude_fallback():
+                raise NoModel(f"The model on this PC failed ({type(exc).__name__}).") from exc
+        if text:
+            record_job(brain, purpose, "local", 0.0)
+            return str(text), "local"
+        if not brain.claude_fallback():
+            raise NoModel("The model on this PC isn't answering.")
+    if not brain.available:
+        raise NoModel("No model is set up.")
+    from .governor import spent_up
+    from .replies import room, text_of
+
+    if spent_up(brain, purpose):
+        raise NoModel("The spending limit is used up.")
+    model = brain.settings.model
+    try:
+        resp = await brain.client.messages.create(
+            model=model, max_tokens=room(max_tokens), system=system, output_config={"effort": "low"},
+            messages=[{"role": "user", "content": user}])
+    except Exception as exc:  # noqa: BLE001 - the line or the service is down
+        raise NoModel(f"The model didn't answer ({type(exc).__name__}).") from exc
+    cost = 0.0
+    ledger = getattr(brain, "ledger", None)
+    if ledger is not None:
+        try:
+            cost = float(ledger.record(getattr(resp, "model", None) or model, getattr(resp, "usage", None), purpose) or 0.0)
+        except Exception:  # noqa: BLE001 - accounting never breaks the work
+            log.debug("ledger failed for %s", purpose, exc_info=True)
+    record_job(brain, purpose, "claude", cost)
+    return text_of(resp), "claude"

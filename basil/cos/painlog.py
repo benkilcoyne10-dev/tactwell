@@ -71,6 +71,7 @@ class PainLog:
     offer_buttons = True  # one-tap sauna and cold plunge buttons; a new install is not offered them
 
     def __init__(self, db: Any, clock: Any) -> None:
+        self.undo: Any = None  # set by the app
         self.db = db
         self.clock = clock
         self.db.conn.executescript(SCHEMA)
@@ -157,7 +158,11 @@ class PainLog:
             return None
         back = (m["when"] or "").lower() in ("yesterday", "last night")
         day = (self.clock.now().date() - timedelta(days=int(back))).isoformat()
+        had = {r["tag"] for r in self.db.query("SELECT tag FROM pain_tags WHERE day=?", (day,))}
         tag = self.tag(m["tag"], day)
+        if self.undo is not None and tag not in had:
+            await self.undo.record("row", f"{RECOVERY[tag]} log", {"table": "pain_tags", "where": {"day": day, "tag": tag}},
+                                   source="voice")
         return f"Logged: {RECOVERY[tag]}, {'yesterday' if back else 'today'}.", "recovery_log"
 
     def recent(self, days: int = 14) -> list[dict[str, Any]]:

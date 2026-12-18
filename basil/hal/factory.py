@@ -58,8 +58,11 @@ def build_hardware(settings: Settings, bus: EventBus, clock: Clock, **overrides:
     from .frigate import FrigateCameras
 
     home = overrides.get("home") or _live_home(settings, bus)
+    ha_images = getattr(home, "map", {}).get("camera_images") or {}  # no house, or a stand-in: none
     cameras = overrides.get("cameras") or FrigateCameras(
         bus,
+        ha_images=ha_images,
+        ha_fetch=getattr(home, "camera_image", None),
         rtsp=settings.rtsp_cameras,
         frigate_url=settings.frigate_url,
         mqtt={"host": settings.mqtt_host, "port": settings.mqtt_port, "username": settings.mqtt_username,

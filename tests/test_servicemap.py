@@ -72,7 +72,7 @@ def test_failures_go_red_and_missing_setup_goes_amber(db) -> None:  # type: igno
                    push=SimpleNamespace(subscriptions=lambda: [], last_ok=None, last_error="", last_error_at=0),
                    roadmap=SimpleNamespace(runs=lambda limit=1: [{"at": "2026-11-26 22:00", "name": "X", "result": "failed"}]))
     nodes = {n["key"]: n for n in service_map(basil, beats, NOW + 2)}
-    assert nodes["brain"] == {**nodes["brain"], "status": "red", "detail": "no API key"}
+    assert nodes["brain"] == {**nodes["brain"], "status": "amber", "detail": "no model yet"}
     assert nodes["voice"]["status"] == "red" and "Kokoro" in nodes["voice"]["error"]
     assert nodes["google"]["status"] == "amber" and nodes["google"]["detail"] == "demo calendar"
     assert nodes["garmin"]["status"] == "red" and "429" in nodes["garmin"]["error"]

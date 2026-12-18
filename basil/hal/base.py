@@ -48,6 +48,16 @@ class SmartHomeProvider(ABC):
     async def set_light(self, room: str, on: bool | None = None, brightness: int | None = None,
                         color: str | None = None, source: str = "user") -> dict[str, Any]: ...
 
+    async def set_switch(self, name: str, on: bool, source: str = "user") -> dict[str, Any]:
+        raise ValueError("there are no plugs in this house")
+
+    def light_show_bulbs(self) -> int:
+        """How many bulbs the light shows play on (cos/lightshow.py); none in a house without the list."""
+        return 0
+
+    async def light_show(self, data: dict[str, Any], bulb: int | None = None) -> None:
+        raise ValueError("no bulbs are set for the light show")
+
     @abstractmethod
     async def set_lock(self, door: str, locked: bool, source: str = "user") -> dict[str, Any]: ...
 

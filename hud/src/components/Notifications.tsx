@@ -5,6 +5,7 @@ import { timeAgo } from "../lib";
 import type { Basil } from "../useBasil";
 import { EMPTY, useWit } from "../voice";
 import { useAction, useData } from "./useData";
+import { useGlide } from "../glide";
 import { activityRows } from "../activity";
 
 type Note = { id: number; ts: number; kind: string; text: string; spoken: number; held_for_quiet: number; seen: number };
@@ -17,6 +18,7 @@ export default function Notifications({ basil }: { basil: Basil }) {
   const act = useAction();
   const [all, setAll] = useState(false);
   const [live, setLive] = useState(false);
+  const rows = useGlide<HTMLUListElement>(); // older lines slide down under a new one
   const list = notes.data ?? [];
   const { shown, hidden } = activityRows(list, all);
   const fresh = list.filter((n) => !n.seen).length;
@@ -29,10 +31,10 @@ export default function Notifications({ basil }: { basil: Basil }) {
           {fresh > 0 && <span className="font-mono text-[11px] text-glow">{fresh} new</span>}
           {fresh > 0 && <button className="chip ml-auto py-1 text-[12px]" onClick={() => void act.run(() => post("/api/notifications/seen", {}).then(() => notes.reload()))}>Mark all seen</button>}
         </div>
-        <ul className="space-y-2.5">
+        <ul ref={rows} className="space-y-2.5">
           {list.length === 0 && <li className="text-sm text-dim">{EMPTY.notifications(wit)}</li>}
           {shown.map((n) => (
-            <li key={n.id} className={n.seen ? "text-dim" : ""}>
+            <li key={n.id} data-glide={n.id} className={n.seen ? "text-dim" : ""}>
               <div className="flex items-baseline gap-2 font-mono text-[11px] text-faint">
                 <span>{timeAgo(n.ts)}</span><span>{n.kind}</span>{n.held_for_quiet ? <span>held</span> : null}
                 {!n.seen && (

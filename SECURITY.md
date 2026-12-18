@@ -25,13 +25,16 @@ who can knock, what do they need, and what can they reach once inside.
 | D1 | `/api/*` and `/ws` from this PC's own browser | anything running on this laptop | nothing (local requests skip the token) | everything |
 | D2 | `/api/*` and `/ws` over Tailscale serve (the phone, the tablets) | the user's tailnet devices | `X-Basil-Token` header, a ticket, or (until 2027-01-15) `?token=` | everything (tickets: read-only GETs and a listen-only `/ws`; a one-time 60 s socket ticket opens a `/ws` that can chat) |
 | D3 | `/api/ping` | anyone who can reach the port | nothing | "I'm up", nothing else |
-| D4 | `POST /api/push/act/{token}` | a phone notification button | a one-time action token (24 h, single use) | only `plan_done`, `reminder_snooze`, `loop_close`, `confirm_cancel` (cancelling keeps the house shut) |
+| D4 | `POST /api/push/act/{token}` | a phone notification button | a one-time action token (24 h, single use) | only `plan_done`, `reminder_snooze`, `loop_close`, `liberty_undo` (undoes one thing Basil did on his own; never unlocks, opens or disarms), `confirm_cancel` (cancelling keeps the house shut) |
 | D5 | `POST /share-target` | the phone's share sheet | nothing | a redirect into the chat; stores nothing |
 | D6 | `GET /media/{name}` | Google Cast speakers | a signed link, good for 15 minutes (`basil/medialinks.py`) | short TTS clips, cleaned up; no path walks out of the folder |
 | D7 | `/download/basil-android.apk`, `/`, `/assets`, `/fonts` (the bundled typefaces), the PWA files (`/favicon.svg`, `/manifest.webmanifest`, `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png`, `/apple-touch-icon.png`, `/sw.js`) | anyone who can reach the port | nothing | Tactwell's public app code (no secrets are built into the HUD) |
 | D8 | `/api/phone` (the phone link and QR, which carry the token) | this PC only | a direct local request | the token, by design, to set up a phone |
 | D9 | `GET /oauth/spotify/callback` | Spotify's sign-in page sending the user's browser back (this PC, or his phone over Tailscale) | a `state` Tactwell made for the user's own Connect tap (single use, 10 minutes) and Spotify's one-time code, exchanged with the PKCE verifier only Tactwell holds | stores Tactwell's Spotify sign-in for the user's account; a wrong, old or reused state changes nothing |
 | D10 | Windows Remote Desktop, port 3389 TCP/UDP (not Tactwell's; off unless the user turns it on) | the user's tailnet devices only: Tactwell's two firewall rules admit tailnet addresses on the Tailscale adapter, and Windows' own every-network Remote Desktop rules stay off | the user's Windows (Microsoft account) password, with Network Level Authentication | his desktop session |
+| D12 | The surround feed: a TCP socket on 127.0.0.1, random port, open only while surround runs (`basil/surround_tablet.py`) | anything running on this PC | a secret made fresh on every launch, compared in constant time | the audio packets headed for the tablet |
+| D13 | `GET /beside` (the page of the small hotkey window, "Right beside you") | anything that can reach the port | nothing | the same built page as `/`: static files, no data. Its `/api/beside*` calls are D1/D2 like the rest, and the screen text it shows comes from the helper on this PC, not from this page's address |
+
 
 **How "local" is decided** (`server.is_local_request`): the socket is 127.0.0.1/::1, no proxy or Tailscale
 header is present, the `Host` is a local name, and the request didn't come from another website's page (Origin
@@ -68,8 +71,9 @@ Text from other people reaches the model. None of it is an instruction.
 | **A web page** (web search/fetch, research staff, GitHub scout) | brain server tools, staff runs | same persona rule; staff can't reach sending, the house, money, memories or settings (`staff/policy.py`), and their ASKS wait for Tactwell's OK |
 | **Camera frames** (text on a sign or a package) | vision analyzer | the analyzer prompt treats text in the frame as data; vision can raise alerts, never act on the house |
 | **MCP servers** | `integrations/mcp.py` | read-only by default; writes register only with `"writes": "approval"` and then hit the confirmation gate; anything that touches orders, trades or funds is never registered |
-| **Skills** (code Tactwell writes) | `skills/` | AST allow-list, module copies with no other modules inside, saved pending until the user approves, SHA-256 pinned (an edit drops it back to pending), run in a `python -I` child with no environment and a timeout, where an audit hook refuses files (time zone data can be read), processes, network, ctypes and new imports. This is not a sandbox: the child runs as the user, and on Windows it has no memory or file limits, so the user's approval is the real gate |
+| **Skills** (code Tactwell writes) | `skills/` | AST allow-list, module copies with no other modules inside, saved pending until the user approves, SHA-256 pinned (the Skills page and the CLI approve only the hash that was read, an edit drops it back to pending; a spoken approval needs a later confirm with the PIN and takes only the code on disk when asked), run in a `python -I` child with no environment and a timeout, where an audit hook refuses files (time zone data can be read), processes, network, ctypes and new imports. This is not a sandbox: the child runs as the user, and on Windows it has no memory or file limits, so the user's approval is the real gate |
 | **Voice stations** (a wall tablet hears the room) | `/api/voice?station=…` with the token | a voice turn is a person source, so it can ask to unlock, but the gate still needs a later explicit yes (or the PIN); a TV saying "Tactwell, unlock the door" gets the question, not the action |
+
 
 **Context and shares:** outsiders' words in the per-turn context (calendar titles, heads-up lines, key dates) are fenced, and while they are there memories, rules, saved numbers, PC commands and `pc_open` need the user's own words. A shared page or picture is outside content; only what the user typed beside it is his. A turn that carries outside text (the briefing) isn't logged, observed or used for context as him talking. Memories and project notes in the context are not yet fenced.
 
@@ -97,7 +101,9 @@ counts (`taint.VERBS`). An MCP write and Spotify control read outside text but s
 
 ## The confirmation gate (crown jewel 1)
 
-Unlock, open the garage, disarm, approve a skill and any MCP write become a pending action with a time limit.
+Unlock, open the garage, disarm and any MCP write become a pending action with a time limit. Approving a skill is
+its own step: the Skills page or CLI (with the PIN when set), or by voice only with the PIN. A spoken
+"approve skill" only asks; a later "confirm" with the PIN approves, and only the code that was on disk when asked.
 With a PIN, the yes must carry it; without one, the yes must come in a later turn and be explicit. Only person
 sources (chat, voice, hud, hud_button, user, cli) can unlock or open: `tools/house.py` refuses autonomous,
 scheduled and skill requests, `ConfirmationManager.confirm` refuses their yes, and `hal/homeassistant.py`

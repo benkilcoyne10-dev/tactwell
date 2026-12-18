@@ -18,6 +18,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
+from .. import atomic
 from ..memory.learning import mentions
 
 log = logging.getLogger(__name__)
@@ -34,6 +35,11 @@ STORES: tuple[tuple[str, str, str, str, str, tuple[str, ...]], ...] = (
     ("workouts", "Workouts", "workouts", "date", "day", ()),
     ("pain", "Pain ratings", "pain_log", "day", "day", ("pain_log",)),
     ("recovery", "Sauna, cold and ruck entries", "pain_tags", "day", "day", ("pain_tags",)),
+    ("players", "Player notes", "player_notes", "created_at", "ts", ("player_notes",)),
+    ("automations", "House rules", "automations", "updated", "ts", ("automations",)),
+    ("automation_runs", "House rule history", "automation_runs", "at", "ts", ("automation_runs",)),
+    ("doc_drafts", "Document drafts waiting for review", "doc_drafts", "created_at", "ts", ("doc_drafts",)),
+    ("automation_events", "House events kept for trying rules", "automation_events", "at", "ts", ("automation_events",)),
     ("notices", "Notices", "notifications", "ts", "ts", ()),
 )
 FOLDERS = (
@@ -53,6 +59,10 @@ DESTINATIONS = (
                                 "staff work, which can include health records"),
     ("elevenlabs.io", "ElevenLabs", "The words Basil speaks aloud"),
     ("gmail.googleapis.com", "Gmail", "Mail requests, signed in as you"),
+    ("api.github.com", "GitHub", "Tactwell's public stars and downloads"),
+    ("github.com", "GitHub", "whether the links in Tactwell's README still answer"),
+    ("tactwell.amplify.app", "Tactwell's site", "Nothing about you: which version the download page offers"),
+    ("hn.algolia.com", "Hacker News", "The word \"tactwell\", to find public mentions"),
     ("googleapis.com", "Google", "Calendar, sign-in and phone notifications"),
     ("gstatic.com", "Google", "A check that the internet is up"),
     ("garmin.com", "Garmin", "Sign-in and health downloads"),
@@ -199,4 +209,4 @@ def _blank_heard(index: Path, term: str | None) -> None:
                 (index.parent / Path(str(row["file"])).name).unlink(missing_ok=True)
         out.append(raw)
     if changed:
-        index.write_text("\n".join(out) + "\n", encoding="utf-8")
+        atomic.write_text(index, "\n".join(out) + "\n")

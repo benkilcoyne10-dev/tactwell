@@ -44,7 +44,7 @@ OFFLINE_KEY = "push.offline_queue"
 OFFLINE_KEEP = 20
 OFFLINE_MAX_AGE_S = 12 * 3600  # older than this and it isn't news any more
 QUIET_KEY = "push.quiet_queue"
-WAIT_OUT_QUIET = {"deal", "watch"}  # found once: held over quiet hours, a flight or focus, then sent
+WAIT_OUT_QUIET = {"deal", "watch", "security"}  # found once: held over quiet hours, a flight or focus, then sent
 QUIET_MAX_AGE_S = 24 * 3600
 # Tapping a notification opens the screen it's about (HUD tab names and section shortcuts).
 OWN_TAG = {"reminder", "anomaly", "security"}  # each one is its own news: never replaced by the next on the phone
@@ -132,10 +132,12 @@ class PushService:
 
     async def send(self, title: str, body: str, tag: str = "basil", url: str = "/", play_url: str = "",
                    buttons: list[dict[str, str]] | None = None, ttl: int = 3600, expires_in: float = 0,
-                   silent: bool = False) -> int:
+                   silent: bool = False, labels: tuple[str, ...] = ()) -> int:
         """``play_url`` adds a "Play" button to the notification that opens that URL (the briefing episode);
         ``buttons`` are one-tap actions (see push_actions.buttons_for); ``silent`` shows it without a sound."""
         subs = self.subscriptions()
+        if labels:  # only these kinds of device ("Android phone"), never the shared screens
+            subs = [s for s in subs if s.get("label") in labels]
         if not subs:
             return 0
         data = push_payload(assistant() if title == INTERNAL else said(title), said(body), tag, url, play_url, said(buttons),
@@ -353,3 +355,12 @@ def _pem_to_vapid(pem: str) -> str:
     key = serialization.load_pem_private_key(pem.encode(), password=None)
     value = key.private_numbers().private_value  # type: ignore[union-attr]
     return base64.urlsafe_b64encode(value.to_bytes(32, "big")).rstrip(b"=").decode()
+
+
+def _cut(text: str, most: int) -> str:
+    """At most ``most`` characters, cut at a word and ended with "…" so the phone shows it was cut (D15-10)."""
+    if len(text) <= most:
+        return text
+    head = text[:most - 1]
+    word = head.rsplit(" ", 1)[0] if " " in head[-40:] else head
+    return word.rstrip(" ·,;:") + "…"

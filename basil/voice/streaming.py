@@ -24,6 +24,7 @@ import time
 import wave
 from typing import Any
 
+from .. import measure
 from ..brain.claims import UNBACKED_REPLY, claims_action, log_blocked
 from .tts import DELIVERY_TAG, without_delivery_tags
 
@@ -36,6 +37,11 @@ CLAUSE_MIN = 24     # a clause cut leaves at least this much in the clip (tiny c
 CLAUSE_AFTER = 70   # this much text with no full stop yet: a clause end will do
 MAX_CLIP = 260      # never render more than this at once
 MARGIN = 0.25       # finish each render this long before the queued audio runs out
+# A tool round on the local model is a second prefill before any words (2 s or more on this PC, Dec 16): when a tool
+# starts and nothing has been said ACK_AFTER_S later, a short acknowledgment plays from a clip rendered once per voice.
+ACK = "One moment."
+ACK_AFTER_S = 0.3
+_ACK_CLIPS: dict[tuple[int, str], Any] = {}  # (id(tts), its voice) -> its rendered ACK
 CHARS_PER_S = 14.8  # speech rate at 1.2x, for clips whose length can't be read from the audio
 THINK_DUCK_S = 6.0  # music down this long while the first words are written and rendered (each clip extends it)
 
@@ -104,11 +110,12 @@ class SentenceSpeaker:
         self.chunks: list[str] = []
         self.timeline: list[dict[str, Any]] = []  # per clip: chars, render seconds, audio seconds, gap before it
         self.played = 0
+        self.missed: list[str] = []  # sentences with no clip (the voice or the speaker failed): the pipeline says them
         self.cancelled = False
         self.volume = 1.0  # night voice: the pipeline lowers it after 10 PM
         # music on this PC (Spotify, out of the main speaker): prepare() and duck(seconds), handed in by the pipeline. It
         # goes down while Basil answers and back up once he's done; streamed answers never lowered it, so
-# replies competed with a song at full volume
+        # replies competed with a song at full volume
         self.duck: Any = None
         self._duck_task: asyncio.Task[Any] | None = None
         # No claimed action without a tool result (Dec 7: "Opening a fresh Google Docs tab", and nothing had run). A
@@ -117,12 +124,19 @@ class SentenceSpeaker:
         self.backed = False
         self.blocked = False
         self._held: list[str] = []
+        self._asked = False  # a question already spoken this turn: one at most (basil/voice/othervoice.py)
+        self._told = False  # an answer already spoken this turn: no offer after it
         self._unsub_tool: Any = None
+        self._unsub_call: Any = None
+        self._ack = ""  # ACK while it waits to be spoken
+        self._acked = False
+        self._ack_task: asyncio.Task[Any] | None = None
 
     def start(self) -> "SentenceSpeaker":
         self._unsub = self.bus.subscribe("brain.text", self._on_text)
         self._unsub_stop = self.bus.subscribe("speaker.stop", self._on_stop)
         self._unsub_tool = self.bus.subscribe("brain.tool_end", self._on_tool)
+        self._unsub_call = [self.bus.subscribe(t, self._on_tool_call) for t in ("brain.tool_call", "brain.tool_start")]
         if self.await_turn:
             self._unsub_turn = self.bus.subscribe("brain.turn_start", self._on_turn)
         loop = asyncio.get_running_loop()
@@ -164,6 +178,23 @@ class SentenceSpeaker:
         data = getattr(event, "data", None) or {}
         if data.get("session") == self.session and data.get("ok") and not self.cancelled:
             self.backed = True  # what was held back can be said now, in its place
+            self._more.set()
+
+    async def _on_tool_call(self, event: Any) -> None:
+        """A tool started with nothing said yet: if the words are still not coming ACK_AFTER_S later, say ACK."""
+        data = getattr(event, "data", None) or {}
+        if data.get("session") != self.session or self._acked or self.chunks or self.cancelled:
+            return
+        if self.await_turn and not self._turn_started:
+            return
+        self._acked = True  # once a turn
+        # its own task: the bus waits for its handlers, and the tool mustn't wait for this
+        self._ack_task = asyncio.get_running_loop().create_task(self._ack_later(), name="sentence-speaker-ack")
+
+    async def _ack_later(self) -> None:
+        await asyncio.sleep(ACK_AFTER_S)
+        if not (self.chunks or self._buffer.strip() or self.cancelled or self._closed):
+            self._ack = ACK
             self._more.set()
 
     async def _on_turn(self, event: Any) -> None:
@@ -262,6 +293,9 @@ class SentenceSpeaker:
         while True:
             if self.cancelled:
                 return None
+            if self._ack and not self.chunks:
+                self._ack = ""
+                return ACK
             if self.backed and self._held:
                 return self._held.pop(0)
             piece = self.take()
@@ -280,7 +314,24 @@ class SentenceSpeaker:
             if not self.backed and (self._held or claims_action(without_delivery_tags(piece))):
                 self._held.append(piece)  # a claim with nothing behind it yet: wait for a tool (or the end)
                 continue
-            await self._speak(piece)
+            piece = self._one_question(piece)
+            if piece:
+                await self._speak(piece)
+
+    def _one_question(self, piece: str) -> str:
+        """``piece`` without a second question, or an offer after a tool did the job; "" when nothing is left."""
+        from . import othervoice
+
+        kept = []
+        for sentence in re.split(r"(?<=[.!?])\s+", piece):
+            plain = without_delivery_tags(sentence)
+            if othervoice.extra_ask(plain, self._asked, self.backed or self._told):
+                self._asked = True
+                continue
+            self._asked = self._asked or plain.rstrip().endswith("?")
+            self._told = self._told or (bool(plain.strip()) and not plain.rstrip().endswith("?"))
+            kept.append(sentence)
+        return " ".join(kept).strip()
 
     async def _speak(self, piece: str) -> None:
         from .pipeline import CURRENT_CLIENT
@@ -298,14 +349,22 @@ class SentenceSpeaker:
         self.chunks.append(plain)
         try:
             started = self._now()
-            speech = await self.tts.render(piece)
+            key = (id(self.tts), f"{getattr(self.tts, 'name', '')}:{getattr(self.tts, 'voice', '')}")
+            cached = _ACK_CLIPS.get(key) if piece == ACK else None
+            speech = cached or await self.tts.render(piece)
+            if piece == ACK and cached is None and speech.audio is not None:
+                _ACK_CLIPS[key] = speech
             took = self._now() - started
             if speech.audio is None or self.cancelled:
+                if not self.cancelled:
+                    self.missed.append(plain)
                 return
-            learn(len(piece), took)
+            if cached is None:
+                learn(len(piece), took)
             seconds = clip_seconds(speech.audio, speech.mime, speech.text)
             now = self._now()
             gap = max(0.0, now - self._queued_until) if self.played else 0.0
+            measure.mark(audible=True)
             await self.speakers.speak(self.room, speech.text, speech.audio, speech.mime, queue=True,
                                       client=CURRENT_CLIENT.get(),
                                       **({"volume": self.volume} if self.volume < 1 else {}))
@@ -316,6 +375,8 @@ class SentenceSpeaker:
                                   "gap_s": round(gap, 2)})
         except Exception:  # noqa: BLE001
             log.exception("speaking a clip failed")
+            if not self.cancelled:
+                self.missed.append(plain)
 
     async def finish(self) -> None:
         """No more text is coming: speak what's left and wait until every clip has been handed over."""
@@ -325,6 +386,9 @@ class SentenceSpeaker:
             if self._unsub_tool is not None:
                 self._unsub_tool()
                 self._unsub_tool = None
+            for unsub in self._unsub_call or ():
+                unsub()
+            self._unsub_call = None
             if self._unsub_turn is not None:
                 self._unsub_turn()
                 self._unsub_turn = None

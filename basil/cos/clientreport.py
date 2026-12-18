@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 from typing import Any
 
+from ..localpack import L
 from .lifts import MAX_REPS, MAX_WEIGHT, name_variants, parse_sets, set_text, top_set
 
 SCHEMA = """
@@ -156,7 +157,7 @@ def page_html(r: dict[str, Any]) -> str:
         body += f'<p>{escape(r["words"])}</p>'
     name, title = escape(r["client"]["name"]), escape(r["title"])
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{name}, {title}</title>'
-            f'<style>{PAGE_CSS}</style></head><body><div class="f">Acme Coaching</div><h1>{name}</h1>'
+            f'<style>{PAGE_CSS}</style></head><body><div class="f">{L("Acme Coaching")}</div><h1>{name}</h1>'
             f'<div class="f">{title} · {escape(r["range"])}</div>{body}</body></html>')
 
 

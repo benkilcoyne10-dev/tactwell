@@ -27,6 +27,42 @@ What it does:
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit.
 
+## What's new in 0.2
+
+Tactwell now answers many everyday questions on this PC without asking a model: lists ("add milk and eggs"),
+where you put something ("the spare key is in the kitchen drawer"), sums and kitchen units ("how many
+tablespoons in a cup"), what day a date falls on, barbell plates, running pace, "what's waiting on me" and
+"is it safe to restart the PC". After a restart, a conversation picks up with its last few turns.
+
+It also speaks up less. On its own it says at most 5 lines a day, never says the same line a third time, and
+when you dismiss a kind of notice 3 times in a row it needs more to come back for a week. You can snooze an
+area ("snooze garage alerts for an hour") or turn on discreet mode by voice.
+
+You can ask what it would do before it does it: "what would you do if I said turn off the kitchen light" names
+the action and changes nothing. Anything that unlocks, opens, sends or pays is refused, even as a question.
+
+On the local model, Tactwell picks a model that fits this PC. The Install Ollama button only runs when you click
+it, and checks the installer's signature before running it.
+
+New in Settings:
+
+| Setting | Default | What it does |
+|---|---|---|
+| Morning mix | on | Starts your Spotify Morning Mix after the spoken briefing. Skipped when music is playing, in quiet hours, or when the speaker isn't on this PC's Bluetooth. |
+| Sensor lights | on | After dark, motion or the front door turns a mapped light on. Nothing happens until you map a light. |
+| Leaving and arriving | on | Lights and plugs you list go off when your phone reads away, and on when you come home after dark. Locks, the garage, the alarm and cameras are never touched. |
+| Door left open | 10 minutes | Says when a door with a sensor stands open that long. 0 turns it off. |
+| Light level | 100% | How bright a light comes on when you don't name a level. |
+| Backup voice | george | The voice on this PC that speaks when the cloud voice is unavailable. |
+| Request measurement | off | Counts how requests go, with no words or audio, kept 7 days on this PC. |
+
+Packs are off until you pick them, on first run or in Settings: **Home by voice** (house rules with a 14-day
+dry run, sign-ins for others at home, the phone without a connection), **Life admin** (Documents in, a business
+desk with drafts only, search everything on this PC) and **Fitness** (workouts logged by voice).
+
+For an encrypted copy of your data to keep somewhere else, run `python -m basil.offsite make`. The passphrase
+is never stored.
+
 ## Your personal files
 
 A fresh install has neither file below: Tactwell starts with neutral demo data. If you add them,
@@ -115,7 +151,7 @@ Otherwise:
    "Add python.exe to PATH".
 2. Install **Node.js 22 LTS** from nodejs.org (only needed to build the HUD).
 3. Right-click the downloaded zip, choose **Properties**, tick **Unblock** if it is there, then unzip it into
-   a new folder of your own, for example `Documents\basil`.
+   a new folder of your own, for example `Documents\Tactwell`.
 4. Open PowerShell in that folder and run:
 
    ```powershell
@@ -335,7 +371,11 @@ Do this one piece at a time, checking each with `python -m basil doctor`.
 3. **Optional: Home Assistant's own tools.** Add the "Model Context Protocol Server"
    integration in Home Assistant and set `HA_MCP=true`. Its tools join Tactwell's, and its
    unlock and open actions still go through Tactwell's confirmation.
-4. **Cameras.** For Frigate set `FRIGATE_URL`, `MQTT_HOST` and the MQTT login. For plain
+4. **Cameras.** Easiest: add the camera to Home Assistant, then in the device map list its
+   picture under `camera_images` (`{"driveway": "camera.driveway"}`) and, under the same name,
+   its person sensor under `cameras`. No extra Python packages are needed. Listed cameras are
+   checked for changes, and changed pictures go to Claude Vision, so list only cameras you want
+   watched that way. Otherwise, for Frigate set `FRIGATE_URL`, `MQTT_HOST` and the MQTT login. For plain
    cameras list RTSP streams: `RTSP_CAMERAS=front_porch=rtsp://...,garage=rtsp://...`.
    Install the `vision` and `live` extras.
 5. **Speakers (only if you have Google Cast ones).** With `CAST_SPEAKERS` empty, Tactwell
@@ -430,7 +470,7 @@ stands in for Claude, the clock is frozen, and the house is simulated.
 
 ## Known limitations
 
-This is an early beta (0.1.6). What to expect:
+This is an early beta (0.2.0). What to expect:
 
 - **Setup needs developer tools.** Python 3.11 or newer and Node.js 22 LTS, and an internet connection for the
   first start. The latest clean install was tried on Windows 11 with Python 3.14 and Node 26 only.

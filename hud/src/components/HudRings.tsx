@@ -1,3 +1,5 @@
+import { ringsShown } from "../spoken";
+
 import { T } from "../tokens";
 
 const RING_COLOR: Record<string, string> = {
@@ -5,14 +7,13 @@ const RING_COLOR: Record<string, string> = {
 };
 
 /** JARVIS-style instrument rings around Basil's leaf: ticks, a counter-rotating dashed ring, and a fast arc
- * while thinking. Color follows Basil's state. */
-export default function HudRings({ state, children, size = 300 }: { state: string; children: React.ReactNode; size?: number }) {
-  const c = RING_COLOR[state] ?? RING_COLOR.idle;
+ * while thinking. Hidden at rest (DESIGN.md, the Hybrid look). Color follows Basil's state. */
+export default function HudRings({ state, children, size = 300, color }: { state: string; children: React.ReactNode; size?: number; color?: string }) {
+  const c = color ?? RING_COLOR[state] ?? RING_COLOR.idle;
   const ticks = Array.from({ length: 72 }, (_, i) => i);
   return (
     <div className="relative flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 300 300" className="pointer-events-none absolute inset-0 transition-[filter] duration-700" aria-hidden="true"
-        >
+      <svg viewBox="0 0 300 300" className={`pointer-events-none absolute inset-0 transition-[opacity,visibility] duration-700 ${ringsShown(state, !!color) ? "" : "invisible opacity-0"}`} aria-hidden="true">
         <g className="ring-cw">
           {ticks.map((i) => {
             const a = (i / ticks.length) * Math.PI * 2;

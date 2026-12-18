@@ -23,6 +23,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from ..security import mask_pin
+
 SHARED_PREFIX = "voice:"
 CHAT = "console"
 WINDOW_H = 6       # how far back another surface's turns still count as "the same conversation"
@@ -82,7 +84,7 @@ class Thread:
             except ValueError:
                 meta = {}
             out.append({"id": r["id"], "ts": r["ts"], "session": r["session"], "surface": surface(r["session"]),
-                        "role": "you" if r["role"] == "user" else "basil", "text": str(r["content"]),
+                        "role": "you" if r["role"] == "user" else "basil", "text": mask_pin(str(r["content"])),
                         "voice": str(r["session"]).startswith(SHARED_PREFIX),
                         **({"source": meta["source"]} if isinstance(meta, dict) and meta.get("source") else {})})
         return out

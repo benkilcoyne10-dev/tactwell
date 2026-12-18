@@ -17,7 +17,7 @@ type Sp = {
 const DEV_ICON: Record<string, string> = { Smartphone: "phone", Computer: "expand", Tablet: "phone", Speaker: "speaker", CastAudio: "speaker" };
 
 /** The user's Spotify (HUD 2.0 tile): the one-time setup, then a mini player: the album art, what's playing and where,
- *  back / play-pause / next, and his devices to move the music to (the Pixel also plays through the main speaker). */
+ *  back / play-pause / next, and the devices to move the music to (a phone can also play through a speaker). */
 export default function SpotifyCard({ version }: { version: number }) {
   const { data, reload } = useData<Sp>("/api/spotify", version, 15000);
   const [cid, setCid] = useState("");
@@ -39,11 +39,13 @@ export default function SpotifyCard({ version }: { version: number }) {
   if (!data.connected) {
     return (
       <section className="panel" aria-label="Spotify">
-        <TileHead icon="music" hue="violet" title="Spotify" />
-        <p className="mt-2 text-[13.5px] leading-relaxed text-dim">
-          Connect your Spotify and {NAME} plays music by voice ("{NAME}, play my focus playlist") on your phone, which
-          plays through your speaker, or on this PC. Two minutes, once:
-        </p>
+        <TileHead icon="music" hue="violet" title="Spotify">
+          <span className="chip py-0.5 text-[12px]">Not connected</span>
+        </TileHead>
+        {data.error && <p className="mt-2 text-[12.5px] text-warn">{data.error}</p>}
+        <p className="mt-2 text-[13.5px] text-dim">Music by voice, on your phone or this PC.</p>
+        <details className="mt-2" open={data.configured || undefined}>
+        <summary className="btn-ghost inline-block cursor-pointer list-none text-[12.5px]">Set it up, 2 minutes</summary>
         <ol className="mt-3 flex flex-col gap-2.5 text-[13.5px]">
           <li className="flex gap-3">
             <span className={STEP}>1</span>
@@ -81,7 +83,7 @@ export default function SpotifyCard({ version }: { version: number }) {
             </span>
           </li>
         </ol>
-        {data.error && <p className="mt-2 text-[12.5px] text-warn">{data.error}</p>}
+        </details>
       </section>
     );
   }
@@ -90,7 +92,7 @@ export default function SpotifyCard({ version }: { version: number }) {
   return (
     <section className="panel" aria-label="Spotify">
       <TileHead icon="music" hue="violet" title="Spotify">
-        <span className="text-[12px] text-faint">{data.account?.name}{data.account?.product === "premium" ? " · Premium" : ""}</span>
+        <span className={`chip py-0.5 text-[12px] ${n?.playing ? "chip-glow" : ""}`}>{n?.playing ? "Playing" : n ? "Paused" : "Idle"}</span>
       </TileHead>
       {data.error && <p className="mt-2 text-[12.5px] text-warn">{data.error}</p>}
       <div className="mt-3.5 flex items-center gap-3.5">
@@ -98,8 +100,8 @@ export default function SpotifyCard({ version }: { version: number }) {
           : <span className="icon-tile hue-violet h-16 w-16 rounded-xl"><Icon name="music" size={24} /></span>}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-semibold">{n ? n.title : "Nothing playing"}</span>
-          <span className="block truncate text-[13px] text-dim">{n ? n.artist : `Say "${NAME}, play …"`}</span>
-          {n?.device && <span className="mt-0.5 block truncate text-[12px] text-faint">on {n.device}{n.playing ? "" : " · paused"}</span>}
+          {n && <span className="block truncate text-[13px] text-dim">{n.artist}</span>}
+          {n?.device && <span className="mt-0.5 block truncate text-[12px] text-faint">on {n.device}</span>}
         </span>
       </div>
       <div className="mt-3.5 flex items-center justify-center gap-3">
@@ -121,27 +123,26 @@ export default function SpotifyCard({ version }: { version: number }) {
           <div className="text-[12px] font-semibold text-faint">Play on</div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {data.devices.map((d) => (
-              <button key={d.id} className={`chip py-1 ${d.active ? "chip-glow" : "hover:text-text"}`} disabled={busy || d.active}
+              <button key={d.id} aria-pressed={d.active} className={`chip py-1 ${d.active ? "chip-glow" : "hover:text-text"}`} disabled={busy || d.active}
                 onClick={() => void act({ action: "transfer", device: d.name })}>
                 <Icon name={DEV_ICON[d.type] ?? "speaker"} size={13} /> {d.name}
               </button>
             ))}
           </div>
-          {!data.devices.some((d) => d.type === "Smartphone") && (
-            <p className="mt-2 flex items-start gap-1.5 text-[12px] leading-snug text-faint">
-              <Icon name="phone" size={13} className="mt-px shrink-0" />
-              <span>Your phone shows up while Spotify is open on it. Ask for it anyway and {NAME} starts it once you open Spotify.</span>
-            </p>
-          )}
         </div>
       )}
-      <div className="mt-3 flex items-center gap-2">
-        <span className="text-[12px] text-faint">Say "{NAME}, play my focus playlist" or "next song".</span>
-        <button className="btn-ghost ml-auto text-[12px]" disabled={busy}
-          onClick={() => { if (window.confirm(`Disconnect Spotify from ${NAME}?`)) void run(() => post("/api/spotify/disconnect", {})); }}>
-          Disconnect
-        </button>
-      </div>
+      <details className="mt-3">
+        <summary className="btn-ghost inline-block cursor-pointer list-none text-[12px]">More</summary>
+        <div className="mt-2 flex flex-col items-start gap-2 text-[12px] leading-snug text-faint">
+          <span>Say "{NAME}, play my focus playlist" or "next song".</span>
+          <span>Your phone is listed while Spotify is open on it.</span>
+          {data.account?.name && <span>Signed in as {data.account.name}{data.account.product === "premium" ? " · Premium" : ""}</span>}
+          <button className="btn-ghost text-[12px]" disabled={busy}
+            onClick={() => { if (window.confirm(`Disconnect Spotify from ${NAME}?`)) void run(() => post("/api/spotify/disconnect", {})); }}>
+            Disconnect
+          </button>
+        </div>
+      </details>
     </section>
   );
 }

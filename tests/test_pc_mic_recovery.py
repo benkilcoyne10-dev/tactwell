@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 import time
 from types import SimpleNamespace
 from typing import Any, Callable
@@ -307,6 +308,19 @@ def test_rereading_the_devices_closes_basils_speaker_streams_first(monkeypatch: 
     assert order == ["abort", "close", "terminate", "initialize"] and not simulator._standing
 
 
+def test_portaudio_that_failed_to_start_is_started_on_the_next_reread(monkeypatch: pytest.MonkeyPatch) -> None:
+    from basil.hal import simulator
+
+    monkeypatch.setattr(simulator, "_standing", {})
+    started: list[str] = []
+
+    def terminate() -> None:
+        raise OSError("PortAudio not initialized")
+
+    local_mic.reread_sound_devices(SimpleNamespace(_terminate=terminate, _initialize=lambda: started.append("initialize")))
+    assert started == ["initialize"]
+
+
 def test_a_speaker_that_came_after_portaudio_read_the_list_is_noticed(monkeypatch: pytest.MonkeyPatch) -> None:
     """PortAudio's list had the USB desk mic at #8; the speakerphone's Bluetooth "Headphones" connected after,
     Windows put it first, and "Speakers (desk mic" opened it instead."""
@@ -325,3 +339,62 @@ def test_a_speaker_that_came_after_portaudio_read_the_list_is_noticed(monkeypatc
     monkeypatch.setattr(local_mic, "windows_outputs", lambda: None)  # Windows won't say: leave it
     assert local_mic.outputs_shifted(sd) is None
     assert local_mic.outputs_shifted(SimpleNamespace(query_devices=lambda: [])) is None  # a test's fake: never
+
+
+@pytest.mark.asyncio
+async def test_a_hung_close_keeps_portaudio_from_restarting_until_it_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    release = threading.Event()
+    sd = FakeSD()
+    monkeypatch.setattr(LocalMicListener, "CLOSE_WAIT_S", 0.05)
+    mic = LocalMicListener(Quiet(), sd_module=sd)
+    mic._open()
+    sd.streams[0].close = release.wait  # type: ignore[method-assign]  # the vanished device
+    try:
+        await mic._reopen()  # the close hangs
+        await mic._reopen()  # the retry, a few seconds later
+        assert sd.rereads == 0 and len(sd.streams) == 3
+    finally:
+        release.set()
+    await until(lambda: not mic._closing)
+    await mic._reopen()
+    assert sd.rereads == 1
+
+
+@pytest.mark.asyncio
+async def test_a_hung_speaker_close_neither_blocks_the_loop_nor_restarts_portaudio(monkeypatch: pytest.MonkeyPatch) -> None:
+    from basil.hal import simulator
+
+    release = threading.Event()
+    speaker = simulator.StandingStream()
+    speaker._stream = SimpleNamespace(abort=lambda: release.wait(5), close=lambda: None)
+    monkeypatch.setattr(simulator, "_standing", {"speakers (desk mic": speaker})
+    monkeypatch.setattr(LocalMicListener, "CLOSE_WAIT_S", 0.05)
+    sd = FakeSD()
+    mic = LocalMicListener(Quiet(), sd_module=sd)
+    mic._open()
+    try:
+        await asyncio.wait_for(mic._reopen(), timeout=2)
+        assert sd.rereads == 0 and len(sd.streams) == 2  # the mic came back, PortAudio was left alone
+    finally:
+        release.set()
+    await until(lambda: not mic._closing)
+
+
+def test_a_dropped_speaker_stream_is_closed_and_the_reread_waits_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    from basil.hal import simulator
+
+    release, order = threading.Event(), []
+    s = simulator.StandingStream()
+    s._stream = SimpleNamespace(abort=lambda: order.append("abort"),
+                                close=lambda: (release.wait(5), order.append("close")))
+    monkeypatch.setattr(simulator, "_standing", {"speakers (desk mic": s})
+    monkeypatch.setattr(simulator, "_closers", [])
+    simulator._drop_stream("speakers (desk mic")  # returns at once, though the close hangs
+    assert not simulator._standing and "close" not in order
+    reread = threading.Thread(target=simulator.close_standing_streams, daemon=True)
+    reread.start()
+    reread.join(0.05)
+    assert reread.is_alive()  # PortAudio must not restart yet
+    release.set()
+    reread.join(5)
+    assert not reread.is_alive() and order == ["abort", "close"]

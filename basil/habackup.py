@@ -26,6 +26,7 @@ class HABackupWatch:
         self._states, self.db, self.notifier, self.clock, self.interval_s = states, db, notifier, clock, interval_s
         self.enabled = enabled  # False with no house: never starts, says nothing
         self.line: dict[str, Any] | None = None  # the Systems line from the last check
+        self.last: datetime | None = None  # the last automatic success it saw
         self._task: asyncio.Task[None] | None = None
 
     async def check(self) -> dict[str, Any] | None:
@@ -40,6 +41,7 @@ class HABackupWatch:
                     if str(s.get("entity_id", "")).startswith("sensor.") and str(s["entity_id"]).endswith(SUFFIX)),
                    None)
         now = self.clock.now()
+        self.last = None
         if raw == "unknown":  # never succeeded: count the three days from when Basil first saw that
             since = self.db.get_setting(NEVER_SINCE)
             if not since:
@@ -56,7 +58,7 @@ class HABackupWatch:
                 return None
             self.db.set_setting(NEVER_SINCE, "")
             late = age >= LIMIT
-            local = last.astimezone(now.tzinfo)
+            local = self.last = last.astimezone(now.tzinfo)
             key = raw
             detail = f"last automatic backup {local.strftime('%b')} {local.day}"
         self.line = {"name": "Home Assistant backup", "ok": not late, "detail": detail,

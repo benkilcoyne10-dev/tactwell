@@ -13,8 +13,6 @@ Two kinds of metric:
 """
 from __future__ import annotations
 
-from ._extra import extra
-
 import asyncio
 import json
 import logging
@@ -23,6 +21,7 @@ import re
 from datetime import date, datetime, time, timedelta
 from typing import Any, Callable
 
+from ..localpack import L
 from .nextmove import next_move
 
 log = logging.getLogger(__name__)
@@ -44,6 +43,13 @@ VA_SEED: dict[str, Any] = {
     "people": [], "places": [], "dates": [],
     "target_note": "the counselor's task list sets it: every VR&E task you add counts"}
 VA_ADDED = "missions.va_added"
+# Same, once GitHub has answered: a year-one goal of growing the owner's name.
+NAME_SEED: dict[str, Any] = {
+    "id": "my-name", "name": "Grow my name", "outcome": "More people knowing the owner's work, starting with Tactwell",
+    "metric": "github_stars", "kind": "total", "unit": "GitHub stars", "target": None, "start": "2026-12-09",
+    "deadline": None, "why": "Year one is about being known for what he builds.",
+    "people": [], "places": [], "dates": [], "target_note": "the owner sets one when they want one"}
+NAME_ADDED = "missions.name_added"
 
 _ID = re.compile(r"[^a-z0-9]+")
 
@@ -177,31 +183,30 @@ def blockers(row: dict[str, Any], reading: dict[str, Any] | None) -> list[str]:
 
 
 # the words that name a mission besides its own name
-ALIASES = {**extra("missions.aliases", {}),
-           "business": "coaching", "clients": "coaching", "move": "maple-ave", "house": "maple-ave",
-           "home": "maple-ave", "training": "strength", "gym": "strength", "lifting": "strength",
+ALIASES = {"business": "coaching", "clients": "coaching", "move": L("maple-ave"), "house": L("maple-ave"),
+           "home": L("maple-ave"), "training": "strength", "gym": "strength", "lifting": "strength",
            "vr&e": "va", "veteran": "va", "benefits": "va"}
 
 
 class Missions:
-    def __init__(self, db: Any, clock: Any, *, filing: Any = None, crm: Any = None, fresh: Any = None,
+    def __init__(self, db: Any, clock: Any, *, crm: Any = None, fresh: Any = None,
                  kpis: Any = None, google: Any = None, seeds: list[dict[str, Any]] | None = None) -> None:
         self.seeds = SEEDS if seeds is None else seeds
         self.db = db
         self.clock = clock
-        self.filing, self.crm, self.fresh, self.kpis = filing, crm, fresh, kpis
+        self.crm, self.fresh, self.kpis = crm, fresh, kpis
         self.google = google
         self.strength_targets: Any = None  # set by the app: lift targets and their pace for the Strength card
         self.va: Any = None                # set by the app: the VA hub, for the VA benefits mission
+        self.growth: Any = None            # set by the app: Tactwell's public numbers (cos/namegrowth)
         self.momentum: Any = None          # set by the app: each card's 7-day trend arrow (cos/momentum)
         # today's timed events, read async by refresh_calendar() so the sync status() can find free time
         self._cal: dict[str, Any] = {"day": None, "events": [], "at": None}
         self.metrics: dict[str, Callable[[], dict[str, Any] | None]] = {
             "paying_clients": self._clients, "move_list": self._move_list,
             "training_days": self._training, "va_steps": self._va,
+            "github_stars": lambda: self.growth.reading() if self.growth is not None else None,
         }
-        for key, fn in extra("missions.metrics", {}).items():
-            self.metrics[key] = (lambda fn=fn: fn(self))
 
     # ------------------------------------------------------------------ storage
     def _load(self) -> list[dict[str, Any]]:
@@ -216,7 +221,17 @@ class Missions:
         except ValueError:
             return []
         missions = [m for m in data if isinstance(m, dict)] if isinstance(data, list) else []
-        return self._maybe_add_va(missions)
+        return self._maybe_add_name(self._maybe_add_va(missions))
+
+    def _maybe_add_name(self, missions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Propose "Grow my name" once, when there is a real number for it."""
+        if (self.growth is None or self.db.get_setting(NAME_ADDED, "") or self.growth.reading() is None
+                or any(m.get("id") == NAME_SEED["id"] for m in missions)):
+            return missions
+        missions = [*missions, {**NAME_SEED, "state": "proposed", "target_by": "data"}]
+        self._save(missions)
+        self.db.set_setting(NAME_ADDED, self._today().isoformat())
+        return missions
 
     def _maybe_add_va(self, missions: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Propose the VA mission once, when the VA hub holds something real; never again after (dropped stays)."""
@@ -239,8 +254,11 @@ class Missions:
     def get(self, mission_id: str) -> dict[str, Any] | None:
         return next((m for m in self._load() if m.get("id") == mission_id), None)
 
+    def dropped_ids(self) -> set[str]:
+        return {m["id"] for m in self._load() if m.get("state") == "dropped"}
+
     def find(self, text: str) -> dict[str, Any] | None:
-        """A mission by id or by a word in its name ."""
+        """A mission by id or by a word in its name ("business" and "coaching" both find coaching)."""
         t = (text or "").strip().lower()
         if not t:
             return None
@@ -343,6 +361,7 @@ class Missions:
         if float(value) < 0:
             raise ValueError("a value is zero or more")
         m["value"] = float(value)
+        m["value_at"] = self._today().isoformat()
         self._save(missions)
         return self.status(m)
 
@@ -648,9 +667,13 @@ class Missions:
         kind, mid = req
         if kind == "all":
             return spoken_board(self.board())
+        if kind == "next" and mid is None:
+            return spoken_move(self.board()["missions"])
         m = self.get(str(mid))
         if m is None or m.get("state") not in ("proposed", "active"):
-            return None  # The user dropped or finished it: let the model answer in context
+            return None  # the user dropped or finished it: let the model answer in context
+        if kind == "next":
+            return spoken_move([self.status(m)])
         return spoken_one(self.status(m))
 
     def board(self, include_inactive: bool = False) -> dict[str, Any]:
@@ -675,15 +698,14 @@ class Missions:
 # ---------------------------------------------------------------------- by voice, offline
 # words that name a mission when spoken. "house", "home" and "gym" are left out on purpose: "how's the house" is
 # the house's status (locks, garage), not the move.
-_VOICE_TOPICS = {
-    **extra("missions.voice", {}),
+_VOICE_TOPICS = {L(k): L(v) for k, v in {
     "coaching": "coaching", "acme coaching": "coaching", "coaching launch": "coaching",
     "acme coaching launch": "coaching", "coaching business": "coaching", "business": "coaching", "launch": "coaching",
     "clients": "coaching",
     "move": "maple-ave", "move in": "maple-ave", "maple ave": "maple-ave", "maple avenue": "maple-ave",
     "home base": "maple-ave",
     "strength": "strength", "training": "strength", "lifting": "strength",
-}
+}.items()}
 _FULL = {"full report", "mission report", "missions report", "mission status", "missions status", "missions",
          "my missions", "how are my missions", "how are my missions going", "how are the missions",
          "how are the missions going", "how are we doing on the missions", "status of my missions",
@@ -692,6 +714,11 @@ _ASK = re.compile(
     r"^(?:how(?:'s| is| are)|hows|what's the status (?:of|on)|whats the status (?:of|on)|status (?:of|on)|"
     r"update on|where are we (?:on|with)|where am i (?:on|with)|how am i doing (?:on|with)|how are we doing (?:on|with))"
     r" (?:the |my |our )?(.+?)(?: going| doing| coming along| looking)?$")
+_NEXT = re.compile(r"^(?:what(?:'s| is|s) )?(?:(?:the |my )?next (?:best )?(?:move|step)|next) (?:for|on|with) "
+                   r"(?:the |my |our )?(.+)$")
+_TOP = {"what's my next best move", "whats my next best move", "what is my next best move", "next best move",
+        "which mission needs me most", "which mission needs me", "what mission needs me most",
+        "which mission needs attention"}
 SPOKEN_WORDS = 80  # about 30 seconds at Basil's speaking pace
 
 
@@ -702,10 +729,17 @@ def _norm(text: str) -> str:
 
 
 def voice_request(text: str) -> tuple[str, str | None] | None:
-    """("all", None) for a full report, ("one", mission id) for one mission, or None when it isn't about missions."""
+    """("all", None) for a full report, ("one", mission id) for one mission, ("next", mission id or None for
+    whichever needs him most) for its next move, or None when it isn't about missions."""
     t = _norm(text)
     if t in _FULL:
         return "all", None
+    if t in _TOP:
+        return "next", None
+    m = _NEXT.match(t)
+    if m:
+        mid = _VOICE_TOPICS.get(m.group(1).strip())
+        return ("next", mid) if mid else None
     m = _ASK.match(t)
     if not m:
         return None
@@ -734,6 +768,17 @@ def spoken_one(row: dict[str, Any]) -> str:
     if row.get("proposed"):
         parts.append("It's still my proposal until you confirm it.")
     return " ".join(parts)
+
+
+def spoken_move(rows: list[dict[str, Any]]) -> str:
+    """The next move of the first mission (they arrive worst first) that has more to do than be confirmed."""
+    rows = [r for r in rows if r.get("next_move") and r["status"] != "done"]
+    if not rows:
+        return "No mission has a next move today."
+    row = next((r for r in rows if not r["next_move"]["move"].startswith("Confirm or edit")), rows[0])
+    mv = row["next_move"]
+    said = f"{row['name']}: {_sentence(mv['move'])} {_sentence(mv.get('why', ''))}".strip()
+    return f"{said} It's still my proposal until you confirm it." if row.get("proposed") and not mv["move"].startswith("Confirm or edit") else said
 
 
 def spoken_board(board: dict[str, Any], limit: int = SPOKEN_WORDS) -> str:
@@ -813,7 +858,7 @@ def register_mission_tools(registry: Any, missions: Missions) -> None:
 
     registry.register(Tool(
         "missions",
-        "The user's missions (Acme Coaching, Maple Ave as home base, strength, and any he "
+        L("The user's missions (Acme Coaching, Maple Ave as home base, strength, and any he ")+
         "adds): each one's outcome, metric against target, deadline and status (on track, behind, at risk) "
         "computed from real data. Pass a mission name for just that one.",
         obj_schema({"mission": {"type": "string", "description": "a name or word, e.g. 'coaching'"}}),

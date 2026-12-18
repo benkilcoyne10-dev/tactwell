@@ -1,0 +1,36 @@
+{
+  "about": "One day of health data from any source, after normalize.py. Units are in the key names. Times are local wall-clock time where the data was recorded, with the UTC offset beside them when the source says it (null when it doesn't). A value the source doesn't give is null, never 0. HRV is kept with its method, because SDNN (Apple) and RMSSD (WHOOP) are different measures and must not be compared or averaged together.",
+  "day_fields": {
+    "date": "YYYY-MM-DD, local. Sleep goes on the day you woke up.",
+    "source": "apple | whoop | garmin",
+    "steps": "count",
+    "sleep_minutes": "main sleep, asleep only (no awake time, no naps)",
+    "in_bed_minutes": "main sleep, from getting into bed to getting up",
+    "nap_minutes": "daytime sleep; 0 when the source says none, null when the source can't tell",
+    "deep_minutes": "sleep stage", "light_minutes": "sleep stage", "rem_minutes": "sleep stage", "awake_minutes": "awake time during the main sleep",
+    "resting_hr_bpm": "beats per minute",
+    "hrv_ms": "milliseconds",
+    "hrv_method": "sdnn | rmssd | null",
+    "workouts": "list of workout objects, sorted by start",
+    "extra": "source-only values: whoop recovery_pct, strain, sleep_performance_pct; garmin stress_avg, sleep_score, kcal_day"
+  },
+  "workout_fields": {
+    "type": "one of activity_types below",
+    "source_type": "the source's own name for it",
+    "start_local": "YYYY-MM-DDTHH:MM, local wall-clock time",
+    "utc_offset": "+HH:MM or -HH:MM, null when the source doesn't say",
+    "minutes": "whole minutes",
+    "km": "2 decimals, null when the source has no distance",
+    "kcal": "whole kcal (food calories)"
+  },
+  "activity_types": {
+    "running": ["running", "run", "treadmill_running", "trail_running", "track_running"],
+    "walking": ["walking", "walk", "hiking", "hike"],
+    "cycling": ["cycling", "bike", "biking", "road_biking", "indoor_cycling", "mountain_biking", "spinning"],
+    "swimming": ["swimming", "swim", "lap_swimming", "open_water_swimming", "pool_swimming"],
+    "strength": ["strength", "strength_training", "traditionalstrengthtraining", "functionalstrengthtraining", "weightlifting", "weight_lifting"],
+    "yoga": ["yoga", "pilates"],
+    "rowing": ["rowing", "indoor_rowing"],
+    "hiit": ["hiit", "highintensityintervaltraining", "functional_fitness", "crossfit"]
+  }
+}

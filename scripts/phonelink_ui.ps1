@@ -14,6 +14,7 @@ Phone Link 1.26101.119.0 on this PC on Nov 29, 2026. It never clicks at screen p
   and Enter are typed into the To box once the To box has focus. The text goes into the message box through UI
   Automation. Send is pressed only when there's exactly one recipient, it's the number typed, the box holds exactly
   the approved text, and Send is enabled. This needs this PC unlocked: Phone Link comes to the front for a moment.
+* texts: the Messages tab's conversation list, read only (sender, last message, time). Nothing is opened or sent.
 * lookup: the Calls tab's contact search. It returns {name, number, label} for each contact that matches.
 * incall: whether a call is on, meaning Phone Link shows a button that ends one.
 * inspect: Phone Link's buttons, boxes and tabs with their AutomationIds. It shows no message or contact text.
@@ -26,7 +27,7 @@ BASIL_PHONELINK_QUERY. None of them goes on the command line.
 Prints one line of JSON: {"ok": true|false, "action": "...", "why": "...", "dry_run": bool, ...}.
 #>
 param(
-    [ValidateSet('call', 'text', 'lookup', 'incall', 'inspect', 'audio')]
+    [ValidateSet('call', 'text', 'texts', 'lookup', 'incall', 'inspect', 'audio')]
     [string]$Action = 'inspect',
     [int]$TimeoutS = 20,
     [switch]$DryRun
@@ -312,6 +313,19 @@ try {
                 }
             }
             Write-Result ($seen.Count -gt 0) ('{0} Phone Link window(s)' -f @(Get-PhoneLinkWindows).Count) @{ saw = @($seen | Select-Object -Unique | Select-Object -First 120) }
+        }
+
+        'texts' {
+            # read-only: the Messages tab's conversation list, as the names Phone Link gives each row. Nothing is
+            # clicked, opened or typed, so nothing is marked read and nothing can be sent.
+            $win = Get-MainWindow
+            if ($null -eq $win) { Write-Result $false "Phone Link didn't open" }
+            Show-Window $win
+            Select-Tab $win 'MessagingNodeAutomationId'
+            $isItem = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::ListItem)
+            $rows = Wait-For { $r = @($win.FindAll($Scope::Descendants, $isItem) | ForEach-Object { [string]$_.Current.Name } | Where-Object { $_ }); if ($r.Count -gt 0) { ,$r } } 6000
+            $rows = @($rows | Where-Object { $null -ne $_ } | Select-Object -First 25)
+            Write-Result $true ('{0} conversation(s)' -f $rows.Count) @{ items = $rows }
         }
 
         'lookup' {

@@ -23,8 +23,13 @@ def get(db: Any) -> float:
         return DEFAULT
 
 
+def top(tts: Any) -> float:
+    """The fastest the active voice really goes: ElevenLabs stops at 1.2, the local voices at HIGH."""
+    return min(HIGH, getattr(getattr(tts, "backend", tts), "MAX_SPEED", HIGH))
+
+
 def set_speed(db: Any, tts: Any, value: float) -> float:
-    value = round(max(LOW, min(HIGH, float(value))), 2)
+    value = round(max(LOW, min(top(tts), float(value))), 2)
     db.set_setting(KEY, str(value))
     if tts is not None:
         tts.speed = value
@@ -33,9 +38,10 @@ def set_speed(db: Any, tts: Any, value: float) -> float:
 
 def answer(db: Any, tts: Any, text: str) -> str | None:
     t = re.sub(r"\s+", " ", re.sub(r"^\s*(hey |ok |okay )?basil[, ]+", "", text.strip().lower())).rstrip("?.! ")
-    now = get(db)
+    high = top(tts)
+    now = min(get(db), high)
     if _FASTER.match(t):
-        if now >= HIGH:
+        if now >= high:
             return "That's as fast as I go."
         return f"Faster: {set_speed(db, tts, now + STEP):g}×."
     if _SLOWER.match(t):

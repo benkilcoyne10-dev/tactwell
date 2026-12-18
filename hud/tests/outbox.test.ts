@@ -42,3 +42,12 @@ test("the banner says why Basil can't be reached, as best the phone can tell", (
   assert.equal(unreachableWhy(true, null, now).startsWith("Can't reach the Tactwell laptop: "), true);
   assert.match(outboxLine(false, 0, 0, "This phone is offline"), /^This phone is offline · anything you send waits here$/);
 });
+
+test("a shared picture stays attached until it has arrived", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+  assert.match(read("useBasil.ts"), /const sendImages = [^\n]*Promise<boolean>/);
+  const console_ = read("components/Console.tsx");
+  assert.match(console_, /if \(shipping\) return;/);
+  assert.match(console_, /if \(!ok\) return;/);
+});
