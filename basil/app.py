@@ -8,14 +8,16 @@ from __future__ import annotations
 from . import paid
 
 import asyncio
+import contextvars
 import importlib.util
 import json
 import logging
+import os
 import time
 from pathlib import Path
 from typing import Any
 
-from .cos._extra import extra
+from . import stopcause
 from . import generic
 from .autonomy import AnomalyRules, Reactor
 from .brain import Brain
@@ -28,7 +30,9 @@ from .events import Event, EventBus
 from .hal.factory import build_hardware
 from .hal.scenarios import ScenarioRunner
 from .integrations.google import build_google, register_google_tools
-from .integrations.gym import GymMode, register_gym_tools
+from .autonomy.leave_arrive import LeaveArrive
+from .autonomy.motion_lights import MotionLights
+from .integrations.gym import GymMode, GymPresence, register_gym_tools
 from .integrations.health import HealthStore, garmin_login_factory, register_health_tools, seed_demo_health
 from .integrations.mcp import MCPHub, load_mcp_config
 from .memory.home import layout_prompt, load_home_layout
@@ -42,15 +46,23 @@ from .skills.registry import ToolContext, ToolRegistry
 from .tools.briefing import BriefingService, register_briefing_tools
 from .mindmap import MindMapStore, MindMapUpdater, import_seed, register_mindmap_tools
 from .tools.files import Workspace, register_file_tools
+from .cos._extra import extra
+from .cos.cameramemory import CameraMemory, register_camera_memory_tool
+from .cos.dryrun import instant as dryrun_instant
+from .cos.lastturn import LastTurn
 from .tools.house import pending_message, register_house_tools, summarize_state
 from .tools.memory_tools import register_memory_tools
 from .tools.reminders import ReminderService, register_reminder_tools
 from .tools.system import register_system_tools
 from .usage import UsageLedger
 from .vision import SceneChangeDetector, VisionAnalyzer, VisionPipeline
-from .voice import VoicePipeline, WakeWordMatcher, build_stt, build_tts
+from .voice.allowance import CreditSaver
+from .voice.speed import top as top_speed
+from .voice import VoicePipeline, build_stt, build_tts
+from .voice.wakeword import for_name as wake_for_name
 
 log = logging.getLogger(__name__)
+LESSON_FITS: contextvars.ContextVar[bool] = contextvars.ContextVar("lesson_fits", default=False)  # see Corrections.before
 
 # offline mode: said with "is the internet down?" while the line is down and a local mind is set up
 OFFLINE_HELP = ("Meanwhile I try the local mind on this PC first, so answers are slower. Mail, the calendar, weather, "
@@ -58,17 +70,12 @@ OFFLINE_HELP = ("Meanwhile I try the local mind on this PC first, so answers are
 
 # said when no model can answer. Every "can still" here is checked by tests/test_nokey_local.py
 NO_MODEL_REPLY = ("I can't answer that without an AI model. Without one I can still set timers and reminders, add "
-                  "tasks and tell you the time, and the screens work. For conversation, either paste an Anthropic API "
-                  "key (paid, from console.anthropic.com) into the API key box under Assistant, then Settings, on this PC, or run a free "
-                  "model on this PC with Ollama: see \"Free local chat\" in the README.")
+                  "tasks and tell you the time, and the screens work. For conversation, open Settings and press "
+                  "Check under \"Runs on this PC\" to start the free model on this PC, or paste an Anthropic API key "
+                  "(paid, from console.anthropic.com) into the API key box there.")
 
 
-# Some modules stay in the private build and are left out of the public export (scripts/private_modules.py lists
-# them). The private build has ``cos/_private.py``; they are wired only when it is there.
-async def _no_chat(app: Any, text: str) -> str | None:
-    return None
-
-
+# The private build has ``cos/_private.py``; the public export leaves it out (scripts/private_modules.py).
 def has_private() -> bool:
     return importlib.util.find_spec(f"{__package__}.cos._private") is not None
 
@@ -77,6 +84,8 @@ has_season = has_private
 
 
 class BasilApp:
+    _starting: set[asyncio.Task[Any]] = set()  # async starts still running: held so none is dropped mid-way
+
     def __init__(self, settings: Settings, client: Any = None, *, stt: Any = None, tts: Any = None,
                  mcp_client_factory: Any = None, mcp_config: dict[str, Any] | None = None,
                  vision_client: Any = None, clock: Clock | None = None, background: bool = True,
@@ -101,7 +110,12 @@ class BasilApp:
         self.db = Database(settings.db_path)
         if not settings.user_name:  # the name comes from BASIL_USER_NAME, then what they told Basil, then the profile
             settings.user_name = (self.db.get_setting("user.name", "") or "").strip() or user_name(self.profile)
+        from . import packs
+
+        picked = packs.chosen(self.db)
+        packs.apply_env(picked)  # the packs picked at first run switch their features on
         self.registry = ToolRegistry()
+        self.registry.offer = packs.offer(picked)  # and a pack that wasn't picked keeps its tools from the model
         self.memory = MemoryStore(self.db)
         self.learning = LearningMemory(self.memory, self.bus)
         self.confirmations = ConfirmationManager(settings.pin_hash, settings.confirm_ttl_s)
@@ -131,6 +145,9 @@ class BasilApp:
         self.generic = generic.is_generic(self.db, settings)  # a new install: the owner's own features hidden
         self.flags = Flags(self.db, self.generic)  # overnight features the user can switch off from the morning reveal
         self._optional(self.hardware.home, "23-house-automations")  # a fresh store makes no call to Home Assistant
+        from .hal import readback
+
+        self.hardware.home.confirm_fn = lambda: readback.enabled(self.db)  # Settings: check devices after a command
         from .cos.thread import Thread
 
         self.thread = Thread(self.db, self.clock, time_fn=getattr(self.memory, "_time", None))  # one conversation across phone voice, HUD chat and the wall
@@ -143,6 +160,7 @@ class BasilApp:
                            profile_text=profile_text)
         self.usage = UsageLedger(self.db, today_fn=lambda: self.clock.now().date())
         self.brain.ledger = self.usage
+        self.brain.after_fn = self._wit_after
         self.brain.guard = paid.Guard(self.db, self.brain.over_budget,  # who may spend money
                                       lambda: float(getattr(settings, "daily_budget_usd", 0) or 0))
         from .brain.backup import BackupBrain
@@ -160,9 +178,14 @@ class BasilApp:
                                        system_fn=lambda: said(self.brain.system_blocks[0]["text"]))
                            if settings.local_llm_url and settings.local_llm_model else None)
         if self.local_mind is not None and (picked := (self.db.get_setting("brain.local_model", "") or "").strip()):
-            self.local_mind.use(picked)  # the model the user switched to on Systems (after its test run)
+            try:
+                self.local_mind.use(picked)  # the model the user switched to on Systems (after its test run)
+            except ValueError as exc:  # an abliterated or uncensored model: never used
+                log.warning("%s", exc)
         elif self.local_mind is not None and getattr(settings, "local_llm_model_defaulted", False):
             self.local_mind.prefer_fast = True  # nobody chose: the installer's tactwell-fast once Ollama has it
+        if self.local_mind is not None:  # a change proposed after reading mail or a page waits for a yes
+            self.local_mind.confirmations = self.confirmations
         self.brain.local = self.local_mind
         from .brain.localeval import LocalEval, register_localeval_tools
 
@@ -170,23 +193,53 @@ class BasilApp:
         self.localeval = LocalEval(self.db, Path(settings.data_dir), lambda: self.local_mind,
                                    now_fn=lambda: self.clock.now())  # runs itself at 2 AM
         register_localeval_tools(self.registry, self.localeval)
-        self.brain.mode_fn = lambda: self.db.get_setting("brain.mode", "") or "claude"
-        self.brain.background_fn = lambda: self.db.get_setting("brain.background", "") or "claude"
+        from .brain.tool_tiers import ToolUsage, register_tool_usage_tool
+
+        # every tool call counted per day; the night pass moves tools between Claude's always-on and dormant sets
+        self.registry.usage = ToolUsage(self.db, self.registry, today=lambda: self.clock.now().date())
+        register_tool_usage_tool(self.registry)
+        from .brain.switch import register_brain_tools, setting as brain_setting
+
+        self.brain.mode_fn = lambda: brain_setting(self.db, "brain.mode", self.clock.now())
+        from . import localfirst
+
+        # the owner's own choice when there is one; else BASIL_LOCAL_JOBS decides (on: the model on this PC)
+        self.brain.background_fn = lambda: (brain_setting(self.db, "brain.background", self.clock.now())
+                                            if self.db.get_setting("brain.background", "")
+                                            else localfirst.jobs_default())
+
         self.brain.claude_fallback_fn = lambda: (self.db.get_setting("brain.claude_fallback", "") or "") == "on"
+
+        async def local_ready() -> bool:
+            return self.local_mind is not None and await self.local_mind.ready()
+
+        register_brain_tools(self.registry, self.db, self.clock, self.bus, local_ready)
         self.tts = tts or build_tts(settings)
         if hasattr(getattr(self.tts, "backend", None), "guard"):  # a cloud voice bills by the character
             self.tts.backend.guard = self.brain.guard
         from .voice import speed as voice_speed
 
-        self.tts.speed = voice_speed.get(self.db)  # The user's speaking speed (1.2× unless he's changed it)
+        self.tts.speed = voice_speed.get(self.db)  # the user's speaking speed (1.2× unless they've changed it)
         from .voice.latency import LatencyLog
 
         self.voice_latency = LatencyLog(self.db)  # each phone turn timed: hearing, thinking, talking
+        from . import measure
+
+        # opt-in daily counts of how requests go (Basil → Settings; off by default)
+        self.measure = measure.Measure(self.db, lambda: self.clock.now().date())
+        from .busy import Busy
+
+        self.busy = Busy()  # the user's turns in progress: a planned restart waits for them (supervise.py)
+        self.bus.subscribe("brain.text", lambda _: measure.mark(audible=False))
         self.stt = stt or build_stt(settings.stt_backend, settings.whisper_model, settings.whisper_device)
         self.voice = VoicePipeline(self.bus, self.brain, self.stt, self.tts, self.hardware.speakers,
-                                   self.confirmations, self.skills, WakeWordMatcher(set_assistant(
-                                       self.db.get_setting("assistant.name") or settings.wake_word)),
+                                   self.confirmations, self.skills, wake_for_name(set_assistant(
+                                       self.db.get_setting("assistant.name") or settings.wake_word),
+                                       settings.wake_by_name),
                                    settings.pin_hash, settings.follow_up_s)
+        self.voice.measure = self.measure
+        self.voice.lights_fn = self._lights_on  # "turn off the light" with two on: which one, asked first
+        self.voice.busy = self.busy
         from .voice.stations import StationArbiter
 
         self.stations = StationArbiter()  # one wall tablet per floor: the closest one answers
@@ -235,6 +288,13 @@ class BasilApp:
 
         self.since_left = SinceLeft(self.db, self.missed, time_fn=lambda: self.clock.now().timestamp())
         self.board = TaskBoard(self.db, self.bus)
+        from .cos.docsin import DocsIn
+
+        # off unless BASIL_DOCS_IN=on (read each time): a dropped file becomes a draft; a task is added only on approve
+        self.docs_in = DocsIn(self.db, self.clock, self.brain, self.board, self.bus)
+        from .companion.host import Beside
+
+        self.beside = Beside(self)  # the hotkey's small window; off until the person turns it on
         self.loops = OpenLoops(self.db, self.bus)
         from .cos.promises import PromiseCatcher
 
@@ -245,11 +305,14 @@ class BasilApp:
         self.fresh = FreshStart(settings.fresh_start_plan or Path(settings.data_dir) / "fresh_start.yaml", self.db,
                                 self.bus, today_fn=lambda: self.clock.now().date())
         self.reminders = ReminderService(self.db, self.bus, self.clock, self._reminder_fired)
+        self.reminders.stop_cause = lambda since: stopcause.cause(since, self.clock.now().tzinfo,
+                                                               restarts=stopcause.read_restarts)
         self.google = build_google(settings, self.clock)
         self._optional(self.google, "23-google-workspace")
         self.health = HealthStore(self.db)
         self.gym = GymMode(self.db, self.bus, self.clock, self.google, settings.gym_room,
                            settings.gym_session_keywords, settings.gym_idle_minutes)
+        self.gym.presence = GymPresence(self.bus, self.clock, settings.gym_room)  # its door is set at start
         self.checkins = CheckinService(self.db, self.bus, self.clock, self.notifier, self.board, self.loops,
                                        self.reminders, self.google, settings.checkin_times,
                                        settings.gym_session_keywords)
@@ -258,6 +321,9 @@ class BasilApp:
                                         settings.briefing_time, settings.display_name, self.board, self.loops,
                                         self.notifier)
         self.briefing.fresh = self.fresh
+        # kept so stop() can cancel a mix still waiting for the briefing to finish (it waits up to three minutes)
+        self.briefing.after_spoken = lambda text: setattr(self, "_mix_task", self.bus.spawn(self._morning_mix(text),
+                                                                                          name="morning-mix"))
         from .cos.fresh_start import DailyMove
 
         self.daily_move = DailyMove(self.fresh, self.notifier, self.clock, self.db, settings.fresh_start_time)
@@ -284,6 +350,12 @@ class BasilApp:
                                    profile_text=self.profile_text, model=settings.model,
                                    reflect_time=settings.reflect_time)
         self.briefing.curiosity = self.curiosity
+        from .bridge import Bridge
+
+        self.bridge = Bridge(settings.workspace_dir, self.db, self.clock, self.google if real_gmail else None,
+                             self.learning, self.curiosity, os.environ.get("BASIL_BRIDGE_ADDRESS", ""))
+        self.bridge.notifier = getattr(self, "notifier", None)
+        self.curiosity.bridge = self.bridge
         from .integrations.weather import Weather
 
         self.weather = Weather(settings.weather_lat, settings.weather_lon, settings.timezone or "auto")
@@ -308,6 +380,8 @@ class BasilApp:
         self.keydates = KeyDates(Path(settings.data_dir) / "key_dates.yaml", self.clock,
                                  seed=None if settings.sample_data else [])
         self.headsup.keydates = self.keydates
+        if hasattr(self.google, "lapsed_heads_up"):  # the real Google only: say it before the user asks and finds out
+            self.headsup.extras.append(self.google.lapsed_heads_up)
         self.headsup.evening_time = settings.evening_time
         from .cos.packages import Packages, register_package_tools
 
@@ -359,16 +433,9 @@ class BasilApp:
 
         self.launch = LaunchList(self.db, self.clock, self.brain)
         register_launch_tools(self.registry, self.launch)
-        self.filing = None  # the filing records of a feature only the private build has
-        for _name in extra("app.attrs", ()):  # what the private-only features hang on the app; None without them
-            setattr(self, _name, None)
-        extra("app.wire0", lambda app: None)(self)  # features only the private build has
-        from .cos.records import Records
-
-        self.records = Records(settings.data_dir, self.clock)  # dated photos of sheets and filed forms
         from .cos.inactivity import InactivityCheck
 
-        self.headsup.inactivity = InactivityCheck(self.clock, self.fresh, None if self.generic else self.filing, self.smaller)
+        self.headsup.inactivity = InactivityCheck(self.clock, self.fresh, smaller=self.smaller)
         from .cos.twominute import TwoMinute, register_two_minute_tools
 
         self.two_minute = TwoMinute(self.db, self.clock, self.fresh, self.smaller, self.bus)
@@ -386,6 +453,7 @@ class BasilApp:
 
         self.house_manual = HouseManual(self.db, self.clock, self.house_facts, self.maintenance)
         register_house_manual_tools(self.registry, self.house_manual)
+        self.headsup.extras.append(self.house_manual.heads_up)  # a warranty about to end
         from .cos.thermostat import register_thermostat_tools
 
         register_thermostat_tools(self.registry, self.house_facts)
@@ -415,6 +483,16 @@ class BasilApp:
         # recurring charges from receipt mail, renewals onto key dates (real Gmail only)
         self.subscriptions = Subscriptions(self.db, self.clock, self.google if real_gmail else None, self.keydates)
         register_subscription_tools(self.registry, self.subscriptions)
+        from .cos.expenses import Expenses, register_expense_tools
+
+        # receipts from the vendors the user named as business, totalled by month; read-only
+        self.expenses = Expenses(self.db, self.clock, self.google if real_gmail else None)
+        register_expense_tools(self.registry, self.expenses)
+        from .cos.booking import Booking, register_booking_tools
+
+        # open coaching hours to offer a lead, from the real calendar; drafts only
+        self.booking = Booking(self.db, self.clock, self.google if getattr(self.google, "name", "") == "google" else None)
+        register_booking_tools(self.registry, self.booking)
         from .cos.vahub import VAHub, register_va_tools
 
         # VA appointments, VR&E counselor tasks, claim/appeal notes (real calendar and Gmail only)
@@ -470,6 +548,9 @@ class BasilApp:
         from .cos.freetime import FreeTime
 
         self.freetime = FreeTime(self.clock, self.google)  # "when am I free this weekend?": instant
+        from .cos.agenda import Agenda
+
+        self.agenda = Agenda(self.clock, self.google)  # "what's tomorrow look like?": instant
         from .cos.hold import HoldTime
 
         self.hold = HoldTime(self.clock, self.google, self.registry, self.fresh)  # "hold Saturday 2 to 4 for…"
@@ -507,6 +588,8 @@ class BasilApp:
         self.telephony = Telephony(self.db, self.confirmations, bus=self.bus, notify=admin_notice)
         self._optional(self.telephony.driver, "23-phone-link")
         register_phone_tools(self.registry, self.telephony)
+        # speak in the gap: a non-urgent notice waits out a call Basil placed or a meeting with other people
+        self.notifier.busy = lambda: self.telephony.call_on or self.flight.in_meeting()
         from .staff import Staff, register_staff_tools
 
         # Basil's staff: employees he hires, assigns and approves himself (they answer to him, not the user)
@@ -535,6 +618,17 @@ class BasilApp:
 
         self.notifier.hush = lambda text: _mutes.hush(text, strict_mutes())
         self.briefing.hush = self.notifier.hush  # type: ignore[attr-defined]
+        from .repeats import RepeatGuard
+
+        # Dec 11, "a broken record": no unasked line is said a third time in a week with nothing changed
+        self.repeats = RepeatGuard(self.db, self.clock.now)
+        self.notifier.repeats = self.repeats
+        from .memory.silent import SilentLearning
+
+        # Dec 11, "intelligent learning within him": what the user does with unasked lines, their rhythms, checked guesses
+        self.silent = SilentLearning(self.db, self.clock, self.brain, self.google, settings.quiet_start)
+        self.notifier.learner = self.silent
+        self.briefing.repeats = self.repeats  # type: ignore[attr-defined]
         self.coursework.quiet_fn = lambda: _mutes.covers(strict_mutes(), "coursework")
         self.staff.hush_fn = lambda: [_mutes.describe(m) for m in strict_mutes()]
         register_staff_tools(self.registry, self.staff)
@@ -692,14 +786,25 @@ class BasilApp:
         self.headsup.learning = self.learning  # "stop telling me about X" is kept as a rule
         from .bluetooth import Bluetooth, register_bluetooth_tools
 
-        # Bluetooth on this PC: devices and batteries, the radio (the user only), and his phone in range counts as home
+        # Bluetooth on this PC: devices and batteries, the radio (the user only), and their phone in range counts as home
         self.bluetooth = Bluetooth(self.db, self.bus, self.clock)
         self._optional(self.bluetooth, "23-bluetooth-presence")
         register_bluetooth_tools(self.registry, self.bluetooth)
         self.presence.bt_near_fn = self.bluetooth.phone_near
+
+        async def _someone_home() -> bool:  # the gym (its door) or motion in any room in the last ten minutes
+            from .presence import recent_motion
+
+            return self.gym.presence.occupied() or recent_motion(
+                await self.hardware.home.get_state(), self.clock.now().timestamp(), ignore=self.gym.presence.ignore)
+
+        self.presence.occupied_fn = _someone_home
         self.headsup.extras.append(lambda now: self.bluetooth.heads_up(now))
         if hasattr(self.hardware.speakers, "local_fn"):  # a Bluetooth speaker on this PC (the main speaker): Basil's voice goes there
             self.hardware.speakers.local_fn = self.bluetooth.speaker
+        if hasattr(self.hardware.speakers, "stations_fn"):  # which station screens an urgent alert could reach
+            self.hardware.speakers.stations_fn = lambda: [
+                s["name"] for s in self.stations.status()["stations"] if s["online"]]
         if hasattr(self.hardware.speakers, "conversation_device"):  # answers to the PC mic: its own speakerphone
             self.hardware.speakers.conversation_device = self.settings.conversation_speaker
             from .hal import simulator as _sim
@@ -712,18 +817,24 @@ class BasilApp:
         self.netwatch = NetWatch(self.db, self.bus, notify=lambda text: self.notifier.notify("network", text))
         # offline mode: while the line is confirmed down, every turn goes to the local mind first (Claude as fallback)
         self.brain.offline_fn = lambda: self.netwatch.online is False and self.flags.is_on("23-offline-mode")
+        if hasattr(self.tts, "offline_fn"):  # offline, the cloud voice isn't tried: the local one speaks at once
+            self.tts.offline_fn = self.brain.offline_fn
+        self.tts.on_quota = self.cloud_voice_quota
+        self.tts.saver = CreditSaver(self.tts, self.db)
         self.netwatch.enabled_fn = lambda: self.flags.is_on("23-offline-mode")
         if getattr(self.brain, "local", None) is not None:  # offline, the local mind gets no cloud tools (Dec 7)
             self.brain.local.offline_fn = self.brain.is_offline
         self.netwatch.offline_help = OFFLINE_HELP if getattr(self.brain, "local", None) is not None else ""
         from . import music
 
-        # The user's Spotify (his own sign-in, PKCE): what's playing, and play / pause / skip on his devices when he asks
+        # the user's Spotify (their own sign-in, PKCE): what's playing, and play / pause / skip on their devices when asked
         # (another service takes the same place: basil/music.py)
         self.spotify, register_music_tools = music.pick(settings.music_service, self.db)
         self._optional(self.spotify, "23-spotify")
         self.spotify.speaker_fn = self.bluetooth.speaker  # "on the main speaker" means this PC while the speaker hangs off it
         self.spotify.recent_speaker_fn = self.bluetooth.recent_speaker  # ...and while it reconnects (never the phone)
+        self.spotify.music_speaker_fn = self.bluetooth.music_speaker  # ...and when Windows plays through something else
+        self.spotify.route_fn = self._music_to_speaker  # then it's made Windows' default, and where it plays is checked
         self.voice.duck = self.spotify  # music on this PC goes down while Basil talks, then back up
         self.voice.music_near = settings.music_near  # ...where the main speaker is (Settings can change it at once)
         if register_music_tools is not None:
@@ -736,6 +847,8 @@ class BasilApp:
         # "homework mode": desk surround and focus music on the main speaker
         self.surround.focus_music = lambda: self.spotify.play("my homework mix", "computer")
         register_surround_tools(self.registry, self.surround)
+        # self.notifier is looked up when it's needed, not now
+        self.surround.notify = lambda text: self.notifier.notify("note", text)
         # with surround on, the song also plays at this PC (the laptop, the LG): its mic is in the music's room
         self.voice.surround_fn = lambda: bool(self.surround.on)
         from .cos.driving import DrivingMode
@@ -743,6 +856,9 @@ class BasilApp:
         # Basil in the truck: "I'm driving" keeps every answer short and spoken until he's parked or home
         self.driving = DrivingMode(self.db, self.bus)
         self.bus.subscribe("presence.changed", self.driving.on_presence)
+        from .cos.discreet import Discreet
+
+        self.discreet = Discreet(self.db, self.bus)  # in public: the phone answers in text only
         self.scout =GitHubScout(settings, self.db, self.bus, self.clock, self.board, self.notifier, self.brain,
                                  self.registry)
         analyzer = VisionAnalyzer(settings.vision_model, client=vision_client or client)
@@ -795,6 +911,14 @@ class BasilApp:
             self.mindmap_updater.mail_filter = worth_mapping
         # 20 minutes between repeats outlasts the 15-minute follow-ups, so "last call" and a repeat never land together
         self.rules = AnomalyRules(self.bus, self.clock, self.hardware.home, cooldown_s=1200)
+        self.motion_lights = MotionLights(self.bus, self.hardware.home)
+        self.leave_arrive = LeaveArrive(self.bus, self.hardware.home, self.notifier)  # on presence home <-> away
+        from .cos.lightshow import LightShows
+
+        # "light show 1", "light show 2 [with a song]", "stop light show": lights only, one at a time
+        self.light_shows = LightShows(self.hardware.home, self.clock, self.spotify)
+        self.notifier.light_show = self.light_shows  # Basil keeps quiet while light show 2 plays
+        self.voice.light_show_runner = lambda text: self.light_shows.answer(text, by_voice=True)  # type: ignore[attr-defined]
         self.reactor = Reactor(self.bus, self.hardware.home, self.notifier, settings.effective_autonomy, self.brain)
         from .autonomy.ladder import AutonomyLadder, register_ladder_tools
 
@@ -808,6 +932,11 @@ class BasilApp:
 
         self.escalator = Escalator(self.bus, self.hardware.home, self.notifier)
         self.escalator.on_done = self.rules.mute
+        from .autonomy.snooze import AlertSnoozes, register_snooze_tools
+
+        snoozes = AlertSnoozes(self.db)
+        self.reactor.snoozes = self.escalator.snoozes = snoozes
+        register_snooze_tools(self.registry, snoozes)
         self.reactor.simulated = self.escalator.simulated = bool(getattr(self.hardware, "simulated", False))
         from .switchboard import Switchboard
 
@@ -839,9 +968,18 @@ class BasilApp:
 
         # "undo": every reversible thing Basil does leaves its way back here (never an unlock or an open)
         self.undo = UndoJournal(self.db, self.bus, self.hardware.home, self.reminders, self.loops)
+        self.undo.board = self.board
+        self.undo.after_undo = self.ladder.undone  # two undos of something unasked: ask first from then on
+        self.camera_memory = CameraMemory(self.db, self.clock, bool(getattr(self.hardware, "simulated", False)),
+                                          Path(self.settings.data_dir) / "camera_thumbs",
+                                          lambda cam: self.hardware.cameras.get_frame(cam))
+        register_camera_memory_tool(self.registry, self.camera_memory)
         register_house_tools(self.registry, self.hardware, self.confirmations, self.memory,
                              speak=self.voice.say, analyze=self.vision.analyze_now, journal=self.undo)
         register_undo_tools(self.registry, self.undo)
+        from .tools.while_out import register_while_out_tools
+
+        register_while_out_tools(self.registry, self.hardware, self.clock)  # "what happened while I was out?"
         self.presence.journal = self.undo  # away mode can be undone
         self.reactor.journal = self.undo  # "I turned on the porch light since … Undo?"
         from .autonomy.liberty import Liberty, register_liberty_tools
@@ -850,9 +988,10 @@ class BasilApp:
         self.liberty = Liberty(self.ladder, self.notifier)
         register_liberty_tools(self.registry, self.liberty, self.undo)
         register_file_tools(self.registry, self.workspace)
-        from .tools.documents import VaultReader, register_document_tools
+        from .tools.documents import VaultReader, expiring, register_document_tools
 
         register_document_tools(self.registry, self.workspace, self.db)  # his house papers, searched by question
+        self.headsup.papers = lambda today: expiring(self.workspace, self.db, today)  # type: ignore[attr-defined]
         self.vault_reader = VaultReader(self.workspace, self.db, self.scans.analyzer)  # scans: only on his tap
         from .cos.draftfactory import DraftFactory, register_draft_tools
 
@@ -865,10 +1004,45 @@ class BasilApp:
         self.nightshift = NightShift(self.db, self.clock, self.brain, self.workspace)
         register_nightshift_tools(self.registry, self.nightshift)
         self.headsup.nightshift = self.nightshift  # type: ignore[attr-defined]  # the morning line on Today
+        from . import automations
+
+        self.automations: Any = None  # house rules in plain words (off unless BASIL_AUTOMATIONS=on)
+        self.automation_model: Any = None
+        if automations.enabled():
+            from .automations.engine import Automations
+            from .automations.sun import location
+            from .automations.web import register_automation_tools, sentence_model
+
+            lat, lon = location(self.settings.weather_lat, self.settings.weather_lon)
+            self.automations = Automations(self.db, self.bus, self.clock, self.hardware.home, self.notifier, self.undo,
+                                           presence=lambda: self.presence.state, lat=lat, lon=lon,
+                                           google=self.google, usps=self.usps,
+                                           sensor_lights=lambda: self.motion_lights.enabled)
+            self.automation_model = sentence_model(self.brain)
+            register_automation_tools(self.registry, self.automations, self.automation_model)
+        self.senses: Any = None  # notices habits in the house and offers to take one over (off until switched on)
+        if self.automations is not None or self.hardware.simulated:
+            from .automations.engine import Automations
+            from .automations.sun import location
+            from .senses.service import Senses
+
+            lat, lon = location(self.settings.weather_lat, self.settings.weather_lon)
+            # the demo house shows it without the House rules card, so there it brings its own engine
+            engine = self.automations or Automations(
+                self.db, self.bus, self.clock, self.hardware.home, self.notifier, self.undo,
+                presence=lambda: self.presence.state, lat=lat, lon=lon, google=self.google,
+                sensor_lights=lambda: self.motion_lights.enabled)
+            self.senses = Senses(self.db, self.bus, self.clock, self.hardware.home, self.notifier, engine,
+                                 presence=lambda: self.presence.state,
+                                 guests=lambda: bool(getattr(self, "guest", None) and self.guest.status()["on"]),
+                                 calendar=lambda: self.google is not None and not self.hardware.simulated,
+                                 station=self._last_voice)
+            self.notifier.senses = self.senses
+            self.notifier.speaker_rooms = lambda: getattr(self.hardware.speakers, "rooms", ())
         from .claude_inbox import ClaudeInbox
         from .tools.claude_code import ClaudeWatch, register_claude_code_tools
 
-        # "Basil, tell Claude to …": The user's confirmed requests queue for Claude Code's overnight builder, ahead of the
+        # "Basil, tell Claude to …": the user's confirmed requests queue for Claude Code's overnight builder, ahead of the
         # roadmap, and Basil tells him what changed when a run closes one
         self.claude_inbox = ClaudeInbox(Path(self.settings.data_dir) / "claude_requests",
                                         Path(__file__).resolve().parent.parent / "CHANGELOG_AUTO.md",
@@ -903,6 +1077,17 @@ class BasilApp:
 
         self.convo_search = ConversationSearch(self.db, self.memory.embedder)  # "what did we say about X?"
         register_memory_tools(self.registry, self.memory, self.convo_search)
+        from .cos.shopping import ShoppingList, register_shopping_tools
+
+        self.shopping = ShoppingList(self.db)
+        self.shopping.undo = self.undo
+        self.shopping.board = self.board
+        register_shopping_tools(self.registry, self.shopping)
+        from .cos.namedlists import NamedLists, register_named_list_tools
+
+        self.named_lists = NamedLists(self.db)
+        self.named_lists.undo = self.undo
+        register_named_list_tools(self.registry, self.named_lists)
         from .cos.privacy import Privacy
 
         # Systems → "What Basil keeps": stores, what leaves the PC, forget (a screen button, never a tool)
@@ -942,6 +1127,27 @@ class BasilApp:
             "Everything since the user last looked, grouped and deduped: replies he was waiting on, mail with a step, "
             "notices Basil gave or held, packages that moved, plan changes. Marks it all seen when the user asked.",
             obj_schema({}, []), what_did_i_miss, category="briefing", skill_callable=False))
+
+        async def speaker_room(a: dict[str, Any], c: Any) -> Any:
+            from .switchboard import mic_for_room
+
+            room = str(a.get("room") or "")
+            mic = mic_for_room(room)
+            if mic is None:
+                return {"error": f"I can't place '{room}'. Say the kitchen, living room, office or gym."}
+            self.switchboard.set("music_near", mic)
+            where = {"pc": "the desk mic", "tablet": "the tablet's mic", "none": "no mic"}[mic]
+            return {"edifier_room": room, "music_near": mic,
+                    "note": f"Saved. Music now dips only when you talk to {where}."
+                            + (" Out there it usually plays from the phone, not the PC." if mic == "none" else "")}
+
+        self.registry.register(Tool(
+            "speaker_room",
+            "The user moved the main Bluetooth speaker to another room (\"I moved the speaker to the kitchen\"). Saves which mic "
+            "shares its room, so music dips only when he talks near it. Then do anything else he asked (music, "
+            "surround) with their own tools.",
+            obj_schema({"room": {"type": "string", "description": "where the speaker is now, in the user's words"}},
+                       ["room"]), speaker_room, category="house", skill_callable=False))
         register_briefing_tools(self.registry, self.briefing)
         from .cos.headsup import register_headsup_tools
         from .cos.rewind import Rewind, register_rewind_tools
@@ -972,7 +1178,8 @@ class BasilApp:
         # once a week: what the user asked for that nothing handles well -> up to 3 unstarred roadmap suggestions
         self.upgrades = UpgradeScout(self.db, self.clock, self.roadmap.path)
         self.backups = Backups(self.db, Path(cfg.data_dir) / "backups", backup_files(cfg), self.clock)
-        from .selfcheck import SelfCheck
+        from .cos.power import battery_capacity
+        from .selfcheck import SelfCheck, pending_restart, signin_after_update_off
         from .servicemap import service_map
 
         jobs = ("reminders", "gym", "briefing", "checkins", "scout", "wake", "vision", "daily_move", "inbox",
@@ -982,12 +1189,14 @@ class BasilApp:
                 "conditional", "presence", "garmin_sync", "vahub", "taxdocs", "usps", "power", "screens", "milestones",
                 "leaveby", "travelcard", "pricewatch", "pagewatch", "missionteams", "programradar",
                 "nightshift", "flightwatch", "receipts", "netwatch", "claude_watch", "selfcheck", "letters",
-                "quarterly", "reportcard", "jobradar") + extra("app.jobs", ())
+                "quarterly", "reportcard", "jobradar")
         # 4 AM: check himself, restart a crashed loop, repair an unreadable setting, report only if something's off
         self.selfcheck = SelfCheck(self.db, self.clock, Path(cfg.data_dir),
                                    services=lambda: service_map(self, self.beats),
                                    jobs=lambda: [(n, getattr(self, n)) for n in jobs if getattr(self, n, None) is not None],
-                                   backups=self.backups, notify=self.notifier.notify)
+                                   backups=self.backups, notify=self.notifier.notify,
+                                   battery=battery_capacity, restart=pending_restart,
+                                   signin_off=signin_after_update_off)
         self.backups.notify = lambda text: self.notifier.notify("note", text, speak=False)
         from .watchdog import Watchdog
 
@@ -1013,8 +1222,8 @@ class BasilApp:
                 await self.voice.say(text)
 
         # a phase done, the LLC filed, move-in day, a lift PR: marked once on the HUD, in Moments, and out loud
-        self.milestones = Milestones(self.db, self.clock, self.bus, self.bond, self.fresh, self.filing,
-                                     speak=_say_if_home)
+        self.milestones = Milestones(self.db, self.clock, self.bus, self.bond, self.fresh, speak=_say_if_home)
+
 
         async def _plan_changed(event: Any) -> None:
             await self.milestones.check()
@@ -1025,6 +1234,7 @@ class BasilApp:
         self.braindump = BrainDump(self.db, self.clock, self.brain, loops=self.loops, reminders=self.reminders,
                                    workspace=self.workspace, bond=self.bond)
         register_braindump_tools(self.registry, self.braindump)
+        self.braindump.undo = self.undo  # a spoken memo can be taken back
 
         async def file_parked(thoughts: list[str]) -> None:  # the focus tunnel's parked thoughts, once it ends
             from .cos.braindump import local_sort
@@ -1057,6 +1267,9 @@ class BasilApp:
         garmin_resolver.resolves = True  # type: ignore[attr-defined]
         register_health_tools(self.registry, self.health, self.workspace, garmin_resolver,
                               garmin_sync=lambda: getattr(self, "garmin_sync", None))
+        from .insights.patterns import register_pattern_tools
+
+        register_pattern_tools(self.registry, self.db, self.google, self.clock)  # reads only the real calendar
         register_gym_tools(self.registry, self.gym)
         register_cos_tools(self.registry, self.board, self.loops, self.checkins, self.learning, journal=self.undo)
         from .cos.projects import ProjectFiles, register_project_tools
@@ -1066,6 +1279,14 @@ class BasilApp:
         from .cos.bedtime import register_bedtime_tools
 
         register_bedtime_tools(self.registry, self.db, self.clock, self.google, self.morningplan)
+        from .cos.wakelight_run import WakeLight, register_wake_light_tools
+
+        # the wake light: off until the user turns it on; only ever the one light or plug they picked. Its motion is
+        # senses' history while senses is on, so a restart in the night keeps the evening
+        self.wakelight = WakeLight(self.db, self.clock, self.hardware.home, self.bus, self.google, self.morningplan,
+                                   away=lambda: getattr(getattr(self, "presence", None), "state", "") == "away",
+                                   senses=lambda: getattr(self, "senses", None))
+        register_wake_light_tools(self.registry, self.wakelight)
         from .cos.unsubscribe import register_newsletter_tools
 
         register_newsletter_tools(self.registry, self.newsletters)
@@ -1086,6 +1307,17 @@ class BasilApp:
 
         self.lifts = LiftLog(self.db, self.clock)
         register_lift_tools(self.registry, self.lifts, self._lift_readiness)
+        from .integrations.fitlog import WorkoutLog, register_fitness_tools
+
+        # "three sets of ten bench at 185", "ran 5k in 28 minutes": his own words into the lift log and the workouts
+        self.workout_log = WorkoutLog(self.db, self.clock, self.lifts, self.health, self.gym.is_client_event)
+        register_fitness_tools(self.registry, self.workout_log, self.google, self.board, self.loops)
+        from .integrations.voicelog import WorkoutDrafts
+
+        # off unless BASIL_TRAINING_LOG=on (read each time): a spoken workout is held until it is confirmed
+        self.workout_drafts = WorkoutDrafts(self.workout_log, self.reminders, self.clock, self.bus)
+        self.workout_log.drafts = self.lifts.drafts = self.workout_drafts
+        self.briefing.training = self.workout_log  # the morning brief says what he trained yesterday
         from .cos.strengthtargets import StrengthTargets, register_strength_target_tools
 
         # strength targets: a one-rep max by a date per lift, with the pace from the lift log
@@ -1144,6 +1376,22 @@ class BasilApp:
             # a team's practices and games on the key dates; paperwork as open loops
             self.season = Season(self.keydates, self.loops, self.clock)
             register_season_tools(self.registry, self.season)
+        drills = None  # the owner's own coaching module, left out of the public build like the season
+        if has_season():
+            from .cos.drills import Drills, register_drill_tools
+
+            drills = Drills(self.db)
+            if not self.generic:  # a coach's drill library: a new install doesn't start as one
+                register_drill_tools(self.registry, drills)  # the user's drills, and practice plans built from them
+        from .cos.contentcalendar import ContentCalendar, register_content_calendar_tools
+
+        # two post ideas a week from their lifts, gym project and drills; only on ask, never posted
+        self.contentcalendar = ContentCalendar(self.clock, self.trainingposts, self.projects, drills)
+        register_content_calendar_tools(self.registry, self.contentcalendar)
+        from .cos.programs import Programs, register_program_tools
+
+        self.programs = Programs(self.workspace)  # a client's training program, as a page to print
+        register_program_tools(self.registry, self.programs)
         from .cos.terms import Terms, register_term_tools
 
         # the coming school term: certification email seen or not, books, the first week's due dates
@@ -1188,12 +1436,15 @@ class BasilApp:
         register_revenue_tools(self.registry, self.coachingmath)
         from .cos.kpis import KPIs, register_kpi_tools
 
-        # the scorecard: The user's KPIs, Basil's own and his staff's, from real data with a target and a status each
-        self.kpis = KPIs(self.db, self.clock, health=self.health, habits=self.habits, filing=self.filing,
-                         crm=self.crm, coursework=self.coursework, loops=self.loops, fresh=self.fresh, tasks=self.board,
+        # the scorecard: the user's KPIs, Basil's own and his staff's, from real data with a target and a status each
+        self.kpis = KPIs(self.db, self.clock, health=self.health, habits=self.habits, crm=self.crm,
+                         coursework=self.coursework, loops=self.loops, fresh=self.fresh, tasks=self.board,
                          usage=self.usage, budget=lambda: float(getattr(self.settings, "daily_budget_usd", 0) or 0),
                          selfcheck=self.selfcheck, log_path=Path(self.settings.data_dir) / "logs" / "basil.log")
         register_kpi_tools(self.registry, self.kpis)
+        from .brain.governor import pace_heads_up
+
+        self.headsup.extras.append(lambda now: pace_heads_up(self.db, now))  # a feature budget running out early
         from .cos.protein import ProteinPace
 
         # training days only: how far logged protein is from the user's own target while dinner is left
@@ -1201,14 +1452,19 @@ class BasilApp:
         self.headsup.extras.append(self.protein.heads_up)
         from .cos.missions import Missions, register_mission_tools
 
-        # The user's ambitions as missions, each with a status computed from the same real data as the scorecard
-        self.missions = Missions(self.db, self.clock, filing=self.filing, crm=self.crm, fresh=self.fresh,
+        # the user's ambitions as missions, each with a status computed from the same real data as the scorecard
+        self.missions = Missions(self.db, self.clock, crm=self.crm, fresh=self.fresh,
                                  kpis=self.kpis, google=self.google,
                                  seeds=None if self.settings.sample_data else [])
         if self.flags.is_on("23-strength-targets"):
             self.missions.strength_targets = self.strength_targets  # lift targets and pace on the Strength card
         if self.flags.is_on("23-va-mission"):
             self.missions.va = self.vahub  # the VA benefits mission, measured from the VA hub
+        from .cos.namegrowth import NameGrowth
+
+        self.namegrowth = NameGrowth(self.db, self.clock)
+        self.missions.growth = self.namegrowth
+        self.headsup.extras.append(self.namegrowth.heads_up)  # a stranger's new issue, on Today
         register_mission_tools(self.registry, self.missions)
         from .cos.monthlyletter import MonthlyLetter, register_letter_tools
 
@@ -1232,7 +1488,6 @@ class BasilApp:
 
         # house repair spending against his set-aside: a running total from his own figures
         register_housefund_tools(self.registry, HouseFund(self.db, self.clock))
-        extra("app.wire1", lambda app: None)(self)  # features only the private build has
         from .cos.reportcard import WeeklyCard
 
         self.reportcard = WeeklyCard(self.db, self.clock, Path(self.settings.data_dir) / "logs" / "basil.log",
@@ -1304,7 +1559,7 @@ class BasilApp:
         from .cos.people import SEED as SAMPLE_PEOPLE
         from .cos.people import People, register_people_tools
 
-        self.people = People(self.db, self.clock, seed=SAMPLE_PEOPLE if self.settings.sample_data else ())  # birthdays, gift ideas, last talked; nudges only if the user asks
+        self.people = People(self.db, self.clock, seed=SAMPLE_PEOPLE if self.settings.sample_data else ())  # birthdays, gift ideas, last talked; nudges only if asked
         register_people_tools(self.registry, self.people)
         from .cos.whois import WhoIs
 
@@ -1315,12 +1570,10 @@ class BasilApp:
         register_family_rhythm_tools(self.registry, FamilyRhythm(self.people))
         self.headsup.people = self.people
         self.briefing.missions = self.missions  # the morning brief opens with today's one move per mission
-        extra("app.wire2", lambda app: None)(self)  # features only the private build has
         from .cos.network import NetworkMap, register_network_tools
 
-        # who can help each mission, when he last talked to them, the next ask: from records he already keeps
-        self.network = NetworkMap(self.clock, getattr(self, "helpers", None), getattr(self, "callbacks", None),
-                                  getattr(self, "crm", None), getattr(self, "people", None))
+        # who can help each mission, when they last talked, the next ask: from records the user already keeps
+        self.network = NetworkMap(self.clock, crm=getattr(self, "crm", None), people=getattr(self, "people", None))
         register_network_tools(self.registry, self.network)
         from .cos.scans import register_scan_tools
 
@@ -1433,10 +1686,11 @@ class BasilApp:
         self.evolution = Evolution(Path(__file__).resolve().parent.parent / "CHANGELOG_AUTO.md",
                                    nightly_fn=self.roadmap._nightly)
         register_evolution_tools(self.registry, self.evolution)
+        self.leading = None
         extra("app.wire3", lambda app: None)(self)  # features only the private build has
         from .cos.momentum import Momentum
 
-        self.missions.momentum = Momentum(self.db, self.clock, extra("app.leading", lambda app: None)(self), self.focus)  # the cards' trend arrows
+        self.missions.momentum = Momentum(self.db, self.clock, self.leading, self.focus)  # the cards' trend arrows
         from .cos.whatif import WhatIf, register_whatif_tools
 
         # "Acmeco 2nd shift vs YMCA plus coaching": both options side by side from the user's numbers (facts, no pick)
@@ -1475,9 +1729,15 @@ class BasilApp:
         from .census import FirstCensus
 
         self.headsup.census = FirstCensus(self.db, self.settings)  # one line, the day Home Assistant first answers
+        from .cos.sensorwatch import SensorWatch
+
+        self.headsup.sensors = SensorWatch(self.db, self.settings)  # a quiet motion or door sensor, named once
+        from .cos.camerawatch import CameraWatch
+
+        self.headsup.camerawatch = CameraWatch(self.db, self.settings)  # a camera that stopped sending video
         from .memory.glossary import Glossary, register_glossary_tools
 
-        # The user's acronyms and names: meanings in live context, spelled out in summaries, said his way
+        # the user's acronyms and names: meanings in live context, spelled out in summaries, said their way
         self.glossary = Glossary(self.db)
         register_glossary_tools(self.registry, self.glossary)
         self.tts.pronounce = self.glossary.pronunciations
@@ -1501,6 +1761,12 @@ class BasilApp:
         from .memory.curiosity import register_curiosity_tools
 
         register_curiosity_tools(self.registry, self.curiosity)
+        from .cos.resolve import Resolver, register_resolve_tools
+
+        # "I already have my car": one call closes it on the plan, the chain, loops, questions, map and memories
+        self.resolver = Resolver(self.db, self.clock, self.fresh, self.chains, self.loops, self.curiosity,
+                                 self.mindmap, self.memory)
+        register_resolve_tools(self.registry, self.resolver)
         from .cos.habits import register_habit_tools
 
         register_habit_tools(self.registry, self.habits)
@@ -1510,10 +1776,12 @@ class BasilApp:
         self.presence.register_tools(self.registry)
         from . import protocols
 
-        self.protocol_hooks = {"briefing": lambda: self.briefing.run(speak=True)}
+        self.protocol_hooks = {"briefing": lambda: self.briefing.run(speak=True),
+                               # plugs Goodnight switches off, from the device map ({"plug 4": "office lamp"})
+                               "goodnight_plugs": (getattr(self.hardware.home, "map", None) or {}).get("goodnight_off")}
         from .cos.myprotocols import MyProtocols
 
-        # The user's own named protocols: safe steps only (lights, modes, timers, focus, briefing, music), journaled
+        # the user's own named protocols: safe steps only (lights, modes, timers, focus, briefing, music), journaled
         self.myprotocols = MyProtocols(self.db, self.clock, self.hardware.home, self.undo, self.focus, self.reminders,
                                        self.protocol_hooks)
         protocols.register_tools(self.registry, self.hardware.home, self.clock, self.bus, self.protocol_hooks,
@@ -1537,49 +1805,166 @@ class BasilApp:
         self.closeness = Closeness(
             self.db, self.clock, self.bond, self.mood, self.learning,
             Alone(self.clock, self.presence, self.guest, self.hardware.home, self.bluetooth, self.voice, self.google),
-            Pushes(self.db, self.clock, self.strength_targets, self.habits, self.loops, self.memory, self.google))
+            Pushes(self.db, self.clock, self.strength_targets, self.habits, self.loops, self.memory, self.google, self.silent))
         register_closeness_tools(self.registry, self.closeness)
+        # the morning judgment: the top three things worth saying, once a day, said only while they're home alone
+        from .cos.judgment import MorningJudgment
 
-        from .cos.instant import Instant
+        self.judgment = MorningJudgment(self.db, self.clock, self.briefing, self.closeness.pushes,
+                                        self.closeness.alone, self.voice.say, self.hardware.home, self.bus)
+        self.judgment.fits = getattr(self, "fits", None)  # sized tasks due today
+        from .insights.patterns import WeeklyPattern
+
+        self.judgment.patterns = WeeklyPattern(self.db, self.google, self.clock)  # one new pattern a week, at most
+
+        from .cos.instant import Instant, uptime_instant
 
         # the everyday commands (time, timers, reminders, tasks, lights, thermostat) in code, under 300 ms
         self.instant = Instant(self.clock, self.db, self.reminders, self.board, self.hardware.home, self.undo,
                                mode_fn=lambda: self.hardware.mode)
+        self.instant.user_name = self.settings.display_name
+        self.instant.loops = self.loops
+        self.instant.snoozes = self.reactor.snoozes
+        self.instant.presence = self.presence
+        self.instant.still_rooms = lambda: self.gym.presence.ignore
         self.instant.memory = self.memory
+        for part in (self.expenses, self.booking, self.house_manual, self.terms, self.reading, self.waiting,
+                     self.testimonials, self.pain, self.protein):
+            part.undo = self.undo  # what they save by voice, "undo" takes back
+        if self.leading is not None:
+            self.leading.journal = self.undo
         from .cos.skillwriter import SkillWriter
 
         # three days of the same house settings by hand: a pending skill that does them, for the user to approve
         self.skillwriter = SkillWriter(self.db, self.skills, self.notifier,
                                        enabled=lambda: self.flags.is_on("23-skill-writer"))
+        self.instant.extras.append(self.people.instant)  # "what's my sister's name?"
+        self.instant.extras.append(self.coursework.instant)  # "what homework is due tomorrow?"
         self.instant.extras.append(self.bluetooth.instant)  # "what's on Bluetooth?", "turn Bluetooth off"
+        self.instant.extras.append(self.shopping.instant)  # "add milk to the grocery list"
+        self.instant.extras.append(self.named_lists.instant)  # "add socks to the packing list"
         # "surround sound on/off", "play the music everywhere": ahead of Spotify, whose "play …" would search for it
         self.instant.extras.append(self.surround.instant)
         self.instant.extras.append(self.spotify.instant)  # "what's playing", "play my lifting playlist", "next song"
         self.instant.extras.append(self.driving.instant)  # "I'm driving", "I'm parked"
+        self.instant.extras.append(self.discreet.instant)  # "discreet mode", "you can talk now"
+        self.instant.extras.append(self.power.instant)  # "is your laptop plugged in?"
         self.instant.extras.append(self.netwatch.instant)  # "is the internet down?"
+        self.selfcheck.netwatch = self.netwatch
+        self.instant.extras.append(self.selfcheck.instant)  # "what's your status?"
+        self.instant.extras.append(self.focus.instant)  # "focus for 45 minutes", "be quiet for an hour"
+        self.instant.extras.append(self.weather.instant)  # "what's the weather", "will it snow tomorrow"
+        self.instant.extras.append(self.briefing.instant)  # "what's new since the brief?"
+        from .cos.intercom import Intercom
+
+        # "tell the living room dinner's ready": said on that room's speaker, no model call
+        self.instant.extras.append(Intercom(self.hardware.home.room_ids, self.voice.say).instant)
         # offline, a cloud ask gets the honest line before anything (Spotify's own instant included) tries the line
         self.instant.extras.insert(0, self.netwatch.offline_instant)
+        self.netwatch.saved += [x.offline_line for x in (getattr(self, "spotify", None), getattr(self, "eventsradar", None)) if x]
         self.instant.extras.append(self.waiting.instant)  # "what am I waiting on?"
+
+        async def memo_private() -> bool:  # a shared station only when he's alone; never in discreet mode
+            from .cos.closeness import PRIVATE, channel
+            from .cos.hold import ASKED_ROOM, REQUEST_SOURCE
+
+            if self.discreet.active:
+                return False
+            source, room = REQUEST_SOURCE.get(), ASKED_ROOM.get()
+            alone = source == "voice" and room != "phone" and (await self.closeness.alone.read(room))["alone"] is True
+            return channel(source, room, alone) == PRIVATE
+
+        self.braindump.private = memo_private
+        self.lastturn = LastTurn(self.db, self.undo._time)  # "what did you just do?"
+        self.lastturn.private = memo_private
+        self.workout_log.private = memo_private  # "when did I last work out?"
+        self.instant.extras.append(self.workout_log.instant)
+        self.instant.extras.append(self.workout_drafts.instant)  # "bench 185 for 3 sets of 5", then "yes"
+        self.lastturn.undo, self.lastturn.redo = self.undo, self.instant.answer  # "no, I meant Friday"
+        self.instant.extras.append(self.lastturn.instant)
+        from .brain import taint
+        from .memory.corrections import Corrections, register_correction_tools
+
+        self.corrections = Corrections(self.memory, self.undo, self._real_names, self.bus)  # put right once, stays right
+        self.corrections.reads = lambda name: taint.is_safe(name, self.registry.get(name))
+        from .cos.checkins import in_quiet_hours as _quiet
+
+        # a lesson is only ever asked about out loud outside quiet hours
+        self.corrections.quiet = lambda: _quiet(self.clock.now(), self.settings.quiet_start, self.settings.quiet_end)
+        self.corrections.instant_fix = self.lastturn.fixes
+        self.corrections.drop_draft = self.workout_drafts.drop_fresh
+        self.registry.adjust = self.corrections.fill  # a taught setting goes into the call ("rice timers are 18 minutes")
+        if self.brain.local is not None:  # optional: only an embedding model already installed, never fetched
+            self.corrections.embed = self.brain.local.embed
+        if self.brain.local is not None:  # which lesson a reworded request means: the warm voice model picks a number
+            self.corrections.pick = self.brain.local.pick_number
+        self.instant.extras.insert(0, self.corrections.instant)  # "what have you learned?", "forget that one"
+        register_correction_tools(self.registry, self.corrections)
+        self.instant.extras.append(dryrun_instant)  # "what would you do if I said …": names it, runs nothing
+        from .cos.figures import Figures  # "where did that number come from?": the source and date, in code
+
+        self.instant.extras.append(Figures(self.db, self.clock, self.missions, self.kpis, self.lastturn).instant)
+
+        async def memo_instant(t: str, person: bool) -> Any:  # "memo, call Dave tomorrow at 9", hands free
+            out = await self.braindump.instant(t, person)
+            if out and out[1] not in ("memo_read", "note_read"):
+                await self.bus.publish("tasks.changed", {"source": "braindump"})
+            return out
+
+        self.instant.extras.append(memo_instant)
 
         async def archive_instant(t: str, person: bool) -> Any:  # "search everything for the ZWA-2"
             return await self.archive.instant(t, person) if self.flags.is_on("23-ask-the-archive") else None
 
         self.instant.extras.append(archive_instant)
 
-        extra("app.instants", lambda app: None)(self)  # answers only the private build has
-
         async def strength_instant(t: str, person: bool) -> Any:  # "how's my bench target?"
             return await self.strength_targets.instant(t, person) if self.flags.is_on("23-strength-targets") else None
 
         self.instant.extras.append(strength_instant)
+        from .cos import barbell, pace
+
+        self.instant.extras.append(barbell.instant)  # "what plates for 225?": barbell math, read-only
+        if self.automations is not None:  # "if the garage door is open past 10 PM, notify me": a draft, switched off
+            from .automations.web import instant as rule_instant
+
+            self.instant.extras.append(rule_instant(self.automations))
+        if self.senses is not None:  # "what have you noticed?", "is the house asleep?"
+            from .senses.web import instant as senses_instant
+
+            self.instant.extras.append(senses_instant(self.senses))
+        self.instant.extras.append(pace.instant)  # "what pace is a 24 minute 5k?", read-only
         self.instant.extras.append(self.clientcheckins.instant)  # "how are my client check-ins?"
         self.instant.extras.append(self.testimonials.instant)  # "who should I ask for a testimonial?"
         self.instant.extras.append(self.taxwatch.instant)  # "how's my insurance renewal?", "my property taxes"
+        self.instant.extras.append(self.headsup.sensors.instant)  # "are any sensors offline?", "batteries low?"
         self.instant.extras.append(self.terms.instant)  # "term checklist", "I got my books"
-        if self.season is not None:
+        if self.season is not None:  # "what's the practice schedule?", "team paperwork"
             self.instant.extras.append(self.season.instant)
         self.instant.extras.append(self.house_manual.instant)  # "the furnace filter is 16x25x1", "where's the shutoff?"
+        from .tools.documents import asks_expiry, expiry_answer
+
+        async def expiry_instant(t: str, person: bool) -> tuple[str, str] | None:
+            if not person or not asks_expiry(t):  # no thread hop on every other sentence
+                return None
+            said = await asyncio.to_thread(expiry_answer, self.workspace, self.db, t, self.clock.now().date(),
+                                           self.keydates.upcoming(days=366) if person else [])
+            return (said, "search_documents") if said else None
+
+        self.instant.extras.append(expiry_instant)  # "when does my insurance card expire?"
         self.instant.extras.append(self.walkthrough.instant)  # "what were the move-in meter readings?"
+        self.instant.extras.append(self.contentcalendar.instant)  # "what should I post this week?"
+        self.instant.extras.append(self.expenses.instant)  # "Squarespace is a business expense", "business expenses"
+        self.instant.extras.append(self.booking.instant)  # "my coaching hours are ...", "what times can I offer?"
+        self.instant.extras.append(self.reading.instant)  # "bookmark <link>", "what links did I save about ...?"
+        from .cos.playernotes import PlayerNotes
+
+        # private notes per athlete: instant only (no model tool, no card), hidden while guests are over
+        self.player_notes = PlayerNotes(self.db, self.clock,
+                                        lambda: bool(getattr(self, "guest", None) and self.guest.status()["on"]))
+        self.player_notes.undo = self.undo
+        self.instant.extras.append(self.player_notes.instant)  # "player note for Jake: ..."
+        self.instant.extras.append(self.programs.instant)  # "build a 3 day program for Sam"
         from .cos.endofday import EndOfDay
 
         # "shut down my day": what got done, what's first tomorrow; only when asked
@@ -1590,17 +1975,60 @@ class BasilApp:
         from .cos.housestatus import house_instant
 
         self.instant.extras.append(house_instant(self.hardware))  # "Basil, house": read-only, one breath, no model
+        self.instant.extras.append(uptime_instant(lambda: self.vitals.started))  # "how long have you been running?"
         self.instant.extras.append(self.capmap.instant)  # "what can you do for coaching?": the map, in code
+        from .voice.allowance import resets_on
+
+        self.keydates.voice_reset = lambda: resets_on(self.db)
+        self.instant.extras.append(self.keydates.instant)  # "what's my next deadline?", "when does it reset?"
         self.instant.extras.append(self.evolution.instant)  # "how have you changed?": before and after, in code
-        extra("app.wire4", lambda app: None)(self)  # features only the private build has
+        if self.leading is not None:  # the private build's
+            self.instant.extras.append(self.leading.instant)  # "leading indicators", "log 3 doors knocked"
+        self.instant.extras.append(self.namegrowth.instant)  # "how's Tactwell doing?": GitHub's last answer
+        from .cos.onme import OnMe
+
+        self.onme = OnMe(self.clock, self.confirmations, self.loops, self.promises, self.namegrowth)
+        self.onme.private = memo_private
+        self.instant.extras.append(self.onme.instant)  # "what's waiting on me?"
+        from .cos.putaway import PutAway
+
+        self.putaway = PutAway(self.clock, self.db, self.undo)
+        self.putaway.private = memo_private
+        self.instant.extras.append(self.putaway.instant)  # "where's my passport?"
+        from .cos.ifpcdied import IfPcDied
+
+        self.ifpcdied = IfPcDied(self.backups, Path(__file__).resolve().parent.parent,
+                                 house=getattr(self, "habackup", None))
+        self.instant.extras.append(self.ifpcdied.instant)  # "what would I lose if this PC died?", "are my backups good?"
+        from .cos.restartsafe import RestartSafe
+
+        self.restartsafe = RestartSafe(self.reminders, Path(cfg.data_dir) / "overnight.lock")
+        self.instant.extras.append(self.restartsafe.instant)  # "is it safe to restart the PC?"
         from .cos.demos import Demos
 
         self.instant.extras.append(Demos(self).instant)  # "my operating manual", "my odds": read-only, in code
 
+        from . import measure
+
         async def protocol_runner(text: str) -> str | None:
+            # first: a dictated entry's words ("log 3 doors knocked") must not run as commands
+            clog = getattr(self, "captainslog", None)
+            if clog is not None and self.flags.is_on("23-captain-s-log"):
+                from .cos.hold import PERSON as _log_person, REQUEST_SOURCE as _log_source
+
+                logged = clog.dictate(text, _log_source.get() in _log_person)
+                if logged:
+                    return logged
+            from .cos.hold import PERSON as _show_person, REQUEST_SOURCE as _show_source
+
+            if _show_source.get() in _show_person and _show_source.get() != "voice":  # voice asks on its own path
+                shown = await self.light_shows.answer(text)
+                if shown:
+                    return shown
             if protocols.is_status_request(text):  # "Basil, status": an instant readout, no model call
+                measure.note("system")
                 return await self.status_report()
-            if self.flags.is_on("23-instant-commands"):
+            if self.flags.is_on("23-instant-commands") and not LESSON_FITS.get():  # a learned fix goes the full way
                 from .cos.hold import PERSON as _instant_person, REQUEST_SOURCE as _instant_source
 
                 quick = await self.instant.answer(text, person=_instant_source.get() in _instant_person)
@@ -1624,6 +2052,23 @@ class BasilApp:
             if protocols.is_acknowledgement(text) and self.escalator.open:
                 n = self.escalator.acknowledge()
                 return f"Understood. I'll stop chasing {'that alert' if n == 1 else f'those {n} alerts'}."
+            snooze_s = protocols.snooze_request(text)
+            if snooze_s:  # "snooze that for an hour": what's being chased, or what was said lately (Dec 8)
+                from .autonomy.snooze import NEVER as _never_snoozed
+
+                chased = {k: v.get("anomaly") or {} for k, v in self.escalator.open.items()}
+                # nothing that happened while the house was away is ever snoozed (snooze-away-alerts)
+                keys = [k for k in dict.fromkeys([*chased, *self.rules.recent(3600)])
+                        if not (chased.get(k, {}).get("away") or chased.get(k, {}).get("kind") in _never_snoozed
+                                or k.startswith(("motion_away:", "door_away:")))]
+                if keys:
+                    for key in keys:
+                        self.escalator.drop(key)
+                        self.rules.snooze(key, snooze_s)
+                    span = protocols.snooze_span(snooze_s)
+                    return f"Okay, I'll leave {'that alert' if len(keys) == 1 else f'those {len(keys)} alerts'} for {span}."
+                if "alert" in text.lower():
+                    return "There's no alert to snooze right now."
             walk = getattr(self, "inbox_walk", None)
             if walk is not None:  # "go through my inbox": Needs you one step at a time (approve/skip/later/read it)
                 from .cos.hold import REQUEST_SOURCE
@@ -1644,11 +2089,14 @@ class BasilApp:
 
                 chapter = player.answer(text, REQUEST_SOURCE.get())
                 if chapter:
+                    measure.note("briefing")
                     return chapter
             from .undo import is_undo_request
 
             if is_undo_request(text):  # "Basil, undo that": instant, offline, never unlocks or opens
-                return (await self.undo.undo())["text"]
+                undone = await self.undo.undo()
+                measure.note("system", "success" if undone.get("undone") else "")
+                return undone["text"]
             from .roadmap import is_debrief_request
 
             if is_debrief_request(text):  # "what did you build last night?": the debrief, straight from the log
@@ -1715,6 +2163,7 @@ class BasilApp:
 
                 done = await pc_fast(pc, text, REQUEST_SOURCE.get())
                 if done:
+                    measure.note("pc")
                     return done
             diag = getattr(self, "diagnostics", None)
             if diag is not None:
@@ -1734,7 +2183,15 @@ class BasilApp:
             if mailvoice is not None:  # "learn how I write", "what's my email style?": counted from sent mail
                 styled = await mailvoice.answer(text)
                 if styled:
+                    measure.note("mail_calendar")
                     return styled
+            wake_light = getattr(self, "wakelight", None)
+            if wake_light is not None:  # "not tomorrow", "let me sleep until 8", "why did you wake me then?"
+                from .cos.hold import REQUEST_SOURCE as _wake_source
+
+                woke = await wake_light.answer(text, _wake_source.get())
+                if woke:
+                    return woke
             morning = getattr(self, "morningplan", None)
             if morning is not None: # "my shower takes 15 minutes" (before leave-by: "shower" is not a place)
                 planned = await morning.answer(text)
@@ -1848,9 +2305,6 @@ class BasilApp:
                 from .cos.warcouncil import is_council_request
                 if is_council_request(text):
                     return council.spoken(await council.hold())
-            private_said = await extra("app.chat", _no_chat)(self, text)  # answers only the private build has
-            if private_said:
-                return private_said
             net = getattr(self, "network", None)
             if net is not None and self.flags.is_on("23-network-map-for-the-missions"):  # "who can help with coaching?"
                 from .cos.network import parse_request as _network_request
@@ -1940,6 +2394,7 @@ class BasilApp:
             if reader is not None:  # "read me the American Airlines email": who, when, summary, the cleaned body
                 read = await reader.answer(text)
                 if read:
+                    measure.note("mail_calendar")
                     return read
             since = getattr(self, "since", None)
             if since is not None:  # "how long since I trained / heard from Dana / my last sauna?"
@@ -1951,6 +2406,12 @@ class BasilApp:
                 free = await freetime.answer(text)
                 if free:
                     return free
+            agenda = getattr(self, "agenda", None)
+            if agenda is not None:  # "what's tomorrow look like?" / "do I have anything after 5?"
+                day_said = await agenda.answer(text)
+                if day_said:
+                    measure.note("mail_calendar")
+                    return day_said
             fits = getattr(self, "fits", None)
             if fits is not None:  # "I've got 20 minutes": the one thing that fits; "start" begins the block
                 from .cos.hold import PERSON, REQUEST_SOURCE
@@ -1985,21 +2446,52 @@ class BasilApp:
             if found is None:
                 from .cos.hold import REQUEST_SOURCE
 
+                if LESSON_FITS.get():
+                    return None  # a learned setting fits: the model takes it with the request
                 return await self.scenes.answer(text, REQUEST_SOURCE.get())  # a described scene, else the brain
             before = await self.undo.snapshot()
             result = await protocols.run(found, self.hardware.home, self.clock, source="voice", hooks=self.protocol_hooks)
             await self.undo.record_house(f"{found.key} protocol", before, source="voice")
             await self.bus.publish("protocol.ran", result)
+            measure.note("house", "failure" if result.get("failed") else "success")
             return result["text"]
 
+        turns: dict[str, Any] = {}  # per station: a request no instant answer took, on its way to the model
+
         async def voice_runner(text: str) -> str | None:
-            said = await protocol_runner(text)
+            from .cos.hold import ASKED_ROOM
+
+            session = f"voice:{ASKED_ROOM.get()}"
+            turn = turns[session] = await self.corrections.before(text, "voice", session)
+            if turn.ask or turn.fixed and not turn.text:  # the answer to a lesson question, or a question of ours
+                turns.pop(session, None)
+                return turn.ask or "Okay."
+            fits = LESSON_FITS.set(turn.covered)
+            try:
+                said = await protocol_runner(turn.text)
+            finally:
+                LESSON_FITS.reset(fits)
             if said:  # a spoken instant answer publishes no "brain.done": "pin that" still reaches it
+                turns.pop(session, None)
+                await self.corrections.after(turn, said, session=session)
+                said = turn.say(said)
                 self.pins.shown(said)
             return said
 
+        async def voice_ask(text: str, session: str, source: str, room: str) -> Any:
+            turn = turns.pop(session, None)
+            if turn is None or turn.spoken != text:
+                turn = await self.corrections.before(text, source, session)
+            put = {"heard": text} if turn.text != text else {}
+            reply = await self.voice.brain.ask(turn.text, session=session, source=source, room=room, **put)
+            await self.corrections.after(turn, reply.text, getattr(reply, "tool_calls", None), session=session)
+            return reply
+
+        self.voice.ask_fn = voice_ask  # type: ignore[attr-defined]
         self.voice.protocol_runner = voice_runner  # type: ignore[attr-defined]
         self.voice.alarm_fn = self.instant.alarm  # type: ignore[attr-defined]  # a bare "330 pm": an alarm
+        self.voice.take_back_alarm_fn = self.instant.take_back_alarm  # type: ignore[attr-defined]  # "never mind"
+
 
         async def wake_up() -> None:
             result = await protocols.run(protocols.PROTOCOLS["morning"], self.hardware.home, self.clock,
@@ -2008,7 +2500,7 @@ class BasilApp:
 
         self.wake = protocols.WakeUp(self.clock, self.db, self.settings.wake_time, self.settings.wake_days, wake_up,
                                      is_away=lambda: self.presence.state == "away")
-        self.presence.report_fn = self.status_report
+        self.presence.report_fn = lambda: self.status_report(unasked=True)  # the welcome-home line
         from .cos.first_arrival import FirstArrival
 
         self.first_arrival = FirstArrival(self.db, self.clock, self.hardware.home, self.notifier, self.fresh,
@@ -2017,6 +2509,8 @@ class BasilApp:
         register_mindmap_tools(self.registry, self.mindmap, self.mindmap_updater)
         if self.google is not None:
             register_google_tools(self.registry, self.google, self.clock)
+            if self.bridge.google is not None:  # real mail only, never the fixture's
+                self.bridge.register_tools(self.registry, self._gate_google_write)
             if getattr(self.google, "write", False):
                 from .integrations.google import register_google_write_tools
 
@@ -2072,12 +2566,52 @@ class BasilApp:
         sign-in and the backoff are the sync job's (integrations/garmin_sync.py)."""
         return await self.garmin_sync.pull(client, mode="full")
 
+    async def _local_tier(self) -> None:
+        """This PC's hardware tier (read-only queries), then the router's picks from what Ollama has."""
+        from .brain.hwtier import detect
+
+        self.local_mind.hw = await asyncio.to_thread(detect)
+        await self.local_mind.plan_routes()
+
+    def _on_wake(self) -> None:
+        """The wake word was heard: get the slow parts ready while the user is still talking."""
+        self._warm_voice()
+        self._warm_local_mind()
+
+    def _warm_voice(self) -> None:
+        warm = getattr(self.tts, "warm_up", None)
+        if warm is not None:
+            self.bus.spawn(warm(), name="voice-warm")
+
+    def _warm_local_mind(self) -> None:
+        """The wake word was heard: start loading the local voice model now (brain/warm.py), when it's the one that
+        will answer (the Local choice, or offline) and no game needs the memory."""
+        from .brain import firstsound
+
+        if self.local_mind is None or self.brain.first_mind("voice") != "local":
+            return
+        plan = self.local_mind.hw is not None
+        if not plan and not firstsound.enabled():
+            return
+        from .claude_runner import game_running
+
+        async def warm() -> None:
+            if not await asyncio.to_thread(game_running):  # it runs tasklist: never on the event loop
+                if plan:
+                    await self.local_mind.warm_on_wake()
+                await self.local_mind.prefill()  # with the faster first sound on: the prompt's start, read ahead
+
+        self.bus.spawn(warm(), name="local-warm")
+
     async def _gate_google_write(self, kind: str, description: str, params: dict[str, Any], run: Any,
                                  ctx: ToolContext) -> dict[str, Any]:
         action = self.confirmations.request(kind, description, params, run, turn_id=ctx.turn_id, session=ctx.session)
         return pending_message(action.id, description, self.confirmations.pin_required)
 
     async def _reminder_fired(self, payload: dict[str, Any]) -> None:
+        if payload["kind"] == "missed":  # on the screen and phone only; held in quiet hours
+            await self.notifier.notify("reminder", payload["text"], speak=False)
+            return
         label = "Timer's done" if payload["kind"] == "timer" else "Reminder"
         # He set it himself, so it speaks even in quiet hours.
         await self.notifier.notify("reminder", f"{label}: {payload['text']}", urgent=True, room=payload.get("room"),
@@ -2092,6 +2626,59 @@ class BasilApp:
                                             {"server": server, "tool": remote, "args": args}, run,
                                             turn_id=ctx.turn_id, session=ctx.session)
         return pending_message(action.id, f"run {remote} on {server}", self.confirmations.pin_required)
+
+    async def _wit_line(self, text: str, source: str, room: str | None) -> str:
+        """This turn's wit line: the answer is always written with wit off (a remark, if any, is made apart and added
+        after it: _wit_after); a person who sounds stressed or rushed gets the kinder plain line."""
+        from .brain import wit
+        from .brain.persona import wit_level, wit_line
+
+        if wit_level(self.db) == "off" or source not in PERSON_SOURCES:
+            return wit_line("off")
+        why = wit.mood_of(text)
+        return wit.Cue(False, f"they sound {why}" if why else "").line()
+
+    async def _lights_on(self) -> dict[str, bool]:
+        """Room -> on, for each room with a light."""
+        rooms = (await self.hardware.home.get_state()).get("rooms") or {}
+        return {room: bool(r["light"].get("on")) for room, r in rooms.items()
+                if isinstance(r, dict) and isinstance(r.get("light"), dict) and not r.get("no_light")}
+
+    async def _wit_after(self, said: str, source: str, room: str | None, reply: Any) -> str:
+        """One dry aside after the answer, or "": code picks the moment from what was said, what the tools returned
+        and the answer itself (brain/wit.py), and a second short call that sees only the fact writes it."""
+        from .brain import wit
+        from .brain.persona import wit_level
+        from .cos.closeness import SHARED, channel
+
+        level = wit_level(self.db)
+        local = getattr(self.brain, "local", None)
+        if level == "off" or source not in PERSON_SOURCES or local is None:
+            return ""
+        calls = list(getattr(reply, "tool_calls", None) or [])
+        shared = channel(source, room) == SHARED
+        esc = getattr(self, "escalator", None)
+        wrong = bool(getattr(esc, "open", None)) or any(c.get("ok") is False for c in calls)
+        told = " ".join([reply.text, *(str(c.get("result") or "") for c in calls)])
+        log_ = wit.WitLog(self.db)
+        cue = wit.choose(said, told, wit.day_facts(self.db, self.clock.now(), personal=not shared), level,
+                         wrong=wrong, shared=shared, used=log_.used(), hour=self.clock.now().hour, **log_.state())
+        line = ""
+        results = " ".join(str(c.get("result") or "") for c in calls)
+        if cue.allowed and cue.fact is not None and not wit.answered(reply.text, said, results, cue.fact.text):
+            cue = wit.Cue(False, "the answer wasn't said first")  # an aside never stands in for a missing answer
+        if cue.allowed and cue.fact is not None:
+            try:
+                raw = await asyncio.wait_for(local.complete(wit.REMARK_SYSTEM, wit.remark_prompt(cue.fact),
+                                                            wit.REMARK_MAX_TOKENS, role="voice"), wit.REMARK_WAIT_S)
+            except Exception:  # noqa: BLE001 - no aside is the plain answer, never a failure
+                log.debug("wit aside failed", exc_info=True)
+                raw = ""
+            line = wit.check_remark(raw, cue.fact, said, reply.text, log_.said())
+        log_.turn(cue if line else wit.Cue(False, "no aside said"))
+        if line:
+            log_.aside(line)
+        return line
 
     async def _context(self, text: str, source: str, room: str | None) -> str:
         """Per-turn context sent as a system message (time, house, rules, memories, tasks)."""
@@ -2163,9 +2750,7 @@ class BasilApp:
         if source == "voice" and self.voice.soft():
             lines.append("Night voice: it's late, so answer out loud in one or two short sentences unless the user asks "
                          "for more.")
-        from .brain.persona import wit_level, wit_line
-
-        lines.append(wit_line(wit_level(self.db)))
+        lines.append(await self._wit_line(text, source, room))
         from .brain.persona import closeness_level, closeness_line
 
         lines.append(closeness_line(closeness_level(self.db)))  # reserved, warm or close: the user's choice
@@ -2178,6 +2763,8 @@ class BasilApp:
         active = self.gym.active()
         if active:
             lines.append(f"gym session in progress with {active['client']}")
+        if self.gym.presence.occupied():
+            lines.append("the user is in the gym (from its door sensor)")
         fresh = self.fresh.context_line()
         if fresh:
             lines.append(fresh)
@@ -2235,6 +2822,9 @@ class BasilApp:
         noticed = self.insights.context_block()
         if noticed:
             lines.append(noticed)
+        rhythms = self.silent.context_block()  # what the silent learning loop knows of their rhythms (capped)
+        if rhythms:
+            lines.append(rhythms)
         health = health_context(self.profile, text)
         if health:
             lines.append(health)
@@ -2346,24 +2936,77 @@ class BasilApp:
                    images: list[tuple[bytes, str]] | None = None, room: str | None = None) -> dict[str, Any]:
         from .security import PERSON_SOURCES
         from .share_images import split_shared
-        from .undo import is_undo_request
 
         text = heard(text)
+        started = self.undo._time()
+        if source not in PERSON_SOURCES:
+            return await self._chat(text, session, source, images, room)
+        own = not split_shared(text, bool(images))[1]
+        with self.busy.turn():  # a planned restart waits for this reply
+            # what corrections taught goes in first; a shared item is never the user talking, so it neither teaches nor changes
+            turn = await self.corrections.before(text, source, session) if own else None
+            if turn and (turn.ask or turn.fixed and not turn.text):
+                # a lesson that may fit is asked about, never acted on; a no to that question does nothing
+                return {"text": turn.ask or "Okay.", "protocol": True, "asked": bool(turn.ask), "tool_calls": []}
+            fits = LESSON_FITS.set(bool(turn and turn.covered))
+            try:
+                out = await self._chat(turn.text if turn else text, session, source, images, room,
+                                       **({"heard": text} if turn and turn.text != text else {}))
+            finally:
+                LESSON_FITS.reset(fits)
+        if turn:
+            self.lastturn.record(text, out, started)  # "what did you just do?"
+            await self.corrections.after(turn, str(out.get("text") or ""), out.get("tool_calls"), session=session)
+            out["text"] = turn.say(str(out.get("text") or ""))
+            if turn.learned:
+                out["learned"] = turn.learned
+        return out
+
+    async def _real_names(self, where: str) -> list[str]:
+        """What things are really called, per part of life: a lesson never points one of these at something else."""
+        if where == "house":
+            state = await self.hardware.home.get_state()
+            return [*state.get("rooms", {}), *state.get("switches", {})]
+        if where == "tasks":
+            fresh = self.board.clock.now().timestamp() - 86400 if getattr(self.board, "clock", None) else time.time() - 86400
+            return [str(t["title"]) for t in self.board.list(include_done=True)
+                    if t["state"] != "done" or (t["updated_at"] or 0) > fresh]  # one just ticked off is still real
+        if where == "workouts":
+            from .integrations.voicelog import LIFTS
+
+            return [*LIFTS, "run", "ride", "row machine"]
+        if where == "documents":
+            from .tools.documents import _files
+
+            return [Path(name).stem.replace("-", " ") for name, _ in await asyncio.to_thread(_files, self.workspace)]
+        return []
+
+    async def _chat(self, text: str, session: str, source: str, images: list[tuple[bytes, str]] | None,
+                    room: str | None, heard: str = "") -> dict[str, Any]:
+        from . import measure
+        from .security import PERSON_SOURCES
+        from .share_images import split_shared
+        from .undo import is_undo_request
+
         words, shared = split_shared(text, bool(images))  # a share's content is never the user talking (SR9)
+        turn = self.measure.heard(session, text) if source in PERSON_SOURCES and not shared else None
         if shared:
             said = None  # nor a command: no protocol runs off it
         elif source not in PERSON_SOURCES and is_undo_request(text):
             said = None  # only the user can ask for an undo; a background turn falls through to the (refusing) tool
         else:
-            from .cos.hold import REQUEST_SOURCE
+            from .cos.hold import ASKED_ROOM, REQUEST_SOURCE
 
             token = REQUEST_SOURCE.set(source)  # fast paths that write (a calendar hold) check who asked
+            where = ASKED_ROOM.set(room)
             try:
                 said = await self.run_protocol_text(text)
             finally:
                 REQUEST_SOURCE.reset(token)
+                ASKED_ROOM.reset(where)
         if said:  # protocols are instant and never need the model
             await self.bus.publish("brain.done", {"session": session, "text": said, "protocol": True})
+            self.measure.finish(turn)
             return {"text": said, "protocol": True}
         if not self.brain.available:
             learned = await self.learning.observe(words, source)
@@ -2378,8 +3021,24 @@ class BasilApp:
                     reply = NO_MODEL_REPLY
                 await self.bus.publish("brain.done", {"session": session, "text": reply, "offline": True})
                 return {"text": reply, "offline": True}
-        reply = await self.brain.ask(text, session=session, source=source, room=room, images=images,
-                                     outside="a shared item" if shared else "", words=words if shared else "")
+        try:
+            reply = await self.brain.ask(text, session=session, source=source, room=room, images=images,
+                                         outside="a shared item" if shared else "", words=words if shared else "",
+                                         **({"heard": heard} if heard else {}))
+        except Exception as exc:
+            measure.note("chat", "failure")
+            self.measure.finish(turn, answered=False)
+            from .brain.backup import claude_unreachable
+
+            # line down and no mind on this PC: say so, never hand the screen an error
+            if source not in PERSON_SOURCES or not self.netwatch.offline() or not claude_unreachable(exc):
+                raise
+            from .netwatch import NO_MIND_REPLY
+
+            await self.bus.publish("brain.done", {"session": session, "text": NO_MIND_REPLY, "offline": True})
+            return {"text": NO_MIND_REPLY, "offline": True}
+        measure.note_brain(reply, self.registry)
+        self.measure.finish(turn)
         return reply.to_dict()
 
     def _optional(self, obj: Any, flag: str) -> None:
@@ -2408,6 +3067,31 @@ class BasilApp:
             set_mail_name(name)
         return self.settings.user_name
 
+    async def cloud_voice_quota(self, out: bool) -> None:
+        """Tell the user once when the cloud voice's monthly allowance is why Basil sounds different; again only after it
+        has worked in between. Recorded and pushed, never spoken."""
+        told = self.db.get_setting("cloud_voice_quota_told") == "1"
+        if out == told:
+            return
+        self.db.set_setting("cloud_voice_quota_told", "1" if out else "")
+        if out:
+            await self.notifier.notify("note", "The ElevenLabs allowance for this month is used up, so I'm speaking in "
+                                       "my local voice.", speak=False)
+
+    async def _check_backup_voice(self) -> None:
+        """Tell the user once when the local voice that stands in for the cloud one doesn't load; again only after it
+        has worked in between."""
+        check = getattr(self.tts, "check_backup", None)
+        ok = await check() if check is not None else None
+        if ok is None:
+            return
+        told = self.db.get_setting("backup_voice_told") == "1"
+        self.db.set_setting("backup_voice_told", "" if ok else "1")
+        if not ok and not told:
+            await self.notifier.notify("note", "My backup voice didn't load. If the cloud voice runs out, the "
+                                       "speakers will stay silent until it's fixed.")
+
+
     async def state(self) -> dict[str, Any]:
         house = await self.hardware.home.get_state()
         return {
@@ -2415,6 +3099,7 @@ class BasilApp:
             # a house nobody can read shows on the HUD as not connected, whatever mode asked for it
             "hardware": "off" if house.get("connected") is False else self.hardware.mode,
             "brain_available": self.brain.available,
+            "brain_local": self.brain.mode() == "local",  # the model on this PC answers: no key is not a fault
             "model": self.settings.model,
             "autonomy": self.settings.effective_autonomy,
             "pin_required": self.confirmations.pin_required,
@@ -2424,10 +3109,12 @@ class BasilApp:
             "loops": self.loops.list(),
             "mindmap_counts": self.mindmap.counts(),
             "gym_active": self.gym.active(),
+            "gym_occupied": self.gym.presence.occupied(),
             "quiet_hours": {"start": self.settings.quiet_start, "end": self.settings.quiet_end,
                             "now": self.notifier.quiet()},
             "tts": self.tts.name,
-            "voice_speed": getattr(self.tts, "speed", 1.0),
+            "voice_speed": min(getattr(self.tts, "speed", 1.0), top_speed(self.tts)),
+            "voice_speed_max": top_speed(self.tts),
             "voice": self.settings.kokoro_voice if self.tts.name == "kokoro" else Path(self.settings.piper_voice).stem
             if self.tts.name == "piper" else self.tts.name,
             "stt": getattr(self.stt, "name", type(self.stt).__name__),
@@ -2443,13 +3130,19 @@ class BasilApp:
             "pc_mic": self.mic is not None,  # this PC's own listener owns its mic: a HUD here stays off it
         }
 
-    async def status_report(self) -> str:
-        """A one-breath status readout (no model call): house, what needs you, what's next. JARVIS-style."""
+    async def status_report(self, unasked: bool = False) -> str:
+        """A one-breath status readout (no model call): house, what needs you, what's next. JARVIS-style.
+
+        ``unasked`` is the welcome-home line: past the house itself, each part leaves out what the user muted and what
+        the repeat guard has heard twice already with nothing changed (Dec 11: "a broken record")."""
         state = await self.hardware.home.get_state()
         bits: list[str] = []
         unlocked = [info.get("name", d) for d, info in state.get("locks", {}).items() if info.get("locked") is False]
         if unlocked:
             bits.append(f"{' and '.join(unlocked)} {'is' if len(unlocked) == 1 else 'are'} unlocked")
+        ajar = [str(i.get("name", d)).lower() for d, i in (state.get("doors") or {}).items() if i.get("open")]
+        if ajar:
+            bits.append(f"the {' and the '.join(ajar)} {'is' if len(ajar) == 1 else 'are'} open")
         if state.get("garage", {}).get("open"):
             bits.append("the garage is open")
         unread = [f"the {str(i.get('name', d)).lower()}" for d, i in state.get("locks", {}).items()
@@ -2462,6 +3155,9 @@ class BasilApp:
         simulated = bool(getattr(self.hardware, "simulated", False))
         if state.get("connected") is False:  # nothing to read: never "secure"
             bits.append("the house isn't connected")
+        elif not bits and not simulated and not state.get("locks") and state.get("doors"):  # sensors, no locks
+            bits.append("the doors are closed" if all(i.get("open") is False for i in state["doors"].values())
+                        else "I can't read a door sensor")
         elif not bits and not simulated and not state.get("locks"):  # live, with nothing to lock: never "secure"
             bits.append("no locks or doors are connected yet")
         elif not bits:
@@ -2471,14 +3167,19 @@ class BasilApp:
         temp = state.get("thermostat", {}).get("current_f")
         if temp is not None and not simulated:
             bits.append(f"{round(temp)} degrees inside")
+        house = len(bits)  # the house's own state is always said; what follows can repeat
         waiting = self.board.needs_you()
         if waiting:
             bits.append(f"{len(waiting)} thing{'s' if len(waiting) != 1 else ''} need{'s' if len(waiting) == 1 else ''} you, "
                         f"starting with {waiting[0]['title']}")
+        if unasked:
+            bits = bits[:house] + self._unasked_bits(bits[house:])
+            house = len(bits)
         upcoming = self.reminders.upcoming(hours=3) if hasattr(self.reminders, "upcoming") else []
-        if upcoming:
+        if upcoming:  # a reminder he set: his own words, never held back
             first = upcoming[0]
             bits.append(f"next reminder: {first['text']}" + (f" at {str(first['due'])[11:16]}" if first.get("due") else ""))
+            house = len(bits)
         mail = self.inbox.one_liner()
         if mail:
             bits.append(mail)
@@ -2491,17 +3192,79 @@ class BasilApp:
                                           "conflict")]
         except Exception:  # noqa: BLE001
             ahead = []
+        if unasked:
+            bits = bits[:house] + self._unasked_bits(bits[house:])
+            ahead = self._unasked_bits(ahead)
         if ahead:
             bits.append("and heads up: " + "; ".join(ahead[:2]))
         text = ", ".join(bits)
         text = text[0].upper() + text[1:] + "."
         try:  # and how Basil's doing, last, in a few words (his mood comes from real data, never invented)
             m = await self.mood.now()
-            if m.get("feeling") and m.get("why"):
+            if m.get("feeling") and m.get("why") and (not unasked or self._unasked_bits([str(m["why"])])):
                 text += f" I'm feeling {m['feeling']}: {m['why']}."
         except Exception:  # noqa: BLE001
             log.debug("mood for status failed", exc_info=True)
         return text
+
+    def _unasked_bits(self, bits: list[str]) -> list[str]:
+        """The parts of an unasked line the user still wants: none on a topic he muted ("stop telling me about X" reaches
+        the welcome-home line too), none the repeat guard holds back."""
+        from .cos import mutes as _mutes
+
+        held = self.headsup.muted()
+        out = []
+        for bit in bits:
+            if _mutes.mentions(bit, held):
+                continue
+            try:
+                if not self.repeats.allow(bit, where="welcome"):
+                    continue
+            except Exception:  # noqa: BLE001 - a broken guard never empties the line
+                log.debug("repeat guard failed", exc_info=True)
+            out.append(bit)
+        return out
+
+    def _morning_motion(self, event: Event) -> None:
+        """The first motion after quiet hours is the user up and about: today's judgment, in that room."""
+        judgment = getattr(self, "judgment", None)
+        # the simulator's motion is made up, so it's never their first presence
+        if judgment is None or self.briefing.simulated or not event.data.get("active") or not judgment.due():
+            return
+        self.bus.spawn(judgment.fire(event.data.get("room")), name="morning-judgment")
+
+    async def _music_to_speaker(self, speaker: str) -> dict[str, Any]:
+        """Spotify's ``route_fn``: the main speaker as Windows' default for sound and music, and where Spotify really plays."""
+        from .audioroute import route
+
+        got = await route(speaker)
+        if got.get("set"):  # the default changed: what Basil knows of this PC's sound is old now
+            self.bus.spawn(self.bluetooth.scan(), name="bluetooth-rescan")
+        return got
+
+    async def _morning_mix(self, text: str, sleep: Any = asyncio.sleep) -> None:
+        """The scheduled morning briefing was just handed to the speaker: once it's done talking, the user's Morning Mix
+        on the main speaker (Settings → Morning mix). Never in quiet hours; Spotify skips it over music already playing."""
+        from .cos.checkins import in_quiet_hours
+        from .voice.pipeline import clip_seconds
+
+        if self.switchboard.values()["morning_mix"] != "on":
+            return
+        began = time.monotonic()
+        out = self.voice.speakers
+        ends = max(float(getattr(out, "conv_until", 0) or 0), float(getattr(out, "busy_until", 0) or 0))
+        # this PC's speakers say when they're done; a screen's own speaker doesn't, so by the words then
+        left = ends - began if ends > began else clip_seconds(None, text)
+        await sleep(max(0.0, min(left, 180.0)) + 1.0)
+        if in_quiet_hours(self.clock.now(), self.settings.quiet_start, self.settings.quiet_end):
+            return
+        try:
+            said = await self.spotify.morning_mix()
+        except Exception as exc:  # noqa: BLE001 - no music this morning; never a failed briefing
+            log.info("morning mix: not started (%s)", exc if type(exc).__name__ == "SpotifyError" else type(exc).__name__)
+            return
+        log.info("morning mix: %s", said or "skipped (music already playing, Spotify not connected, or the speaker "
+                                            "isn't on this PC's Bluetooth)")
 
     def _briefing_ready(self, event: Event) -> None:
         """The briefing is spoken right after this returns, so the episode, suggestions and push follow behind."""
@@ -2689,6 +3452,20 @@ class BasilApp:
         gc.freeze()
         log.info("startup memory frozen for the garbage collector: %d objects", gc.get_freeze_count())
 
+    def _prune_measure(self) -> None:
+        """Request counts past 7 days go even while measurement is off: now, then hourly."""
+        try:
+            self.measure.prune()
+        except Exception:  # noqa: BLE001 - never stops Basil; a closed database ends the timer
+            log.debug("pruning request counts failed", exc_info=True)
+            return
+        if self.background:
+            asyncio.get_running_loop().call_later(3600.0, self._prune_measure)
+
+    def watches_github(self) -> bool:
+        """The owner's own install only: a public install, a demo or a test run never asks GitHub or HN about him."""
+        return not self.hardware.simulated and not self.generic
+
     async def start(self) -> None:
         if self.started:
             return
@@ -2707,6 +3484,7 @@ class BasilApp:
                 self.loopwatch.start()
             except Exception:  # noqa: BLE001 - a diagnostic never stops Basil starting
                 log.debug("the loop watchdog didn't start", exc_info=True)
+        self._prune_measure()
         await self.hardware.start()
         if self.hardware.simulated and self.health.is_empty():
             seed_demo_health(self.health, self.clock.now().date())
@@ -2733,6 +3511,15 @@ class BasilApp:
         if self.settings.hardware_mode == "live" and self.settings.ha_mcp and self.settings.ha_url:
             await self._start_ha_mcp()
         self.gym.attach()
+        self.wakelight.attach()  # motion for the wake light when senses is off, whether or not it is on
+        rooms = getattr(self.hardware.home, "map", None) or {}
+        gym_map = rooms.get("rooms", {}).get(self.settings.gym_room) or {}
+        self.gym.presence.door = str(gym_map.get("door") or "")
+        self.gym.presence.ignore = set(gym_map.get("ignore_motion") or ())
+        self._unsubs.extend(self.gym.presence.attach())
+        self._unsubs.extend(self.motion_lights.attach())
+        self._unsubs.extend(self.leave_arrive.attach())
+        self._unsubs.extend(self.camera_memory.attach(self.bus))
         if self.mindmap.is_empty():
             seeded = await import_seed(self.mindmap, self.settings.mindmap_seed, self.profile,
                                        year=self.clock.now().year)
@@ -2747,6 +3534,7 @@ class BasilApp:
         self._unsubs.append(self.bus.subscribe("brain.budget", self._on_budget))
         self._unsubs.append(self.bus.subscribe("brain.turn_start", self._on_turn))
         self._unsubs.append(self.bus.subscribe("briefing.ready", self._briefing_ready))
+        self._unsubs.append(self.bus.subscribe("sensor.motion", self._morning_motion))
         # first_arrival is not subscribed: The user already lives at Maple Ave, so "First time home" would be false
         self._unsubs.append(self.bus.subscribe("presence.changed", self.welcome.on_event))  # the welcome-home surprise
         self._unsubs.append(self.bus.subscribe("bluetooth.changed", self.welcome.on_event))
@@ -2754,6 +3542,10 @@ class BasilApp:
 
         # the main speaker dropping off Bluetooth: Basil says once where sound goes now
         self.speaker_watch = SpeakerWatch(self.notifier.notify)
+        self.speaker_watch.on_drop = self.spotify.follow_speaker  # the music follows the speaker to the phone
+        _out = self.hardware.speakers  # a voice pinned to the speakerphone never moves with the speaker
+        self.speaker_watch.voice_follows = not (getattr(_out, "emeet_only", False)
+                                                and getattr(_out, "conversation_device", ""))
         self._unsubs.append(self.bus.subscribe("bluetooth.changed", self.speaker_watch.on_event))
         # ...and surround starts again when it's back (it stayed silent until the next restart before)
         self._unsubs.append(self.bus.subscribe("bluetooth.changed", self.surround.on_bluetooth))
@@ -2780,7 +3572,12 @@ class BasilApp:
 
         self._unsubs.append(self.bus.subscribe("health.synced", injury_watch))
         self._unsubs.append(self.bus.subscribe("presence.changed", self.conditional.on_presence))
+        self._unsubs.append(self.bus.subscribe("presence.changed", self.silent.on_presence))
+        self._unsubs.append(self.bus.subscribe("presence.changed", self.reminders.on_presence))
         self._unsubs.append(self.bus.subscribe("freshstart.changed", self.compliance.on_plan))
+        if self.senses is not None:  # deleted on "What I keep": the open offer and the room go too
+            self._unsubs.append(self.bus.subscribe(
+                "keep.deleted", lambda e: self.senses.wipe() if e.data.get("kind") == "senses" else None))
         try:  # dates roll forward (next year's report, next quarter's tax) each start
             self.compliance.sync()
         except Exception:  # noqa: BLE001
@@ -2793,7 +3590,16 @@ class BasilApp:
         self.push.quiet_fn = self.notifier.quiet  # deals and page-watch hits found at night go out afterwards
         self.netwatch.on_up = self.push.send_waiting  # and on any later good check, for what a restart left
         self._unsubs.extend(self.beats.attach(self.bus, simulated_house=bool(getattr(self.hardware, "simulated", False))))
+        if self.local_mind is not None:
+            self.bus.spawn(self._local_tier(), name="local-tier")
+        self._unsubs.append(self.bus.subscribe("voice.listening", lambda _: self._on_wake()))
         if self.background:
+            self._warm_voice()
+            self.bus.spawn(self._check_backup_voice(), name="backup-voice")
+            from . import localfirst
+
+            if self.local_mind is not None and localfirst.resume_due(self):  # the last setup was still loading
+                self.bus.spawn(localfirst.setup(self, wait_s=localfirst.FINISH_WAIT_S), name="local-setup-resume")
             for engine in (self.stt, getattr(self.tts, "backend", None)):
                 warm = getattr(engine, "warm", None)
                 if callable(warm):  # load speech models now so the first voice turn isn't slow
@@ -2803,69 +3609,80 @@ class BasilApp:
             from . import preload
 
             preload.start()  # first-use imports happen now, on a side thread, not mid-conversation on the loop
-            self.reminders.start()
-            self.conditional.start()
-            self.skills.start_watching()
-            self.gym.start()
-            self.briefing.start()
-            self.checkins.start()
-            self.pc_admin.resume()  # admin jobs a restart left running
-            self.scout.start()
+            self._begin(self.reminders.start)
+            self._begin(self.conditional.start)
+            self._begin(self.skills.start_watching)
+            self._begin(self.gym.start)
+            self._begin(self.briefing.start)
+            self._begin(self.checkins.start)
+            self._begin(self.pc_admin.resume)  # admin jobs a restart left running
+            self._begin(self.scout.start)
             if self.settings.presence_enabled:
-                self.presence.start()
-            self.wake.start()
+                self._begin(self.presence.start)
+            self._begin(self.wake.start)
+            self._begin(self.wakelight.start)  # looks every 30 s; does nothing while the setting is off
             if self.settings.fresh_start_time:
-                self.daily_move.start()
-            self.inbox.start()
-            self.vitals.start()
-            self.garmin_sync.start()  # 10 min by day, hourly overnight, 2 min while a new activity's sets post
-            self.headsup.start()
-            self.station_health.start()
-            self.rewind.start()
-            self.backups.start()
+                self._begin(self.daily_move.start)
+            self._begin(self.inbox.start)
+            self._begin(self.vitals.start)
+            self._begin(self.garmin_sync.start)  # 10 min by day, hourly overnight, 2 min while a new activity's sets post
+            self._begin(self.headsup.start)
+            self._begin(self.station_health.start)
+            self._begin(self.rewind.start)
+            self._begin(self.backups.start)
             for note in self.startup_notes:
                 await self.notifier.notify("note", note, speak=False)
-            self.selfcheck.start()
+            self._begin(self.selfcheck.start)
             if self.flags.is_on("23-self-healing"):
-                self.watchdog.start()
-            self.letters.start()  # the 1st from 8 AM: last month's letter, once
-            self.quarterly.start()  # a quarter's last ten days: the reset draft is ready, said once
-            self.reportcard.start()  # Sunday from 6 PM: Basil's own week, once
-            self.localeval.start_loop()  # 2 AM: the local mind graded on the user's real questions (free, on this PC)
+                self._begin(self.watchdog.start)
+            self._begin(self.letters.start)  # the 1st from 8 AM: last month's letter, once
+            self._begin(self.quarterly.start)  # a quarter's last ten days: the reset draft is ready, said once
+            self._begin(self.reportcard.start)  # Sunday from 6 PM: Basil's own week, once
+            self._begin(self.localeval.start_loop)  # 2 AM: the local mind graded on the user's real questions (free, on this PC)
             # Google, Garmin, voice, Whisper, push, weather: OK or FAIL (cancelled by stop() if still waiting)
             self._startup_task = asyncio.get_running_loop().create_task(self._startup_check(), name="startup-check")
-            self.packages.start()
-            self.awaiting.start()
-            self.utilities.start()
-            self.utilitybills.start()
-            self.subscriptions.start()
-            self.vahub.start()
-            self.taxdocs.start()
-            self.usps.start()
-            self.flight.start()
-            self.power.start()
-            self.skillwriter.start_loop()
-            self.screens.start()
-            self.milestones.start()
-            self.leaveby.start()
-            self.travelcard.start()
-            self.staff.start()
+            self._begin(self.packages.start)
+            self._begin(self.awaiting.start)
+            self._begin(self.utilities.start)
+            self._begin(self.utilitybills.start)
+            self._begin(self.subscriptions.start)
+            self._begin(self.vahub.start)
+            self._begin(self.taxdocs.start)
+            self._begin(self.usps.start)
+            self._begin(self.flight.start)
+            self._begin(self.power.start)
+            self._begin(self.skillwriter.start_loop)
+            self._begin(self.screens.start)
+            self._begin(self.milestones.start)
+            self._begin(self.leaveby.start)
+            self._begin(self.travelcard.start)
+            self._begin(self.staff.start)
             if self.flags.is_on("23-price-watch"):  # polls shopping sites: off in a fresh store
-                self.pricewatch.start()
-            self.pagewatch.start()  # checks only while 23-watch-any-page is on
-            self.missionteams.start()  # Monday from 8 AM: each team's weekly deliverable, inside its budget
+                self._begin(self.pricewatch.start)
+            self._begin(self.pagewatch.start)  # checks only while 23-watch-any-page is on
+            self._begin(self.missionteams.start)  # Monday from 8 AM: each team's weekly deliverable, inside its budget
             if self.flags.is_on("23-program-radar"):  # polls grant/program sites: off in a fresh store
-                self.programradar.start()
-            self.jobradar.start()  # looks hourly; searches once a week, 9 AM-7 PM
-            extra("app.start", lambda app: None)(self)
-            self.nightshift.start()
-            self.claude_watch.start()  # every minute: tells the user once when Claude closes one of his requests
-            self.flightwatch.start()
-            self.bluetooth.start()
-            self.receipts.start()  # the morning after a deadline: the real count
+                self._begin(self.programradar.start)
+            if not self.generic:  # the first owner's coaching job search: a new install never pays for it
+                self._begin(self.jobradar.start)  # looks hourly; searches once a week, 9 AM-7 PM
+            if self.watches_github():
+                self._begin(self.namegrowth.start)  # Tactwell's public GitHub numbers, every 3 hours
+            self._begin(self.nightshift.start)
+            if self.automations is not None:
+                await self.automations.start()  # the rules the owner switched on
+            if self.senses is not None:
+                if self.automations is None:
+                    await self.senses.auto.start()
+                await self.senses.start()  # nothing at all until it's switched on
+            if not self.generic:  # watches the day with no switch yet: the owner's install only
+                self._begin(self.silent.start)  # predictions each morning; outcomes, checks and the owner model each night
+            self._begin(self.claude_watch.start)  # every minute: tells the user once when Claude closes one of their requests
+            self._begin(self.flightwatch.start)
+            self._begin(self.bluetooth.start)
+            self._begin(self.receipts.start)  # the morning after a deadline: the real count
             if self.flags.is_on("23-connectivity-probe"):  # off in a fresh/demo store: no outbound call at all
-                self.netwatch.start()  # every 5 min; every 7 while the internet is down
-            self.surround.start()  # surround was on before the restart: the relay comes back
+                self._begin(self.netwatch.start)  # every 5 min; every 7 while the internet is down
+            self._begin(self.surround.start)  # surround was on before the restart: the relay comes back
 
             async def warm_glance() -> None:  # so the first reply after a restart already knows his day
                 try:
@@ -2874,16 +3691,19 @@ class BasilApp:
                     log.debug("warming the glance failed", exc_info=True)
 
             self._warm_glance_task = asyncio.get_running_loop().create_task(warm_glance())
-            self.lockpin.start()
-            self.lockincl.start()
-            self.habackup.start()
-            self.focus.start_loop()
+            self._begin(self.lockpin.start)
+            self._begin(self.beside.start)
+            self._begin(self.lockincl.start)
+            self._begin(self.habackup.start)
+            self._begin(self.focus.start_loop)
             if self.settings.review_time:
-                self.review.start()
+                self._begin(self.review.start)
             if self.settings.reflect_time:
-                self.curiosity.start()
-            self.vision.start()
-            self.mindmap_updater.start()
+                self._begin(self.curiosity.start)
+            if not self.generic:  # reads the owner's own mail for his Claude chat's answers
+                self._begin(self.bridge.start)
+            self._begin(self.vision.start)
+            self._begin(self.mindmap_updater.start)
             if self.settings.local_mic:
                 from .voice.audio import EnergyVAD
                 from .voice.local_mic import LocalMicListener
@@ -2897,20 +3717,45 @@ class BasilApp:
                                             wake_gate=build_wake_gate(self.settings.wake_model,
                                                                       self.settings.wake_threshold))
                 self.mic.arbiter = self.stations  # the tablet heard the same "hey basil" louder: it answers
+                self.mic.on_wake = self._on_wake
                 # the mic to use whenever it's connected: the conversation speaker's own ("Speakers (desk mic" -> "desk mic")
                 self.mic.preferred = self.settings.conversation_speaker.replace("Speakers (", "").strip(" ()")
                 # the newest clips it sends Basil, kept on this PC to see what it really heard
                 self.mic.clip_dir = Path(self.settings.data_dir) / "voice_tests" / "live"
                 # a phone call on the speakerphone: the mic stops listening for "hey basil" until it ends
                 self._unsubs.append(self.bus.subscribe("phone.call", self.mic.on_phone_call))
+
+                def mic_notice(text: str) -> None:  # a mic that's gone is shown on the HUD: it can't be heard failing
+                    self.bus.spawn(self.notifier.notify("mic", text, speak=False, push=False), name="mic-notice")
+
+                self.mic.notice = mic_notice
                 try:
                     self.mic.start()
                 except RuntimeError as exc:
                     log.warning("local microphone is off: %s", exc)
                     self.mic = None
+                    mic_notice("The desk mic is off: the sound library it needs isn't installed on this PC.")
         await self.run_gate_proof()
         self.started = True
         await self.bus.publish("app.started", {"hardware": self.hardware.mode, "brain": self.brain.available})
+
+    @staticmethod
+    def _begin(start: Any) -> None:
+        """Start one background service; one that fails is logged and the rest still start. An async start runs
+        on the loop (called bare, it would never run at all) and its failure is logged the same way."""
+        name = type(getattr(start, "__self__", start)).__name__
+        try:
+            started = start()
+        except Exception:  # noqa: BLE001
+            log.exception("starting %s failed", name)
+            return
+        if asyncio.iscoroutine(started):
+            def done(task: asyncio.Task[Any]) -> None:
+                if not task.cancelled() and task.exception() is not None:
+                    log.error("starting %s failed", name, exc_info=task.exception())
+            BasilApp._starting.add(task := asyncio.get_running_loop().create_task(started))
+            task.add_done_callback(BasilApp._starting.discard)
+            task.add_done_callback(done)
 
     async def run_gate_proof(self) -> list[dict[str, Any]]:
         """Prove each mapped lock and the garage waits for the user's yes (dry run, no network). Says a failure once."""
@@ -2974,6 +3819,14 @@ class BasilApp:
         if not await attempt():
             self._ha_mcp_retry = asyncio.get_running_loop().create_task(keep_trying(), name="ha-mcp-retry")
 
+    def _last_voice(self) -> tuple[str, float] | None:
+        """(room, seconds ago) of the last voice a station heard, when that station is named for a room."""
+        heard = [s for s in self.stations.status()["stations"] if s["last_heard"]]
+        if not heard:
+            return None
+        last = max(heard, key=lambda s: s["last_heard"])
+        return "_".join(str(last["name"]).lower().split()), max(0.0, time.time() - float(last["last_heard"]))
+
     async def stop(self) -> None:
         if (retry := getattr(self, "_ha_mcp_retry", None)) is not None:
             retry.cancel()
@@ -3003,6 +3856,13 @@ class BasilApp:
             await self.voice.close()
         except Exception:  # noqa: BLE001
             log.exception("stopping voice answers failed")
+        if self.senses is not None:
+            await self.senses.stop()
+            if self.automations is None:
+                await self.senses.auto.stop()
+        if self.automations is not None:
+            await self.automations.stop()
+        await self.beside.stop()
         try:  # first, so nothing being stopped gets restarted
             await self.watchdog.stop()
             await self.letters.stop()
@@ -3011,21 +3871,21 @@ class BasilApp:
         except Exception:  # noqa: BLE001
             log.exception("watchdog stop failed")
         for service in (self.reminders, self.skills, self.gym, self.briefing, self.checkins, self.scout, self.presence,
-                        self.wake, self.vision, self.daily_move, self.inbox, self.curiosity, self.vitals, self.review,
+                        self.wake, self.wakelight, self.vision, self.daily_move, self.inbox, self.curiosity, self.bridge, self.vitals, self.review,
                         self.mindmap_updater, self.headsup, self.rewind, self.backups, self.packages, self.flight,
                         self.utilities, self.utilitybills, self.subscriptions, self.vahub, self.taxdocs, self.usps, self.lockpin, self.lockincl, self.habackup, self.awaiting, self.selfcheck,
                         self.station_health, self.power, self.screens, self.milestones, self.leaveby, self.travelcard, self.staff,
-                        self.pricewatch, self.pagewatch, self.missionteams, self.programradar, self.nightshift, self.flightwatch, self.conditional,
+                        self.pricewatch, self.pagewatch, self.missionteams, self.programradar, self.namegrowth, self.nightshift, self.flightwatch, self.conditional,
                         self.bluetooth, self.garmin_sync, self.receipts, self.netwatch, self.claude_watch, self.surround,
-                        self.localeval, self.jobradar, self.skillwriter, *extra("app.services", lambda app: ())(self)):
+                        self.localeval, self.jobradar, self.skillwriter, self.silent):
             try:
                 if service is not None:
                     await service.stop()
             except Exception:  # noqa: BLE001
                 log.exception("stopping %s failed", type(service).__name__)
         await self.focus.shutdown()
-        self.spotify.stop()  # a request still waiting for the phone's Spotify to wake
-        for name in ("_startup_task",):
+        await self.spotify.stop()  # drops a wait for the phone's Spotify, brings dipped music back up
+        for name in ("_startup_task", "_warm_glance_task", "_mix_task"):
             task = getattr(self, name, None)
             if task is not None:
                 task.cancel()

@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cloud_voice import ROOT, env_get, render  # noqa: E402
+from cloud_voice import ROOT, atomic, env_get, render  # noqa: E402
 
 BANK = ROOT / "voices" / "lines"
 
@@ -36,7 +36,7 @@ def main() -> int:
     seconds = round(max(0, len(audio) - 44) / 48000, 2)
     manifest["lines"].append({"slot": slot, "lang": lang, "text": text, "file": name, "seconds": seconds,
                               "source": "generated"})
-    (BANK / "lines.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic.write_text(BANK / "lines.json", json.dumps(manifest, ensure_ascii=False, indent=2))
     print(f"{name}: {seconds} s, back in {took:.1f} s")
     return 0
 

@@ -5,9 +5,10 @@ from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from basil.app import BasilApp
 from basil.clock import Clock
 from basil.cos.keydates import KeyDates
-from basil.cos.subscriptions import Subscriptions, parse_charge, recurring
+from basil.cos.subscriptions import SEEN, Subscriptions, parse_charge, recurring
 
 CHI = ZoneInfo("America/Chicago")
 TODAY = date(2026, 12, 3)
@@ -114,3 +115,24 @@ def test_a_receipt_paid_by_card_or_autopay_counts_and_a_card_statement_does_not(
     paid["snippet"] += " We charged your credit card by autopay."
     assert parse_charge(paid, "", CHI)["amount"] == 15.49
     assert parse_charge(mail("d", "Bank", "2026-11-15", "40.00", "Your credit card statement receipt"), "", CHI) is None
+
+
+async def test_what_renews_this_month_totals_only_what_is_still_to_come(db) -> None:  # type: ignore[no-untyped-def]
+    today = date(2026, 12, 13)
+    rows = [{"merchant": m, "amount": a, "every": "month", "next": n, "stated": st, "before": None}
+            for m, a, n, st in (("Gone", 3.0, "2026-12-05", True), ("Acme", 10.0, "2026-12-20", True),
+                                ("Beta", 5.5, "2026-12-31", False), ("Later", 99.0, "2027-01-02", True))]
+    clock = type("C", (), {"now": lambda self: datetime.combine(today, datetime.min.time())})()
+    subs = Subscriptions(db, clock, google=object())
+    subs.rows = lambda: rows  # type: ignore[method-assign]
+    db.set_setting(SEEN, '["x"]')
+    assert await subs.answer("Basil, what renews this month?") == (
+        "Still to renew in December: Acme $10.00 on Dec 20; Beta $5.50 around Dec 31. That's $15.50.")
+    rows.clear()
+    assert await subs.answer("what's renewing this month") == "Nothing else in your email receipts renews in December."
+
+
+async def test_renews_this_month_reaches_the_app(settings, fake_client, clock) -> None:  # type: ignore[no-untyped-def]
+    app = BasilApp(settings, client=fake_client, clock=clock, background=False)
+    said = await app.run_protocol_text("Basil, what renews this month?")  # type: ignore[attr-defined]
+    assert said is not None and "receipts" in said

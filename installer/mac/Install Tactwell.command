@@ -32,6 +32,7 @@ PY="$(find_python)" || {
   echo "1. A web page opens now (python.org). Download the \"macOS 64-bit universal2 installer\"."
   echo "2. Open the downloaded file and click through it."
   echo "3. Double-click Install Tactwell.command again."
+  echo "Installing Python needs an administrator's name and password. Without one, ask the person who gave you Tactwell for the one-line install, which brings its own Python and needs no password."
   open "https://www.python.org/downloads/macos/" 2>/dev/null || echo "Page: https://www.python.org/downloads/macos/"
   pause
   exit 2

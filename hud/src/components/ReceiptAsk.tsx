@@ -6,7 +6,7 @@ import { useData } from "./useData";
 
 type Pending = { id: string; target: number; unit: string; due: string; said: string; baseline: number };
 
-/** "Hold you to it?": a number the user just committed to in chat ("50 signatures by Sunday"). Kept, Basil checks the
+/** "Hold you to it?": a number the user just committed to in chat ("three workouts by Sunday"). Kept, Basil checks the
  *  real count the morning after the deadline and says how it went, plainly. Only the latest ask shows. */
 export default function ReceiptAsk({ version }: { version: number }) {
   const { data, reload } = useData<{ pending: Pending[] }>("/api/receipts", version);

@@ -10,12 +10,9 @@ Plain code, no model call. The feeds live in the "events_radar:feeds" setting (a
 the radar off, and Basil says so plainly). Unset, Basil reads DEFAULT_FEEDS: the public sources checked to answer
 a plain client. A "{month}" in a URL reads this month and next (YYYY-MM), for calendars whose feed
 is one month at a time. The City of Springfield's, the library's and the Springfield chamber's calendars answer automated
-clients with 403, and no school-district iCal feed was found, so they aren't read.
+clients with 403, so they aren't read.
 """
 from __future__ import annotations
-
-from ..localpack import L
-from ._extra import extra
 
 import json
 import logging
@@ -25,6 +22,8 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlparse
 
+from ..localpack import L, own
+
 log = logging.getLogger(__name__)
 
 FEEDS_KEY = "events_radar:feeds"
@@ -33,17 +32,16 @@ TTL_S = 6 * 3600
 AHEAD_DAYS = 21
 FETCH_TIMEOUT_S = 10
 # no built-in feeds: add your own iCal / race-listing URLs in the "events_radar:feeds" setting (a JSON list)
-DEFAULT_FEEDS: list[str] = []
+DEFAULT_FEEDS: list[str] = own("eventsradar.feeds", [])
 # race-site listings that aren't a day people gather
 _NOT_A_RACE = re.compile(r"\b(?:registration|membership|virtual|donations?|gift cards?|volunteer sign[- ]?ups?)\b", re.I)
 
 MATCH: dict[str, tuple[str, re.Pattern[str]]] = {
-    **extra("eventsradar.match", {}),
     "coaching": ("coaching clients", re.compile(
         r"\b(?:5k|10k|half marathon|marathon|fun run|race|triathlon|gym|crossfit|fitness|bootcamp|wellness|"
         r"health fair|powerlifting|strongman|yoga)\b", re.I)),
 }
-_ASK = re.compile(r"^(?:basil[, ]+)?(?:local events|events radar|what's happening (?:around|in) (?:town|springfield)|"
+_ASK = re.compile(L(r"^(?:basil[, ]+)?(?:local events|events radar|what's happening (?:around|in) (?:town|springfield)|") +
                   r"any (?:local )?events (?:worth going to|for coaching))\??$")
 
 
@@ -231,6 +229,8 @@ class EventsRadar:
                + " ".join(m["line"] + "." for m in matches[:3])) if matches else \
             "Nothing on the local calendars in the next three weeks matches your missions."
         failed = getattr(self, "_failed", [])
+        if not getattr(self, "_blind", False):  # kept for an ask with the internet down
+            self.db.set_setting("eventsradar.last", json.dumps({"at": now.isoformat(), "say": say}))
         if failed:
             missed = f"I couldn't read {', '.join(failed)} just now."
             say = missed if getattr(self, "_blind", False) else f"{say} {missed}"
@@ -278,6 +278,19 @@ class EventsRadar:
         return [{"key": f"eventsradar:{hit['uid']}", "kind": "opportunity", "icon": "calendar", "tone": "info",
                  "text": hit["line"], "short": hit["title"], "rank": 6, "urgent": False, "say": hit["line"] + "."}]
 
+    def offline_line(self, text: str) -> str | None:
+        """"Local events" with the internet down: the last reading, with its date."""
+        if not _ASK.match(re.sub(r"\s+", " ", str(text or "").strip().lower().rstrip("!.?"))):
+            return None
+        try:
+            last = json.loads(self.db.get_setting("eventsradar.last", "") or "null")
+        except ValueError:
+            return None
+        if not last:
+            return None
+        at = datetime.fromisoformat(last["at"])
+        return f"I'm offline. As of {at:%b} {at.day}: {last['say']}"
+
     async def answer(self, text: str) -> str | None:
         t = re.sub(r"\s+", " ", str(text or "").strip().lower().rstrip("!.?"))
         return (await self.scan())["say"] if _ASK.match(t) else None
@@ -293,19 +306,3 @@ def register_events_radar_tools(registry: Any, radar: EventsRadar) -> None:
         "local_events_radar", "local events in the next 3 weeks from public calendars and race listings, matched "
                               "to the user's missions (where coaching clients gather). Read-only.",
         obj_schema({}), show, category="info", timeout_s=30))
-
-
-async def test_next_week_shows_a_different_event() -> None:
-    class Later(Clock):
-        t = NOW
-
-        def now(self) -> datetime:
-            return self.t
-
-    clock = Later()
-    r = EventsRadar(DB(["https://example.org/events.ics"]), clock, fetch)
-    assert (await r.weekly_line())["uid"] == "expo-1"
-    clock.t = datetime(2026, 12, 7, 9, 0, tzinfo=TZ)  # the next Monday, the event still ahead
-    assert (await r.weekly_line())["uid"] == "race-1"
-    clock.t = datetime(2026, 12, 9, 9, 0, tzinfo=TZ)
-    assert (await r.weekly_line())["uid"] == "race-1"

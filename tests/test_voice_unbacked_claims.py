@@ -16,8 +16,7 @@ from basil.brain.claims import UNBACKED_REPLY, claims_action
 from basil.events import EventBus
 from basil.voice.pipeline import VoicePipeline
 from basil.voice.streaming import SentenceSpeaker
-from tests.test_desk_voice import QueueSpeakers, WavTTS
-from tests.test_desk_voice import Heard
+from tests.test_desk_voice import Heard, QueueSpeakers, WavTTS
 
 SESSION, ROOM = "voice:living_room", "living_room"
 
@@ -44,7 +43,7 @@ NOT_CLAIMS = [
     "The sun set at 5:12 tonight.",
     "Do you want me to turn on the lights?",
     "I'll need the internet for that.",
-    "I'm offline, so no email, Docs or Spotify. Lights, locks, timers and reminders still work.",
+    "I'm offline, so no email, Docs or Spotify. Lights, timers and reminders still work.",
     "I didn't do that, something went wrong.",
 ]
 

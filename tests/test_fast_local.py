@@ -3,7 +3,8 @@
 Dec 7: local voice replies took 137-143 s: gpt-oss-20b thinking at its default (medium) effort on a laptop CPU, at a
 16k context. Now:
 
-* gpt-oss answers voice turns at low reasoning effort (Ollama's ``reasoning_effort``; it can't switch thinking off);
+* gpt-oss answers voice turns at low reasoning effort (``think: "low"`` on Ollama's own API; it can't switch
+  thinking off);
 * a small tool-using model at a 4k context (Qwen3-4B-Instruct-2507, which doesn't think) gets a compact turn: about
   a dozen offline tools, a short prompt, everything fitted to 4,096 tokens, and it stays loaded (keep_alive -1),
   instead of being treated like a chat-only model with no tools;
@@ -32,13 +33,17 @@ class Ollama(FakeModelServer):
     def __init__(self, replies: list[Any], model: str, family: str, num_ctx: int, params: str = "") -> None:
         super().__init__(replies, model)
         self.family, self.num_ctx, self.params, self.generate = family, num_ctx, params, []
+        self.caps = None  # caps None: an Ollama that doesn't list capabilities
         app = self.server.app
         app.router.add_post("/api/show", self.show)
         app.router.add_post("/api/generate", self.gen)
 
     async def show(self, request: web.Request) -> web.Response:
-        return web.json_response({"parameters": f"num_ctx {self.num_ctx}\nstop \"<|end|>\"",
-                                  "details": {"family": self.family, "parameter_size": self.params}})
+        body = {"parameters": f"num_ctx {self.num_ctx}\nstop \"<|end|>\"",
+                "details": {"family": self.family, "parameter_size": self.params}}
+        if self.caps is not None:
+            body["capabilities"] = self.caps
+        return web.json_response(body)
 
     async def gen(self, request: web.Request) -> web.Response:
         self.generate.append(await request.json())
@@ -71,18 +76,19 @@ async def test_gpt_oss_answers_voice_at_low_effort(bus) -> None:  # type: ignore
         eng = LocalEngine(bus, ToolRegistry(), fake.url, "gpt-oss:20b", lambda: "You are Basil.")
         await eng.turn(_convo("weather?"), ToolContext(session="v", source="voice", user_text="weather?"), voice=True)
         await eng.turn(_convo("weather?"), ToolContext(session="c", source="chat", user_text="weather?"))
-    assert fake.requests[0].get("reasoning_effort") == "low"
-    assert "reasoning_effort" not in fake.requests[1]  # typed chat keeps the model's own default
+    assert fake.requests[0].get("think") == "low"  # Ollama's own API takes the level as "think"
+    assert "think" not in fake.requests[1]  # typed chat keeps the model's own default
 
 
 async def test_other_models_get_no_effort_setting(bus) -> None:  # type: ignore[no-untyped-def]
     async with Ollama([words("Hi.")], "qwen3:14b", "qwen3", 16384) as fake:
         eng = LocalEngine(bus, ToolRegistry(), fake.url, "qwen3:14b", lambda: "S")
         await eng.turn(_convo("hi"), ToolContext(session="v", source="voice", user_text="hi"), voice=True)
-    assert "reasoning_effort" not in fake.requests[0]
+    assert fake.requests[0].get("think") != "low" and "reasoning_effort" not in fake.requests[0]
 
 
-async def test_a_4k_qwen3_gets_a_compact_turn_with_offline_tools(bus) -> None:  # type: ignore[no-untyped-def]
+async def test_a_4k_qwen3_gets_a_compact_turn_with_offline_tools(bus, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("BASIL_TOOL_PRUNING", "0")  # the fixed compact list; pruned: tests/test_tool_pruning.py
     model = "tactwell-fast"
     async with Ollama([words("Done, the kitchen light is on.")], model, "qwen3", 4096) as fake:
         eng = LocalEngine(bus, _registry(), fake.url, model, lambda: "You are Basil. " + "Persona. " * 2000)
@@ -91,7 +97,8 @@ async def test_a_4k_qwen3_gets_a_compact_turn_with_offline_tools(bus) -> None:  
         await eng.keep_warm()
     sent = fake.requests[0]
     names = [t["function"]["name"] for t in sent["tools"]]
-    assert 10 <= len(names) <= 15 and set(names) <= set(FAST_TOOLS)
+    # the tool router (Dec 8) shows 5 to 10 of the compact tier's tools: the lights among them
+    assert 5 <= len(names) <= 10 and set(names) <= set(FAST_TOOLS) and "set_light" in names
     assert not set(names) & local_engine.CLOUD_TOOLS
     used = approx_tokens(sent["messages"][0]["content"]) + sum(approx_tokens(m) for m in sent["messages"][1:])
     assert used + approx_tokens(sent["tools"]) + local_engine.MAX_TOKENS <= 4096  # as the engine counts it
@@ -100,11 +107,26 @@ async def test_a_4k_qwen3_gets_a_compact_turn_with_offline_tools(bus) -> None:  
     assert fake.generate and fake.generate[-1]["keep_alive"] == -1  # stays loaded: no reload on the next ask
 
 
-async def test_a_4k_chat_only_model_is_still_the_plain_turn(bus) -> None:  # type: ignore[no-untyped-def]
-    async with Ollama([words("Hello.")], "llama3.2", "llama", 4096) as fake:
+async def test_a_4k_tool_model_of_another_family_gets_the_compact_turn(bus) -> None:  # type: ignore[no-untyped-def]
+    # Dec 8 tool test: every tool-using model made with less than 16k gets the compact turn, whatever its family
+    async with Ollama([words("Hello.")], "llama3.1:8b", "llama", 4096) as fake:
+        fake.params = "8.0B"
+        eng = LocalEngine(bus, _registry(), fake.url, "llama3.1:8b", lambda: "S")
+        assert await eng.tier() == "compact"
+
+
+async def test_llama32_and_gemma3_only_chat(bus) -> None:  # type: ignore[no-untyped-def]
+    # weak at tools (llama3.2 3B: 2-4 of 33 on Dec 8) or without them (gemma3): never offered tools
+    async with Ollama([words("Hi there.")], "llama3.2", "llama", 4096) as fake:
+        fake.params = "3.2B"
         eng = LocalEngine(bus, _registry(), fake.url, "llama3.2", lambda: "S")
-        await eng.turn(_convo("hi"), ToolContext(session="v", source="voice", user_text="hi"), voice=True)
-    assert "tools" not in fake.requests[0]
+        assert await eng.tier() == "chat"
+        out = await eng.turn(_convo("hi"), ToolContext(session="v", source="voice", user_text="hi"), voice=True)
+    assert "tools" not in fake.requests[0] and out["text"] == "Hi there."
+    async with Ollama([], "gemma3:4b", "gemma3", 8192) as fake:
+        fake.caps = ["completion", "vision"]
+        eng = LocalEngine(bus, _registry(), fake.url, "gemma3:4b", lambda: "S")
+        assert await eng.tier() == "chat"
 
 
 async def test_a_16k_llama32_copy_is_offered_no_tools(bus) -> None:  # type: ignore[no-untyped-def]
@@ -113,20 +135,17 @@ async def test_a_16k_llama32_copy_is_offered_no_tools(bus) -> None:  # type: ign
         eng = LocalEngine(bus, _registry(), fake.url, "tactwell", lambda: "S")
         await eng.turn(_convo("turn on the kitchen light"),
                        ToolContext(session="v", source="voice", user_text="turn on the kitchen light"), voice=True)
-        assert await eng.tier("tactwell") == "small"
+        assert await eng.tier("tactwell") == "chat"
     assert "tools" not in fake.requests[0]
-    async with Ollama([], "llama3.1:8b", "llama", 16384, "8.0B") as fake:  # a bigger llama keeps its tools
-        eng = LocalEngine(bus, ToolRegistry(), fake.url, "gpt-oss:20b", lambda: "S")
-        assert await eng.tier("llama3.1:8b") == "full"
 
 
 async def test_the_picker_takes_a_compact_model(bus) -> None:  # type: ignore[no-untyped-def]
     async with Ollama([], "tactwell-fast", "qwen3", 4096) as fake:
         eng = LocalEngine(bus, ToolRegistry(), fake.url, "gpt-oss:20b", lambda: "S")
         assert await eng.tier("tactwell-fast") == "compact"
-    async with Ollama([], "llama3.2", "llama", 4096) as fake:
+    async with Ollama([], "llama3.2", "llama", 4096, "3.2B") as fake:
         eng = LocalEngine(bus, ToolRegistry(), fake.url, "gpt-oss:20b", lambda: "S")
-        assert await eng.tier("llama3.2") == "small"
+        assert await eng.tier("llama3.2") == "chat"
 
 
 def test_the_fast_modelfile() -> None:

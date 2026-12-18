@@ -80,12 +80,16 @@ try {
         exit 1
     }
 
-    # 7. Restart Basil.
+    # 7. Restart Basil: end him, and his supervisor starts the new code with its output in data\logs\basil.log.
+    #    A supervisor that's already running does that within seconds, and the one started here exits at once;
+    #    with none running, this one takes over. Never a bare "basil serve": nothing would log or watch it.
+    #    Not while the user is talking to him (Dec 14: a restart cut off a reply): waits for quiet, 10 minutes at most.
+    & $py -m basil.supervise wait-quiet | Out-Null
     Get-CimInstance Win32_Process |
         Where-Object { $_.CommandLine -match '-m basil serve' } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 3
-    Start-Process -FilePath $py -ArgumentList '-m', 'basil', 'serve' -WorkingDirectory $repo -WindowStyle Hidden
+    Start-Process -FilePath (Join-Path $repo '.venv\Scripts\pythonw.exe') -ArgumentList '-m', 'basil.supervise' -WorkingDirectory $repo
     Write-Result "OK $($before.Substring(0,7)) -> $($after.Substring(0,7)). Basil restarted."
 } catch {
     Write-Result "ERROR: $($_.Exception.Message)"

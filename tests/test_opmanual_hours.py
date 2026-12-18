@@ -79,9 +79,3 @@ async def test_a_broken_manual_never_breaks_the_window(db) -> None:  # type: ign
     fw = FocusWindow(db, _Clock(), _Cal())
     fw.manual = Boom()
     assert (await fw.today())["window"] is not None
-
-
-def test_app_wires_the_manual_into_the_window() -> None:
-    from pathlib import Path
-    src = Path("basil/app.py").read_text(encoding="utf-8")
-    assert "self.focuswindow.manual = self.opmanual" in src

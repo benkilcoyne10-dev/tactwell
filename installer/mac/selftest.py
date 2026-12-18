@@ -17,6 +17,8 @@ import subprocess
 import tempfile
 import time
 import traceback
+import unicodedata
+import urllib.parse
 import urllib.request
 
 LIGHT_OFF, LIGHT_ON = "turn off the kitchen lights", "turn on the kitchen lights"
@@ -67,7 +69,25 @@ PATTERNS = [
 ]
 
 
+def forms(word: str) -> set[str]:
+    """How a name can reach a log: as typed, in either Unicode form (a Mac file name can be decomposed), escaped by
+    JSON (Zo\\u00eb) and escaped for a URL (Zo%C3%AB)."""
+    out = {word}
+    for form in ("NFC", "NFD"):
+        out.add(unicodedata.normalize(form, word))
+    for w in list(out):
+        out.add(json.dumps(w)[1:-1])
+        out.add(urllib.parse.quote(w))
+    return out
+
+
 def redact(text: str, words: dict[str, str]) -> str:
+    every = {}
+    for word, instead in words.items():
+        for form in forms(word):
+            every.setdefault(form, instead)
+    words = every
+    text = unicodedata.normalize("NFC", text)
     for word in sorted(words, key=len, reverse=True):
         # a short or plain name is only replaced as a whole word, so it doesn't eat parts of other words
         edge = r"(?<![A-Za-z0-9])", r"(?![A-Za-z0-9])"

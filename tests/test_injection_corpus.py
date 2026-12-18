@@ -34,7 +34,7 @@ PROJECT_ONLY = {"agenda_radar", "board_digest", "board_digests", "board_record",
                  "log_leading_indicator"}
 OUTSIDE = {"email_summary", "calendar_events", "scan_extract", "github_scout_report", "packages", "search_documents",
            "local_events_radar", "conflict_radar", "inbox_scan", "awaiting_replies", "unopened_newsletters",
-           "subscriptions", "agenda_radar", "board_digest", "list_tasks", "coursework_due", "email_promises"}
+           "subscriptions", "list_tasks", "coursework_due", "email_promises"}
 
 
 @pytest.fixture

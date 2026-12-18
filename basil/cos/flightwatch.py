@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 SOURCE = "https://www.flightstats.com/v2/flight-tracker/{carrier}/{number}?year={y}&month={m}&date={d}"
 UA = "Mozilla/5.0 (compatible; BasilFlightWatch/1.0; personal flight check)"
 WINDOW_BEFORE = timedelta(hours=4)
+ASKED_BEFORE = timedelta(hours=24)  # when the user asks, tomorrow's flight counts too
 INTERVAL_S = 600.0
 DELAY_STEP_MIN = 15
 STATE_KEY = "flightwatch.state"
@@ -142,7 +143,8 @@ class FlightWatch:
             data = {}
         return data if isinstance(data, dict) else {}
 
-    def _watched(self, legs: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    def _watched(self, legs: list[dict[str, Any]], now: datetime,
+                 before: timedelta = WINDOW_BEFORE) -> list[dict[str, Any]]:
         state = self.state()
 
         def late(leg: dict[str, Any]) -> timedelta:  # a delayed flight is watched until it can really have landed
@@ -151,16 +153,16 @@ class FlightWatch:
             return timedelta(minutes=max(0, int((seen or {}).get("delay_min") or 0)))
 
         return [leg for leg in legs if CODE.match(str(leg.get("code") or "").strip())
-                and leg["dep"] - WINDOW_BEFORE <= now <= leg["arr"] + timedelta(minutes=30) + late(leg)]
+                and leg["dep"] - before <= now <= leg["arr"] + timedelta(minutes=30) + late(leg)]
 
-    async def check(self) -> list[dict[str, Any]]:
+    async def check(self, before: timedelta = WINDOW_BEFORE) -> list[dict[str, Any]]:
         """One look at every leg in its window; pushes what changed. Returns what each leg looks like now."""
         async with self.__dict__.setdefault("_checking", asyncio.Lock()):  # "check now" beside the timed pass
-            return await self._check()
+            return await self._check(before)
 
-    async def _check(self) -> list[dict[str, Any]]:
+    async def _check(self, before: timedelta) -> list[dict[str, Any]]:
         now = self.clock.now()
-        legs = self._watched(await self.legs(), now)
+        legs = self._watched(await self.legs(), now, before)
         state = self.state()
         seen: list[dict[str, Any]] = []
         for leg in legs:
@@ -219,11 +221,13 @@ def register_flightwatch_tools(registry: Any, watch: FlightWatch) -> None:
     from ..skills.registry import Tool, obj_schema
 
     async def flight_status(a: dict[str, Any], c: Any) -> Any:
-        found = await watch.check() if a.get("check_now") else watch.status()
+        found = [] if a.get("check_now") else watch.status()
+        found = found or await watch.check(ASKED_BEFORE)
         return {"flights": found, "note": "Live from FlightStats for the legs on the user's calendar (gate, terminal, "
-                                          "delay, cancellation). Empty when no leg departs within 4 hours."}
+                                          "delay, cancellation). Empty when no leg departs within 24 hours or the page "
+                                          "could not be read."}
 
-    registry.register(Tool("flight_status", "Live status of the user's flights today from the calendar legs: departure "
+    registry.register(Tool("flight_status", "Live status of the user's flights in the next 24 hours from the calendar legs: departure "
                            "gate and terminal, arrival gate, delay, cancellation. check_now looks again now.",
                            obj_schema({"check_now": {"type": "boolean"}}), flight_status, category="info",
                            timeout_s=90))

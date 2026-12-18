@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import wave
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -43,6 +44,27 @@ def wav_to_pcm(data: bytes) -> tuple[np.ndarray, int]:
     return samples, rate
 
 
+# Silence ahead of a clip played on a speaker that has gone quiet. The station's speakerphone (USB or Bluetooth) is woken by
+# the clip's own first samples and swallows them: the start of Basil's first sentence went missing (Dec 11: "First
+# half of his first sentence is cut off a lot"). The PC's speakerphone has a stream that stays open for the same reason
+# (StandingStream in hal/simulator.py, with the same 0.25 s lead plus its buffer); a clip sent away can't keep one.
+COLD_LEAD_S = 0.4
+
+
+def lead_silence(wav: bytes, seconds: float = COLD_LEAD_S) -> bytes:
+    """The WAV clip with ``seconds`` of silence ahead of it. Anything that isn't a WAV goes out as it came."""
+    try:
+        with wave.open(io.BytesIO(wav), "rb") as src:
+            params, frames = src.getparams(), src.readframes(src.getnframes())
+        out = io.BytesIO()
+        with wave.open(out, "wb") as dst:
+            dst.setparams(params)
+            dst.writeframes(bytes(int(params.framerate * seconds) * params.nchannels * params.sampwidth) + frames)
+        return out.getvalue()
+    except (wave.Error, EOFError, ValueError):
+        return wav
+
+
 def resample(samples: np.ndarray, rate: int, target: int = 16000) -> np.ndarray:
     if rate == target or len(samples) == 0:
         return samples.astype(np.float32)
@@ -61,6 +83,16 @@ def rms(samples: np.ndarray) -> float:
 
 def is_wav(data: bytes) -> bool:
     return len(data) > 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+
+
+_LONG_TAKE_UNTIL = 0.0
+LONG_TAKE_PAUSE_MS, LONG_TAKE_MAX_S = 3000, 90.0
+
+
+def long_take(seconds: float) -> None:
+    """For this long (0 ends it), a clip may run to 90 s and thinking pauses don't end it: a dictated entry."""
+    global _LONG_TAKE_UNTIL
+    _LONG_TAKE_UNTIL = time.monotonic() + seconds if seconds else 0.0
 
 
 @dataclass
@@ -103,6 +135,7 @@ class EnergyVAD:
         f = self.floor() if self.floor_start > 0 else 0.0
         return max(self.start_rms, f * self.floor_start), max(self.stop_rms, f * self.floor_stop)
     _pre: list[np.ndarray] = field(default_factory=list)
+    _rest: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))  # less than a frame: next call's
     _buffer: list[np.ndarray] = field(default_factory=list)
     _asked_at: int = 0
     _speaking: bool = False
@@ -117,7 +150,12 @@ class EnergyVAD:
         """Feed audio; returns any utterances that just finished."""
         done: list[np.ndarray] = []
         chunk = np.asarray(chunk, dtype=np.float32).reshape(-1)
-        for start in range(0, len(chunk), self.frame_len):
+        # every frame counted as frame_ms must be that long: a 100 ms mic block used to count as 120 (a 10 ms tail
+        # counted as 30), so a long sentence was cut at 12.5 s instead of 15
+        chunk = np.concatenate([self._rest, chunk])
+        whole = len(chunk) - len(chunk) % self.frame_len
+        self._rest = chunk[whole:].copy()
+        for start in range(0, whole, self.frame_len):
             frame = chunk[start:start + self.frame_len]
             level = rms(frame)
             voice = True if self.voice_check is None else bool(self.voice_check(frame))  # every frame: it keeps state
@@ -152,8 +190,11 @@ class EnergyVAD:
             else:
                 self._silence = 0
                 self._asked_at = 0
-            finished = self._speech_ms >= self.max_speech_s * 1000
-            if not finished and self._silence >= self.silence_ms:
+            long = time.monotonic() < _LONG_TAKE_UNTIL
+            finished = self._speech_ms >= (LONG_TAKE_MAX_S if long else self.max_speech_s) * 1000
+            if long:
+                finished = finished or self._silence >= LONG_TAKE_PAUSE_MS
+            elif not finished and self._silence >= self.silence_ms:
                 if self.end_of_turn is None or self._silence >= self.max_hold_ms:
                     finished = True
                 elif self._asked_at == 0 or self._silence - self._asked_at >= 500:

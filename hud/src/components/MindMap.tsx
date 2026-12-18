@@ -273,7 +273,7 @@ export default function MindMap({ basil }: { basil: Basil }) {
             {head ? "All" : "Your map"}
           </button>
           {head && map.trail(head.id).map((n) => (
-            <button key={n.id} className={`flex items-center gap-1 rounded-lg px-1 py-1 ${n.id === head.id ? "font-semibold text-text" : "text-dim hover:text-text"}`} onClick={() => go(n.id)}>
+            <button key={n.id} aria-current={n.id === head.id ? "true" : undefined} className={`flex items-center gap-1 rounded-lg px-1 py-1 ${n.id === head.id ? "font-semibold text-text" : "text-dim hover:text-text"}`} onClick={() => go(n.id)}>
               <Icon name="chevron" size={12} className="text-faint" />{shortLabel(n.label, 24)}
             </button>
           ))}

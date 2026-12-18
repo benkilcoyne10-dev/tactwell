@@ -4,7 +4,6 @@ The morning reveal runs these as live demos. A phrase that fails here stopped wo
 the phrase out of its changelog entry."""
 from __future__ import annotations
 
-from basil.app import has_private
 import re
 import sys
 from datetime import date, timedelta
@@ -12,15 +11,17 @@ from pathlib import Path
 
 import pytest
 
-from basil.app import BasilApp
+from basil.app import BasilApp, has_private
 from basil.flags import OFF_IN_FRESH_STORE
 from tests.conftest import FakeAnthropic
 
 LOG = Path(__file__).resolve().parent.parent / "CHANGELOG_AUTO.md"
 if not LOG.exists():
     pytest.skip("this copy ships without CHANGELOG_AUTO.md", allow_module_level=True)
-# instant only with the user's Spotify signed in, which no test has; tests/test_spotify*.py cover those routes
-SPOTIFY = re.compile(r"play my .+ playlist|what's playing", re.I)
+# instant only with something no test has: the user's Spotify signed in, or a fetched forecast (the settings here have
+# no location), or door sensors (the simulator has locks only). tests/test_spotify*.py, tests/test_weather_instant.py
+# and tests/test_instant.py cover those routes. "Where did I park" needs a saved spot (tests/test_instant_parked.py)
+NEEDS_LIVE = re.compile(r"play my .+ playlist|what's playing|what's the weather|is anything open|where did i park", re.I)
 
 
 def try_phrases(text: str, days: int = 14) -> list[str]:
@@ -58,8 +59,8 @@ PROJECT = re.compile(r"project|leading indicators|garden club|talk prep|plan roo
 
 
 async def test_every_try_phrase_is_still_instant(settings, clock):
-    phrases = [p for p in try_phrases(LOG.read_text(encoding="utf-8")) if not SPOTIFY.search(p) and (has_private() or not PROJECT.search(p))
-               and (sys.platform == "win32" or not WINDOWS_ONLY.search(p))]
+    phrases = [p for p in try_phrases(LOG.read_text(encoding="utf-8")) if not NEEDS_LIVE.search(p)
+               and (has_private() or not PROJECT.search(p)) and (sys.platform == "win32" or not WINDOWS_ONLY.search(p))]
     assert phrases
     client = FakeAnthropic()
     basil = BasilApp(settings, client, clock=clock, background=False, mcp_config={})

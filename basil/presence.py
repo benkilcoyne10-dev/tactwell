@@ -28,6 +28,7 @@ import socket
 import subprocess
 import time
 from typing import Any
+from .claude_runner import clean_env
 
 log = logging.getLogger(__name__)
 TAILSCALE = r"C:\Program Files\Tailscale\tailscale.exe"
@@ -67,7 +68,7 @@ async def output_of(argv: list[str], timeout: float) -> bytes:
     (the loop watchdog named this for 988 ms), and on the loop that stalled the voice and the surround stream."""
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     done = await asyncio.to_thread(subprocess.run, argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL, timeout=timeout, creationflags=flags)
+                                   stderr=subprocess.DEVNULL, timeout=timeout, creationflags=flags, env=clean_env())
     return done.stdout
 
 
@@ -89,6 +90,19 @@ async def current_wifi() -> str | None:
     return None
 
 
+def recent_motion(state: dict[str, Any], now_ts: float, within_s: float = 600.0, ignore: Any = ()) -> bool:
+    """True when any room's motion sensor is on, or last changed inside ``within_s``. ``ignore``: rooms whose sensor
+    fires with nobody there. False with no sensors, so presence then goes by the phone alone."""
+    from .autonomy.rules import _ts
+
+    for key, room in (state.get("rooms") or {}).items():
+        if key in ignore:
+            continue
+        if room.get("motion") or (_ts(room.get("last_motion")) or 0.0) > now_ts - within_s:
+            return True
+    return False
+
+
 def classify(peer: dict[str, Any], local: list[ipaddress._BaseNetwork]) -> str:
     """home | away | unknown for one Tailscale peer."""
     if not peer.get("Online"):
@@ -108,7 +122,8 @@ def classify(peer: dict[str, Any], local: list[ipaddress._BaseNetwork]) -> str:
 class Presence:
     def __init__(self, bus: Any, clock: Any, home: Any, notifier: Any, device: str = "", autonomy: str = "suggest",
                  interval: float = 60.0, leave_minutes: float = 10.0, runner: Any = None, db: Any = None,
-                 home_wifi: str = "", wifi_fn: Any = None, welcome_after_min: float = 15.0) -> None:
+                 home_wifi: str = "", wifi_fn: Any = None, welcome_after_min: float = 15.0,
+                 confirm_minutes: float = 15.0, door_window_minutes: float = 30.0) -> None:
         self.db = db
         # A laptop travels: "same network as this PC" only means home on a Wi-Fi marked as home.
         self._home_wifi_cfg = [s.strip() for s in home_wifi.split(",") if s.strip()]
@@ -123,6 +138,12 @@ class Presence:
         self.autonomy = autonomy
         self.interval = interval
         self.leave_minutes = leave_minutes
+        # Dec 10: 13 of 13 "away" spells had motion at home. A sleeping phone drops off Tailscale's direct path for
+        # hours, so away now takes the phone gone for this long with the house quiet the whole time...
+        self.confirm_minutes = confirm_minutes
+        # ...and, in a house with door sensors, a door opened or closed within this long before the phone went
+        self.door_window_minutes = door_window_minutes
+        self._gone_since: float | None = None  # first check of the current "phone away" run
         self._runner = runner  # for tests: async () -> status dict
         self.state = "unknown"
         self.since = time.time()
@@ -133,7 +154,12 @@ class Presence:
         self.journal: Any = None  # the undo journal, so "undo" reverses away mode (set by the app)
         # The user's phone connected to this PC over Bluetooth (basil/bluetooth.py, set by the app): async () -> bool | None
         self.bt_near_fn: Any = None
-        self.via = ""  # what the last sighting went by: "bluetooth" or "tailscale"
+        self.via = ""  # what the last sighting went by: "bluetooth", "tailscale" or "house" (its sensors)
+        self.phone = "unknown"  # the phone's own reading, before the house has its say
+        self.phone_since = time.time()
+        # the house's own sensors saw someone in the last few minutes (set by the app): async () -> bool. The phone
+        # drops off Bluetooth in the garage gym while the user is still here (Dec 4), so the phone alone never means away.
+        self.occupied_fn: Any = None
         self._saved = self._load()  # home or away before the restart, used by the first sighting
 
     def _load(self) -> dict[str, Any] | None:
@@ -146,6 +172,18 @@ class Presence:
         if self.db is not None:
             self.db.set_setting("presence.last", json.dumps(
                 {"state": self.state, "since": self.since, "suggested": self._suggested_away}))
+
+    def changes(self) -> list[dict[str, Any]]:
+        """The last arrivals and departures, oldest first: {"state", "at", "restarted"}."""
+        if self.db is None:
+            return []
+        return json.loads(self.db.get_setting("presence.changes", "[]") or "[]")
+
+    def _log_change(self, state: str, at: float, restarted: bool) -> None:
+        # restarted: it happened while Basil was off, so "at" is only when he first saw it
+        if self.db is not None:
+            entry = {"state": state, "at": at, "restarted": restarted}
+            self.db.set_setting("presence.changes", json.dumps([*self.changes(), entry][-40:]))
 
     async def _status(self) -> dict[str, Any] | None:
         if self._runner is not None:
@@ -202,6 +240,30 @@ class Presence:
             log.debug("bluetooth presence check failed", exc_info=True)
             return False
 
+    async def _occupied(self) -> bool:
+        if self.occupied_fn is None:
+            return False
+        try:
+            return bool(await self.occupied_fn())
+        except Exception:  # noqa: BLE001 - unreadable sensors never decide presence
+            log.debug("house sensor presence check failed", exc_info=True)
+            return False
+
+    async def _left_by_door(self, gone_since: float) -> bool:
+        """A door opened or closed shortly before the phone went (always True in a house with no door sensors). A door
+        whose sensor hasn't changed in days (Dec 10: the front door read open since Dec 9) shows no way out, so the
+        phone alone never means away there."""
+        try:
+            doors = (await self.home.get_state()).get("doors") or {}
+        except Exception:  # noqa: BLE001 - an unreadable house shows no way out: nothing changes
+            return False
+        if not doors:
+            return True
+        from .autonomy.rules import _ts
+
+        after = gone_since - self.door_window_minutes * 60
+        return any((_ts(d.get("changed_at")) or 0.0) >= after for d in doors.values())
+
     async def check(self) -> str:
         status = await self._status()
         peer = self._pick(status) if status else None
@@ -217,6 +279,20 @@ class Presence:
         # house. And not when this PC is on some other known Wi-Fi: a laptop at a café with the user beside it isn't home.
         if seen != "home" and pc_home is not False and await self._bt_near():
             seen, via = "home", "bluetooth"
+        if seen != self.phone:
+            self.phone, self.phone_since = seen, time.time()
+        occupied = (seen == "away" or self.state == "away") and await self._occupied()
+        if self.state == "away" and occupied:
+            seen, via = "home", "house"  # someone moving in the house means he's still (or back) here
+        elif seen == "away" and occupied:
+            seen, via = "unknown", ""  # someone is moving in the house: nothing changes on the phone's word
+        if seen == "away" and self.state != "away":
+            now = time.time()
+            self._gone_since = self._gone_since or now
+            if now - self._gone_since < self.confirm_minutes * 60 or not await self._left_by_door(self._gone_since):
+                seen, via = "unknown", ""  # not yet: several minutes of missed sightings, quiet, and a way out
+        elif seen != "unknown" or occupied:
+            self._gone_since = None  # seen home, or someone moved: the run of missed sightings starts over
         if via:
             self.via = via
         if seen == self.state:
@@ -226,12 +302,14 @@ class Presence:
             self._candidate = (seen, count + 1 if name == seen else 1)
             if self._candidate[1] >= 2 and seen != "unknown":
                 await self._change(seen)
-        if self.state == "away" and not self._suggested_away and time.time() - self.since > self.leave_minutes * 60:
-            self._suggested_away = True
+        if self.state == "away" and not occupied and not self._suggested_away \
+                and time.time() - self.since > self.leave_minutes * 60:
             state = await self.home.get_state()
-            # the simulator's pretend house has nothing to arm, so offering to set it to Away is noise
-            if state.get("mode") == "home" and state.get("hardware") != "simulator":
-                await self._away(state)
+            if state.get("connected") is not False:  # no house, or a dropped one: wait until it can be read
+                self._suggested_away = True
+                # the simulator's pretend house has nothing to arm, so offering to set it to Away is noise
+                if state.get("mode") == "home" and state.get("hardware") != "simulator":
+                    await self._away(state)
         return self.state
 
     # ------------------------------------------------------------------ away mode
@@ -373,7 +451,8 @@ class Presence:
     async def _change(self, new: str) -> None:
         old, since, suggested = self.state, self.since, False
         saved, self._saved = self._saved, None
-        if old == "unknown" and saved:  # the first sighting after a restart
+        restarted = old == "unknown" and bool(saved)
+        if restarted:  # the first sighting after a restart
             old, since, suggested = saved["state"], saved["since"], bool(saved.get("suggested"))
         resumed = old == new  # still where he was before the restart: nothing happened
         away_for_min = (time.time() - since) / 60
@@ -383,6 +462,9 @@ class Presence:
         await self.bus.publish("presence.changed", {"state": new, "previous": "unknown" if resumed else old})
         if resumed:
             return
+        if old in ("home", "away"):
+            # leaving is timed from the first missed sighting, not from when it was confirmed
+            self._log_change(new, (self._gone_since if new == "away" else None) or self.since, restarted)
         if old in ("home", "away"):  # a real transition, not the very first sighting
             await self._fire("arrive" if new == "home" else "leave")
         if new == "home" and old == "away" and away_for_min >= self.welcome_after_min:
@@ -417,7 +499,9 @@ class Presence:
                     report = await self.report_fn()
                 except Exception:  # noqa: BLE001
                     log.exception("welcome-home report failed")
-            await self.notifier.notify("presence", f"{lead} {report}".strip())
+            # across a restart the house is still put back and the notice kept, but nothing is said aloud: Basil
+            # coming back up is not the user coming home (Dec 4: "random announcements ... every time it's reset")
+            await self.notifier.notify("presence", f"{lead} {report}".strip(), speak=not restarted)
 
     def describe(self) -> str:
         if self.state == "unknown":

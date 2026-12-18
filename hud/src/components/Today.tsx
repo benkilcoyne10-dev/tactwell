@@ -1,6 +1,6 @@
 import { NAME } from "../brand";
 import { hm, md, wdl } from "../clock";
-import { Suspense, lazy, useEffect, useMemo, useState, type ComponentType } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { api, post } from "../api";
 import type { Basil } from "../useBasil";
 import CouldntLoad from "./CouldntLoad";
@@ -14,22 +14,27 @@ import TravelCard, { useTrip } from "./TravelCard";
 const WeekendCard = lazy(() => import("./WeekendCard"));
 import { MoodLine } from "./MoodLine";
 import MissedDigest from "./MissedDigest";
+import MorningCard from "./MorningCard";
 import OvernightCard from "./OvernightCard";
 // below the first screen: loaded and mounted only when scrolled near (NearView)
 const KeyDatesHorizon = lazy(() => import("./KeyDatesHorizon"));
 import DayRing from "./DayRing";
 import { CALENDAR_UNREAD, unlockedDoors } from "../truth";
 import AttentionQueue, { openHud } from "./AttentionQueue";
-import { eventIcon, eventTitle, flightChips, gapNote, glanceOf, heroFacts, hueFor, isDeadline, packageMarkers,
+import CountUp from "./CountUp";
+import { eventIcon, eventTitle, flightChips, gapNote, glanceOf, heroFacts, hueFor, isDeadline, packageMarkers, foldPast,
   placeName, eventDays, listedDay, weekDays, type KeyDate, type PkgMarker } from "../lib";
 import { currentWeather, dayChip } from "../reviewToday";
 // shown only around the move: loaded after first paint
 const MoveInCard = lazy(() => import("./MoveInCard"));
+// the pack card is a named export: FirstRun's default is the app-wide welcome, which App already shows
+const FirstRunCard = lazy(() => import("./FirstRun").then((m) => ({ default: m.FirstRunCard })));
 import ArrivingCard, { type Pkg } from "./ArrivingCard";
-import Sheet from "./Sheet";
 // below the fold: Needs you, the habits dock and the inbox sheet load in their own chunk (TodayMore.tsx)
+const ExtraCards = lazy(() => import("./TodayMore").then((m) => ({ default: m.ExtraCards })));
 const NeedsYou = lazy(() => import("./TodayMore").then((m) => ({ default: m.NeedsYou })));
 const Dock = lazy(() => import("./TodayMore").then((m) => ({ default: m.Dock })));
+const EventSheet = lazy(() => import("./TodayMore").then((m) => ({ default: m.EventSheet })));
 const InboxSheet = lazy(() => import("./TodayMore").then((m) => ({ default: m.InboxSheet })));
 import { Card, TileHead } from "./Tile";
 import { toast } from "./Toasts";
@@ -52,6 +57,8 @@ const SessionPrepCard = lazy(() => import("./SessionPrepCard"));
 const FeatureChip = lazy(() => import("./FeatureChip"));
 import CardBoundary from "./CardBoundary";
 import { SERIES } from "../tokens";
+import { restLine } from "../spoken";
+import { upNext } from "../station";
 const MeetingPrepCard = lazy(() => import("./MeetingPrepCard"));
 // shown only when there's a focus window or a place to leave for: loaded after first paint
 const FocusWindowChip = lazy(() => import("./FocusWindowChip"));
@@ -66,13 +73,13 @@ const NowPlaying = lazy(() => import("./NowPlaying"));
    strip, then tiles. Countdowns and counts are numbers in tiles, the day is a timeline with an icon per event, the
    one thing is a single hero card. Sentences only where a sentence is the point. */
 
-type Ev = { id: string; title: string; start: string; end: string; location?: string; all_day?: boolean;
+export type Ev = { id: string; title: string; start: string; end: string; location?: string; all_day?: boolean;
   description?: string; attendees?: string[] };
 type Move = { key: string; title: string; first_action: string; why: string; minutes: number; due: string;
   days_left: number | null; link: string };
 export type TodayFeed = {
   now: string; user_name: string; day_kind?: { key: string; text: string } | null;
-  heads_up?: { key: string; kind: string; icon: string; text: string; tone?: string; urgent?: boolean; lighter?: string; why?: string }[];
+  heads_up?: { key: string; kind: string; icon: string; text: string; tone?: string; urgent?: boolean; lighter?: string; why?: string; title?: string; url?: string; draft?: string }[];
   missed?: { count: number; ids: number[]; latest: string };
   arriving?: Pkg[];
   fresh: { next: Move | null; progress: { done: number; total: number; open: number }; days_in: number | null } | null;
@@ -162,7 +169,8 @@ function HourStrip({ w }: { w: WeatherFeed }) {
 type SnoozeOption = { until: string; label: string; at?: string };
 const BASIC_SNOOZE: SnoozeOption[] = [{ until: "1h", label: "1 h" }, { until: "tonight", label: "tonight" },
   { until: "tomorrow", label: "tomorrow 7 AM" }];
-type GlanceItem = { key?: string; icon: string; text: string; urgent?: boolean; detail?: string; why?: string };
+const DraftReply = lazy(() => import("./DraftReply"));
+type GlanceItem = { key?: string; icon: string; text: string; urgent?: boolean; detail?: string; why?: string; url?: string; draft?: string };
 
 /** One heads-up as a tile (Athlytic's metric tile): its number up front when it has one ("3 days"), else its title. */
 function GlanceCard({ c, active, onTap }: { c: GlanceItem; active: boolean; onTap: () => void }) {
@@ -176,7 +184,7 @@ function GlanceCard({ c, active, onTap }: { c: GlanceItem; active: boolean; onTa
       {g.value ? (
         <>
           <span className="mt-auto flex items-baseline gap-1.5 pt-2">
-            <span className="num text-[30px] leading-none">{g.value}</span>
+            <span className="num text-[30px] leading-none"><CountUp value={g.value} /></span>
             <span className="text-[13px] font-medium text-dim">{g.unit}</span>
           </span>
           <span className="line-clamp-2 text-[13px] leading-snug">{g.label}{g.sub && <span className="text-faint"> · {g.sub}</span>}</span>
@@ -230,7 +238,7 @@ function Glance({ feed, version, onTab }: { feed: TodayFeed | null; version: num
   const tiles: GlanceItem[] = [
     ...flights.map((f) => ({ icon: "send", text: f.text, urgent: f.tone === "warn" })),
     ...(feed?.heads_up ?? []).filter((h) => !(flights.length && h.kind === "flight") && !hidden.includes(h.key))
-      .map((h) => ({ key: h.key, icon: h.icon, text: h.text, urgent: h.urgent, why: h.why,
+      .map((h) => ({ key: h.key, icon: h.icon, text: h.title ? `${h.text}: ${h.title}` : h.text, urgent: h.urgent, why: h.why, url: h.url, draft: h.draft,
         // a low-readiness day with a heavy session: the tap gives the lighter version of that session
         detail: h.lighter ? `Lighter version: ${h.lighter}` : undefined })),
   ];
@@ -246,7 +254,7 @@ function Glance({ feed, version, onTab }: { feed: TodayFeed | null; version: num
             title={missed.latest} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             <span className="icon-tile icon-tile-sm hue-amber"><Icon name="bell" size={14} /></span>
             <span className="mt-auto flex items-baseline gap-1.5 pt-2">
-              <span className="num text-[30px] leading-none">{missed.count}</span>
+              <span className="num text-[30px] leading-none"><CountUp value={missed.count} /></span>
               <span className="text-[13px] font-medium text-dim">{missed.count === 1 ? "update" : "updates"}</span>
             </span>
             <span className="text-[13px] leading-snug">while you were away</span>
@@ -260,6 +268,7 @@ function Glance({ feed, version, onTab }: { feed: TodayFeed | null; version: num
       {picked && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[13px] text-dim" role="group" aria-label="Snooze this heads-up">
           {picked.why && <p className="w-full">{picked.why}</p>}
+          {picked.url && <Suspense><DraftReply url={picked.url} text={picked.draft} /></Suspense>}
           <Icon name="moon" size={14} /> Snooze until
           {options.map((o) => (
             <button key={o.until + (o.at ?? "")} className="chip py-1 text-[12.5px] hover:brightness-125" onClick={() => void snooze(picked.key!, picked.text, o)}>
@@ -374,33 +383,80 @@ function DayRead({ read, onTab }: { read?: DayReadT; onTab: (tab: string) => voi
   );
 }
 
-/** The top of Today. Phones: Basil's face beside the greeting (Lovi / ChatGO), the date and weather above it, no
- *  clock (the status bar has one). Wider screens keep the big clock and the rings around the orb. */
-function Hero({ feed, basil, w, onHealth, onRewind, onUs, onTab }: {
+const greetFor = (hour: number) => hour < 5 ? "Still up" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+/** Today at rest (DESIGN.md, the Hybrid look): the date, the big clock and ONE line, and a quiet "More" for the
+ *  rest of the page. No rings, no accent. Big screens keep the rest behind "More"; a phone has it below the fold. */
+function Rest({ feed, basil, big, more, onRewind, onMore }: {
+  feed: TodayFeed | null; basil: Basil; big: boolean; more: boolean; onRewind: () => void; onMore: () => void;
+}) {
+  const now = useNow();
+  const hour = now.getHours();
+  // The house only speaks up here when it needs him: an unlocked door or the open garage (never the simulator's).
+  const h = basil.state?.house;
+  const alert = h && basil.state?.hardware === "live" ? [
+    ...unlockedDoors(h).map((l) => `${l.name} is unlocked`),
+    ...(h.garage.open === true ? ["the garage is open"] : []),
+  ].join(", ").replace(/^./, (c) => c.toUpperCase()) : "";
+  const next = feed && feed.calendar.provider !== "fixture" ? upNext(feed.calendar.events, now.getTime()) : null;
+  const name = feed?.user_name || "friend";
+  const line = restLine({
+    alert: alert && `${alert}.`,
+    one: feed?.overwhelm?.active ? feed.overwhelm.one?.title : "",
+    next: next && { ...next, title: eventTitle(next.title) },
+    fact: feed?.read?.facts.length ? heroFacts(feed.read.facts).shown[0]?.text : "",
+  }) ?? { text: `${greetFor(hour)}, ${name}.`, sub: "", warn: false };
+  const small = big && more; // opened on a big screen: the clock steps back and the page gets the room
+  return (
+    <section aria-label="Right now" className={`@container flex flex-col items-center px-1 text-center ${small ? "py-3"
+      : "min-h-[calc(100dvh-4rem)] justify-center pb-24 lg:min-h-[calc(100dvh-13rem)] lg:pb-0"}`}>
+      <h1 className="sr-only">Today</h1>
+      <button className="text-[14px] font-medium text-faint hover:text-text sm:text-[16px]" onClick={onRewind} title="Rewind: look back at any day">
+        {now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
+      </button>
+      {/* sized to its column, so the time never wraps (at 800 px wide a fixed 100 px broke into "3:5 / 5") */}
+      <div className={`num mt-3 whitespace-nowrap font-light leading-[0.92] tracking-[-0.06em] ${small ? "text-[length:min(96px,30cqw)]" : "text-[length:min(260px,30cqw)]"}`}>
+        {fmtTime(now).replace(/\s?[AP]M$/i, "")}
+        <span className="ml-2 align-top font-sans text-[length:max(12px,1.6cqw)] font-medium tracking-[0.1em] text-faint">{hour < 12 ? "AM" : "PM"}</span>
+      </div>
+      <p className={`line-clamp-2 max-w-3xl leading-snug ${small ? "mt-3 text-[17px]" : "mt-6 text-[length:clamp(18px,2.6cqw,28px)]"} ${line.warn ? "text-warn" : "text-text"}`}>
+        {line.text}{line.sub && <span className="text-faint"> · {line.sub}</span>}
+      </p>
+      {basil.caption && (
+        // live captions while Basil speaks, sentence by sentence (in quiet hours the spoken-to layer stays down)
+        <p key={basil.caption} aria-live="polite"
+          className="mt-5 max-w-2xl animate-rise rounded-2xl bg-warm/[0.07] px-4 py-3 text-[15px] leading-snug motion-reduce:animate-none">
+          {basil.caption}
+        </p>
+      )}
+      <button className={`chip press min-h-11 px-4 text-[13px] text-faint hover:text-text ${small ? "mt-4" : "mt-9"}`} onClick={onMore}
+        aria-expanded={big ? more : undefined} aria-controls="today-more">
+        {small ? "Less" : "More"} <Icon name="chevron" size={13} className={small ? "-rotate-90" : "rotate-90"} />
+      </button>
+    </section>
+  );
+}
+
+/** The top of the rest of Today: Basil's face beside the greeting (Lovi / ChatGO), the weather, his read on the day.
+ *  Wider screens put the body's rings around the leaf. */
+function Hero({ feed, basil, w, onHealth, onUs, onTab }: {
   feed: TodayFeed | null; basil: Basil; w: WeatherFeed | null; onHealth: () => void;
-  onRewind: () => void; onUs: () => void; onTab: (tab: string) => void;
+  onUs: () => void; onTab: (tab: string) => void;
 }) {
   const now = useNow();
   const wx = w && currentWeather(w, now);
   const health = useData<HealthLite>("/api/health/summary", basil.version, 15 * 60000);
-  const changed = useData<{ text: string }>("/api/today/changed", basil.version, 15 * 60000);
+  const changed = useData<{ items: { text: string }[] }>("/api/today/changed", basil.version, 15 * 60000);
   const trends = useTrends(basil.version);
   const vitals = vitalsFrom(health.data).map((v) => (v.key === "sleep" && trends ? { ...v, trend: trends.sleep } : v));
   const vitalsDay = dayChip(health.data?.latest?.date, now); // before the watch syncs these are yesterday's
   const hour = now.getHours();
-  const greet = hour < 5 ? "Still up" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const greet = greetFor(hour);
   const orb = basil.orb;
   // while idle the leaf's halo takes a faint tint of how Basil feels (same source as the mood line below it)
   const mood = useData<{ mood?: { feeling: string; intensity: number; color: string } }>("/api/bond", basil.version, 10 * 60000).data?.mood;
   const orbProps = { state: orb, level: basil.micLevel, speech: basil.speechLevel, tools: basil.tools, mood };
   const [hourly, setHourly] = useState(false);
-  // The status line only earns its place when the house needs you; the cards below cover the rest.
-  const h = basil.state?.house;
-  const sim = basil.state?.hardware !== "live";  // the simulator, or no house yet: never an alert from it
-  const alert = h && !sim ? [
-    ...unlockedDoors(h).map((l) => `${l.name} is unlocked`),
-    ...(h.garage.open === true ? ["the garage is open"] : []),
-  ] : [];
   return (
     <section className="relative px-1 pt-1 sm:px-2 sm:pt-3">
       <div className="flex items-center gap-6 sm:gap-9">
@@ -412,27 +468,26 @@ function Hero({ feed, basil, w, onHealth, onRewind, onUs, onTab }: {
           </RadialMenu>
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-3">
-            <button className="min-w-0 truncate text-[13.5px] font-medium text-dim hover:text-text" onClick={onRewind} title="Rewind: look back at any day">
-              {now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
-            </button>
-            {wx && <WeatherPill w={wx} open={hourly} onToggle={() => setHourly((x) => !x)} />}
-          </div>
-          <div className="num mt-1 hidden text-[100px] font-light leading-[0.92] tracking-[-0.06em] sm:block">
-            {fmtTime(now).replace(/\s?[AP]M$/i, "")}
-            <span className="ml-2 align-top font-sans text-[15px] font-medium tracking-[0.1em] text-faint">{now.getHours() < 12 ? "AM" : "PM"}</span>
-          </div>
-          <div className="mt-3 flex items-center gap-3.5 sm:mt-2">
+          <div className="flex items-center gap-3.5">
             {/* phones: Basil's face beside the greeting; hold it for the quick actions */}
             <div className="shrink-0 sm:hidden">
               <RadialMenu basil={basil} arc={[270, 380]}><Orb {...orbProps} size={54} /></RadialMenu>
             </div>
-            <h1 className="page-title min-w-0 sm:text-[21px] sm:font-normal sm:tracking-[-0.01em] sm:text-dim">
+            <h2 className="page-title min-w-0 sm:text-[21px] sm:font-normal sm:tracking-[-0.01em] sm:text-dim">
               {greet}, {feed?.user_name || "friend"}.{feed?.day_kind ? <span className="text-dim sm:text-text"> {feed.day_kind.text}</span> : null}
-            </h1>
+            </h2>
+            {wx && <WeatherPill w={wx} open={hourly} onToggle={() => setHourly((x) => !x)} />}
           </div>
           <DayRead read={feed?.read} onTab={onTab} />
-          {changed.data?.text && <div className="mt-1 text-[13px] leading-snug text-faint">{changed.data.text}</div>}
+          {!!changed.data?.items?.length && (
+            // folded to a count so it isn't a wall of text; a tap grows it (DESIGN.md "Motion 3.0")
+            <details className="mt-2 text-[13px] text-faint">
+              <summary className="chip press cursor-pointer list-none">Since yesterday · {changed.data.items.length}</summary>
+              <ul className="mt-1.5 animate-rise space-y-1 leading-snug">
+                {changed.data.items.map((it, i) => <li key={i}>{it.text.charAt(0).toUpperCase() + it.text.slice(1)}</li>)}
+              </ul>
+            </details>
+          )}
           <MoodLine basil={basil} onOpen={onUs} />
           <FocusChip basil={basil} />
           {vitals.length > 0 && (
@@ -443,16 +498,6 @@ function Hero({ feed, basil, w, onHealth, onRewind, onUs, onTab }: {
           )}
         </div>
       </div>
-      {basil.caption && (
-        // live captions while Basil speaks, sentence by sentence
-        <p key={basil.caption} aria-live="polite"
-          className="relative mt-4 animate-rise rounded-2xl bg-warm/[0.07] px-4 py-3 text-[15px] leading-snug motion-reduce:animate-none">
-          {basil.caption}
-        </p>
-      )}
-      {alert.length > 0 && (
-        <p className="relative mt-4 text-[14px] text-warn">{alert.join(", ").replace(/^./, (c) => c.toUpperCase())}.</p>
-      )}
       {wx && hourly && <HourStrip w={wx} />}
     </section>
   );
@@ -570,7 +615,7 @@ function OneMove({ feed, onChange }: { feed: TodayFeed; onChange: () => void }) 
     <Card className="flex flex-col p-5" glow={!!m}>
       <TileHead icon="walk" hue="basil" title="Next on your plan">
         <Ring value={p.done} max={p.total} size={22} label={`${p.done} of ${p.total} steps done`} />
-        <span className="num text-[13px] text-dim">{p.done}/{p.total}</span>
+        <span className="num text-[13px] text-dim"><CountUp value={p.done} />/{p.total}</span>
       </TileHead>
       {m ? (
         <>
@@ -604,12 +649,14 @@ function OneMove({ feed, onChange }: { feed: TodayFeed; onChange: () => void }) 
 }
 
 const NO_EVENTS: Ev[] = [];
+const BIG_QUERY = "(min-width: 1024px)"; // where the sidebar replaces the phone's tab bar (Tailwind's lg)
 
 /** Your day (Structured's daily timeline): an icon circle per event on a line, the time over the title, the live one
  *  marked, a note in the gaps that matter (back to back, a squeeze, a long free stretch), deliveries on their day. */
 function Timeline({ feed, at, error }: { feed: TodayFeed; at: number | null; error: string }) {
   const now = useNow(30000);
   const [ev, setEv] = useState<Ev | null>(null);
+  const [showEarlier, setShowEarlier] = useState(false);
   const sample = feed.calendar.provider === "fixture";
   const trip = useTrip(sample ? NO_EVENTS : feed.calendar.events);
   // expected deliveries ride along as box markers on their day (today and tomorrow, like the calendar)
@@ -639,9 +686,23 @@ function Timeline({ feed, at, error }: { feed: TodayFeed; at: number | null; err
       {feed.calendar_error && <p className="mt-3 text-xs text-bad" title={feed.calendar_error}>{CALENDAR_UNREAD}</p>}
       {groups.length === 0 && !feed.calendar_error && <p className="mt-4 text-sm text-dim">{EMPTY.calendar()}</p>}
       <div className="mt-2 flex flex-col gap-3">
-        {groups.map(([label, evs, boxes]) => (
+        {groups.map(([label, evs, boxes]) => {
+          const { earlier, rows, slot } = label === "Today" ? foldPast(evs, now, showEarlier) : { earlier: 0, rows: evs, slot: -1 };
+          const nowRow = (
+            <div className="flex items-center gap-3 py-0.5">
+              <span className="relative z-10 flex w-7 shrink-0 justify-center"><span className="h-2.5 w-2.5 rounded-full bg-glow ring-4 ring-panel" /></span>
+              <span className="text-[12px] font-semibold text-glow">Now · {fmtTime(now)}</span>
+              <span className="h-px flex-1 bg-glow/30" />
+            </div>
+          );
+          return (
           <div key={label}>
             <div className="mb-1.5 mt-2 text-[12.5px] font-semibold text-faint">{label}</div>
+            {earlier > 0 && (
+              <button className="chip press mb-1.5" aria-expanded={showEarlier} onClick={() => setShowEarlier((x) => !x)}>
+                Earlier · {earlier}
+              </button>
+            )}
             {boxes.length > 0 && (
               <ul className="mb-2 flex flex-wrap gap-1.5" aria-label={`Deliveries ${label.toLowerCase()}`}>
                 {boxes.map((b) => (
@@ -656,16 +717,17 @@ function Timeline({ feed, at, error }: { feed: TodayFeed; at: number | null; err
             )}
             {/* the line runs behind the icon circles; each circle sits on a panel-colored disc so the line stops at it */}
             <ol className="relative before:absolute before:bottom-4 before:left-[13.5px] before:top-4 before:w-px before:bg-white/[0.08] empty:hidden">
-              {evs.map((e, i) => {
+              {rows.map((e, i) => {
                 const s = new Date(e.start), en = new Date(e.end);
                 const live = !e.all_day && s <= now && now < en;
                 const past = !e.all_day && en <= now;
                 const icon = eventIcon(e.title);
-                const prev = evs[i - 1];
+                const prev = rows[i - 1];
                 const gap = prev && !prev.all_day && !e.all_day && eventDays(prev).first === eventDays(prev).last
                   ? gapNote(new Date(prev.end), s, isDeadline(prev.title) || isDeadline(e.title)) : null;
                 return (
                   <li key={e.id + e.start} className="relative">
+                    {i === slot && nowRow}
                     {gap && (
                       <div className={`flex items-center gap-2 py-1 pl-[42px] text-[12.5px] font-medium ${gap.tone === "warn" ? "text-warn" : "text-faint"}`}>
                         {gap.tone === "warn" ? "Heads up: " : ""}{gap.text}
@@ -688,11 +750,13 @@ function Timeline({ feed, at, error }: { feed: TodayFeed; at: number | null; err
                   </li>
                 );
               })}
+              {slot === rows.length && <li className="relative">{nowRow}</li>}
             </ol>
           </div>
-        ))}
+          );
+        })}
       </div>
-      <EventSheet ev={ev} onClose={() => setEv(null)} />
+      {ev && <Suspense fallback={null}><EventSheet ev={ev} onClose={() => setEv(null)} /></Suspense>}
     </Card>
   );
 }
@@ -723,36 +787,13 @@ function VitalTiles({ trends, onClick }: { trends?: Trends | null; onClick: () =
             <Sparkline values={v[c.key]} color={c.color} label={c.label} w={48} h={16} />
           </span>
           <span className="mt-1.5 flex items-baseline gap-0.5">
-            <span className="num text-[26px] leading-none">{Math.round(latest[c.key] as number)}</span>
+            <span className="num text-[26px] leading-none"><CountUp value={Math.round(latest[c.key] as number)} /></span>
             {c.unit && <span className="text-[11.5px] font-medium text-faint">{c.unit}</span>}
           </span>
           <span className="truncate text-[12px] font-medium text-dim">{c.label}</span>
         </button>
       ))}
     </section>
-  );
-}
-
-function EventSheet({ ev, onClose }: { ev: Ev | null; onClose: () => void }) {
-  if (!ev) return null;
-  const s = new Date(ev.start), e = new Date(ev.end);
-  const when = ev.all_day ? s.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })
-    : `${s.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })} · ${fmtTime(s)} to ${fmtTime(e)}`;
-  return (
-    <Sheet open onClose={onClose} eyebrow="Calendar" title={eventTitle(ev.title)}>
-      <div className="flex flex-col gap-2.5 text-[13.5px]">
-        <div className="flex items-center gap-2.5 text-dim"><Icon name="calendar" size={15} className="text-glow" /> {when}</div>
-        {ev.location && (
-          <a className="flex items-center gap-2.5 text-dim hover:text-text" target="_blank" rel="noreferrer"
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location)}`}>
-            {/* the full address only goes to Maps; the screen shows the place */}
-            <Icon name="pin" size={15} className="text-glow" /> {placeName(ev.location) || "Open in Maps"}
-          </a>
-        )}
-        {ev.attendees && ev.attendees.length > 0 && <div className="text-[12px] text-faint">{ev.attendees.length} invited</div>}
-        {ev.description && <p className="whitespace-pre-wrap rounded-2xl bg-white/[0.03] p-3 text-[12.5px] leading-relaxed text-dim">{ev.description}</p>}
-      </div>
-    </Sheet>
   );
 }
 
@@ -770,6 +811,20 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
   const focus = useData<FocusState & { parked?: number }>("/api/focus", basil.version, 30000);
   const [showAll, setShowAll] = useState<string | null>(null); // the block's start the user chose "show everything" for
   const flags = useFlags(basil.version);
+  // At rest Today is the clock and one line. A big screen (the tablet, the desktop, the monitor) keeps everything
+  // else behind "More"; below 1024 px it sits under the first screen, so a phone only has to scroll.
+  const [big, setBig] = useState(() => typeof matchMedia === "function" && matchMedia(BIG_QUERY).matches);
+  useEffect(() => {
+    const m = matchMedia(BIG_QUERY), f = () => setBig(m.matches);
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
+  const [more, setMore] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+  const onMore = () => {
+    if (big) return setMore((x) => !x);
+    moreRef.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   if (focus.data?.active && showAll !== focus.data.start) {
     return (
       <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
@@ -788,10 +843,27 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
     <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
       {!data && feedError && <CouldntLoad what="Today" retry={() => void reload()} />}
       {/* every card in its own boundary: one that crashes shows a quiet note instead of blanking Today */}
-      <CardBoundary name="Hero">
-        <Hero feed={data} basil={basil} w={weather.data} onHealth={() => onTab("Health")}
-          onRewind={() => onTab("Rewind")} onUs={() => onTab("Us")} onTab={go} />
+      {/* first run only: pick the packs, then check the model on this PC. Above the rest view so a new
+          install sees it; it draws nothing once a pick is saved, so Today at rest stays the clock and one line */}
+      {own("FirstRun", FirstRunCard, basil.version)}
+      <CardBoundary name="Rest">
+        <Rest feed={data} basil={basil} big={big} more={more} onRewind={() => onTab("Rewind")} onMore={onMore} />
       </CardBoundary>
+      {(more || !big) && (
+      <div id="today-more" ref={moreRef} className="flex min-w-0 scroll-mt-3 flex-col gap-4">
+      <CardBoundary name="Hero">
+        <Hero feed={data} basil={basil} w={weather.data} onHealth={() => onTab("Health")} onUs={() => onTab("Us")} onTab={go} />
+      </CardBoundary>
+      <CardBoundary name="MorningCard"><MorningCard version={basil.version} /></CardBoundary>
+      {/* the one thing that matters now comes right under the greeting; in overwhelm mode it's that single next thing */}
+      {!narrowed && (
+        <CardBoundary name="MissionOneThing"><Suspense fallback={null}>
+          <MissionOneThing version={basil.version} events={realEvents.length ? data?.calendar.week ?? realEvents : []} />
+        </Suspense></CardBoundary>
+      )}
+      {narrowed && data?.overwhelm && (
+        <CardBoundary name="OneThing"><OneThingCard ow={data.overwhelm} onTab={onTab} onChange={() => void reload()} version={basil.version} /></CardBoundary>
+      )}
       {data && <CardBoundary name="WeekStrip"><WeekStrip unread={!!data.calendar_error} events={data.calendar.provider !== "fixture" ? data.calendar.week ?? realEvents : []} version={basil.version} /></CardBoundary>}
       <CardBoundary name="Glance">
         <Glance feed={data} version={basil.version} onTab={(t) => (t === "Activity" ? onTab("Activity") : go(t))} />
@@ -801,8 +873,6 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
       {own("NowPlaying", NowPlaying, basil.version)}
       {/* mornings only, and only when something moved since 10 PM */}
       {!narrowed && own("SinceSlept", SinceSlept, basil.version)}
-      {/* one hero at a time: in overwhelm mode its single next thing is the one thing */}
-      {!narrowed && own("MissionOneThing", MissionOneThing, basil.version)}
       {flags.owner && own("SessionPrep", SessionPrepCard, basil.version)}
       {own("MeetingPrep", MeetingPrepCard, basil.version)}
       {/* the small action tiles: something to try saying, the best focus window, when to leave */}
@@ -812,13 +882,8 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
         {own("LeaveBy", LeaveByChip, basil.version)}
       </div>
       {own("Spice", SpiceChip, basil.version)}
-      {narrowed && data?.overwhelm && (
-        <>
-          <CardBoundary name="OneThing"><OneThingCard ow={data.overwhelm} onTab={onTab} onChange={() => void reload()} version={basil.version} /></CardBoundary>
-          {/* a travel day stays visible even in overwhelm mode: the legs run on their own clock */}
-          <CardBoundary name="TravelCard"><TravelCard events={realEvents} version={basil.version} /></CardBoundary>
-        </>
-      )}
+      {/* a travel day stays visible even in overwhelm mode: the legs run on their own clock */}
+      {narrowed && <CardBoundary name="TravelCard"><TravelCard events={realEvents} version={basil.version} /></CardBoundary>}
       {data && !narrowed && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           {/* what needs a tap first, then the day itself */}
@@ -848,6 +913,7 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
           {/* below the first screen on a phone: each mounts (and fetches) only when scrolled near */}
           {/* (one placeholder holds the spot; once mounted the cards sit straight in the grid, no wrapper) */}
           <NearView minHeight={160} eager={!flags.on("21-today-stays-fast")}>
+            <CardBoundary name="Extra">{flags.cards && <ExtraCards cards={flags.cards} version={basil.version} />}</CardBoundary>
             <CardBoundary name="Weekend"><WeekendCard version={basil.version} onPlan={() => onTab("Fresh start")} /></CardBoundary>
             {flags.owner && <><CardBoundary name="MoveIn"><MoveInCard basil={basil} onPlan={() => onTab("Fresh start")} /></CardBoundary>
             <CardBoundary name="Chain"><ChainCard version={basil.version} /></CardBoundary></>}
@@ -856,6 +922,8 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
             <CardBoundary name="Dock"><Dock basil={basil} onTab={onTab} /></CardBoundary>
           </NearView>
         </div>
+      )}
+      </div>
       )}
     </div>
   );

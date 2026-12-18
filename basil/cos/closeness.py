@@ -14,6 +14,9 @@ sure they're alone (``alone.Alone``; any doubt is shared). So the personal side 
 * one question a day about what matters to them, typed channels only. Their answer is kept as a stated memory with
   ``keep_answer`` and "forget that" takes it back out.
 
+None of the four rides on an errand (``errand``): a command, a lookup or a yes gets its result and nothing else, and
+the day's one check-in, push and question are kept for a turn where they're talking.
+
 On a shared station the context carries the channel line and nothing else from here. Nothing is invented: every
 line comes from the mood, the moments or their own words.
 """
@@ -24,8 +27,28 @@ import re
 from typing import Any
 
 from ..security import PERSON_SOURCES
+from ._extra import extra
 
 PRIVATE, SHARED = "private", "shared"
+# An errand: the user asked for something to be done or looked up, or answered a question. The reply is the result
+# and nothing rides on it ("put music on ..." once came back with "Good to see you, by the way."). The day's check-in,
+# push and question wait for a turn where they're talking.
+# shortcut: a word list, so a missed errand still leaves it to the model; upgrade if the offers land on errands again.
+ERRAND = re.compile(
+    r"^\W*(?:(?:hey |ok |okay )?basil\W+)?(?:(?:please|just|can you|could you|will you|go ahead and)\s+)*(?:"
+    r"\d+|quick check|about \"|on task \d|yes|yeah|yep|no|nope|ok|okay|sure|put|play|pause|resume|stop|skip|turn|"
+    r"switch|set|add|save|remind|open|close|start|cancel|move|send|text|call|email|draft|write|read|show|list|find|"
+    r"search|check|log|create|make|delete|remove|update|schedule|book|plan|dim|mute|what|whats|when|where|who|"
+    r"which|anything|is there|are there|do i|did i|am i|how (?:much|many|long|far|do i))\b", re.I)
+CHATTY = re.compile(r"\b(?:you think|about you|are you|you doing|you feel)\b", re.I)  # a question to them as a friend
+LONG = 240  # a pasted brief or a dictated set of steps is an errand whatever it starts with
+
+
+def errand(text: str) -> bool:
+    text = str(text or "")
+    return len(text) > LONG or bool(ERRAND.match(text) and not CHATTY.search(text))
+
+
 TYPED = frozenset({"chat", "hud", "hud_button", "cli", "user"})
 CHANNEL_LINES = {
     PRIVATE: "channel: private (only the user sees or hears this reply: the personal side of you is welcome here)",
@@ -55,6 +78,9 @@ DECK = (
     "What's something you used to do a lot and miss?",
     "What would make this winter a good one?",
 )
+# A topic the user dropped and doesn't want raised again: an old moment, a mood reason or a commitment about it is
+# never brought back from here. Only the private build has one; elsewhere this matches nothing.
+DROPPED = re.compile(extra("closeness.dropped", r"(?!)"), re.I)
 # Words that may mean the user is in crisis. A miss costs nothing here (the persona carries the same rule); a
 # hit puts care first and keeps every push, check-in and question out of that reply.
 CRISIS = re.compile(r"\b(kill(?:ing)? myself|suicid\w*|end(?:ing)? my life|end it all|want to die|wanna die|"
@@ -109,7 +135,8 @@ class Closeness:
         said = _words(text)
         if self.bond is None or not said:
             return []
-        scored = [(len(said & _words(m.get("text", ""))), m) for m in self.bond.moments()]
+        scored = [(len(said & _words(m.get("text", ""))), m) for m in self.bond.moments()
+                  if not DROPPED.search(m.get("text", ""))]
         return [m for n, m in sorted(scored, key=lambda s: (-s[0], s[1].get("date", ""))) if n][:k]
 
     # ------------------------------------------------------------------ noticing how they're doing
@@ -121,7 +148,7 @@ class Closeness:
         mood = await self.mood.now()
         for m in [mood, *(mood.get("also") or [])]:
             how = NOTICED.get(str(m.get("feeling")))
-            if how:
+            if how and not DROPPED.search(str(m.get("why", ""))):
                 self.db.set_setting(CHECKIN_DAY, self._today())
                 return (f"Something you noticed today: {m['why']}. If this reply has room, one warm, "
                         f"specific line about it, then leave it. {how} No guilt, and no question they have to answer. "
@@ -188,6 +215,8 @@ class Closeness:
         if took_back:
             return [*lines, f"You just deleted the answer they gave to \"{took_back['question']}\": it's gone. Say so in "
                             "a few words and don't bring it up again."]
+        if errand(text):  # nothing is spent on it: the day's one check-in and question are still there for later
+            return lines
         moments = self.moments_for(text)
         if moments:
             lines.append("A moment you share that fits what they just said: "

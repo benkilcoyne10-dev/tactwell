@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from .. import chainlog
+from ..claude_runner import clean_env
 
 log = logging.getLogger(__name__)
 
@@ -151,7 +152,7 @@ def run_command(cmd: list[str], timeout: float) -> tuple[int, str]:
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, creationflags=flags,
-                              encoding="utf-8", errors="replace")
+                              encoding="utf-8", errors="replace", env=clean_env())
     except (OSError, subprocess.SubprocessError) as exc:
         return 1, f"{type(exc).__name__}: {exc}"
     return done.returncode, done.stdout or ""
@@ -608,7 +609,9 @@ def scan_secrets(root: Path, exact: dict[str, str]) -> list[dict[str, Any]]:
             lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
             continue
-        in_tests = rel_parts[0] == "tests"
+        # a Claude worktree is a copy of the repo, so its tests folder holds the same fake keys
+        own = rel_parts[3:] if rel_parts[:2] == (".claude", "worktrees") else rel_parts
+        in_tests = own[:1] == ("tests",)
         for i, line in enumerate(lines, 1):
             found = [label for label, value in exact.items() if value and value in line]
             if not in_tests:
@@ -683,7 +686,7 @@ def _listing(found: dict[tuple[str, str], list[str]], limit: int = 4) -> str:
 async def check_deps(post: Post, root: Path, pkgs: Callable[[], list[tuple[str, str]]] = python_packages) -> list[dict[str, Any]]:
     out = []
     try:
-        py = await osv_vulns(post, "PyPI", pkgs())
+        py = await osv_vulns(post, "PyPI", await asyncio.to_thread(pkgs))
     except Exception as exc:  # noqa: BLE001 - offline, or OSV is down: try again next sweep
         log.info("OSV check failed: %s", exc)
         return [check("deps", "Known-vulnerable packages", "unknown",
@@ -697,7 +700,7 @@ async def check_deps(post: Post, root: Path, pkgs: Callable[[], list[tuple[str, 
     else:
         out.append(check("deps_python", "Basil's Python packages", "ok",
                          "None of Basil's Python packages has a published vulnerability."))
-    npm = npm_packages(root / "hud" / "package-lock.json")
+    npm = await asyncio.to_thread(npm_packages, root / "hud" / "package-lock.json")
     if npm:
         try:
             found = await osv_vulns(post, "npm", [(n, v) for n, v, _dev in npm])
@@ -1257,13 +1260,10 @@ def register_security_tools(registry: Any, watch: SecurityWatch) -> None:
 
     registry.register(Tool(
         "security_sweep",
-        "Basil's security sweep (Garlic's job): Basil and Ollama exposed on the Wi-Fi, the Tailscale path (Funnel "
-        "off), the API token and wrong-token knocks, Defender, the firewall, UAC, Remote Desktop (off, or tailnet "
-        "only with NLA), Smart App Control, Windows updates, new programs that start at sign-in, keys pasted into "
-        "Basil's files, the lock gate, Basil's admin helper (every admin change was one the user said yes to; only "
-        "administrators can change it), and weekly, Basil's packages against the OSV vulnerability database. "
-        "Read-only. fresh=true runs a "
-        "new sweep (about ten seconds); otherwise it returns the last one.",
+        "Basil's security sweep (Garlic's job), read-only: network exposure, Tailscale, API token, Windows "
+        "defenses and updates, Remote Desktop, new startup programs, keys pasted into files, the lock gate, "
+        "the admin helper and vulnerable packages. fresh=true runs a new sweep (about ten seconds); otherwise"
+        " it returns the last one.",
         obj_schema({"fresh": {"type": "boolean", "description": "run a new sweep now"},
                     "deps": {"type": "boolean", "description": "with fresh: re-check packages now, not just weekly"}}),
         security_sweep, category="system"))

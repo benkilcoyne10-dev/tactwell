@@ -2,12 +2,12 @@ import OfflineBanner from "./components/OfflineBanner";
 import UpdateBanner from "./components/UpdateBanner";
 import { focusConfirm } from "./components/Confirmations";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { transit } from "./motion";
 import { STATION, useBasil, type Basil } from "./useBasil";
 import Console from "./components/Console";
 import Confirmations from "./components/Confirmations";
+import ReplyNews from "./components/ReplyNews";
 import SinceLeft from "./components/SinceLeft";
-import TwoMinuteTimer from "./components/TwoMinute";
 import Today from "./components/Today";
 import { WIDE_QUERY, sidePage, wideColumns } from "./wide";
 
@@ -21,13 +21,14 @@ const FreshStart = lazy(() => import("./components/FreshStart"));
 const BasilPage = lazy(() => import("./components/BasilPage"));
 const MissionControl = lazy(() => import("./components/MissionControl"));
 const Ambient = lazy(() => import("./components/Ambient"));
+const SpokenLayer = lazy(() => import("./components/SpokenLayer"));
 const Glance = lazy(() => import("./components/Glance"));
 const RoomMode = lazy(() => import("./components/RoomMode"));
 const Debrief = lazy(() => import("./components/Debrief"));
-import CommandPalette from "./components/CommandPalette";
+const CommandPalette = lazy(() => import("./components/CommandPalette")); // Ctrl+K: mounted just after first paint
 import Toasts from "./components/Toasts";
 import GuestCurtain, { GuestButton } from "./components/GuestCurtain";
-import BrainDump, { openBrainDump } from "./components/BrainDump";
+import { openBrainDump } from "./braindump";
 import Boot from "./components/Boot";
 const NamePrompt = lazy(() => import("./components/NamePrompt")); // first run only
 const TokenGate = lazy(() => import("./components/TokenGate")); // a phone with no sign-in only
@@ -38,21 +39,26 @@ import TactwellMark from "./components/TactwellMark";
 const FirstRun = lazy(() => import("./components/FirstRun"));
 import { CHAT_LABEL, PUBLIC_NAME } from "./brand";
 import { useData } from "./components/useData";
+import { type PacksState } from "./packs";
+import { visibleTabs } from "./packtabs";
 import { openSection } from "./components/Sections";
 import { briefingToPlay, goChord, onBasilsPc, queueBriefing, roomFromUrl, wantsCapture } from "./lib";
 import { driftMinutes, startDrift } from "./drift";
 import { wallRemainingMs, wallScreen, wallThrow, type WallScreen } from "./wall";
 import { BUILD_CHECK_MS, HEARTBEAT_MS, heartbeatBody, ownBuild, shouldReload, tabShouldReload } from "./heartbeat";
 import { api, post, signInNeeded } from "./api";
-import KeyboardHelp from "./components/KeyboardHelp";
-import PullToRefresh from "./components/PullToRefresh";
 import { useDaylight } from "./useDaylight";
 import { setSoundContext } from "./sounds";
 import { useAppBadge } from "./useAppBadge";
 import { navStep, sameView, viewIn, withView, type View } from "./phoneNav";
 import { usePhoneTyping } from "./usePhoneTyping";
 // rarely on screen: loaded after first paint so the entry bundle stays inside its budget
+// only attaches touch listeners, so it can arrive after the first paint (keeps the entry inside its budget)
+const TwoMinuteTimer = lazy(() => import("./components/TwoMinute"));
+const PullToRefresh = lazy(() => import("./components/PullToRefresh"));
 const PinMenu = lazy(() => import("./components/Pins"));
+const KeyboardHelp = lazy(() => import("./components/KeyboardHelp"));
+const BrainDump = lazy(() => import("./components/BrainDump"));
 const MilestoneMoment = lazy(() => import("./components/MilestoneMoment"));
 import InstallButton from "./components/InstallButton";
 
@@ -95,7 +101,6 @@ const TAB_HUE: Record<string, string> = {
 // the phone's floating tab bar: four pages in a pill, Basil's own talk button beside it (lean / Lovi pattern)
 const BAR: readonly (readonly [string, string, string])[] = [["Today", "sun", "Today"], ["Fresh start", "walk", "Plan"],
   ["Mind map", "mindmap", "Map"], ["More", "more", "More"]];
-const REDUCED_MOTION = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 const HAS_VT = typeof document !== "undefined" && "startViewTransition" in document;
 const CORE = TABS.filter((t) => t.core).map((t) => t.key);
 const TAB_KEY = "basil.tab";
@@ -168,25 +173,48 @@ export default function App() {
   }, []);
   const [moreOpen, setMoreOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false); // the "?" shortcuts sheet
+  const [dumpAsked, setDumpAsked] = useState(false); // the brain dump's code loads on the first ask
+  useEffect(() => {
+    const on = () => setDumpAsked(true);
+    window.addEventListener("basil:braindump", on);
+    return () => window.removeEventListener("basil:braindump", on);
+  }, []);
   const headerRef = useRef<HTMLElement | null>(null);
   const setTab = (target: string) => {
     const alias = ALIASES[target];
     if (alias) openSection(alias[0], alias[1]);
     const t = (alias?.[0] ?? target) as Tab;
+    // shared axis: a page further down the list comes in from the right, an earlier one from the left
+    const at = (k: Tab) => TABS.findIndex((x) => x.key === k);
+    const root = document.documentElement;
+    root.dataset.vt = at(t) < at(tab) ? "back" : "";
+    // opened from a tile: the page grows out of it instead of gliding in from the side
+    const tile = (window.event?.target as Element | null)?.closest?.(".deck-card")?.getBoundingClientRect();
+    // going back to where the tile was: the page shrinks into its place
+    if (t === root.dataset.home) root.dataset.vt = "shrink";
+    root.dataset.home = tile ? tab : "";
+    if (tile) {
+      root.dataset.vt = "grow";
+      root.style.setProperty("--vt-at", `${tile.x + tile.width / 2}px ${tile.y + tile.height / 2}px`);
+    }
     const apply = () => {
       setTabState(t);
       try { localStorage.setItem(TAB_KEY, t); } catch { /* private mode */ }
     };
     // Native View Transitions (Chrome/Edge 111+, Safari 18+, Firefox 144+): the page glides, the chrome stays put.
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    if (doc.startViewTransition && !REDUCED_MOTION()) doc.startViewTransition(() => flushSync(apply));
-    else apply();
+    transit(apply, true);
   };
   const s = basil.state;
   const waiting = s?.task_counts?.waiting_on_you ?? 0;
   const current = TABS.find((t) => t.key === tab)!;
+  // first-run packs: a pack that wasn't picked adds nothing to the screen (nothing is hidden before a pick)
+  const hiddenTabs = useData<PacksState>("/api/packs", basil.version, 5 * 60000).data?.hidden_tabs;
+  const tabs = visibleTabs(TABS, hiddenTabs);
+  useEffect(() => { if (hiddenTabs?.includes(tab)) setTabState("Today"); }, [hiddenTabs, tab]);
   // in the truck ("Basil, I'm driving"): a chip in the header while Basil keeps it short; tap to end it
   const driving = useData<{ active: boolean }>("/api/driving", basil.version, 60000);
+  // in public ("Basil, discreet mode"): the phone answers in text only until this chip is tapped or the user says so
+  const discreet = useData<{ active: boolean }>("/api/discreet", basil.version, 60000);
 
   // "Basil, show me the plan": useBasil passes on a navigate meant for this screen only
   const setTabRef = useRef(setTab);
@@ -454,7 +482,7 @@ export default function App() {
           <div className="font-[family-name:var(--font-display)] text-[21px] font-semibold leading-none tracking-tight">{PUBLIC_NAME}</div>
         </div>
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
-          {TABS.map((t, i, list) => (
+          {tabs.map((t, i, list) => (
             <div key={t.key}>
               {!t.core && list[i - 1]?.core && <div className="mx-3 my-2.5 border-t border-white/[0.05]" />}
               <button onClick={() => setTab(t.key)} aria-current={tab === t.key ? "page" : undefined}
@@ -463,8 +491,8 @@ export default function App() {
                   <Icon name={t.icon} size={15} />
                 </span>
                 <span className="flex-1 text-left">{t.label}</span>
-                {t.key === "Tasks" && waiting > 0 && <span className="rounded-full bg-warn px-1.5 text-[11px] font-semibold text-ink">{waiting}</span>}
-                {t.core && <kbd className="font-mono text-[10px] text-faint/70 opacity-0 transition-opacity group-hover:opacity-100">{CORE.indexOf(t.key) + 1}</kbd>}
+                {t.key === "Tasks" && waiting > 0 && <span className="rounded-full bg-warn px-1.5 text-[11px] font-semibold text-ink">{waiting}<span className="sr-only"> waiting on you</span></span>}
+                {t.core && <kbd className="font-mono text-[10px] text-faint opacity-0 transition-opacity group-hover:opacity-100">{CORE.indexOf(t.key) + 1}</kbd>}
               </button>
             </div>
           ))}
@@ -496,6 +524,12 @@ export default function App() {
             <NotificationDrawer basil={basil} swipeTarget={headerRef}
               onTab={(t) => { setTab(t); setMobileChat(false); setMoreOpen(false); }} />
             {s?.gym_active && <span className="chip chip-glow"><span className="dot animate-pulse bg-glow" /> Gym</span>}
+            {discreet.data?.active && (
+              <button className="chip chip-glow py-1" title="Discreet mode: text only on your phone. Tap to end it."
+                onClick={async () => { await post("/api/discreet", { on: false }); await discreet.reload(); }}>
+                <Icon name="speaker" size={13} /> Discreet
+              </button>
+            )}
             {driving.data?.active && (
               <button className="chip chip-glow py-1" title="Driving mode: short, spoken answers. Tap to end it."
                 onClick={async () => { await post("/api/driving", { on: false }); await driving.reload(); }}>
@@ -503,18 +537,18 @@ export default function App() {
               </button>
             )}
             {/* one status light: model, spend, and whether everything is healthy; opens the Basil page */}
-            <button onClick={() => setTab("Basil")} title={`${s?.model ?? ""}${s?.quiet_hours?.now ? " · quiet hours" : ""} · tap for systems`}
-              className={`chip ${s?.brain_available ? "" : "chip-warn"} hidden hover:brightness-125 sm:inline-flex`}>
-              <span className={`dot ${s?.brain_available ? "bg-glow" : "bg-warn"}`} />
-              {s?.brain_available ? prettyModel(s.model) : "No API key"}
+            <button onClick={() => setTab(s && !s.brain_available && !s.brain_local ? "Today" : "Basil")} title={`${s?.model ?? ""}${s?.quiet_hours?.now ? " · quiet hours" : ""} · tap for systems`}
+              className={`chip ${s?.brain_available || s?.brain_local ? "" : "chip-warn"} hidden hover:brightness-125 sm:inline-flex`}>
+              <span className={`dot ${s?.brain_available || s?.brain_local ? "bg-glow" : "bg-warn"}`} />
+              {s?.brain_available ? prettyModel(s.model) : s?.brain_local ? "On this PC" : "No model yet"}
               <span className="hidden text-faint sm:contents"><UsageChip basil={basil} /></span>
             </button>
-            {/* phones: no API key is the one status worth a light in the header */}
-            {s && !s.brain_available && (
-              <button className="chip chip-warn sm:hidden" onClick={() => setTab("Basil")}>No API key</button>
+            {/* phones: no model at all is the one status worth a light in the header; it leads to setup step 1 on Today */}
+            {s && !s.brain_available && !s.brain_local && (
+              <button className="chip chip-warn sm:hidden" onClick={() => setTab("Today")}>No model yet</button>
             )}
             <button className="btn-ghost hidden sm:inline-flex lg:hidden" onClick={() => setAmbient(true)} title="Ambient display"><Icon name="expand" size={16} /></button>
-            <button className={`hidden lg:inline-flex ${chatOpen ? "chip chip-glow" : "chip"}`} onClick={() => setChatOpen(!chatOpen)}
+            <button className={`hidden lg:inline-flex ${chatOpen ? "chip chip-glow" : "chip"}`} aria-pressed={chatOpen} onClick={() => setChatOpen(!chatOpen)}
               title={chatOpen ? "Hide the chat panel" : "Show the chat panel"}>
               <Avatar size={14} /> {chatOpen ? "Hide chat" : `Open ${CHAT_LABEL}`}
             </button>
@@ -525,15 +559,16 @@ export default function App() {
           <OfflineBanner basil={basil} />
           <UpdateBanner version={basil.version} />
           <Confirmations basil={basil} />
+          <ReplyNews messages={basil.messages} />
           <SinceLeft onMore={() => { setTab("Today" as Tab); setMobileChat(false); }} />
-          <TwoMinuteTimer version={basil.version} />
+          <Suspense><TwoMinuteTimer version={basil.version} /></Suspense>
           {/* On a phone a tab grows to its content so the scroll area's bottom padding clears the tab bar
               (with min-h-0 the grid shrank to the screen and the last card hid under the bar); the phone
               chat keeps the fixed height so its box fills the screen and scrolls inside. */}
           <main className={`grid flex-1 grid-cols-[minmax(0,1fr)] gap-4 ${mobileChat ? "min-h-0" : "lg:min-h-0"} ${wide ? wideColumns(chatOpen) : chatOpen ? "lg:grid-cols-[minmax(340px,0.72fr)_minmax(0,1.4fr)]" : "lg:grid-cols-1"}`}>
             {/* On a phone the chat is its own screen; it stays mounted so hands-free talk keeps running. */}
-            <div className={`min-h-0 min-w-0 ${mobileChat ? "flex flex-col" : "hidden"} ${chatOpen ? "lg:flex" : "lg:hidden"} lg:flex-col`}><Console basil={basil} onCollapse={() => setChatOpen(false)} /></div>
-            <section key={tab} style={{ viewTransitionName: "page" }} className={`min-h-0 min-w-0 ${HAS_VT ? "" : "animate-rise"} lg:block lg:overflow-y-auto lg:pr-1 ${mobileChat ? "hidden" : ""} ${chatOpen ? "" : "lg:mx-auto lg:w-full lg:max-w-[1180px]"}`}>
+            <div className={`min-h-0 min-w-0 ${mobileChat ? "chat-grow flex flex-col" : "hidden"} ${chatOpen ? "lg:flex" : "lg:hidden"} lg:flex-col`}><Console basil={basil} onCollapse={() => setChatOpen(false)} /></div>
+            <section key={tab} data-page style={{ viewTransitionName: "page" }} className={`min-h-0 min-w-0 ${HAS_VT ? "" : "animate-rise"} lg:block lg:overflow-y-auto lg:pr-1 ${mobileChat ? "hidden" : ""} ${chatOpen ? "" : "lg:mx-auto lg:w-full lg:max-w-[1180px]"}`}>
               {tab === "Today" && <Today basil={basil} onTab={(t) => { setTab(t as Tab); setMobileChat(false); }} />}
               <Suspense fallback={<div className="deck-card h-64 animate-pulse" />}>
                 {tab === "Home" && <HomePage basil={basil} />}
@@ -572,7 +607,7 @@ export default function App() {
                   }}>
                   <Icon name={key === "More" ? "spark" : icon} size={20} className={active ? "text-glow" : ""} />
                   {label}
-                  {key === "More" && waiting > 0 && <span className="absolute right-[26%] top-2 h-2 w-2 rounded-full bg-warn" />}
+                  {key === "More" && waiting > 0 && <span className="absolute right-[26%] top-2 h-2 w-2 rounded-full bg-warn"><span className="sr-only">, {waiting} waiting on you</span></span>}
                 </button>
               );
             })}
@@ -589,11 +624,11 @@ export default function App() {
           <div className="absolute inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] rounded-3xl bg-panel p-3 shadow-2xl ring-1 ring-white/[0.08] animate-rise"
             onClick={(e) => e.stopPropagation()}>
             <div className="grid grid-cols-3 gap-1.5">
-              {TABS.filter((t) => !["Today", "Mind map", "Fresh start"].includes(t.key)).map((t) => (
+              {tabs.filter((t) => !["Today", "Mind map", "Fresh start"].includes(t.key)).map((t) => (
                 <button key={t.key} onClick={() => { setTab(t.key); setMobileChat(false); setMoreOpen(false); }}
                   className={`press relative flex flex-col items-center gap-2 rounded-2xl px-2 py-3.5 text-[12.5px] font-medium ${tab === t.key && !mobileChat ? "bg-raised text-text" : "text-dim"}`}>
                   <span className={`icon-tile ${TAB_HUE[t.key] ?? "hue-gray"}`}><Icon name={t.icon} size={18} /></span> {t.label}
-                  {t.key === "Tasks" && waiting > 0 && <span className="absolute right-[30%] top-2.5 h-2 w-2 rounded-full bg-warn" />}
+                  {t.key === "Tasks" && waiting > 0 && <span className="absolute right-[30%] top-2.5 h-2 w-2 rounded-full bg-warn"><span className="sr-only">, {waiting} waiting on you</span></span>}
                 </button>
               ))}
               <button onClick={() => { setMoreOpen(false); setAmbient(true); }} className="press flex flex-col items-center gap-2 rounded-2xl px-2 py-3.5 text-[12.5px] font-medium text-dim">
@@ -620,7 +655,7 @@ export default function App() {
       )}
       {!ambient && !glance && !room && <Boot basil={basil} />}
       {!STATION && !ambient && !glance && !room && !signIn && <Suspense fallback={null}><FirstRun /></Suspense>}
-      {!ambient && !glance && !room && basil.state?.needs_name && <Suspense fallback={null}><NamePrompt basil={basil} /></Suspense>}
+      {!ambient && !glance && !room && basil.state?.needs_name && <Suspense fallback={null}><NamePrompt basil={basil} wait={!STATION && !signIn} /></Suspense>}
       {signIn && <Suspense fallback={null}><TokenGate /></Suspense>}
       {room && (
         <Suspense fallback={null}>
@@ -637,24 +672,28 @@ export default function App() {
           <Glance basil={basil} onClose={() => { setGlance(false); setTab("Today"); }} />
         </Suspense>
       )}
-      <Toasts basil={basil} />
+      <Toasts basil={basil} lift={moreOpen} />
+      {/* the Hybrid look: Today and the wall or monitor display. A station's own wall home draws it (it knows what the app hears) */}
+      {(ambient ? !STATION : tab === "Today" && !mobileChat && !glance && !room) && <Suspense fallback={null}><SpokenLayer basil={basil} /></Suspense>}
       <GuestCurtain basil={basil} />
       {/* long-press or right-click a card or chip: Pin to Today (not on the wall display or a room panel) */}
       <Suspense fallback={null}>
         {!ambient && !room && <PinMenu tab={tab} />}
         <MilestoneMoment basil={basil} />
       </Suspense>
-      <KeyboardHelp open={keysOpen} onClose={() => setKeysOpen(false)} core={CORE} />
-      {!ambient && !glance && !room && <PullToRefresh onRefresh={basil.refresh} />}
-      <BrainDump />
+      {keysOpen && <Suspense fallback={null}><KeyboardHelp open={keysOpen} onClose={() => setKeysOpen(false)} core={CORE} /></Suspense>}
+      {!ambient && !glance && !room && <Suspense><PullToRefresh onRefresh={basil.refresh} /></Suspense>}
+      {dumpAsked && <Suspense fallback={null}><BrainDump openNow /></Suspense>}
       {/* the morning debrief: once a night on a screen someone holds, never on the wall display */}
       {!ambient && !glance && !room && !kiosk && (
         <Suspense fallback={null}>
           <Debrief basil={basil} onTab={(t) => { setTab(t); setMobileChat(false); setMoreOpen(false); }} />
         </Suspense>
       )}
-      <CommandPalette basil={basil} tabs={PALETTE_TABS}
-        onTab={setTab} onAmbient={() => setAmbient(true)} />
+      <Suspense fallback={null}>
+        <CommandPalette basil={basil} tabs={hiddenTabs?.length ? PALETTE_TABS.filter((t) => !hiddenTabs.includes(ALIASES[t.key]?.[0] ?? t.key)) : PALETTE_TABS}
+          onTab={setTab} onAmbient={() => setAmbient(true)} />
+      </Suspense>
       {ambient && (
         <Suspense fallback={null}>
           <Ambient basil={basil} onClose={() => { drift.current?.poke(); setAmbient(false); }} />

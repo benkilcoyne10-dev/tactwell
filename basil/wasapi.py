@@ -347,6 +347,13 @@ class Capture:
         self.stream_latency_s = 0.0
 
     def open(self) -> Capture:
+        try:
+            return self._open()
+        except Exception:
+            self.close()  # a half-opened device keeps its handles until it's let go
+            raise
+
+    def _open(self) -> Capture:
         flow = E_RENDER if self.loopback else E_CAPTURE
         if self.endpoint_id:
             dev = _device_by_id(self.endpoint_id)
@@ -468,6 +475,13 @@ class Render:
         self._render: _Com | None = None
 
     def open(self) -> Render:
+        try:
+            return self._open()
+        except Exception:
+            self.close()  # a half-opened device keeps its handles until it's let go
+            raise
+
+    def _open(self) -> Render:
         dev = self._dev = _device_by_id(self.endpoint_id)
         client = _Com(c_void_p(), "IAudioClient")
         dev.call(3, (POINTER(GUID), c_uint32, c_void_p, POINTER(c_void_p)), byref(IID_IAudioClient), CLSCTX_ALL, None,

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { post } from "../api";
 import { securityView, type SecStatus } from "../security";
+import CountUp from "./CountUp";
 import Fresh from "./Fresh";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
@@ -56,7 +57,7 @@ export default function SecurityCard({ version }: { version: number }) {
       )}
       {v.total > 0 && (
         <button className="mt-2 text-[11.5px] text-faint hover:text-text" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          {v.clear} of {v.total} checks clear{v.notes.length ? ` · ${v.notes.length} note${v.notes.length === 1 ? "" : "s"}` : ""} {open ? "▴" : "▾"}
+          <CountUp value={v.clear} /> of {v.total} checks clear{v.notes.length ? ` · ${v.notes.length} note${v.notes.length === 1 ? "" : "s"}` : ""} {open ? "▴" : "▾"}
         </button>
       )}
       {open && (

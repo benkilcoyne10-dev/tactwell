@@ -100,6 +100,7 @@ if (Test-Path -LiteralPath $StartupPath) {
 
 Remove-Generated '.venv'
 Remove-Generated (Join-Path $LIVE_NAMES.DashboardDir 'node_modules')
+Remove-Generated 'data\beside-window'  # the hotkey window's browser cache (basil/companion); no data of yours
 $lastRun = Join-Path $InstallRoot 'installer\last-run.txt'
 if (Test-Path -LiteralPath $lastRun) {
     Invoke-Change "remove $lastRun" { Remove-Item -LiteralPath $lastRun -Force }
@@ -128,6 +129,13 @@ if (-not $DeleteEverything) {
 $homeDir = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')
 $notThese = @($homeDir, (Join-Path $homeDir 'Desktop'), (Join-Path $homeDir 'Documents'),
               (Join-Path $homeDir 'Downloads'), (Join-Path $homeDir 'OneDrive'))
+# With OneDrive backup on, the real Desktop and Documents are inside OneDrive (often "OneDrive - Company"),
+# so the folders Windows reports are guarded too.
+foreach ($known in 'Desktop', 'MyDocuments', 'MyPictures', 'MyMusic', 'MyVideos') {
+    $notThese += [Environment]::GetFolderPath($known)
+}
+$notThese += @($env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial)
+$notThese = @($notThese | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd('\') })
 if (($InstallRoot.Length -le 3) -or ($notThese -contains $InstallRoot) -or
         -not $InstallRoot.StartsWith($homeDir + '\', [StringComparison]::OrdinalIgnoreCase)) {
     Fail "I only remove a whole $AppName folder inside your user folder, and not your Desktop, Documents or Downloads itself. Delete $InstallRoot yourself if you're sure."

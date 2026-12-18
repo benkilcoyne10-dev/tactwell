@@ -204,6 +204,8 @@ def register_claude_code_tools(registry: ToolRegistry, inbox: ClaudeInbox, confi
     async def confirm(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         cid = str(args.get("confirmation_id") or "")
         action = next((a for a in confirmations.list_pending() if a.id == cid), None)
+        if action is None and (done := confirmations.done_note(cid)):  # his HUD Confirm tap got there first
+            return {"status": "queued", "message": f"Already sent {done} Tell the user it's with Claude Code; don't send it again."}
         if action is None:
             return {"status": "not_confirmed", "message": "Nothing is waiting with that id (a request waits about two "
                                                           "minutes for his yes). Ask the user to say it again."}

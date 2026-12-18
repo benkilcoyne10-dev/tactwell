@@ -29,8 +29,8 @@ export default function MissionHours({ version }: { version: number }) {
                   <span className={`tabular-nums ${g.over ? "text-glow" : "text-dim"}`}>{g.label}</span>
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                  <div className="h-full rounded-full bg-glow transition-[width] duration-500 motion-reduce:transition-none"
-                    style={{ width: `${Math.round(g.fill * 100)}%`, opacity: r.minutes ? 0.85 : 0 }} />
+                  <div className="h-full rounded-full bg-glow transition-transform duration-700 ease-out motion-reduce:transition-none"
+                    style={{ transform: `translateX(${Math.round(g.fill * 100) - 100}%)`, opacity: r.minutes ? 0.85 : 0 }} />
                 </div>
               </button>
               {open === r.id && (

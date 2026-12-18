@@ -182,8 +182,8 @@ and announcements nobody asked for play only there for 20 minutes, then on every
   package with its status and a late flag, and rescans every 30 minutes. It serves
   `/api/packages`, the `arriving` list on `/api/today`, and the `packages` and
   `package_dismiss` tools.
-* `pipeline.py`: the coaching lead pipeline on top of the CRM: a `channel` column (YMCA, lacrosse, veterans,
-  referral, gym, online, other), one-sentence capture in the fast path ("talked to Mike at the YMCA about
+* `pipeline.py`: the coaching lead pipeline on top of the CRM: a `channel` column (where the lead
+  came from: referral, gym, online, other), one-sentence capture in the fast path ("talked to Mike at the gym about
   coaching, follow up Tuesday", person only), the trial funnel moving CRM stages (a passed trial never demotes a
   client), and stalled leads (no next touch, no contact in 7 days). `/api/pipeline`, `lead_pipeline` /
   `lead_capture` tools, a strip on `ClientsCard.tsx`. Flag `23-lead-pipeline`.

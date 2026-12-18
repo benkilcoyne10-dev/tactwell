@@ -2,7 +2,8 @@
 
 Every finished focus block and every past calendar event this week (Monday to now) is credited to the mission it
 serves, by the mission's own words: its name, its people and places, and a short list of words each seeded
-mission already answers to ("client", "VBOC" → coaching). Against
+mission already answers to ("client", "VBOC" → coaching;
+"squat", "gym" → strength). Against
 that, the week's plan: the mission and training holds "plan my week" proposed that the user didn't turn down.
 
 Plain code, no model call. A demo (fixture) calendar is never read: made-up events would pass as the user's hours. A
@@ -10,15 +11,14 @@ focus block that sits inside a calendar event credited to the same mission isn't
 """
 from __future__ import annotations
 
-from ..localpack import L
-from ._extra import extra
-
 import asyncio
 import logging
 import re
 import time as _time
 from datetime import date, datetime, timedelta
 from typing import Any
+
+from ..localpack import L
 
 log = logging.getLogger(__name__)
 
@@ -29,17 +29,15 @@ DECLINED = {"declined", "no", "skipped", "cancelled"}
 
 # words each seeded mission answers to, beyond its name (whole words, case-insensitive)
 SEED_WORDS: dict[str, list[str]] = {
-    **extra("missionhours.words", {}),
-    "coaching": ["coaching", "client", "clients", "trial session", "consult", "consultation", "acme coaching",
+    "coaching": ["coaching", "client", "clients", "trial session", "consult", "consultation", L("acme coaching"),
                  "vboc", L("msbc"), "coaching offer", "coaching lead", "onboarding"],
-    "maple-ave": ["maple", "move-in", "move in", "moving", "movers", "unpack", "unpacking", "utilities",
+    L("maple-ave"): [L("maple"), "move-in", "move in", "moving", "movers", "unpack", "unpacking", "utilities",
                     "internet install", "home assistant", "walkthrough"],
     "strength": ["training", "training session", "workout", "lift", "lifting", "strength", "gym", "squat",
                  "deadlift", "conditioning", "mobility"],
 }
 STOP = {"the", "and", "for", "with", "into", "from", "your", "home", "base", "launch", "seat", "mission",
-        "smith",
-        } | extra("missionhours.stop", set())  # a surname or one common word alone isn't a match
+        L("smith")}  # a surname or one common word alone isn't a match
 
 _ASK_ALL = re.compile(r"^(?:basil[, ]+)?(?:where (?:did|have) (?:my|all my) (?:hours|time) go(?:ne)?(?: this week)?|"
                       r"hours (?:into|on|per) (?:my )?missions?(?: this week)?|mission hours|"

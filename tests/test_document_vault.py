@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import zipfile
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
 
 from basil.brain.taint import UNTRUSTED_TOOLS
 from basil.skills.registry import ToolContext, ToolRegistry
-from basil.tools.documents import PAGES_PER_READ, VaultReader, listing, register_document_tools, search
+from basil.tools.documents import PAGES_PER_READ, VaultReader, expiring, expiry_answer, listing, register_document_tools, search
 from basil.tools.files import Workspace
 
 
@@ -157,3 +158,39 @@ async def test_the_tool_reads_and_its_text_counts_as_other_people_s_words(tmp_pa
     out = (await registry.execute("search_documents", {"question": "roof warranty"}, ToolContext())).data
     assert out["matches"] == [] and out["folder"].endswith("vault")
     assert "search_documents" in UNTRUSTED_TOOLS
+
+
+def test_a_paper_that_expires_soon_is_said_and_a_newer_one_retires_it(tmp_path) -> None:
+    ws = Workspace(tmp_path)
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / "insurance card 2026.txt").write_text("Effective 1/1/2026\nExpiration date: 01/05/2027", "utf-8")
+    (vault / "registration.txt").write_text("Expires June 1, 2027", "utf-8")
+    (vault / "license.txt").write_text("Valid through 2 Jan 2027. Model expiry unknown.", "utf-8")
+    today = date(2026, 12, 12)
+    assert [i["text"] for i in expiring(ws, None, today)] == [
+        "license.txt says it expires on January 2, 21 days out.",
+        "insurance card 2026.txt says it expires on January 5, 24 days out."]
+    (vault / "insurance card 2027.txt").write_text("Exp. date 01/05/28", "utf-8")
+    assert [i["key"] for i in expiring(ws, None, today)] == ["paper:license.txt:2027-01-02"]
+    assert expiring(ws, None, date(2027, 1, 3)) == []  # past dates are not repeated
+    assert expiry_answer(ws, None, "When does my insurance card expire?", today) == (
+        "insurance card 2027.txt says it expires on January 5, 2028.")
+    assert "expired on June 1, 2027" in expiry_answer(ws, None, "when does the registration run out", date(2028, 1, 1))
+    assert expiry_answer(ws, None, "when does my passport expire?", today) is None
+
+
+@pytest.mark.parametrize("line", ["EXP DATE 12/31/2026", "Exp: 12-31-2026", "Expires Dec. 31st, 2026",
+                                  "Valid until 31st December 2026", "Expiration date: December 31 2026"])
+def test_card_style_expiry_dates_are_read(tmp_path, line) -> None:
+    (tmp_path / "vault").mkdir()
+    (tmp_path / "vault" / "card.txt").write_text(line, "utf-8")
+    assert [i["key"] for i in expiring(Workspace(tmp_path), None, date(2026, 12, 12))] == ["paper:card.txt:2026-12-31"]
+
+
+def test_sept_is_a_month_and_exp_inside_a_word_is_not_a_date(tmp_path) -> None:
+    (tmp_path / "vault").mkdir()
+    (tmp_path / "vault" / "a.txt").write_text("Expires Sept. 30, 2027", "utf-8")
+    (tmp_path / "vault" / "b.txt").write_text("Expo 09/30/2027. Experience 09/30/2027", "utf-8")
+    keys = [i["key"] for i in expiring(Workspace(tmp_path), None, date(2027, 9, 20))]
+    assert keys == ["paper:a.txt:2027-09-30"]

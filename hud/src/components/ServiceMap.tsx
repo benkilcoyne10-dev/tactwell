@@ -52,8 +52,8 @@ export default function ServiceMap({ basil }: { basil: Basil }) {
             )}
             <circle cx={pts[i].x} cy={pts[i].y} r={sel === n.key ? 7 : 5.5} fill={COLOR[n.status]}
                />
-            <text x={pts[i].x} y={pts[i].y + 18} textAnchor="middle" className="fill-current text-[10.5px]">{n.label}</text>
-            <text x={pts[i].x} y={pts[i].y + 30} textAnchor="middle" className="fill-faint font-mono text-[9px]">
+            <text x={pts[i].x} y={pts[i].y + 18} textAnchor="middle" className="fill-current text-[11.5px]">{n.label}</text>
+            <text x={pts[i].x} y={pts[i].y + 31} textAnchor="middle" className="fill-faint font-mono text-[11px]">
               {age(n)}
             </text>
           </g>

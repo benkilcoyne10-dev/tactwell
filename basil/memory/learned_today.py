@@ -14,7 +14,7 @@ EVENING_HOUR = 17
 SKIP_KINDS = ("episode_summary", "profile", "routine")
 SKIP_SOURCES = ("demo", "scenario", "fixture", "simulator", "seed", "profile")
 SKIP_MARKS = ("zz-test", "demo", "fixture", "simulator")
-LABEL = {"fact": "fact", "preference": "preference", "rule": "rule", "note": "note"}
+LABEL = {"fact": "fact", "preference": "preference", "rule": "rule", "note": "note", "lesson": "lesson"}
 
 
 def _start_of_day(now: datetime) -> float:

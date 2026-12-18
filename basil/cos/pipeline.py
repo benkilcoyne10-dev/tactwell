@@ -3,10 +3,11 @@
 Built on the client CRM (``cos/crm.py``) and the trial funnel (``cos/trials.py``); this adds what a pipeline
 needs on top of a client list:
 
-* **Where they came from** (``channel``: YMCA, team, veterans, referral, gym, online, other), so the user sees
-  which of his circles actually turns into trials and clients.
-* **Capture in one sentence**: "talked to Mike at the YMCA about coaching, follow up Tuesday" adds Mike as a
-  lead from the YMCA with that note and a next touch on Tuesday (voice or chat, the user only, no model call).
+* **Where they came from** (``channel``: referral, gym, online, other), so the user sees which of their circles
+  actually turns into trials and clients. A channel stored before (an install that had other names) is still read
+  and shown under its own name; it is never rewritten.
+* **Capture in one sentence**: "talked to Mike at the gym about coaching, follow up Tuesday" adds Mike as a
+  lead from the gym with that note and a next touch on Tuesday (voice or chat, the user only, no model call).
 * **The trial funnel moves the stage**: someone who starts a trial is at "trial"; "joined" makes them paying,
   "passed" makes them lost. The user said those things himself, so the CRM follows.
 * **Stalled leads**: a lead or trial with no next touch and no contact in a week is the one that quietly goes
@@ -20,17 +21,18 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-CHANNELS = ("ymca", "team", "veterans", "referral", "gym", "online", "other")
-LABELS = {"ymca": "YMCA", "team": "Team", "veterans": "Veterans", "referral": "Referral", "gym": "Gym",
-          "online": "Online", "other": "Other", "": "Unknown"}
-_CHANNEL_WORDS = (
-    ("ymca", r"\bymca\b|\bthe y\b|\bat the y\b"),
-    ("team", r"\bteam\b|practice|team parent|parents? (?:at|from) (?:the )?(?:game|field)"),
-    ("veterans", r"veteran|\bvfw\b|legion|\bva\b|vboc|army|marine|navy|guard"),
+from ..localpack import L, own
+
+PUBLIC_CHANNELS = ("referral", "gym", "online", "other")
+CHANNELS = own("pipeline.channels", PUBLIC_CHANNELS)  # the private build: the owner's stored channel names
+PUBLIC_LABELS = {"referral": "Referral", "gym": "Gym", "online": "Online", "other": "Other", "": "Unknown"}
+LABELS = own("pipeline.labels", PUBLIC_LABELS)
+PUBLIC_CHANNEL_WORDS = (
     ("referral", r"referr|friend of|sent (?:him|her|them) my way|recommended"),
     ("gym", r"\bgym\b|planet fitness|anytime fitness|crossfit"),
     ("online", r"instagram|facebook|online|website|tiktok|message(?:d)? me"),
 )
+_CHANNEL_WORDS = own("pipeline.channel_words", PUBLIC_CHANNEL_WORDS)
 STALL_DAYS = 7
 _FAMILY = {"mom", "mum", "dad", "mother", "father", "sister", "brother", "girlfriend", "aunt", "uncle", "grandma",
            "grandpa", "coach"}
@@ -40,6 +42,11 @@ _CAPTURE = re.compile(
     r"(?:,? (?:about|re|interested in|who wants|wants)(?: some)? (?P<topic>coaching|training|personal training|a trial|lifting))"
     r"(?:[,.;]? ?(?:and )?(?:follow up|check back|touch base|text (?:him|her|them)|call (?:him|her|them))"
     r"(?: (?:on|by|in))? (?P<when>[a-z0-9: ]{3,30}))?[.!]?$", re.I)
+
+
+def label(channel: str) -> str:
+    """A channel's name for the card. One stored under a name this build doesn't list shows as itself."""
+    return LABELS.get(channel) or (channel.title() if channel else "Unknown")
 
 
 def channel_of(text: str) -> str:
@@ -171,7 +178,7 @@ class Pipeline:
 
     def spoken(self, out: dict[str, Any]) -> str:
         c = out["client"]
-        src = f" from {LABELS[out['channel']]}" if out["channel"] else ""
+        src = f" from {label(out['channel'])}" if out["channel"] else ""
         head = f"{c['name']} is on your pipeline as a lead{src}." if out["new"] else f"Noted on {c['name']}'s card."
         if out["follow_up"]:
             day = date.fromisoformat(out["follow_up"])
@@ -195,7 +202,7 @@ class Pipeline:
         channels = []
         for ch, s in sorted(by.items(), key=lambda kv: (-kv[1]["paying"], -kv[1]["total"], kv[0])):
             got_trial = s["trial"] + s["paying"] + s["alumni"]
-            channels.append({"channel": ch, "label": LABELS.get(ch, ch), **s,
+            channels.append({"channel": ch, "label": label(ch), **s,
                              "to_trial": round(got_trial / s["total"], 2) if s["total"] else None,
                              "to_paying": round((s["paying"] + s["alumni"]) / s["total"], 2) if s["total"] else None})
         stalled = []
@@ -206,7 +213,7 @@ class Pipeline:
             idle = (today - last).days
             if idle >= STALL_DAYS:
                 stalled.append({"id": r["id"], "name": r["name"], "stage": r["stage"], "days": idle,
-                                "channel": LABELS.get(r.get("channel") or "", "Unknown")})
+                                "channel": label(r.get("channel") or "")})
         stalled.sort(key=lambda s: -s["days"])
         open_n = sum(1 for r in rows if r["stage"] in ("lead", "trial"))
         parts = []
@@ -218,7 +225,7 @@ class Pipeline:
         if best and len([c for c in channels if c["total"] >= 2]) >= 2:
             parts.append(f"{best['label']} has turned the most conversations into clients ({best['paying']} of {best['total']})")
         return {"channels": channels, "stalled": stalled, "open": open_n, "due": board["due"],
-                "line": "; ".join(parts), "labels": LABELS}
+                "line": "; ".join(parts), "labels": LABELS, "options": list(CHANNELS)}
 
 
 def register_pipeline_tools(registry: Any, pipeline: Pipeline) -> None:
@@ -236,15 +243,14 @@ def register_pipeline_tools(registry: Any, pipeline: Pipeline) -> None:
             return pipeline.set_channel(int(a["id"]), str(a["channel"]))
         out = pipeline.capture(str(a.get("sentence", "")))
         if out is None:
-            raise ValueError("say it like: talked to Mike at the YMCA about coaching, follow up Tuesday")
+            raise ValueError("say it like: talked to Mike at the gym about coaching, follow up Tuesday")
         return {**out, "said": pipeline.spoken(out)}
 
     registry.register(Tool(
-        "lead_pipeline", "Acme Coaching lead pipeline: conversations by where they came from (YMCA, team, "
-        "veterans, referral, gym, online), how many reached a trial and became clients, stalled leads (no next "
+        "lead_pipeline", L("Acme Coaching lead pipeline:") + " conversations by where they came from (" + ", ".join(CHANNELS) + "), how many reached a trial and became clients, stalled leads (no next "
         "touch, no contact in a week) and touches due.", obj_schema({}), lead_pipeline))
     registry.register(Tool(
         "lead_capture", "Add or note a coaching conversation from one sentence in the user's words ('talked to Mike at the "
-        "YMCA about coaching, follow up Tuesday'), or set where a client came from (id + channel). The user only.",
+        "gym about coaching, follow up Tuesday'), or set where a client came from (id + channel). The user only.",
         obj_schema({"sentence": {"type": "string"}, "id": {"type": "integer"},
                     "channel": {"type": "string", "enum": list(CHANNELS)}}), lead_capture))

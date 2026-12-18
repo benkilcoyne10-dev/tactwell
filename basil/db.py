@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS reminders(
     created_at REAL NOT NULL,
     fired_at REAL
 );
+-- the reminder loop asks for due rows every second; fired ones are kept, so without this it reads them all
+CREATE INDEX IF NOT EXISTS idx_reminders_status_due ON reminders(status, due_at);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS health_daily(
     date TEXT PRIMARY KEY,
@@ -70,6 +72,14 @@ CREATE TABLE IF NOT EXISTS workouts(
     date TEXT NOT NULL, start TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL,
     duration_min REAL, avg_hr REAL, calories REAL, source TEXT,
     UNIQUE(date, start, kind)
+);
+CREATE TABLE IF NOT EXISTS logged_workouts(
+    id INTEGER PRIMARY KEY,
+    date TEXT NOT NULL, start TEXT NOT NULL DEFAULT '', logged_at REAL NOT NULL,
+    kind TEXT NOT NULL,                         -- cardio | hold (lifting sets live in lift_sets)
+    exercise TEXT NOT NULL DEFAULT '',
+    distance_m REAL, duration_s REAL,
+    raw TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'manual'
 );
 CREATE TABLE IF NOT EXISTS food_log(
     id INTEGER PRIMARY KEY,
@@ -112,6 +122,7 @@ CREATE TABLE IF NOT EXISTS open_loops(
     direction TEXT NOT NULL DEFAULT 'i_owe',  -- i_owe | owed_to_me
     due TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'open',      -- open | closed | dropped
+    hard INTEGER NOT NULL DEFAULT 0,          -- 1 = a fixed date (a filing, a flight), 0 = a goal date
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL,
     closed_at REAL
@@ -125,6 +136,22 @@ CREATE TABLE IF NOT EXISTS notifications(
     held_for_quiet INTEGER NOT NULL DEFAULT 0,
     seen INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS request_stats(               -- basil/measure.py: daily counts, no words
+    day TEXT NOT NULL CHECK(day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    category TEXT NOT NULL CHECK(category IN ('chat','house','reminders','tasks','mail_calendar','media','phone',
+        'pc','health','memory','info','briefing','files','system')),
+    outcome TEXT NOT NULL CHECK(outcome IN ('success','failure','unknown')),
+    v INTEGER NOT NULL DEFAULT 1 CHECK(v=1),             -- row schema version
+    requests INTEGER NOT NULL DEFAULT 0 CHECK(typeof(requests)='integer' AND requests>=0),
+    lat_under_1s INTEGER NOT NULL DEFAULT 0 CHECK(typeof(lat_under_1s)='integer' AND lat_under_1s>=0),
+    lat_1_to_3s INTEGER NOT NULL DEFAULT 0 CHECK(typeof(lat_1_to_3s)='integer' AND lat_1_to_3s>=0),
+    lat_3_to_8s INTEGER NOT NULL DEFAULT 0 CHECK(typeof(lat_3_to_8s)='integer' AND lat_3_to_8s>=0),
+    lat_8_to_20s INTEGER NOT NULL DEFAULT 0 CHECK(typeof(lat_8_to_20s)='integer' AND lat_8_to_20s>=0),
+    lat_over_20s INTEGER NOT NULL DEFAULT 0 CHECK(typeof(lat_over_20s)='integer' AND lat_over_20s>=0),
+    corrected_cancel INTEGER NOT NULL DEFAULT 0 CHECK(typeof(corrected_cancel)='integer' AND corrected_cancel>=0),
+    corrected_repeat INTEGER NOT NULL DEFAULT 0 CHECK(typeof(corrected_repeat)='integer' AND corrected_repeat>=0),
+    PRIMARY KEY(day, category, outcome)
+);
 """
 
 MIGRATIONS = [
@@ -134,6 +161,7 @@ MIGRATIONS = [
     ("memories", "status", "TEXT NOT NULL DEFAULT 'active'"),
     ("memories", "evidence", "TEXT NOT NULL DEFAULT ''"),
     ("memories", "uses", "INTEGER NOT NULL DEFAULT 0"),
+    ("open_loops", "hard", "INTEGER NOT NULL DEFAULT 0"),  # 1 = a filing or flight, 0 = a goal date
 ]
 
 
@@ -146,6 +174,9 @@ class Database:
         self.conn = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL" if self.path != ":memory:" else "PRAGMA journal_mode=MEMORY")
+        # WAL + NORMAL: no disk flush on every write (it held the event loop ~300 ms). A crash or kill loses nothing;
+        # only a power cut can drop the last few writes, and the file never corrupts.
+        self.conn.execute("PRAGMA synchronous=NORMAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self._migrate()
         self.conn.executescript(SCHEMA)

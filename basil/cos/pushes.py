@@ -5,7 +5,7 @@ A push is only ever about a goal the user set themselves, built from their own r
 * a strength target they set (the lift log's pace against the date);
 * a habit they track (a run of days reaching a mark);
 * a weekly count they told Basil ("four lifts a week"), against the lift log;
-* something they said they'd do that has a date (an open loop they owes).
+* something they said they'd do that has a date (an open loop they owe).
 
 Each one is the facts plus one next step (the first open stretch on their calendar when there is one). When they're
 winning it names the win and offers the next notch up. One push per goal per day. A "no", or a push that got no
@@ -47,9 +47,10 @@ def _clock(t: datetime) -> str:
 
 class Pushes:
     def __init__(self, db: Any, clock: Any, targets: Any = None, habits: Any = None, loops: Any = None,
-                 memory: Any = None, google: Any = None) -> None:
+                 memory: Any = None, google: Any = None, learner: Any = None) -> None:
         self.db, self.clock, self.targets, self.habits = db, clock, targets, habits
         self.loops, self.memory, self.google = loops, memory, google
+        self.learner = learner  # silent learning (memory/silent.py): when they usually train
 
     def _state(self) -> dict[str, dict[str, Any]]:
         try:
@@ -87,15 +88,21 @@ class Pushes:
             set_line = f"They set {ex} {target:g} by {s['by']}."
             if s["status"] == "done":
                 out.append({"goal": goal, "kind": "raise", "next": f"{target + 10:g} is the next plate jump.",
+                            "say": f"{ex} is at {cur:g}, past the {target:g} you set; {target + 10:g} is the next "
+                                   "plate jump.",
                             "facts": f"{set_line} They're there: their estimated one-rep max is {cur:g}."})
             elif s["status"] == "on_track":
                 notch = int(s["projected"] // 5 * 5)
                 out.append({"goal": goal, "kind": "raise",
                             "next": f"At this pace {notch} by the same date is in reach." if notch > target else "",
+                            "say": f"{ex} is at {cur:g} and on pace for {s['projected']:g} by {s['by']}, against "
+                                   f"the {target:g} you set.",
                             "facts": f"{set_line} They're at {cur:g}, gaining {s['per_week']:g} lb a week, on pace "
                                      f"to land at {s['projected']:g}."})
             elif s["per_week"] is not None and s["days_left"] > 0:
-                out.append({"goal": goal, "kind": "push", "slot": True,
+                out.append({"goal": goal, "kind": "push", "slot": True, "training": s["days_left"] > 1,
+                            "say": f"{ex} is at {cur:g} with {s['days_left']} days to the {target:g} you set; the "
+                                   f"date takes {s['need_per_week']:g} lb a week and the trend is {s['per_week']:g}.",
                             "facts": f"{set_line} They're at {cur:g} with {s['days_left']} days left. The trend is "
                                      f"{s['per_week']:g} lb a week and the date needs {s['need_per_week']:g}."})
         return out
@@ -107,6 +114,8 @@ class Pushes:
             if st["done_today"] and st["streak"] in MARKS:
                 nxt = next((m for m in MARKS if m > st["streak"]), None)
                 out.append({"goal": f"habit:{h['key']}", "kind": "raise",
+                            "say": f"{h['name']} is at {st['streak']} days running"
+                                   + (f"; {nxt} is the next mark." if nxt else "."),
                             "facts": f"{h['name']}, a habit they track: {st['streak']} days running as of today.",
                             "next": f"{nxt} is the next mark." if nxt else ""})
         return out
@@ -127,9 +136,14 @@ class Pushes:
                  "after today.")
         if done >= want:
             return [{"goal": "weekly:lifts", "kind": "raise", "facts": facts,
+                     "say": f"{done} lifts this week against the {want} you said; {want + 1} next week is the "
+                            "next notch.",
                      "next": f"{want + 1} next week is the next notch, if they want it."}]
         if want - done <= left + 1:  # still reachable: otherwise there's nothing useful to say
-            return [{"goal": "weekly:lifts", "kind": "push", "facts": facts, "slot": True}]
+            return [{"goal": "weekly:lifts", "kind": "push", "facts": facts, "slot": True,
+                     "training": want - done <= left,  # no day to spare: it's due today, so it doesn't wait
+                     "say": f"You said {want} lifts this week: you're at {done} with {left} day{'s' * (left != 1)} "
+                            "left after today."}]
         return []
 
     def _owed(self, today: date) -> list[dict[str, Any]]:
@@ -140,6 +154,7 @@ class Pushes:
             when = "today" if loop["due"] == today.isoformat() else "tomorrow"
             who = f" {loop['who']}" if loop.get("who") else ""
             out.append({"goal": f"owed:{loop['id']}", "kind": "push", "slot": True,
+                        "say": f"Due {when}, as you told{who or ' me'}: {loop['what']}.",
                         "facts": f"They told{who or ' you'} they'd do this, and it's due {when}: \"{loop['what']}\"."})
         return out
 
@@ -151,11 +166,14 @@ class Pushes:
                 out += source()
             except Exception:  # noqa: BLE001 - never a made-up push from a half-read record
                 continue
-        return sorted(out, key=lambda c: c["kind"] != "raise")
+        from .closeness import DROPPED  # a topic they dropped is never pushed
+
+        return sorted((c for c in out if not DROPPED.search(c["facts"])), key=lambda c: c["kind"] != "raise")
 
     # ------------------------------------------------------------------ one at a time, and backing off
-    async def next(self) -> dict[str, Any] | None:
-        """The one push to make now, marked as made; None in quiet hours and when there's nothing fair to say."""
+    async def next(self, mark: bool = True) -> dict[str, Any] | None:
+        """The one push to make now, marked as made; None in quiet hours and when there's nothing fair to say.
+        ``mark=False`` only looks: the morning judgment asks first and marks it once it's one of the three."""
         now = self.clock.now()
         if quiet(now):
             return None
@@ -164,6 +182,8 @@ class Pushes:
             return None
         picked = None
         for c in await self.candidates():
+            if c.get("training") and self.learner is not None and self.learner.training_wait():
+                continue  # let them go first: not counted against the goal
             s = state.setdefault(c["goal"], {})
             if s.get("week") != week:
                 s.update(week=week, misses=0)
@@ -176,8 +196,9 @@ class Pushes:
                 c["next"] = await self._open_slot()
             s.update(day=today, sig=sig, open=True)
             picked = c
-        self.db.set_setting(STATE_KEY, json.dumps(state))
-        self.db.set_setting(LAST_KEY, picked["goal"] if picked else "")
+        if mark:
+            self.db.set_setting(STATE_KEY, json.dumps(state))
+            self.db.set_setting(LAST_KEY, picked["goal"] if picked else "")
         if picked:
             picked["line"] = self.line(picked)
         return picked

@@ -24,6 +24,11 @@ def load(path: str | Path | None = None) -> dict[str, Any]:
 PACK = load()
 
 
+def own(key: str, default: Any) -> Any:
+    """The owner's own value for ``key`` (the private build), else ``default`` (the public build's)."""
+    return PACK.get(key, default)
+
+
 def L(text: str, pack: dict[str, Any] | None = None) -> str:
     names: dict[str, str] = (PACK if pack is None else pack).get("names") or {}
     if not names:

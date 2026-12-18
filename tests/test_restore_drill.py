@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import os
 import shutil
+import sqlite3
+import stat
 import time
 import zipfile
 from datetime import timedelta
 
+from basil import backup
 from basil.backup import Backups
 from basil.selfcheck import SelfCheck
 
@@ -73,3 +76,46 @@ def test_the_self_check_carries_the_result(db, clock, tmp_path) -> None:  # type
     b.drill()
     bad = check._backup()
     assert bad["status"] == "bad" and bad["detail"] == "restore drill failed: basil.db is missing"
+
+
+def _stamp(db, ts):  # type: ignore[no-untyped-def]
+    db.execute("INSERT INTO episodes(ts, session, role, content) VALUES(?, 'zz', 'user', 'hi')", (ts,))
+
+
+def test_a_backup_of_the_wrong_day_is_named(db, clock, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    _stamp(db, clock.now().timestamp() - 5 * 86400)
+    b, _ = _backups(db, clock, tmp_path)
+    out = b.drill()
+    assert not out["ok"] and out["problems"][0].startswith("the newest row in the backup is from ")
+    assert "more than 2 days old" in out["line"]
+
+
+def test_a_recent_row_passes(db, clock, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    _stamp(db, clock.now().timestamp() - 3600)
+    _stamp(db, clock.now().timestamp() - 9 * 86400)
+    b, _ = _backups(db, clock, tmp_path)
+    assert b.drill()["ok"]
+
+
+def test_a_copy_that_refuses_a_write_is_named(db, clock, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    b, _ = _backups(db, clock, tmp_path)
+    monkeypatch.setattr(backup, "_accepts_write", lambda p: "attempt to write a readonly database")
+    out = b.drill()
+    assert not out["ok"] and "the restored copy won't take a write (attempt to write a readonly database)" in out["problems"]
+
+
+def test_the_write_check_rolls_back_and_catches_a_read_only_file(db, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    path = tmp_path / "copy.db"
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    conn.commit()
+    conn.close()
+    assert backup._accepts_write(path) == ""
+    conn = sqlite3.connect(path)
+    assert conn.execute("SELECT COUNT(*) FROM settings").fetchone()[0] == 0  # the probe row never stayed
+    conn.close()
+    path.chmod(stat.S_IREAD)
+    try:
+        assert backup._accepts_write(path) != ""
+    finally:
+        path.chmod(stat.S_IWRITE | stat.S_IREAD)

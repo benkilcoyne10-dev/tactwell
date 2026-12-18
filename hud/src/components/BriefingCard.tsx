@@ -92,7 +92,7 @@ export default function BriefingCard({ basil }: { basil: Basil }) {
           {chapters.length > 1 && (
             <div className="flex flex-wrap gap-1.5" aria-label="Briefing chapters">
               {chapters.map((c) => (
-                <button key={`${c.key}-${c.share}`} onClick={() => seek(c)}
+                <button key={`${c.key}-${c.share}`} aria-current={lit === c.key} onClick={() => seek(c)}
                   className={`chip py-0.5 text-[11px] ${lit === c.key ? "chip-glow" : ""}`}>{c.label}</button>
               ))}
             </div>
@@ -101,7 +101,7 @@ export default function BriefingCard({ basil }: { basil: Basil }) {
           {list.length > 1 && (
             <div className="flex flex-wrap gap-1.5">
               {list.map((e, i) => (
-                <button key={e.file} onClick={() => setPick(i)} className={`chip py-0.5 text-[11px] ${i === pick ? "chip-glow" : ""}`}>{label(e.date)}</button>
+                <button key={e.file} aria-pressed={i === pick} onClick={() => setPick(i)} className={`chip py-0.5 text-[11px] ${i === pick ? "chip-glow" : ""}`}>{label(e.date)}</button>
               ))}
             </div>
           )}

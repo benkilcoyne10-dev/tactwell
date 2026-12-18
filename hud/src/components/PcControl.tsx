@@ -32,8 +32,8 @@ function OpenAtSignIn({ version }: { version: number }) {
 
 /** Basil at the controls of this PC: the on/off switch and what he did lately (every command, app and key). */
 export default function PcControl({ version }: { version: number }) {
-  const { data, reload } = useData<{ enabled: boolean; history: Entry[] }>("/api/pc", version, 60000);
-  if (!data) return null;
+  const { data, reload } = useData<{ enabled: boolean; history: Entry[]; supported?: boolean }>("/api/pc", version, 60000);
+  if (!data || data.supported === false) return null; // Windows-only: hidden on a Mac
   const toggle = async () => { await post("/api/pc", { enabled: !data.enabled }); void reload(); };
   return (
     <div className="mt-5 border-t border-white/[0.06] pt-4">

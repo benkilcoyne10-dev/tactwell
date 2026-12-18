@@ -26,12 +26,6 @@ export function forgetAsk(what: string, contents: string[]): string {
   return `Forget everything about "${term}"? This can't be undone.\n\n${found}\n\nMemories close in meaning and conversation summaries that mention it go too, and ${NAME} won't learn it again.`;
 }
 
-/** The signature tile's line. `per_day` is 0 once the collecting days are over, which is not "on pace". */
-export function signaturePace(s: { collected: number; per_day: number; under: boolean }, goal: number): string {
-  if (!s.under) return "Target met";
-  return s.per_day ? `${s.per_day} a day to stay on pace` : `${goal - s.collected} short`;
-}
-
 /** The loaded day, only while it is the one picked. */
 export function forDay<T extends { facts: { date: string } }>(out: T | null, date: string): T | null {
   return out && out.facts.date === date ? out : null;

@@ -24,7 +24,7 @@ export default function LetterCard({ version }: { version: number }) {
       {data.months.length > 1 && (
         <div className="mt-2 flex flex-wrap gap-1">
           {data.months.map((m) => (
-            <button key={m} className={`chip ${m == l.month ? "chip-glow" : ""}`} onClick={() => setMonth(m)}>{m}</button>
+            <button key={m} aria-pressed={m == l.month} className={`chip ${m == l.month ? "chip-glow" : ""}`} onClick={() => setMonth(m)}>{m}</button>
           ))}
         </div>
       )}

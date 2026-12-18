@@ -208,7 +208,7 @@ class GarminSync:
             self.db.set_setting("garmin.backfilled", json.dumps({"at": time.time(), "window": window, **result}))
             if self.insights is not None:
                 try:
-                    log.info("Patterns after the Garmin history pull: %s", self.insights.scan(force=True))
+                    log.info("Patterns after the Garmin history pull: %s", await asyncio.to_thread(self.insights.scan, force=True))
                 except Exception as exc:  # noqa: BLE001
                     log.warning("Pattern scan after the Garmin history pull failed: %s", exc)
         if self.bus is not None and mode != "fast":

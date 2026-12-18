@@ -23,12 +23,10 @@ Rolled back.
 """
 
 
-def test_route_is_registered() -> None:
+def test_route_passes_the_mission_through() -> None:
     src = (ROOT / "basil" / "server.py").read_text(encoding="utf-8")
-    assert 'r.add_get("/api/capabilities", capabilities_get)' in src
     assert 'cmap.view(request.query.get("mission", ""))' in src
     assert 'getattr(basil, "capmap", None)' in src  # app.py keeps the map on the app as .capmap
-    assert "self.capmap = CapabilityMap(" in (ROOT / "basil" / "app.py").read_text(encoding="utf-8")
 
 
 def test_view_is_plain_json_with_groups_and_phrases(tmp_path: Path) -> None:

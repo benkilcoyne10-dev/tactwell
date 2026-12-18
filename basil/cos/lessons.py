@@ -11,13 +11,13 @@ Later slices: offering "note a lesson?" once on each milestone moment, and a les
 """
 from __future__ import annotations
 
-from ._extra import extra
-
 import json
 import re
 import time
 from datetime import timedelta
 from typing import Any
+
+from ..localpack import L
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS lessons(
@@ -128,8 +128,8 @@ def _milestone_label(key: str) -> str:
     if key.startswith("plan:"):
         return key[5:].strip()[:120]
     if key.startswith("move_in:"):
-        return "the move into Maple Ave"
-    return extra("lessons.milestones", {}).get(key, "")
+        return L("the move into Maple Ave")
+    return ""
 
 
 def line(r: dict[str, Any]) -> str:

@@ -1,6 +1,7 @@
 """What Basil has noticed: patterns from real data, proposed first, used only after the user's yes."""
 from __future__ import annotations
 
+import threading
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -340,3 +341,13 @@ async def test_new_data_never_moves_a_confirmed_window_without_a_new_yes(db) -> 
     engine.scan(force=True)
     window = next(i for i in engine.confirmed() if i["key"] == "training:window")
     assert window["params"]["start"] == 17 * 60 + 30 and "5:30 PM" in window["text"]
+
+
+async def test_the_noticed_tool_scans_off_the_event_loop(db) -> None:  # type: ignore[no-untyped-def]
+    engine = _engine(db)
+    seen: list[int] = []
+    engine.scan = lambda force=False: seen.append(threading.get_ident()) or {}  # type: ignore[method-assign]
+    registry = ToolRegistry()
+    register_insight_tools(registry, engine)
+    await registry.get("what_basil_noticed").handler({}, ToolContext(source="chat"))
+    assert seen and seen[0] != threading.get_ident()

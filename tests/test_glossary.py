@@ -108,3 +108,9 @@ def test_a_question_about_a_term_never_replaces_its_meaning(db) -> None:  # type
         assert g.observe(said, "chat") == []
     assert g.get("VBOC")["meaning"] == before
     assert g.observe("Basil, remember that MSBC means the Franklin lender", "voice")
+
+
+def test_backslash_in_a_say_value_is_kept_as_text() -> None:
+    from basil.voice.tts import apply_pronunciations
+
+    assert apply_pronunciations("open qed now", {"qed": "\\q \\1"}) == "open \\q \\1 now"

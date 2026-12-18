@@ -4,8 +4,10 @@ import type { Basil } from "../useBasil";
 import { useAction, useData } from "./useData";
 import { EMPTY } from "../empty";
 import { skillOrder, skillTitle } from "../skills";
+import CountUp from "./CountUp";
+import { useGlide } from "../glide";
 
-type Skill = { name: string; description: string; status: string; code?: string; errors?: string[]; approved_by?: string; author?: string };
+type Skill = { name: string; description: string; status: string; code?: string; sha256?: string; errors?: string[]; approved_by?: string; author?: string };
 
 /** Skills Basil wrote for himself (HUD 2.0: tiles, hud/research/basil/patterns.md). New or changed code stays off
  *  until you read it and approve it, so anything waiting for you comes first; the code, Revoke and Delete sit behind
@@ -15,6 +17,7 @@ export default function Skills({ basil }: { basil: Basil }) {
   const [open, setOpen] = useState<string>("");
   const [pin, setPin] = useState("");
   const act = useAction();
+  const tiles = useGlide<HTMLUListElement>();
   const done = () => skills.reload();
   const list = skillOrder(skills.data ?? []);
   const on = list.filter((s) => s.status === "approved").length;
@@ -24,12 +27,12 @@ export default function Skills({ basil }: { basil: Basil }) {
     <div className="deck-card p-4">
       <div className="mb-3 flex items-baseline gap-2">
         <span className="deck-eyebrow">Skills</span>
-        {list.length > 0 && <span className="font-mono text-[11px] text-faint">{on}/{list.length} on</span>}
+        {list.length > 0 && <span className="font-mono text-[11px] text-faint"><CountUp value={on} />/<CountUp value={list.length} /> on</span>}
       </div>
       {list.length === 0 && <p className="text-sm text-dim">{EMPTY.skills()}</p>}
-      <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <ul ref={tiles} className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {list.map((s) => (
-          <li key={s.name}>
+          <li key={s.name} data-glide={s.name}>
             <button className={`press h-full w-full rounded-2xl bg-raised p-3 text-left ${open === s.name ? "ring-1 ring-glow" : ""}`}
               aria-expanded={open === s.name} onClick={() => setOpen(open === s.name ? "" : s.name)}>
               <span className="flex items-center gap-1.5 text-[13.5px] font-medium">
@@ -52,7 +55,7 @@ export default function Skills({ basil }: { basil: Basil }) {
             {sel.status === "pending" && (
               <>
                 {basil.state?.pin_required && <input aria-label="PIN" className="input w-24" type="password" placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value)} />}
-                <button className="btn-primary" onClick={() => void act.run(() => post(`/api/skills/${sel.name}/approve`, { pin }).then(done))}>Approve</button>
+                <button className="btn-primary" onClick={() => void act.run(() => post(`/api/skills/${sel.name}/approve`, { pin, sha256: sel.sha256 }).finally(done))}>Approve</button>
               </>
             )}
             {sel.status === "approved" && <button className="btn" onClick={() => void act.run(() => post(`/api/skills/${sel.name}/revoke`).then(done))}>Revoke</button>}

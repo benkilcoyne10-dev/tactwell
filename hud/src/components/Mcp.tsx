@@ -4,9 +4,11 @@ import type { Basil } from "../useBasil";
 import { categoryRows, serverLine, toolTiles } from "../connections";
 import BluetoothCard from "./BluetoothCard";
 import SpotifyCard from "./SpotifyCard";
+import SurroundCard from "./SurroundCard";
 import GoingLive from "./GoingLive";
 import PhoneSetup from "./PhoneSetup";
 import PushToggle from "./PushToggle";
+import CountUp from "./CountUp";
 import Sections from "./Sections";
 import { useData } from "./useData";
 
@@ -49,7 +51,7 @@ function CategoryRow({ category, tools }: { category: string; tools: Tool[] }) {
     <li className="border-t border-white/[0.06] py-1.5 first:border-t-0">
       <button className="flex w-full items-center gap-2 text-left text-[13px]" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="min-w-0 flex-1 truncate capitalize">{category}</span>
-        <span className="num text-[13px] text-dim">{tools.length}</span>
+        <span className="num text-[13px] text-dim"><CountUp value={tools.length} /></span>
         <span className="text-[11px] text-faint">{open ? "hide" : "show"}</span>
       </button>
       {open && (
@@ -65,6 +67,7 @@ function CategoryRow({ category, tools }: { category: string; tools: Tool[] }) {
 export default function Mcp({ basil }: { basil: Basil }) {
   const servers = useData<Server[]>("/api/mcp", basil.version);
   const tools = useData<Tool[]>("/api/tools", basil.version);
+  const bt = useData<{ available: boolean }>("/api/bluetooth", basil.version);
   const [allCats, setAllCats] = useState(false);
   const cats = categoryRows(tools.data);
   const shownCats = allCats ? cats : cats.slice(0, 5);
@@ -75,7 +78,7 @@ export default function Mcp({ basil }: { basil: Basil }) {
         <div className="mt-3 grid grid-cols-3 gap-2">
           {toolTiles(servers.data, tools.data).map((t) => (
             <div key={t.word} className="rounded-xl bg-raised px-2.5 py-2">
-              <div className={`num text-[22px] leading-none ${TONE[t.tone]}`}>{t.n}</div>
+              <div className={`num text-[22px] leading-none ${TONE[t.tone]}`}><CountUp value={t.n} /></div>
               <div className="mt-1 truncate text-[11px] text-faint">{t.word}</div>
             </div>
           ))}
@@ -105,8 +108,9 @@ export default function Mcp({ basil }: { basil: Basil }) {
   return (
     <Sections id="Connections" items={[
       { key: "phone", label: "This phone", render: () => <div className="space-y-3"><PushToggle /><PhoneSetup basil={basil} /></div> },
-      { key: "music", label: "Music", render: () => <SpotifyCard version={basil.version} /> },
-      { key: "bluetooth", label: "Bluetooth", render: () => <BluetoothCard version={basil.version} /> },
+      { key: "music", label: "Music", render: () => <div className="space-y-3"><SpotifyCard version={basil.version} /><SurroundCard version={basil.version} /></div> },
+      // Bluetooth is read through Windows only: no tab on a Mac
+      ...(bt.data?.available === false ? [] : [{ key: "bluetooth", label: "Bluetooth", render: () => <BluetoothCard version={basil.version} /> }]),
       { key: "live", label: "Going live", render: () => <GoingLive basil={basil} /> },
       { key: "tools", label: `Tools${tools.data ? ` · ${tools.data.length}` : ""}`, render: () => toolsView },
     ]} />

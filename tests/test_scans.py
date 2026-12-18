@@ -69,7 +69,7 @@ def test_store_files_by_date_and_kind(tmp_path) -> None:  # type: ignore[no-unty
 
     import pytest
 
-    from basil.cos.scans import ScanStore
+    from basil.cos.scans import ScanStore, summary
 
     class Clock:
         def now(self):  # type: ignore[no-untyped-def]
@@ -80,6 +80,8 @@ def test_store_files_by_date_and_kind(tmp_path) -> None:  # type: ignore[no-unty
     a = store.save(jpg, BILL)
     b = store.save(jpg, BILL)
     assert a["name"] == "2026-12-01_bill_1.jpg" and b["name"] == "2026-12-01_bill_2.jpg"
+    assert "same_as" not in a and b["same_as"] == a["name"]  # the same bytes: said once, both kept
+    assert "same as" not in summary(a) and summary(b).endswith("It's the same file as one I filed Tue Dec 1.")
     assert (tmp_path / "scans" / "2026-12-01_bill_1.jpg").read_bytes() == jpg
     listed = store.list()
     assert [m["name"] for m in listed] == ["2026-12-01_bill_2.jpg", "2026-12-01_bill_1.jpg"]
@@ -88,6 +90,7 @@ def test_store_files_by_date_and_kind(tmp_path) -> None:  # type: ignore[no-unty
         store.save(b"MZ\x90\x00 not an image", BILL)  # checked by its bytes, not trusted
     with pytest.raises(ValueError):
         store.save(b"", BILL)
+    assert "same_as" not in store.save(jpg + b"1", BILL)
 
 
 async def test_tool_registered() -> None:

@@ -22,8 +22,9 @@ export const openBrainDump = () => window.dispatchEvent(new CustomEvent("basil:b
 
 /** Brain dump: hold the mic and ramble (or type), Basil sorts it into tasks, reminders, notes and moments,
  * The user flips a kind or drops a line, then one tap files it all. */
-export default function BrainDump() {
-  const [open, setOpen] = useState(false);
+// openNow: mounted by the first ask, whose event has already gone by
+export default function BrainDump({ openNow = false }: { openNow?: boolean }) {
+  const [open, setOpen] = useState(openNow);
   const [phase, setPhase] = useState<"idle" | "recording" | "sorting" | "review" | "saving">("idle");
   const [typed, setTyped] = useState("");
   const [sorted, setSorted] = useState<Sorted | null>(null);

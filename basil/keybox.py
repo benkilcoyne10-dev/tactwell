@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import atomic
 from .config import load_dotenv
 from .redact import remember
 
@@ -48,12 +49,7 @@ def save(env_file: str, key: Any) -> None:
         gap = eol if data and not data.endswith(b"\n") else b""
         new = data + gap + f"{NAME}={key}".encode() + eol
     if new != data:
-        temp = path.with_name(path.name + ".new")  # git ignores .env.*
-        try:
-            temp.write_bytes(new)
-            os.replace(temp, path)
-        finally:
-            temp.unlink(missing_ok=True)
+        atomic.write_bytes(path, new)  # through a link, and keeping the file's own permissions
     if key:
         os.environ[NAME] = key
     else:

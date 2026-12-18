@@ -15,11 +15,14 @@ Unlocking or opening never happens on the first request. The request becomes a
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
@@ -92,8 +95,85 @@ def mask_words(text: str, limit: int = 100) -> str:
     return re.sub(r"\d{3,}", "••••", one)[:limit]
 
 
+_DIGIT = r"(?:\d|\b(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b)"
+_PIN_RUN = _DIGIT + r"(?:[\s,.-]*" + _DIGIT + r"){3,11}(?!\d)"
+_PIN_AFTER = re.compile(
+    r"(\b(?:pin|passcode|pass code)\b(?:\s+(?:code|number))?\s*(?:is\b|was\b|[:=#,])?\s*)" + _PIN_RUN, re.I)
+_PIN_ALONE = re.compile(r"^(\s*(?:(?:yes|confirm(?:ed)?)\b[\s,.:]*)?)" + _PIN_RUN + r"(?=[\s.!]*$)", re.I)
+
+
+def mask_pin(text: str) -> str:
+    """What was typed or said, as it goes into history (SR19): digits that follow "PIN" or "passcode", or a message
+    that is only a code, become dots. Other numbers (years, prices, phone numbers in a sentence) stay."""
+    return _PIN_ALONE.sub(r"\1••••", _PIN_AFTER.sub(r"\1••••", text or ""))
+
+
+_WORD_DIGIT = {"zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6",
+               "seven": "7", "eight": "8", "nine": "9"}
+# the runs a PIN can be in: after "pin", "code" or "passcode" (said or typed, digits or words), or digits on their own
+_KEYED = re.compile(r"\b(?:pin|passcode|pass code|code)\b(?:\s+(?:code|number))?\s*(?:is\b|was\b|[:=#,])?\s*("
+                    + _PIN_RUN + ")", re.I)
+_BARE = re.compile(r"(?<!\d)\d{4,12}(?!\d)")
+
+
+def _pin_runs(text: str) -> list[tuple[int, int, str]]:
+    runs = [(m.start(1), m.end(1), m.group(1)) for m in _KEYED.finditer(text)]
+    runs += [(m.start(), m.end(), m.group()) for m in _BARE.finditer(text)]
+    return [(a, z, "".join(_WORD_DIGIT.get(t.lower(), t) for t in re.findall(r"\d|[a-z]+", run, re.I)))
+            for a, z, run in runs]
+
+
+def might_hold_pin(text: str) -> bool:
+    """Cheap: whether ``text`` has a run ``hide_pin`` would check."""
+    return bool(text) and bool(_KEYED.search(text) or _BARE.search(text))
+
+
+def hide_pin(text: str, pin_hash: str, most: int = 4) -> str:
+    """``text`` with the user's PIN replaced with dots wherever it stands, as digits or said as words: for the chat
+    history and the events every screen gets. Only runs that check out against the PIN's hash are hidden, at most
+    ``most`` different ones are checked, since each check is slow on purpose."""
+    if not text or not pin_hash:
+        return text
+    runs = _pin_runs(text)
+    checked: dict[str, bool] = {}
+    for digits in dict.fromkeys(d for *_, d in runs):
+        if len(checked) >= most:
+            break
+        checked[digits] = verify_pin(digits, pin_hash)
+    out, at = [], 0
+    for a, z, digits in sorted(runs):
+        if a >= at and checked.get(digits):
+            out += [text[at:a], "••••"]
+            at = z
+    return "".join(out) + text[at:]
+
+
+async def shown_text(text: str, pin_hash: str) -> str:
+    """What the user typed or said, as the history and every screen get it: a PIN in any form becomes dots."""
+    out = mask_pin(text)
+    if pin_hash and might_hold_pin(out):
+        out = await asyncio.to_thread(hide_pin, out, pin_hash)
+    return out
+
+
+def no_pin(args: Any) -> Any:
+    """A tool call's input as the screens and the turn's record get it: any PIN replaced with dots."""
+    return {**args, "pin": "••••"} if isinstance(args, dict) and args.get("pin") else args
+
+
 class ConfirmationError(Exception):
     pass
+
+
+# Set by the server for every request: "could this turn be Basil's own code pressing the user's button?" (SR13). A
+# context variable, so chat, voice and socket turns carry it down to whatever approves something.
+OWN_CODE: ContextVar[Callable[[], bool] | None] = ContextVar("own_code", default=None)
+OWN_CODE_REFUSAL = "a command or skill Basil started is running on this PC; say or tap it again when it's done"
+
+
+def pressed_by_own_code() -> bool:
+    check = OWN_CODE.get()
+    return check is not None and check()
 
 
 @dataclass
@@ -191,6 +271,10 @@ class ConfirmationManager:
         self._purge()
         return list(self._pending.values())
 
+    def done_note(self, action_id: str) -> str:
+        """How an already-confirmed action went through ("" if it never did), so a late confirm isn't told "nothing's waiting"."""
+        return self._done.get(action_id, "")
+
     def cancel(self, action_id: str) -> bool:
         gone = self._pending.pop(action_id, None)
         if gone is not None:
@@ -221,6 +305,9 @@ class ConfirmationManager:
         if source not in PERSON_SOURCES:
             self._audit("refused", action, source=source, reason="not a person: automated source")
             raise ConfirmationError("Autonomous and automated runs can't confirm unlocking or opening; only the user can.")
+        if pressed_by_own_code():
+            self._audit("refused", action, source=source, reason="Basil's own code is running on this PC")
+            raise ConfirmationError(f"Not yet: {OWN_CODE_REFUSAL}.")
         if source != "hud_button" and yes_for_something_else(words, action.kind):
             self._audit("refused", action, source=source, reason="the yes named something else")
             raise ConfirmationError(f"That yes was for something else. Waiting: {action.description}.")
@@ -250,7 +337,14 @@ class ConfirmationManager:
         self._done[action_id] = f"{how}; it's still running."
         while len(self._done) > 20:
             del self._done[next(iter(self._done))]
-        result = await action.executor()
+        try:
+            result = await action.executor()
+        except Exception as exc:
+            # every caller says a ConfirmationError aloud or on screen; anything else left the user hearing nothing
+            logging.getLogger(__name__).exception("confirmed action %s (%s) failed", action_id, action.kind)
+            self._done[action_id] = f"{how}, but it hit an error and may not have happened."
+            raise ConfirmationError(f"That hit an error and may not have happened: {action.description}. "
+                                    "Check before trying again.") from exc
         summary = result.get("summary") if isinstance(result, dict) else None
         self._done[action_id] = f"{how}. {summary}" if summary else f"{how}."
         return result

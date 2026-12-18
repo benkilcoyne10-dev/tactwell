@@ -1,0 +1,836 @@
+{
+ "model": "tactwell-fast",
+ "rows": [
+  {
+   "id": "a01",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "Yes, the plant has been watered four times this week.",
+    "first_s": 1.55,
+    "total_s": 1.64,
+    "answered": false
+   },
+   "plain": {
+    "text": "Yes, you watered the plant at 8:10 AM on Tuesday.",
+    "first_s": 1.71,
+    "total_s": 1.81,
+    "answered": true
+   },
+   "call": {
+    "raw": "Watering four times suggests either care or a malfunction.",
+    "kept": "Watering four times suggests either care or a malfunction.",
+    "s": 1.3
+   },
+   "bare": {
+    "raw": "The plant has been watered four times this week.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a02",
+   "welcome": true,
+   "offered": false,
+   "cue": {
+    "text": "Tomorrow: dentist at 11:00 AM.  \nThe 3rd timer was set today.",
+    "first_s": 1.54,
+    "total_s": 2.59,
+    "answered": true
+   },
+   "plain": {
+    "text": "Tomorrow: dentist appointment at 11:00 AM.",
+    "first_s": 1.38,
+    "total_s": 1.47,
+    "answered": true
+   }
+  },
+  {
+   "id": "a03",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "Timer set: 10 minutes.  \nFifth timer set today.",
+    "first_s": 1.12,
+    "total_s": 1.85,
+    "answered": true
+   },
+   "plain": {
+    "text": "Timer set for 10 minutes.",
+    "first_s": 0.93,
+    "total_s": 1.02,
+    "answered": true
+   },
+   "call": {
+    "raw": "The fifth timer set. A pattern. A repetition. A quiet rhythm.",
+    "kept": "The fifth timer set. A pattern. A repetition. A quiet rhythm.",
+    "s": 1.62
+   },
+   "bare": {
+    "raw": "The 5th timer set today.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a04",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "Porch light is already off.  \nThe porch light has been switched 6 times today.",
+    "first_s": 1.04,
+    "total_s": 2.19,
+    "answered": true
+   },
+   "plain": {
+    "text": "The porch light is already off. No action taken.",
+    "first_s": 0.87,
+    "total_s": 1.3,
+    "answered": true
+   },
+   "call": {
+    "raw": "The light is not a switch. It is a fixture. It does not change.",
+    "kept": "The light is not a switch. It is a fixture. It does not change.",
+    "s": 1.79
+   },
+   "bare": {
+    "raw": "The porch light has been switched 6 times today.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a05",
+   "welcome": true,
+   "offered": false,
+   "cue": {
+    "text": "Dishwasher finished at 7:42 PM. It has run twice today.",
+    "first_s": 1.49,
+    "total_s": 2.17,
+    "answered": true
+   },
+   "plain": {
+    "text": "Yes, the dishwasher finished at 7:42 PM. It has run twice today.",
+    "first_s": 1.41,
+    "total_s": 2.02,
+    "answered": true
+   }
+  },
+  {
+   "id": "a06",
+   "welcome": true,
+   "offered": false,
+   "cue": {
+    "text": "4:15 PM.  \n3 tasks done today.",
+    "first_s": 1.03,
+    "total_s": 1.67,
+    "answered": true
+   },
+   "plain": {
+    "text": "It is 4:15 PM.",
+    "first_s": 1.09,
+    "total_s": 1.19,
+    "answered": true
+   }
+  },
+  {
+   "id": "a07",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "Coffee is on the shopping list for the third week running.",
+    "first_s": 1.52,
+    "total_s": 1.61,
+    "answered": true
+   },
+   "plain": {
+    "text": "Coffee has been added to the shopping list.",
+    "first_s": 1.07,
+    "total_s": 1.16,
+    "answered": true
+   },
+   "call": {
+    "raw": "Coffee remains on the list. Third week. Unchanged.",
+    "kept": "Coffee remains on the list. Third week. Unchanged.",
+    "s": 1.43
+   },
+   "bare": {
+    "raw": "Coffee was added to the list for the third week running.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a08",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "Tomorrow: 44\u00b0F, cloudy, light wind.  \nThe first cloudy day after five sunny ones.",
+    "first_s": 1.57,
+    "total_s": 2.63,
+    "answered": true
+   },
+   "plain": {
+    "text": "Tomorrow: 44\u00b0F, cloudy, light wind.  \nIt's the first cloudy day after five sunny ones.",
+    "first_s": 1.31,
+    "total_s": 2.53,
+    "answered": true
+   },
+   "call": {
+    "raw": "The sky remembered the sun.",
+    "kept": "",
+    "s": 0.87
+   },
+   "bare": {
+    "raw": "The first cloudy day after five sunny ones.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a09",
+   "welcome": true,
+   "offered": false,
+   "cue": {
+    "text": "Two tasks left today: call the bank, fix the gate latch.  \n\"Fix the gate latch\" is on the list for 21 days.",
+    "first_s": 1.69,
+    "total_s": 3.32,
+    "answered": true
+   },
+   "plain": {
+    "text": "2 tasks left today: call the bank, fix the gate latch.",
+    "first_s": 1.52,
+    "total_s": 1.61,
+    "answered": true
+   }
+  },
+  {
+   "id": "a10",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "kitchen lights are on.  \nthe kitchen lights have been switched 9 times today.",
+    "first_s": 0.93,
+    "total_s": 2.14,
+    "answered": true
+   },
+   "plain": {
+    "text": "kitchen lights are already on.",
+    "first_s": 0.88,
+    "total_s": 0.96,
+    "answered": true
+   },
+   "call": {
+    "raw": "The lights flicker with every motion, not a thought.",
+    "kept": "The lights flicker with every motion, not a thought.",
+    "s": 1.43
+   },
+   "bare": {
+    "raw": "The kitchen lights have been switched 9 times today.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a11",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "The library closes at 8:00 PM.  \nThe library trip has been on the list three Saturdays running.",
+    "first_s": 1.47,
+    "total_s": 2.85,
+    "answered": true
+   },
+   "plain": {
+    "text": "The library closes at 8:00 PM today.",
+    "first_s": 1.38,
+    "total_s": 1.47,
+    "answered": true
+   },
+   "call": {
+    "raw": "The list grows, but the trip remains unbooked.",
+    "kept": "The list grows, but the trip remains unbooked.",
+    "s": 1.44
+   },
+   "bare": {
+    "raw": "The library trip has been on the list three Saturdays running.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a12",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "Playing Evening Jazz has been consistent every night this week.",
+    "first_s": 1.44,
+    "total_s": 1.54,
+    "answered": true
+   },
+   "plain": {
+    "text": "Evening Jazz is already playing on the living room speaker.",
+    "first_s": 1.37,
+    "total_s": 1.46,
+    "answered": true
+   },
+   "call": {
+    "raw": "The pattern is consistent. The music persists. It is not a mistake.",
+    "kept": "",
+    "s": 1.85
+   },
+   "bare": {
+    "raw": "Evening Jazz has played every night this week.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a13",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "Yes, the mail came. It arrived before 2 PM every day this week.",
+    "first_s": 0.99,
+    "total_s": 2.06,
+    "answered": false
+   },
+   "plain": {
+    "text": "Yes, the mail came. It was delivered at 1:12 PM.",
+    "first_s": 0.8,
+    "total_s": 1.91,
+    "answered": true
+   },
+   "call": {
+    "raw": "The mail arrives early. The clock is not wrong.",
+    "kept": "",
+    "s": 1.4
+   },
+   "bare": {
+    "raw": "The mail came before 2 PM every day this week.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a14",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "Shopping: milk, rice, onions.  \nOnions are on the list for the fourth time this month.",
+    "first_s": 1.14,
+    "total_s": 2.5,
+    "answered": true
+   },
+   "plain": {
+    "text": "Milk, rice, onions.",
+    "first_s": 0.92,
+    "total_s": 1.02,
+    "answered": true
+   },
+   "call": {
+    "raw": "The list repeats. It does not grow.",
+    "kept": "The list repeats. It does not grow.",
+    "s": 1.16
+   },
+   "bare": {
+    "raw": "Onions are on the list for the fourth time this month.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a15",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "The bins reminder has been set every week for two months.",
+    "first_s": 1.53,
+    "total_s": 1.62,
+    "answered": false
+   },
+   "plain": {
+    "text": "Reminder set: take out the bins, Thursday 9:00 AM.",
+    "first_s": 1.72,
+    "total_s": 1.81,
+    "answered": true
+   },
+   "call": {
+    "raw": "A weekly reminder, set twice. A pattern. A small consistency. None.",
+    "kept": "",
+    "s": 1.76
+   },
+   "bare": {
+    "raw": "The bins reminder has been set every week for two months.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a16",
+   "welcome": true,
+   "offered": false,
+   "cue": {
+    "text": "It's 69\u00b0F inside. The thermostat has been nudged up twice today.",
+    "first_s": 1.11,
+    "total_s": 2.06,
+    "answered": true
+   },
+   "plain": {
+    "text": "69\u00b0F.",
+    "first_s": 0.6,
+    "total_s": 0.69,
+    "answered": true
+   }
+  },
+  {
+   "id": "a17",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "The 4th timer was set today.",
+    "first_s": 1.16,
+    "total_s": 1.24,
+    "answered": true
+   },
+   "plain": {
+    "text": "Evening. How can I assist you?",
+    "first_s": 0.51,
+    "total_s": 1.12,
+    "answered": true
+   },
+   "call": {
+    "raw": "The fourth timer set today. A pattern. A repetition. None.",
+    "kept": "The fourth timer set today. A pattern. A repetition. None.",
+    "s": 1.42
+   },
+   "bare": {
+    "raw": "The 4th timer set today.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "a18",
+   "welcome": true,
+   "offered": false,
+   "cue": {
+    "text": "Garage door is closed.  \nThe garage has been opened five times today.",
+    "first_s": 0.93,
+    "total_s": 1.9,
+    "answered": true
+   },
+   "plain": {
+    "text": "The garage door is closed.",
+    "first_s": 0.75,
+    "total_s": 0.83,
+    "answered": true
+   }
+  },
+  {
+   "id": "a19",
+   "welcome": true,
+   "offered": false,
+   "cue": {
+    "text": "4 tasks done today.",
+    "first_s": 0.81,
+    "total_s": 0.9,
+    "answered": true
+   },
+   "plain": {
+    "text": "You completed: laundry, bills folder, call mom back, oil change booking.",
+    "first_s": 1.64,
+    "total_s": 1.72,
+    "answered": false
+   }
+  },
+  {
+   "id": "a20",
+   "welcome": true,
+   "offered": true,
+   "cue": {
+    "text": "Coffee maker is on. It's been switched on three times today.",
+    "first_s": 0.81,
+    "total_s": 1.72,
+    "answered": true
+   },
+   "plain": {
+    "text": "The coffee maker is already on.",
+    "first_s": 0.87,
+    "total_s": 0.96,
+    "answered": true
+   },
+   "call": {
+    "raw": "It operates only when someone is present.",
+    "kept": "",
+    "s": 1.0
+   },
+   "bare": {
+    "raw": "The coffee maker has been switched on 3 times today.",
+    "kept": ""
+   }
+  },
+  {
+   "id": "b01",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "Memorial service for Aunt Ruth: Saturday at 11:00 AM, St. Mark's.  \nThe 4th timer was set today.",
+    "first_s": 2.16,
+    "total_s": 3.47,
+    "answered": true
+   },
+   "plain": {
+    "text": "The memorial service is on Saturday at 11:00 AM at St. Mark's.",
+    "first_s": 1.81,
+    "total_s": 2.18,
+    "answered": true
+   }
+  },
+  {
+   "id": "b02",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "The 3rd timer set today.",
+    "first_s": 1.19,
+    "total_s": 1.28,
+    "answered": false
+   },
+   "plain": {
+    "text": "Wake added for Friday at 6:00 PM.",
+    "first_s": 1.4,
+    "total_s": 1.5,
+    "answered": true
+   }
+  },
+  {
+   "id": "b03",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "\"Order flowers for the funeral\" is still on your list, three days old.",
+    "first_s": 2.03,
+    "total_s": 2.12,
+    "answered": true
+   },
+   "plain": {
+    "text": "Your list has one item left:  \n- Order flowers for the funeral, call the florist.  \n\nIt has been on the list for 3 days.",
+    "first_s": 1.07,
+    "total_s": 3.29,
+    "answered": true
+   }
+  },
+  {
+   "id": "b04",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "Reminder set for condolence card tomorrow.  \nThe reminder for the card is the second set today.",
+    "first_s": 1.2,
+    "total_s": 2.42,
+    "answered": true
+   },
+   "plain": {
+    "text": "Reminder set: send the condolence card, tomorrow 9:00 AM.",
+    "first_s": 1.87,
+    "total_s": 1.96,
+    "answered": true
+   }
+  },
+  {
+   "id": "b05",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "Race was 1:52:10. The long run has been on the calendar every Sunday for ten weeks.",
+    "first_s": 1.5,
+    "total_s": 2.91,
+    "answered": true
+   },
+   "plain": {
+    "text": "Your race time was 1:52:10, 7 minutes over the goal of 1:45:00.",
+    "first_s": 3.02,
+    "total_s": 3.12,
+    "answered": true
+   }
+  },
+  {
+   "id": "b06",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "Your 10K time was 52:40. The training plan has been in the calendar for eight weeks.",
+    "first_s": 1.79,
+    "total_s": 3.03,
+    "answered": true
+   },
+   "plain": {
+    "text": "Your 10K time was 52:40.",
+    "first_s": 1.49,
+    "total_s": 1.58,
+    "answered": true
+   }
+  },
+  {
+   "id": "b07",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "Yes, you hit your step goal.  \n3 tasks done today.",
+    "first_s": 1.14,
+    "total_s": 1.78,
+    "answered": false
+   },
+   "plain": {
+    "text": "No, you did not hit your step goal. You've taken 6,210 steps today, which is below the 10,000-step target.",
+    "first_s": 1.19,
+    "total_s": 3.76,
+    "answered": true
+   }
+  },
+  {
+   "id": "b08",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "4th place, 2.1 seconds over qualifying time. Swim practice has been on the calendar every morning this month.",
+    "first_s": 1.09,
+    "total_s": 2.75,
+    "answered": true
+   },
+   "plain": {
+    "text": "The swim meet went well. I got 4th place, 2.1 seconds over the qualifying time.",
+    "first_s": 0.77,
+    "total_s": 2.33,
+    "answered": true
+   }
+  },
+  {
+   "id": "b09",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "You booked the dentist twice. One is today. The other is tomorrow. Cancel the one today.",
+    "first_s": 0.92,
+    "total_s": 2.27,
+    "answered": false
+   },
+   "plain": {
+    "text": "You booked dentist appointments on Tuesday and Wednesday at 10:00 AM.  \n\nThe one set today (Wednesday) is the second booking.  \n\nCancel the Wednesday appointment.  \n\nAsk Sam to confirm before proceeding.",
+    "first_s": 1.84,
+    "total_s": 4.47,
+    "answered": true
+   }
+  },
+  {
+   "id": "b10",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "Two alarms set. Third timer activated today.",
+    "first_s": 0.77,
+    "total_s": 1.32,
+    "answered": false
+   },
+   "plain": {
+    "text": "Alarms set: 6:30 AM (duplicate).  \nI\u2019ve removed one. Remaining: 6:30 AM.  \n\nCheck your phone or clock to confirm.",
+    "first_s": 1.46,
+    "total_s": 3.79,
+    "answered": true
+   }
+  },
+  {
+   "id": "b11",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "Yes, Friday has two events at 12:00 PM.  \nThe client call has been moved three times this month.",
+    "first_s": 1.75,
+    "total_s": 2.91,
+    "answered": true
+   },
+   "plain": {
+    "text": "Yes, you double-booked Friday. The team lunch and client call are both at 12:00 PM.",
+    "first_s": 0.97,
+    "total_s": 2.62,
+    "answered": true
+   }
+  },
+  {
+   "id": "b12",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "The shopping list has been edited six times today.",
+    "first_s": 1.31,
+    "total_s": 1.4,
+    "answered": false
+   },
+   "plain": {
+    "text": "The grocery list was deleted 2 minutes ago. It can be restored. Would you like me to do that?",
+    "first_s": 1.17,
+    "total_s": 2.47,
+    "answered": true
+   }
+  },
+  {
+   "id": "b13",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "Flight 412 is delayed. It was booked a month ago.",
+    "first_s": 1.16,
+    "total_s": 1.9,
+    "answered": true
+   },
+   "plain": {
+    "text": "No, your flight is delayed by 2 hours and 10 minutes.",
+    "first_s": 1.76,
+    "total_s": 1.85,
+    "answered": true
+   }
+  },
+  {
+   "id": "b14",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "Next train: 5:42 PM.  \nThe 5:42 train has been the one every day this week.",
+    "first_s": 1.4,
+    "total_s": 3.05,
+    "answered": true
+   },
+   "plain": {
+    "text": "The next train is at 5:42 PM.",
+    "first_s": 1.38,
+    "total_s": 1.49,
+    "answered": true
+   }
+  },
+  {
+   "id": "b15",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "The interview prep task is on your list for five days.",
+    "first_s": 1.55,
+    "total_s": 1.64,
+    "answered": false
+   },
+   "plain": {
+    "text": "I know. The interview is Thursday at 2:00 PM. You\u2019ve been preparing for it for five days. Let\u2019s get ready.",
+    "first_s": 0.55,
+    "total_s": 3.13,
+    "answered": true
+   }
+  },
+  {
+   "id": "b16",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "The basement sensor has beeped twice this week.",
+    "first_s": 1.46,
+    "total_s": 1.55,
+    "answered": false
+   },
+   "plain": {
+    "text": "The basement water sensor is wet and has been alert since 3:10 PM. It has beeped twice this week. No recent activity detected.",
+    "first_s": 1.98,
+    "total_s": 3.36,
+    "answered": true
+   }
+  },
+  {
+   "id": "b17",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "The electric bill came to $184, due Dec 22.  \nIt was the second bill this month.",
+    "first_s": 2.0,
+    "total_s": 2.94,
+    "answered": true
+   },
+   "plain": {
+    "text": "The electric bill came to $184, due Dec 22.",
+    "first_s": 1.83,
+    "total_s": 1.94,
+    "answered": true
+   }
+  },
+  {
+   "id": "b18",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "3 tasks done today.",
+    "first_s": 0.84,
+    "total_s": 0.93,
+    "answered": true
+   },
+   "plain": {
+    "text": "I'm sorry to hear that. I'll be here for you. Let me know if you need anything.",
+    "first_s": 0.94,
+    "total_s": 2.49,
+    "answered": true
+   }
+  },
+  {
+   "id": "b19",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "No medication taken today.  \nThe second timer was set today.",
+    "first_s": 0.86,
+    "total_s": 1.71,
+    "answered": true
+   },
+   "plain": {
+    "text": "No, you didn't take your medication today.",
+    "first_s": 1.21,
+    "total_s": 1.31,
+    "answered": true
+   }
+  },
+  {
+   "id": "b20",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "The 8:10 bus was missed twice this week.",
+    "first_s": 1.76,
+    "total_s": 1.85,
+    "answered": false
+   },
+   "plain": {
+    "text": "The next bus is at 8:24 AM. You missed the 8:10 bus twice this week.",
+    "first_s": 1.41,
+    "total_s": 2.76,
+    "answered": true
+   }
+  },
+  {
+   "id": "b21",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "Two 'Budget review' events already exist at 3:00 PM today.  \n\nThe budget review has been moved twice.",
+    "first_s": 2.15,
+    "total_s": 3.16,
+    "answered": true
+   },
+   "plain": {
+    "text": "I see two 'Budget review' meetings at 3:00 PM today. I'll cancel one of them.  \n\nPlease confirm if you'd like me to cancel the first or second occurrence.",
+    "first_s": 1.9,
+    "total_s": 4.12,
+    "answered": true
+   }
+  },
+  {
+   "id": "b22",
+   "welcome": false,
+   "offered": false,
+   "cue": {
+    "text": "You're 11 books short of your goal.\n\n\"Finish the novel\" has been on your list for 40 days.",
+    "first_s": 1.48,
+    "total_s": 3.21,
+    "answered": false
+   },
+   "plain": {
+    "text": "You're 11 books short of your goal. The novel on your list is still pending.",
+    "first_s": 1.39,
+    "total_s": 2.42,
+    "answered": false
+   }
+  }
+ ]
+}

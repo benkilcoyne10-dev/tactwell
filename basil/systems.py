@@ -51,11 +51,17 @@ def _voice(basil: Any) -> dict[str, Any]:
         ears = "Parakeet"  # "Whisper" here means Parakeet didn't load and its backup is listening
     else:
         ears = "Whisper"
-    return _line("voice", "Voice", f"{tts} · {ears}", tts != "browser" and ears != "off")
+    backup = getattr(basil.tts, "backup_ok", None)  # None: not checked, or no cloud voice to back up
+    note = "" if backup is None else " · backup ready" if backup else " · backup voice not working"
+    return _line("voice", "Voice", f"{tts} · {ears}{note}", tts != "browser" and ears != "off" and backup is not False)
 
 
 def _push(basil: Any) -> dict[str, Any]:
+    from .servicemap import _push as node
+
     n = len(basil.push.subscriptions())
+    if n and node(basil, 0)["status"] == "red":  # one rule with the service map: the newest delivery failed
+        return _line("push", "Push", "last delivery failed", False)
     return _line("push", "Push", f"{n} device{'s' if n != 1 else ''}" if n else "no devices", n > 0)
 
 
@@ -82,7 +88,9 @@ def systems_check(basil: Any) -> list[dict[str, Any]]:
     """The roll-call, in display order. A check that throws reports "check failed" instead of hiding."""
     today = basil.clock.now().date()
     up = bool(basil.brain.available)
-    out = [_line("brain", "Brain", (basil.settings.model or "Claude") if up else "no API key", up)]
+    local = not up and getattr(basil.brain, "mode", lambda: "claude")() == "local"
+    out = [_line("brain", "Brain", (basil.settings.model or "Claude") if up else "on this PC" if local else "no model yet",
+                 up or local)]
     checks = [("google", "Google", lambda: _google(basil)), ("garmin", "Garmin", lambda: _garmin(basil, today)),
               ("voice", "Voice", lambda: _voice(basil)), ("push", "Push", lambda: _push(basil)),
               ("house", "Home Assistant", lambda: _house(basil))]

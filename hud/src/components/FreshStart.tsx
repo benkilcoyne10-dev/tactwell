@@ -1,6 +1,6 @@
 import { NAME } from "../brand";
 import { useFlags } from "./FlagSwitch";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, post } from "../api";
 import { smooth } from "../a11y";
 import type { Basil } from "../useBasil";
@@ -22,6 +22,8 @@ import WeekCapacity from "./WeekCapacity";
 import CardBoundary from "./CardBoundary";
 import WeekPlanCard from "./WeekPlanCard";
 import Fresh from "./Fresh";
+import CountUp from "./CountUp";
+import { useGlide } from "../glide";
 import Ring from "./Ring";
 import { TileHead } from "./Tile";
 
@@ -125,13 +127,19 @@ function GarageCheck() {
 
 /** One step as a single line (round check, the title, its due and minutes as chips); the first action, the why, the
  *  check and the tools only when opened. */
+/** A phase's steps: the rows below a finished one slide up into its place. */
+function StepList({ children }: { children: ReactNode }) {
+  const rows = useGlide<HTMLUListElement>();
+  return <ul ref={rows} className="flex flex-col">{children}</ul>;
+}
+
 function StepRow({ i, next, busy, open, onToggle, onMark }: {
   i: Item; next: boolean; busy: boolean; open: boolean; onToggle: () => void; onMark: (status: Item["status"]) => void;
 }) {
   const todo = i.status === "todo";
   const due = dueLabel(i);
   return (
-    <li className="border-t border-white/[0.05] first:border-t-0">
+    <li data-glide={i.key} className="border-t border-white/[0.05] first:border-t-0">
       <div className="flex items-center gap-3 py-2.5">
         <button aria-label={todo ? `Mark ${i.title} done` : `Reopen ${i.title}`} disabled={busy}
           onClick={() => onMark(todo ? "done" : "todo")}
@@ -223,7 +231,7 @@ export default function FreshStart({ basil }: { basil: Basil }) {
         <div className="flex items-center gap-4">
           <Ring value={pr.done + pr.skipped} max={pr.total} size={92} stroke={8} label={`${pr.done} of ${pr.total} done`}>
             <span className="flex flex-col items-center leading-none">
-              <span className="num text-[24px]">{pr.done}</span>
+              <span className="num text-[24px]"><CountUp value={pr.done} /></span>
               <span className="mt-0.5 text-[11px] font-medium text-faint">of {pr.total}</span>
             </span>
           </Ring>
@@ -231,7 +239,7 @@ export default function FreshStart({ basil }: { basil: Basil }) {
             <div className="text-[12.5px] font-semibold text-glow">Fresh start · your town</div>
             <h2 className="mt-1 text-[24px] font-semibold leading-tight tracking-[-0.03em]">{headline}</h2>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span className="chip">{pr.open} open</span>
+              <span className="chip"><CountUp value={pr.open} /> open</span>
               {pr.overdue > 0 && <span className="chip chip-warn">{pr.overdue} past date</span>}
               {liveRing && <span className="chip">{liveRing.phase} · {liveRing.done + liveRing.skipped}/{liveRing.total}</span>}
             </div>
@@ -295,12 +303,12 @@ export default function FreshStart({ basil }: { basil: Basil }) {
                 {isOpen && (
                   <div className={`mb-2 ml-[34px] rounded-2xl px-3 ${phase === live ? "bg-white/[0.03] ring-1 ring-glow/25" : "bg-white/[0.02]"} animate-rise`}>
                     {shown.length === 0 ? <p className="py-3 text-[13px] text-faint">All done here.</p> : (
-                      <ul className="flex flex-col">
+                      <StepList>
                         {shown.map((i) => (
                           <StepRow key={i.key} i={i} next={n?.key === i.key} busy={busy === i.key} open={open === i.key}
                             onToggle={() => setOpen(open === i.key ? null : i.key)} onMark={(s) => void mark(i.key, s)} />
                         ))}
-                      </ul>
+                      </StepList>
                     )}
                   </div>
                 )}

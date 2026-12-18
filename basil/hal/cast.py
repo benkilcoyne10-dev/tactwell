@@ -95,6 +95,8 @@ class CastSpeakers(SpeakerProvider):
     async def speak(self, room: str | None, text: str, audio: bytes | None = None,
                     mime: str = "audio/wav") -> dict[str, Any]:
         targets = list(self._devices) if room in (None, "", "all", "everywhere") else [normalize_key(room)]
+        if not targets:  # "all" with nothing found: an empty list would report spoken
+            raise ValueError("no Cast speaker online")
         missing = [t for t in targets if t not in self._devices]
         if missing:
             raise ValueError(f"no Cast speaker online for {', '.join(missing)}")

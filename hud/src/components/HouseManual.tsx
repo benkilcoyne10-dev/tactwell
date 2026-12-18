@@ -5,10 +5,19 @@ import type { Basil } from "../useBasil";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
 
-type Entry = { id: string; thing: string; room: string; place: string; size: string; part: string; note: string; changed: string };
+type Entry = { id: string; thing: string; room: string; place: string; size: string; part: string; note: string; changed: string; bought?: string; warranty?: string };
 type Manual = { rooms: { room: string; entries: Entry[] }[]; count: number; said?: string };
 
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+/** "to Mar 2028"; amber inside the last 60 days, grey once ended (hud/research/home-inventory). */
+function Warranty({ end }: { end: string }) {
+  const at = new Date(`${end}T23:59:59`);
+  const left = (at.getTime() - Date.now()) / 86_400_000;
+  if (left < 0) return <span className="chip text-faint">warranty ended {at.getFullYear()}</span>;
+  if (left <= 60) return <span className="chip text-amber-300">warranty to {day(end)}</span>;
+  return <span className="chip">warranty to {at.toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span>;
+}
 
 /** Say it once, in your words: "the furnace filter is 16x25x1". Grouped by room; Basil answers from it instantly. */
 export default function HouseManual({ basil }: { basil: Basil }) {
@@ -43,7 +52,7 @@ export default function HouseManual({ basil }: { basil: Basil }) {
         <button className="btn btn-primary" type="submit" disabled={busy || !draft.trim()}>Save</button>
       </form>
       {data.count === 0 ? (
-        <div className="mt-2 text-[13px] text-faint">Nothing yet. Say it to {NAME} or type it here: “breaker 12 is the kitchen”, “I changed the furnace filter today”.</div>
+        <div className="mt-2 text-[13px] text-faint">Nothing yet. Say it to {NAME} or type it here: “breaker 12 is the kitchen”, “the dryer warranty ends March 2028”.</div>
       ) : (
         <div className="mt-2 space-y-2">
           {data.rooms.map((r) => (
@@ -58,6 +67,7 @@ export default function HouseManual({ basil }: { basil: Basil }) {
                         {e.size && <span className="chip">{e.size}</span>}
                         {e.part && <span className="chip">{e.part}</span>}
                         {e.changed && <span className="chip">changed {day(e.changed)}</span>}
+                        {e.warranty && <Warranty end={e.warranty} />}
                       </div>
                       {e.place && <div className="text-[12px] text-dim">{e.place}</div>}
                     </div>

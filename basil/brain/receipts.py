@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from . import said_when
+
 
 def _room(args: dict[str, Any]) -> str:
     room = " ".join(str(args.get("room") or "").replace("_", " ").split())
@@ -58,6 +60,8 @@ RECEIPTS: dict[str, Callable[[dict[str, Any]], str]] = {
     "write_note": lambda a: "Note saved.",
 }
 FAILED = "That didn't work: {why}"
+ASK_WHEN = "When should I remind you?"
+NEEDS_YES = "That needs your yes first."
 NOT_OFFERED = "That isn't something I can do right now."
 
 
@@ -70,6 +74,7 @@ def receipt(tool_calls: list[dict[str, Any]]) -> str | None:
     """The spoken reply for a turn that ran action tools, from the calls alone; None when none ran (the model's
     words stand). A call that was refused or failed says so, so nothing is claimed that didn't happen."""
     said: list[str] = []
+    reminded = any(c.get("name") == "set_reminder" and c.get("ok") for c in tool_calls)
     for call in tool_calls:
         if call.get("offered") is False:  # named from memory and refused: say so, not the model's made-up answer
             if NOT_OFFERED not in said:
@@ -79,7 +84,13 @@ def receipt(tool_calls: list[dict[str, Any]]) -> str | None:
         if make is None:
             continue
         args = call.get("input") if isinstance(call.get("input"), dict) else {}
-        if not call.get("ok"):
+        if str(call.get("result") or "").startswith(said_when.ASK):
+            if reminded:  # asked for again with a time the user did say
+                continue
+            line = ASK_WHEN
+        elif '"pending_confirmation"' in str(call.get("result") or ""):  # waiting, not done
+            line = NEEDS_YES
+        elif not call.get("ok"):
             line = FAILED.format(why=_why(call.get("result", "")))
         else:
             try:

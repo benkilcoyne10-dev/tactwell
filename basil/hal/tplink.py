@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +74,16 @@ def _switches(device: Any) -> list[Any]:
     return list(device.children) or [device]
 
 
+# Older plugs take a new name over the home network with no sign-in, and the house state is read as the user's own
+# words: a name has to look like one (the Kasa app's own limit is 32 characters), or the plug goes by its address.
+_NAME = re.compile(r"\w[\w '&-]{0,31}")
+
+
+def _name(part: Any, host: str) -> str:
+    alias = str(part.alias or "").strip()
+    return alias if _NAME.fullmatch(alias) and len(alias.split()) <= 4 else host
+
+
 def _light(device: Any) -> Any:
     return device.modules.get("Light")
 
@@ -82,7 +93,7 @@ async def add(host: str, data_dir: Path) -> list[str]:
     host = _address(host)
     device = await connect(host)
     try:
-        names = [d.alias or host for d in _switches(device)]
+        names = [_name(d, host) for d in _switches(device)]
     finally:
         await device.disconnect()
     hosts = load(data_dir)
@@ -137,7 +148,7 @@ class KasaHome(SmartHomeProvider):
                 log.warning("the Kasa device at %s isn't answering: %s", host, type(device).__name__)
                 continue
             for part in _switches(device):
-                name = part.alias or host
+                name = _name(part, host)
                 rooms.setdefault(normalize_key(name), {"name": name, "lights": []})["lights"].append(part)
         return rooms, why
 

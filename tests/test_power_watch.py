@@ -60,6 +60,11 @@ async def test_unplugged_at_a_quarter_to_nine_once(db) -> None:  # type: ignore[
     assert await watch.tick() == ""  # after 9 the builds are already under way or skipped
 
 
+async def test_the_evening_line_gives_the_time_left_when_windows_knows_it(db) -> None:  # type: ignore[no-untyped-def]
+    watch, _, _ = _watch(db, 20, 46, Battery(64, plugged=False, minutes_left=130))
+    assert (await watch.tick()).startswith("My laptop is on battery at 64%, about 2 h 10 m left. The overnight")
+
+
 async def test_plugged_in_or_no_battery_is_silent(db) -> None:  # type: ignore[no-untyped-def]
     watch, notes, _ = _watch(db, 20, 50, Battery(12, plugged=True))
     assert await watch.tick() == "" and notes.sent == []
@@ -70,3 +75,35 @@ async def test_plugged_in_or_no_battery_is_silent(db) -> None:  # type: ignore[n
 def test_reading_the_battery_never_raises() -> None:
     reading = battery()  # this PC: a dict, or None on a machine with no battery
     assert reading is None or (0 <= reading["percent"] <= 100 and isinstance(reading["plugged"], bool))
+
+
+async def test_asked_about_the_laptop(db) -> None:  # type: ignore[no-untyped-def]
+    watch, _, _ = _watch(db, 14, 0, Battery(62, plugged=False, minutes_left=125))
+    assert await watch.instant("is your laptop plugged in?", True) == ("On battery at 62%, about 2 h 05 m left.", "power")
+    watch.read = Battery(90, plugged=True)
+    for said in ("what's the laptop battery", "how is your computer's battery", "are you charging", "laptop battery level",
+                 "is the pc plugged in", "what's my laptop battery at", "how is the pc's battery"):
+        assert await watch.instant(said, True) == ("Plugged in, battery at 90%.", "power"), said
+    for other in ("what's my phone battery", "what's the battery", "what's my body battery", "is the car charging"):
+        assert await watch.instant(other, True) is None, other
+    watch.read = lambda: None
+    assert await watch.instant("are you plugged in", True) == ("I can't read a battery on this computer.", "power")
+
+
+async def test_your_battery_and_free_space(db) -> None:  # type: ignore[no-untyped-def]
+    from types import SimpleNamespace
+
+    watch, _, _ = _watch(db, 14, 0, Battery(90, plugged=True))
+    for said in ("what's your battery at", "how much battery do you have left"):
+        assert await watch.instant(said, True) == ("Plugged in, battery at 90%.", "power"), said
+    watch.disk = lambda _: SimpleNamespace(free=212 * 2**30, total=475 * 2**30)
+    for said in ("how much free space is there", "how much disk space do you have left?"):
+        assert await watch.instant(said, True) == ("212 GB free of 475 GB on this PC.", "disk"), said
+    for other in ("how much space is left", "how much free space is on my phone"):
+        assert await watch.instant(other, True) is None, other
+
+    def broken(_: str) -> None:
+        raise OSError
+
+    watch.disk = broken
+    assert await watch.instant("how much free space is there", True) == ("I can't read the disk right now.", "disk")

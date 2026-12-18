@@ -88,3 +88,46 @@ async def test_lines_carry_facts_not_nags(db):
     sh.heartbeat("upstairs", 0.05, False)
     [text] = await sh.tick()
     assert strip_nags(text, "station") == text
+
+
+def test_the_station_apps_facts_reach_systems_and_junk_does_not(db):
+    sh, _ = make(db)
+    sh.heartbeat("tablet", 0.9, True, {"app": "1.23", "temp_c": 31.4, "network": "Wi-Fi", "mic": "x" * 500})
+    [t] = sh.stations()
+    assert t["app"] == "1.23" and t["temp_c"] == 31 and len(t["mic"]) == 60
+    detail = sh.systems_lines()[0]["detail"]
+    assert "app 1.23" in detail and "31\u00b0C" in detail and "Wi-Fi" in detail
+    for n, junk in enumerate(("text", [1], {"app": 7, "temp_c": True, "network": " "}, {"temp_c": 4000})):
+        out = sh.heartbeat(f"junk{n}", 0.9, True, junk)
+        assert not {"app", "temp_c", "network", "mic"} & set(out)
+
+
+def test_the_page_and_the_app_do_not_wipe_each_other(db):
+    sh, _ = make(db)
+    sh.heartbeat("tablet", 0.6, False)
+    sh.heartbeat("tablet", device={"app": "1.23", "mic": "listening"})
+    sh.heartbeat("tablet", 0.55, False)
+    [t] = sh.stations()
+    assert t["battery"] == 0.55 and t["charging"] is False and t["app"] == "1.23"
+    sh.heartbeat("tablet", device={"app": "1.24"})
+    [t] = sh.stations()
+    assert t["battery"] == 0.55 and t["app"] == "1.24" and "mic" not in t
+
+
+
+async def test_no_offline_word_right_after_a_start_or_a_sleep(db):
+    sh, c = make(db, 13, 0)
+    sh.heartbeat("tablet", 0.9, True)
+    later(c, 120)  # Basil was off
+    sh.beat(300)
+    assert await sh.tick() == []
+    later(c, 5)
+    sh.beat(300)
+    assert await sh.tick() == []
+    later(c, 5)
+    sh.beat(300)
+    assert await sh.tick() == ["The tablet hasn't checked in since 1:00 PM."]
+    sh.heartbeat("tablet", 0.9, True)
+    later(c, 60)  # the PC slept
+    sh.beat(300)
+    assert await sh.tick() == []

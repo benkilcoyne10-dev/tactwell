@@ -3,36 +3,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from basil.localpack import L
 
-STEC = L("https://elections.example/timeline")
-KEY_DATES: list[dict[str, Any]] = [
-    {"date": "2026-12-01", "title": "Garden club application papers can start circulating", "warn_days": 7,
-     "tag": "garden club", "source": STEC},
-    {"date": "2027-01-05", "time": "17:00", "title": "Garden club application papers due", "warn_days": 21,
-     "tag": "garden club", "source": STEC},
-    {"date": "2027-01-08", "time": "17:00", "title": "Last day to challenge application papers", "warn_days": 3,
-     "tag": "garden club", "source": STEC},
-    {"date": "2027-02-16", "title": "Spring primary", "warn_days": 7, "tag": "garden club",
-     "source": L("https://elections.example/garden-club")},
-    {"date": "2027-04-06", "title": "Spring election", "warn_days": 14, "tag": "garden club",
-     "source": L("https://elections.example/garden-club")},
-]
+KEY_DATES: list[dict[str, Any]] = []  # a store starts with no dates; tests that need some add their own
 PEOPLE: tuple[tuple[str, str], ...] = (("Sam", "girlfriend"), ("Pat", "mom"), ("Nia", "sister"))
 MISSIONS: list[dict[str, Any]] = [
-    {"id": "garden-club", "name": "Garden club seat", "outcome": "On the April ballot for the garden club",
-     "metric": "signatures", "kind": "total", "unit": "signatures", "target": None, "start": "2026-12-01",
-     "deadline": "2027-01-05",
-     "why": "A seat where decisions about the district's kids get made.",
-     "people": ["the district clerk", "helpers"], "places": ["the school district office"],
-     "dates": [{"date": "2027-01-05", "what": "application papers due, 5 PM"},
-               {"date": "2027-02-16", "what": "primary"}, {"date": "2027-04-06", "what": "election"}],
-     "target_note": "the clerk's required range plus 25%, once the clerk gives it"},
     {"id": "coaching", "name": "Acme Coaching launch", "outcome": "Acme Coaching open with paying clients",
      "metric": "paying_clients", "kind": "total", "unit": "paying clients", "target": 3, "start": "2026-11-27",
      "deadline": "2027-01-31",
-     "why": "Coaching that's his own, built from the garage gym out.",
-     "people": ["trial clients", "leads"], "places": ["the garage gym"], "dates": [],
+     "why": "Coaching that's their own, built from the home gym out.",
+     "people": ["trial clients", "leads"], "places": ["the home gym"], "dates": [],
      "target_note": "Basil's suggestion: 3 paying by Jan 31; the user sets the real one"},
     {"id": "maple-ave", "name": "Maple Ave as home base", "outcome": "Moved in, set up, and running life from Maple Ave",
      "metric": "move_list", "kind": "total", "unit": "list items", "target": None, "start": "2026-11-20",
@@ -43,8 +22,8 @@ MISSIONS: list[dict[str, Any]] = [
     {"id": "strength", "name": "Strength", "outcome": "Training consistently and getting stronger",
      "metric": "training_days", "kind": "rate", "unit": "training days a week", "target": 4, "start": "2026-11-27",
      "deadline": None,
-     "why": "His own training, kept up through the move and the launch.",
-     "people": [], "places": ["the garage gym"], "dates": [],
+     "why": "Their own training, kept up through the move and the launch.",
+     "people": [], "places": ["the home gym"], "dates": [],
      "target_note": "Basil's suggestion: 4 days a week; the user sets the real one"},
 ]
 TAX_FORMS: list[dict[str, str]] = [

@@ -353,11 +353,11 @@ def register_pagewatch_tools(registry: Any, watch: PageWatch) -> None:
             return {"error": str(exc)[:200] or type(exc).__name__}
 
     registry.register(Tool(
-        "watch_page", "the user's page watches: 'watch this page and tell me when X' for any public page, checked every "
-                      "3 hours with plain code until it fires once or its stop date passes. Give url + when "
-                      "(appears|disappears|below|above|changes) + value (the words, or the price) + optional days "
-                      "(default 30, max 180) and a short label to start one; stop (an id or words) to stop one; "
-                      "nothing to list them. Read-only on the page: never buys, signs up or fills anything in.",
+        "watch_page", "'Watch this page and tell me when X': any public page, checked every 3 hours until it "
+                      "fires once or its stop date passes. Start: url + when "
+                      "(appears|disappears|below|above|changes) + value (words or price) + optional days "
+                      "(default 30, max 180) and label. stop (id or words) stops one; nothing lists them. "
+                      "Read-only: never buys, signs up or fills anything in.",
         obj_schema({"url": {"type": "string"}, "when": {"type": "string", "enum": list(KINDS)},
                     "value": {"type": "string", "description": "the words, or a price like 120"}, "days": {"type": "integer", "minimum": 1, "maximum": MAX_DAYS},
                     "label": {"type": "string"}, "stop": {"type": "string"}}),

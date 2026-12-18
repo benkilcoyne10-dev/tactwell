@@ -1,0 +1,48 @@
+{
+ "about": "Which CSV headers mean what, per WHOOP export file. All header names are Not verified: they follow the layout commonly described for WHOOP's data export (physiological_cycles.csv, sleeps.csv, workouts.csv). Matching ignores case, spaces, and units in brackets, so 'Recovery score %' and 'recovery score' both match. To fit a different export, add its header to the list; nothing else needs changing.",
+ "files": {
+  "cycles": {
+   "needs": ["cycle_start", "recovery"],
+   "fields": {
+    "cycle_start": ["Cycle start time"],
+    "cycle_end": ["Cycle end time"],
+    "tz": ["Cycle timezone"],
+    "recovery": ["Recovery score %", "Recovery score", "Recovery"],
+    "rhr": ["Resting heart rate (bpm)", "Resting heart rate", "RHR"],
+    "hrv": ["Heart rate variability (ms)", "Heart rate variability", "HRV"],
+    "strain": ["Day Strain", "Day strain", "Strain"],
+    "kcal": ["Energy burned (cal)", "Energy burned", "Calories"]
+   }
+  },
+  "sleeps": {
+   "needs": ["wake", "asleep"],
+   "fields": {
+    "cycle_start": ["Cycle start time"],
+    "tz": ["Cycle timezone"],
+    "onset": ["Sleep onset"],
+    "wake": ["Wake onset"],
+    "performance": ["Sleep performance %", "Sleep performance"],
+    "asleep": ["Asleep duration (min)", "Asleep duration"],
+    "in_bed": ["In bed duration (min)", "In bed duration"],
+    "light": ["Light sleep duration (min)", "Light sleep duration"],
+    "deep": ["Deep (SWS) duration (min)", "Deep sleep duration", "SWS duration"],
+    "rem": ["REM duration (min)", "REM sleep duration"],
+    "nap": ["Nap"]
+   }
+  },
+  "workouts": {
+   "needs": ["w_start", "activity"],
+   "fields": {
+    "cycle_start": ["Cycle start time"],
+    "tz": ["Cycle timezone"],
+    "w_start": ["Workout start time"],
+    "w_end": ["Workout end time"],
+    "minutes": ["Duration (min)", "Duration"],
+    "activity": ["Activity name", "Sport"],
+    "strain": ["Activity Strain", "Workout strain", "Strain"],
+    "kcal": ["Energy burned (cal)", "Energy burned", "Calories"],
+    "avg_hr": ["Average HR (bpm)", "Average HR"]
+   }
+  }
+ }
+}

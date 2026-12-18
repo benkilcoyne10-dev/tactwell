@@ -3,7 +3,7 @@
 Once a week (on the first briefing of each ISO week) Basil reads the last seven days of the user's own conversations
 and looks for what no feature handles well:
   * repeated questions: the same ask (by word overlap) three or more times on two or more days, which the brain
-    answered each time (the instant fast paths never reach this log, so a repeat here wants one);
+    answered each time with a tool (the instant fast paths never reach this log, so a repeat here wants one);
   * tool errors: a tool that failed three or more times;
   * "I can't": replies where Basil said he couldn't do what the user asked, twice or more for the same kind of ask;
   * by hand: The user saying he did something himself ("I had to", "manually", "by hand").
@@ -37,6 +37,9 @@ _SMALL_TALK = frozenset("""good morning afternoon evening night hi hello thanks 
 how's going doing are you up bye later see cool nice great awesome yes no yeah nope sure""".split())
 _CANT = re.compile(r"\b(i can'?t|i cannot|i'?m not able to|i don'?t have (?:a way|access|any way)|isn'?t something i "
                    r"can|i'?m unable to|no way for me to)\b", re.I)
+# a failed turn whose reply says it was a sign-in or an unlinked device: the user's step, not a bug in the tool
+_NOT_A_BUG = re.compile(r"sign[- ]?in\b[^.]{0,40}\bexpired|signed (?:me )?out|reconnect google|"
+                        r"(?:aren'?t|isn'?t|not) linked", re.I)
 _BY_HAND = re.compile(r"\b(i had to|i ended up|manually|by hand|i did it myself|did that myself|i'?ll just do it)\b",
                       re.I)
 
@@ -67,6 +70,24 @@ def _cluster(rows: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     return [m for _, m in groups]
 
 
+def _looked_up(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The asks whose answer used a tool. A story or an explanation uses none, so no fast path could answer it,
+    and "About '…': …" is a reply to one card, which never comes round again."""
+    waiting: dict[str, dict[str, Any]] = {}
+    out = []
+    for r in rows:
+        if r["role"] == "user":
+            waiting[r["session"]] = r
+        elif r["role"] == "assistant" and (ask := waiting.pop(r["session"], None)):
+            try:
+                used = json.loads(r.get("meta") or "{}").get("tools")
+            except json.JSONDecodeError:
+                continue
+            if used and not str(ask["content"]).startswith("About '"):
+                out.append(ask)
+    return out
+
+
 def _days(rows: list[dict[str, Any]]) -> int:
     return len({datetime.fromtimestamp(float(r["ts"])).date() for r in rows})
 
@@ -89,7 +110,7 @@ class UpgradeScout:
         rows = self._episodes(days)
         user = [r for r in rows if r["role"] == "user"]
         out: list[dict[str, Any]] = []
-        for group in _cluster(user):
+        for group in _cluster(_looked_up(rows)):
             if len(group) >= 3 and _days(group) >= 2:
                 ask = _quote(group[-1]["content"])
                 out.append({"kind": "repeat", "weight": len(group), "name": f"An instant answer for \"{ask}\"",
@@ -98,7 +119,7 @@ class UpgradeScout:
                             "evidence": f"asked {len(group)}× on {_days(group)} days, latest: \"{ask}\""})
         failed: dict[str, int] = defaultdict(int)
         for r in rows:
-            if r["role"] != "assistant":
+            if r["role"] != "assistant" or _NOT_A_BUG.search(str(r["content"]).replace("\u2019", "'")):
                 continue
             try:
                 meta = json.loads(r.get("meta") or "{}")

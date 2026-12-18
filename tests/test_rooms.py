@@ -68,6 +68,17 @@ async def test_room_api(settings, clock) -> None:  # type: ignore[no-untyped-def
         assert r.status == 201 and (await r.json())["text"] == "Kitchen 5 min"
         state = await (await client.get("/api/rooms/kitchen")).json()
         assert state["timers"][0]["label"] == "Kitchen 5 min" and state["label"] == "Kitchen"
+        assert state["shopping"] == []
+        basil.shopping.add(["milk", "eggs"])
+        assert (await (await client.get("/api/rooms/kitchen")).json())["shopping"] == ["milk", "eggs"]
+        assert (await (await client.get("/api/shopping")).json())["shopping"] == ["milk", "eggs"]
+        assert (await (await client.post("/api/shopping/remove", json={"item": "milk"})).json())["shopping"] == ["eggs"]
+        await basil.named_lists.create("packing")
+        await basil.named_lists.add("packing", ["socks", "charger"])
+        assert (await (await client.get("/api/shopping")).json())["lists"] == {"packing": ["socks", "charger"]}
+        gone = await client.post("/api/shopping/remove", json={"item": "socks", "list": "packing"})
+        assert (await gone.json()) == {"shopping": ["eggs"], "lists": {"packing": ["charger"]}}
+        assert "shopping" not in await (await client.get("/api/rooms/gym")).json()
         assert (await client.get("/api/rooms/attic")).status == 404
         assert (await client.post("/api/rooms/gym/timer", json={"tile": "music"})).status == 400
     finally:

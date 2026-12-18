@@ -13,6 +13,7 @@ import re
 from datetime import date
 from typing import Any
 
+from ..localpack import L
 from .lifts import UNLABELED, _fmt_w, name_variants, set_text, top_set
 
 FOLDER = "drafts"
@@ -91,7 +92,7 @@ class TrainingPosts:
         else:
             close = "Not every day is a jump. Showing up and logging it is how the jumps happen."
         return "\n".join([open_line, "", *body, "", "[one line on how it felt, in your words]", "", close,
-                          "", "#SmithCoaching"])
+                          "", L("#SmithCoaching")])
 
     def draft(self, day: str | None = None) -> dict[str, Any]:
         facts = self.facts(day)
@@ -136,7 +137,7 @@ def register_trainingpost_tools(registry: Any, posts: TrainingPosts) -> None:
     registry.register(Tool(
         "training_post_draft",
         "Turn the user's actual training session (his logged lift sets; the latest day unless day=YYYY-MM-DD) into a "
-        "Acme Coaching post draft in his plain first person: top sets, what moved since last time, any PR, one "
+        + L("Acme Coaching post draft") + " in his plain first person: top sets, what moved since last time, any PR, one "
         "bracketed line for how it felt. Saved to workspace drafts; never posted. Use for 'draft a post from today's "
         "workout', 'turn my session into content'.",
         obj_schema({"day": {"type": "string"}}), handle, category="cos"))

@@ -117,9 +117,15 @@ class Wall:
         self._time = time_fn
         self._showing: dict[str, Any] | None = None
         self._screen: dict[str, Any] = {"asleep": False, "brightness": 100}
+        self._commanded = False
 
     def screen(self) -> dict[str, Any]:
         return dict(self._screen)
+
+    def commanded_screen(self) -> dict[str, Any] | None:
+        """The screen state a station should catch up to, or None if nobody has set it since Basil started: the
+        defaults would wake a wall that was put to sleep before a restart."""
+        return self.screen() if self._commanded else None
 
     async def set_screen(self, action: str, value: int | None, source: str) -> dict[str, Any]:
         if source not in PERSON_SOURCES:
@@ -139,6 +145,7 @@ class Wall:
                     else "The wall's at full brightness (the tablet's own setting).")
         else:
             raise ValueError("sleep, wake, level or step")
+        self._commanded = True
         await self.bus.publish("wall.screen", dict(s))
         online = self._online()
         if online == 0:

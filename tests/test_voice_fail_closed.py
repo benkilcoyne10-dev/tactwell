@@ -15,8 +15,7 @@ import pytest
 
 from basil.events import EventBus
 from basil.voice.pipeline import VoicePipeline
-from tests.test_desk_voice import QueueSpeakers, WavTTS
-from tests.test_desk_voice import Heard, Judge
+from tests.test_desk_voice import Heard, Judge, QueueSpeakers, WavTTS
 
 ROOM = "living_room"
 ROOM_TALK = ["I think we should have pasta for dinner tonight.", "What about tomorrow?", "tell her I'm on my way",

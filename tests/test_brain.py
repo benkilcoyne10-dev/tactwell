@@ -186,12 +186,14 @@ async def test_tool_errors_and_context(settings, bus) -> None:  # type: ignore[n
     assert all("thinking" not in call for call in client.stream_calls)  # spoken turns skip thinking: faster first word
 
 
-async def test_voice_keeps_thinking_once_a_conversation_has_it(settings, bus) -> None:  # type: ignore[no-untyped-def]
+async def test_voice_after_a_typed_turn_carries_no_old_thinking(settings, bus) -> None:  # type: ignore[no-untyped-def]
     client = FakeAnthropic([text_message("Typed answer.", thinking="hmm"), text_message("Spoken answer.")])
     b = brain(settings, bus, client)
     await b.ask("first, typed", session="mixed", source="chat")
     await b.ask("then spoken", session="mixed", source="voice")
-    assert "thinking" in client.stream_calls[0] and "thinking" in client.stream_calls[1]  # history never flips mode
+    assert "thinking" in client.stream_calls[0] and "thinking" not in client.stream_calls[1]
+    assert not [b for m in client.stream_calls[1]["messages"] if isinstance(m["content"], list)
+                for b in m["content"] if b.get("type") == "thinking"]  # the API refuses one whose context is gone
 
 
 async def test_pause_turn_refusal_and_tool_limit(settings, bus, monkeypatch) -> None:  # type: ignore[no-untyped-def]

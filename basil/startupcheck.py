@@ -1,6 +1,6 @@
 """Startup self-check: right after Basil boots, each outside piece he leans on is tried once for real.
 
-Google (a calendar read), Garmin (the last sync), the voice (Kokoro renders a word), hearing (Parakeet, or
+Google (a calendar read), Garmin (the last sync), the voice (its account answers and it renders a word), hearing (Parakeet, or
 Whisper, transcribes a second of silence), push (keys and phones subscribed) and the weather (one forecast fetch). Each comes back
 OK, FAIL with the reason, or OFF when it isn't set up or a demo stands in (never a fake OK). The results go
 to basil.log as one line each and are kept for Systems, so a broken piece shows the morning after a restart
@@ -59,11 +59,23 @@ async def check_voice(basil: Any) -> dict[str, Any]:
     tts = getattr(basil, "tts", None)
     name = str(getattr(tts, "name", "") or "")
     if tts is None or name in ("", "browser"):
-        return _r("voice", "Voice (Kokoro)", "off", "the phone's own browser voice is used")
+        return _r("voice", "Voice", "off", "the phone's own browser voice is used")
+    backend = getattr(tts, "backend", None)
+    if getattr(backend, "cloud", False) and hasattr(backend, "subscription"):
+        # the test line is usually already kept on this PC, so ask the account itself (free)
+        try:
+            info = await backend.subscription()
+        except Exception as exc:  # noqa: BLE001
+            return _r("voice", "Voice", "fail", f"{name} didn't answer ({type(exc).__name__}); the backup voice stands in")
+        if int(info.get("character_count", 0)) >= int(info.get("character_limit", 1)):
+            return _r("voice", "Voice", "fail", f"{name} is out of credits; the backup voice stands in")
+    tts.last_error = None
     speech = await tts.render("Systems check.")
     if getattr(speech, "audio", None) is None:
-        return _r("voice", "Voice (Kokoro)", "fail", f"{name} gave no audio; the browser voice stands in")
-    return _r("voice", "Voice (Kokoro)", "ok", f"{name} rendered {len(speech.audio) // 1024} KB")
+        return _r("voice", "Voice", "fail", f"{name} gave no audio; the browser voice stands in")
+    if tts.last_error:  # the backup covered for it: heard, but not OK
+        return _r("voice", "Voice", "fail", f"{name} failed, the backup voice stood in: {tts.last_error}")
+    return _r("voice", "Voice", "ok", f"{name} rendered {len(speech.audio) // 1024} KB")
 
 
 async def check_whisper(basil: Any) -> dict[str, Any]:
@@ -111,7 +123,7 @@ async def check_weather(basil: Any) -> dict[str, Any]:
 
 CHECKS: tuple[tuple[str, str, Callable[[Any], Awaitable[dict[str, Any]]]], ...] = (
     ("google", "Google", check_google), ("garmin", "Garmin", check_garmin),
-    ("voice", "Voice (Kokoro)", check_voice), ("whisper", "Hearing", check_whisper),
+    ("voice", "Voice", check_voice), ("whisper", "Hearing", check_whisper),
     ("push", "Push", check_push), ("weather", "Weather", check_weather),
 )
 

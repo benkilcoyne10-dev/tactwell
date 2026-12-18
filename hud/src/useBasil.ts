@@ -3,7 +3,7 @@ import { linkCheck, PING_EVERY_MS } from "./linkcheck";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, signInNeeded, wsUrl } from "./api";
 import { play } from "./sounds";
-import { captionText, clampVolume, defaultVoice, foldTrace, mergeThread, onBasilsPc, orbStateOf, rms, speakable, stationName, stationPlays, surfaceOf, toolsInFlight, type BusEvent, type OrbMode, type ThreadTurn, type TraceItem, lastOnes } from "./lib";
+import { captionText, clampVolume, defaultVoice, hearsAnnouncement, foldTrace, mergeThread, onBasilsPc, orbStateOf, rms, speakable, stationName, stationPlays, surfaceOf, toolsInFlight, type BusEvent, type OrbMode, type ThreadTurn, type TraceItem, lastOnes } from "./lib";
 import { catchUpThread } from "./truth";
 
 export type Action = { id: string; name: string; input: Record<string, unknown>; ok?: boolean; server?: boolean;
@@ -32,17 +32,22 @@ export type HouseState = {
   mode: string;
   /** false, with the reason, when no house can be read */
   connected?: boolean; note?: string;
-  rooms: Record<string, { name: string; light: { on: boolean; brightness: number; color: string }; motion: boolean;
+  rooms: Record<string, { name: string; light: { on: boolean; brightness: number; color: string }; no_light?: boolean; motion: boolean;
     last_motion: number | string | null; temp_f?: number }>;
   /** null: that device is offline or didn't answer */
   locks: Record<string, { name: string; locked: boolean | null }>;
   garage: { open: boolean | null; available?: boolean };
+  /** door contact sensors: read only */
+  doors?: Record<string, { name: string; open: boolean | null }>;
   thermostat: { current_f: number; target_f: number; mode: string; humidity: number };
 };
 export type AppState = {
   house: HouseState;
   hardware: string;
+  /** the user is in the gym, from its door sensor */
+  gym_occupied?: boolean;
   brain_available: boolean;
+  brain_local?: boolean;
   model: string;
   autonomy: string;
   pin_required: boolean;
@@ -63,6 +68,8 @@ export type AppState = {
 
 const SPEECH_KEY = "basil.speak";
 const isMine = (s: string) => s === "console" || s.startsWith("voice");
+/** The room this screen hears "Hey Basil" in, as surfaceOf names it: its own for a tablet, the desk mic for the PC. */
+const hereSurface = () => (STATION ? surfaceOf(STATION) : onBasilsPc() ? "PC mic" : "");
 
 export function useBasil() {
   const [state, setState] = useState<AppState | null>(null);
@@ -76,6 +83,12 @@ export function useBasil() {
   // hands-free listening pauses only for this, so Basil never ignores you because it's busy elsewhere
   const [busyMine, setBusyMine] = useState(false);
   const busySessions = useRef<Set<string>>(new Set());
+  const [voiceTail, setVoiceTail] = useState(0); // when the desk or station speaker finishes this room's reply (ms)
+  useEffect(() => {
+    if (!voiceTail) return;
+    const id = window.setTimeout(() => setVoiceTail(0), voiceTail - Date.now());
+    return () => window.clearTimeout(id);
+  }, [voiceTail]);
   const [speaking, setSpeaking] = useState(false);
   const [speak, setSpeakState] = useState<boolean>(() => {
     try {
@@ -109,6 +122,13 @@ export function useBasil() {
   flushRef.current = () => void post(notInFlight(split(outboxRef.current, Date.now()).send, httpRef.current));
   const speakRef = useRef(speak);
   speakRef.current = speak;
+  // discreet mode ("Basil, discreet mode"): the browser on the user's phone shows replies and never says them
+  const hushRef = useRef(false);
+  const onPhone = !STATION && typeof navigator !== "undefined" && /Android|iPhone/i.test(navigator.userAgent);
+  useEffect(() => {
+    if (!onPhone) return;
+    void api<{ active: boolean }>("/api/discreet").then((r) => { hushRef.current = Boolean(r.active); }).catch(() => { /* offline: nothing is spoken anyway */ });
+  }, [onPhone]);
   const speedRef = useRef(1.2); // how fast the browser's own voice talks, kept in step with Basil's setting
   speedRef.current = state?.voice_speed ?? 1.2;
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -172,7 +192,7 @@ export function useBasil() {
   }, [stopSpeaking]);
 
   const say = useCallback((text: string, volume = 1) => {
-    if (!speakRef.current || !window.speechSynthesis || !text) return;
+    if (!speakRef.current || hushRef.current || !window.speechSynthesis || !text) return;
     const utter = new SpeechSynthesisUtterance(speakable(text));
     const voice = pickVoice();
     if (voice) utter.voice = voice;
@@ -204,7 +224,7 @@ export function useBasil() {
   }, [showCaption, fadeCaption]);
 
   const playAudio = useCallback((b64: string, mime: string, queue = false, text = "", volume = 1) => {
-    if (!speakRef.current) return;
+    if (!speakRef.current || hushRef.current) return;
     const audio = new Audio(`data:${mime || "audio/wav"};base64,${b64}`);
     audio.dataset.caption = text;
     audio.volume = clampVolume(volume);
@@ -312,23 +332,29 @@ export function useBasil() {
           window.dispatchEvent(new CustomEvent("basil:navigate", { detail: String(d.tab) }));
         }
       } else if (ev.topic === "voice.say" || ev.topic === "speaker.play") {
+        const left = Number(d.left_s ?? 0);
+        if (left > 0 && surfaceOf(String(d.room ?? "")) === hereSurface()) setVoiceTail(Date.now() + left * 1000);
         // Exactly one device speaks: the HUD that asked, or (for announcements) PCs and wall tablets.
         const client = d.client ? String(d.client) : "";
         // an announcement the PC is already playing through its Bluetooth speaker: the HUD on that PC stays quiet
-        const mine = client ? client === CLIENT_ID : playsAnnouncements() && !(d.local === true && onBasilsPc());
+        const mine = client ? client === CLIENT_ID : hearsAnnouncement(d, STATION, playsAnnouncements(), onBasilsPc());
         if (mine && (client !== "" || ownsAudio())) {
           const volume = typeof d.volume === "number" ? d.volume : 1;
           if (ev.topic === "voice.say" && !d.has_audio) say(String(d.spoken_text ?? d.text ?? ""), volume);
           if (ev.topic === "speaker.play" && d.audio_b64 && !(cutRef.current && d.queue)) playAudio(String(d.audio_b64), String(d.mime ?? "audio/wav"), Boolean(d.queue), String(d.text ?? ""), volume);
         }
+      } else if (ev.topic === "discreet.changed") {
+        hushRef.current = onPhone && Boolean(d.active);
+        if (hushRef.current) stopSpeaking();
       } else if (ev.topic === "speaker.stop") {
+        setVoiceTail(0);
         stopSpeaking();
       } else if (ev.topic === "station.heard") {
         activeStation = String(d.active ?? "");
       }
       if (ev.topic.startsWith("brain.")) setTrace((t) => foldTrace(t, ev));
       // persona: the wit picker shows the new level at once; staff: the Team page and Cayenne's card follow the work
-      if (/^(device|scene|confirmation|tasks|loops|gym|mcp|anomaly|autonomy|memory|skill|notification|checkin|briefing|reminder|mindmap|presence|inbox|freshstart|habits|curiosity|alert|review|health|focus|promise|persona|staff|twominute|flags|driving|pins|missions|weekplan|packages|aikey)/.test(ev.topic)) {
+      if (/^(automations|docsin|device|scene|confirmation|tasks|loops|gym|mcp|anomaly|autonomy|memory|skill|notification|checkin|briefing|reminder|mindmap|presence|inbox|freshstart|habits|curiosity|alert|review|health|focus|promise|persona|staff|twominute|flags|driving|discreet|pins|missions|weekplan|packages|packs|localfirst|aikey|senses)/.test(ev.topic)) {
         bump();
       }
     },
@@ -363,6 +389,7 @@ export function useBasil() {
         // events missed while disconnected never arrive, so refresh every card once on a reconnect
         if (everOpen) {
           bump();
+          if (STATION) catchUpWall(true); // sleep, brightness or a throw sent while this tablet was away
           // replies finished while this screen was away are only in the thread: Basil doesn't resend them
           void api<{ turns: ThreadTurn[] }>("/api/thread?hours=12&limit=30")
             .then((r) => { if (r?.turns?.length) setMessages((m) => catchUpThread(r.turns, m) as Msg[]); })
@@ -438,13 +465,7 @@ export function useBasil() {
       .then((r) => { activeStation = r.active ?? ""; }).catch(() => undefined);
     beat();
     const id = window.setInterval(beat, 30000);
-    // a throw to the wall that started before this station loaded (or while it was offline)
-    void api<{ showing: unknown; screen?: unknown }>("/api/wall")
-      .then((r) => {
-        if (r.showing) window.dispatchEvent(new CustomEvent("basil:wall", { detail: r.showing }));
-        if (r.screen) window.dispatchEvent(new CustomEvent("basil:wallscreen", { detail: r.screen }));
-      })
-      .catch(() => undefined);
+    catchUpWall(false); // a throw to the wall that started before this station loaded
     return () => window.clearInterval(id);
   }, []);
 
@@ -480,12 +501,13 @@ export function useBasil() {
   }, [held, setOutbox]);
 
   // Screenshots shared from the phone go over HTTP with the message (the reply still streams in over the socket).
-  const sendImages = useCallback((text: string, images: string[]) => {
+  // False when it didn't arrive (offline, a dropped link): the caller keeps the picture for another try.
+  const sendImages = useCallback((text: string, images: string[]): Promise<boolean> => {
     stopSpeaking();
     const n = images.length;
     setMessages((m) => [...m, { role: "you", text: `${text.trim() || "Shared from my phone"} · ${n} image${n === 1 ? "" : "s"}`, ts: Date.now() / 1000 }]);
-    void api("/api/chat", { method: "POST", json: { text: text.trim(), session: "console", images: images.map((d) => ({ data: d })) } })
-      .catch((e: Error) => setMessages((m) => [...m, { role: "basil", text: `I couldn't read that image: ${e.message}`, ts: Date.now() / 1000 }]));
+    return api("/api/chat", { method: "POST", json: { text: text.trim(), session: "console", images: images.map((d) => ({ data: d })) } })
+      .then(() => true, (e: Error) => { setMessages((m) => [...m, { role: "basil", text: `Not sent: ${e.message}`, ts: Date.now() / 1000 }]); return false; });
   }, [stopSpeaking]);
 
   const setSpeak = useCallback((on: boolean) => {
@@ -501,7 +523,10 @@ export function useBasil() {
   const tools = useMemo(() => toolsInFlight(events, Date.now() / 1000), [events]);
   const orb: OrbMode = orbStateOf({ connected, listening, speaking, busy, tools });
 
-  return { state, connected, messages, trace, events, busy, busyMine, speaking, speak, setSpeak, send, sendImages, refresh, version, stopSpeaking, interrupt,
+  // a "Hey Basil" turn answered in this screen's own room (desk mic for the PC, its own mic for a tablet)
+  const voiceHere = voiceTail > 0 || [...busySessions.current].some((s) => s.startsWith("voice:") && surfaceOf(s) === hereSurface());
+
+  return { voiceHere, state, connected, messages, trace, events, busy, busyMine, speaking, speak, setSpeak, send, sendImages, refresh, version, stopSpeaking, interrupt,
     outbox, held, sendHeld, discardHeld,
     caption, listening, setListening, micOpen, setMicOpen, micLevel, speechLevel, tools, orb };
 }
@@ -561,6 +586,16 @@ export const CLIENT_ID: string = (() => {
 export const STATION: string = typeof location !== "undefined" ? stationName(location.search) : "";
 /** The station the user was last heard at ("" = nobody recently, so every station plays announcements). */
 let activeStation = "";
+
+/** What the wall was told while this station wasn't listening. After a reconnect, "showing nothing" counts too. */
+function catchUpWall(reconnect: boolean) {
+  void api<{ showing: unknown; screen?: unknown }>("/api/wall")
+    .then((r) => {
+      if (r.showing || reconnect) window.dispatchEvent(new CustomEvent("basil:wall", { detail: r.showing ?? null }));
+      if (r.screen) window.dispatchEvent(new CustomEvent("basil:wallscreen", { detail: r.screen }));
+    })
+    .catch(() => undefined);
+}
 
 /** Announcements nobody asked for (alerts, briefings) play on PCs and wall tablets, not on every phone too. */
 export function playsAnnouncements(): boolean {

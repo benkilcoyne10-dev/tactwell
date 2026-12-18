@@ -52,7 +52,7 @@ async def test_the_engine_holds_the_thermostat(settings, bus) -> None:  # type: 
     assert ran == []
 
 
-HOUSE = ["set_light", "set_thermostat", "set_house_mode", "run_protocol", "set_lock", "set_garage"]
+HOUSE = ["set_light", "set_switch", "set_thermostat", "set_house_mode", "run_protocol", "set_lock", "set_garage"]
 
 
 @pytest.mark.parametrize("tool", [*HOUSE, "spotify", "speak", "write_note", "close_open_loop"])
@@ -71,7 +71,7 @@ def test_everyday_questions_release_nothing(tool: str, ask: str) -> None:
     ("run_protocol", "goodnight"), ("run_protocol", "Good night, Basil."), ("run_protocol", "I'm heading out"),
     ("run_protocol", "okay, I'm going to bed"), ("run_protocol", "lock down the house"), ("set_house_mode", "I'm home"),
     ("set_thermostat", "it's cold in here"), ("set_thermostat", "I'm freezing"), ("set_thermostat", "68"),
-    ("set_thermostat", "a little warmer"), ("set_lock", "lock up"),
+    ("set_thermostat", "a little warmer"), ("set_switch", "start the fan and leave it on"), ("set_lock", "lock up"),
     ("set_garage", "close the garage"), ("spotify", "mute it"), ("spotify", "Play 'Bohemian Rhapsody' by Queen"),
     ("spotify", "stop"), ("spotify", "stop the music"), ("spotify", "next song"), ("spotify", "queue some jazz"),
     ("speak", "tell Sam dinner is ready"), ("speak", "let everyone know we leave at six"),

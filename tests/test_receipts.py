@@ -14,9 +14,9 @@ SAT = date(2026, 11, 28)  # a Saturday
 
 
 def test_the_receipt_says_what_happened_plainly() -> None:
-    c = {"target": 50, "unit": "signatures", "due": "2026-11-29", "mission": "garden-club", "baseline": 20}
-    assert receipt_line(c, 52) == "Receipt: you said 50 signatures by Sunday. The count is 52: done, with 2 to spare. +32 since you said it."
-    assert receipt_line(c, 34) == "Receipt: you said 50 signatures by Sunday. The count is 34, 16 short. +14 since you said it."
+    c = {"target": 5, "unit": "paying clients", "due": "2026-11-29", "mission": "coaching", "baseline": 2}
+    assert receipt_line(c, 7) == "Receipt: you said 5 paying clients by Sunday. The count is 7: done, with 2 to spare. +5 since you said it."
+    assert receipt_line(c, 3) == "Receipt: you said 5 paying clients by Sunday. The count is 3, 2 short. +1 since you said it."
     assert "no real count" in receipt_line(c, None)
     week = {"target": 4, "unit": "training days", "due": "2026-11-29", "mission": "strength", "baseline": 2}
     assert receipt_line(week, 4) == "Receipt: you said 4 training days by Sunday. The count is 4: done."
@@ -24,7 +24,7 @@ def test_the_receipt_says_what_happened_plainly() -> None:
 
 class Missions:
     def __init__(self) -> None:
-        self.values: dict[str, Any] = {"garden-club": 20, "coaching": None}
+        self.values: dict[str, Any] = {"coaching": 2, "maple-ave": None}
 
     def board(self, include_inactive: bool = False) -> dict[str, Any]:
         return {"missions": [{"id": k, "value": v} for k, v in self.values.items()]}

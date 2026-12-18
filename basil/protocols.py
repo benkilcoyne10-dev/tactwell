@@ -13,6 +13,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .hal.base import normalize_key
+
 log = logging.getLogger(__name__)
 
 
@@ -27,9 +29,11 @@ class Protocol:
 
 
 PROTOCOLS: dict[str, Protocol] = {p.key: p for p in [
-    Protocol("goodnight", "Goodnight", "moon", "Lock up, close the garage, lights out (bedroom low), night mode.", [
+    Protocol("goodnight", "Goodnight", "moon",
+             "Lock up, close the garage, lights out (bedroom low), lamps off, night mode, then a read-only door check.", [
         {"do": "lock_all"}, {"do": "garage_closed"}, {"do": "lights_off", "except": ["bedroom"]},
-        {"do": "light", "room": "bedroom", "on": True, "brightness": 12, "color": "warm"}, {"do": "mode", "mode": "night"},
+        {"do": "light", "room": "bedroom", "on": True, "brightness": 12, "color": "warm"}, {"do": "plugs_off"},
+        {"do": "mode", "mode": "night"}, {"do": "door_check"},
     ], ("bedtime", "good night", "night")),
     Protocol("leaving", "Leaving", "away", "Lock up, close the garage, lights off, away mode.", [
         {"do": "lock_all"}, {"do": "garage_closed"}, {"do": "lights_off"}, {"do": "mode", "mode": "away"},
@@ -62,6 +66,36 @@ _ACK = {"got it", "i got it", "i'm on it", "im on it", "on it", "i know", "noted
 def is_acknowledgement(text: str) -> bool:
     norm = re.sub(r"[^a-z' ]+", " ", text.lower()).strip()
     return re.sub(r"\s+", " ", norm) in _ACK
+
+
+# "snooze that for an hour": the alert just said (Dec 8, alert manager). An alarm's snooze isn't this, and
+# "snooze garage alerts for an hour" names an area: that's the snooze_alerts tool (basil/autonomy/snooze.py).
+_SNOOZE = re.compile(r"^(?:hey )?(?:basil )?snooze(?: (?:it|that|this|them|those|the alerts?|alerts?|that alert|this alert))?"
+                     r"(?: for (?P<n>an?|one|two|three|four|five|six|\d{1,3}) ?(?P<unit>hours?|hrs?|minutes?|mins?))?"
+                     r"(?: please)?$")
+_SNOOZE_N = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+
+
+def snooze_request(text: str) -> int | None:
+    """Seconds to snooze the alert for ("snooze that" is an hour), or None when it isn't an alert snooze."""
+    norm = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' ]+", " ", (text or "").lower())).strip()
+    m = _SNOOZE.match(norm)
+    if not m:
+        return None
+    if not m["n"]:
+        return 3600
+    n = int(m["n"]) if m["n"].isdigit() else _SNOOZE_N[m["n"]]
+    seconds = n * (3600 if m["unit"].startswith("h") else 60)
+    return seconds if 0 < seconds <= 24 * 3600 else None
+
+
+def snooze_span(seconds: int) -> str:
+    """3600 -> "an hour", 1800 -> "30 minutes", 7200 -> "2 hours"."""
+    if seconds % 3600 == 0:
+        hours = seconds // 3600
+        return "an hour" if hours == 1 else f"{hours} hours"
+    minutes = max(1, round(seconds / 60))
+    return "a minute" if minutes == 1 else f"{minutes} minutes"
 
 
 _NEXT_MOVE = {"what's next", "whats next", "what's my next move", "whats my next move", "next move",
@@ -147,6 +181,7 @@ async def run(protocol: Protocol, home: Any, clock: Any, source: str = "protocol
     dark = clock.now().hour >= 17 or clock.now().hour < 7
     done: list[str] = []
     failed: list[str] = []
+    checked: list[str] = []  # read-only findings, said after what was done
 
     async def attempt(label: str, coro: Any) -> None:
         try:
@@ -196,11 +231,24 @@ async def run(protocol: Protocol, home: Any, clock: Any, source: str = "protocol
         elif kind == "light":
             if step.get("if_dark") and not dark:
                 continue
-            if step["room"] not in state.get("rooms", {}):
-                continue
+            if step["room"] not in state.get("rooms", {}) or state["rooms"][step["room"]].get("no_light"):
+                continue  # a room with no bulb (the user's bedroom has only a motion sensor) is not a failure
             await attempt(f"{step['room'].replace('_', ' ')} light {step.get('brightness', '')}%".replace(" %", ""),
                           home.set_light(step["room"], step.get("on", True), step.get("brightness"), step.get("color"),
                                          source=source))
+        elif kind == "plugs_off":  # the plugs named in the map's "goodnight_off", e.g. {"plug 4": "office lamp"}
+            plugs = hooks.get("goodnight_plugs") or {}
+            switches = state.get("switches", {})
+            for name, label in (plugs.items() if isinstance(plugs, dict) else ((n, n) for n in plugs)):
+                if switches.get(normalize_key(name), {}).get("on"):
+                    await attempt(f"{label} off", home.set_switch(name, False, source=source))
+        elif kind == "door_check":  # read-only: says what the contact sensors read, never changes a door
+            doors = state.get("doors", {})
+            opened = [str(info.get("name") or d).lower() for d, info in doors.items() if info.get("open")]
+            if opened:
+                checked.append(" and ".join(opened) + (" read open" if len(opened) > 1 else " reads open"))
+            elif doors:
+                checked.append("doors read closed")
         elif kind == "mode":
             if state.get("mode") != step["mode"]:
                 await attempt(f"{step['mode']} mode", home.set_house_mode(step["mode"], source=source))
@@ -213,9 +261,11 @@ async def run(protocol: Protocol, home: Any, clock: Any, source: str = "protocol
     line = f"{protocol.name} protocol engaged."
     if collapsed:
         line += " " + ", ".join(collapsed).capitalize() + "."
+    if checked:
+        line += " " + ", ".join(checked).capitalize() + "."
     if failed:
         line += " Couldn't do: " + "; ".join(failed) + "."
-    return {"protocol": protocol.key, "text": line, "done": done, "failed": failed}
+    return {"protocol": protocol.key, "text": line, "done": done, "failed": failed, "checked": checked}
 
 
 class WakeUp:

@@ -2,15 +2,19 @@ import { NAME } from "../brand";
 import { useState } from "react";
 import { del, patch, post } from "../api";
 import { runCheckin } from "../checkin";
+import { buildIdea, tryIdea } from "../scout";
 import type { Basil } from "../useBasil";
 import BriefingCard from "./BriefingCard";
 import InboxActions from "./InboxActions";
 import WatchList from "./WatchList";
 import Waiting from "./Waiting";
+import ShoppingCard from "./ShoppingCard";
 import Sections from "./Sections";
 import { toast } from "./Toasts";
 import { useAction, useData } from "./useData";
 import Fresh from "./Fresh";
+import CountUp from "./CountUp";
+import { useGlide } from "../glide";
 import { TileHead } from "./Tile";
 import { draftEdit, loopTiles, sortLoops, taskTiles } from "../loops";
 
@@ -82,7 +86,7 @@ function parseIdeas(note: string): { ideas: Idea[]; footer: string } {
   return { ideas, footer: rest.join("\n\n") };
 }
 
-function ScoutIdeas({ note, onTry }: { note: string; onTry: (n: number, title: string) => void }) {
+function ScoutIdeas({ note, onTry, onBuild }: { note: string; onTry: (n: number) => void; onBuild: (n: number) => void }) {
   const { ideas, footer } = parseIdeas(note);
   if (!ideas.length) return <NoteText text={note} className="mt-1 text-xs text-dim" />;
   return (
@@ -92,8 +96,9 @@ function ScoutIdeas({ note, onTry }: { note: string; onTry: (n: number, title: s
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-glow/15 text-[11px] font-semibold text-glow">{idea.n}</span>
             <span className="font-medium">{idea.title}</span>
-            {idea.meta && <span className="chip py-0.5 text-[10.5px]">{idea.meta}</span>}
-            <button className="btn ml-auto py-1 text-xs" onClick={() => onTry(idea.n, idea.title)}>Try this</button>
+            {idea.meta && <span className="chip py-0.5 text-[11px]">{idea.meta}</span>}
+            <button className="btn ml-auto py-1 text-xs" title="Plans it and saves the plan as a note. Installs nothing." onClick={() => onTry(idea.n)}>Try this</button>
+            <button className="btn py-1 text-xs" title="Hands it to Claude Code. Nothing starts before your yes." onClick={() => onBuild(idea.n)}>Build it</button>
           </div>
           {idea.url && <NoteText text={idea.url} className="mt-1 text-xs" />}
           {idea.body.map((line, i) => (
@@ -117,10 +122,12 @@ export default function Tasks({ basil }: { basil: Basil }) {
   const [title, setTitle] = useState("");
   const [loop, setLoop] = useState({ what: "", who: "", direction: "i_owe", due: "" });
   const inbox = useData<{ pending: unknown[] }>("/api/inbox", basil.version);
+  const shopping = useData<{ shopping: string[]; lists?: Record<string, string[]> }>("/api/shopping", basil.version);
   const [showDone, setShowDone] = useState(false);
   const [adding, setAdding] = useState(false);
   const [allLoops, setAllLoops] = useState(false);
   const act = useAction();
+  const taskRows = useGlide<HTMLDivElement>(), loopRows = useGlide<HTMLUListElement>();
   const done = () => {
     void tasks.reload();
     void loops.reload();
@@ -140,16 +147,16 @@ export default function Tasks({ basil }: { basil: Basil }) {
           <div className="mt-3 grid grid-cols-4 gap-2">
             {tTiles.map((t) => (
               <div key={t.key} className="rounded-xl bg-raised px-2.5 py-2">
-                <div className={`num text-[22px] leading-none ${TONE[t.tone]}`}>{t.n}</div>
+                <div className={`num text-[22px] leading-none ${TONE[t.tone]}`}><CountUp value={t.n} /></div>
                 <div className="mt-1 truncate text-[11px] text-faint">{t.word}</div>
               </div>
             ))}
           </div>
         )}
-        <div className="mt-2 space-y-2">
+        <div ref={taskRows} className="mt-2 space-y-2">
           {open.length === 0 && <p className="text-sm text-dim">Nothing open. Add one below, or tell {NAME}.</p>}
           {shown.map((t) => (
-            <div key={t.id} className={`rounded-xl border p-3 text-sm ${STATE_STYLE[t.state] ?? "border-edge"}`}>
+            <div key={t.id} data-glide={t.id} className={`rounded-xl border p-3 text-sm ${STATE_STYLE[t.state] ?? "border-edge"}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{t.title}</span>
                 <span className="text-xs text-dim">{STATE_LABEL[t.state] ?? t.state}</span>
@@ -179,7 +186,7 @@ export default function Tasks({ basil }: { basil: Basil }) {
               )}
               {t.state === "blocked" && <div className="text-xs text-bad">{t.blocked_reason}</div>}
               {t.note && t.state !== "done" && (t.title.startsWith("GitHub scout")
-                ? <ScoutIdeas note={t.note} onTry={(n, name) => basil.send(`About "${t.title}": let's try idea ${n}, ${name}. Plan it first and draft anything as a pending skill or a list of changes; don't install anything yet.`)} />
+                ? <ScoutIdeas note={t.note} onTry={(n) => basil.send(tryIdea(t.id, n))} onBuild={(n) => basil.send(buildIdea(t.id, n))} />
                 : <NoteText text={t.note} className="mt-1 text-xs text-dim" />)}
             </div>
           ))}
@@ -210,18 +217,18 @@ export default function Tasks({ basil }: { basil: Basil }) {
           <div className="mt-3 grid grid-cols-3 gap-2">
             {loopTiles(loops.data, draftFor.size).map((t) => (
               <div key={t.word} className="rounded-xl bg-raised px-2.5 py-2">
-                <div className={`num text-[22px] leading-none ${TONE[t.tone]}`}>{t.n}</div>
+                <div className={`num text-[22px] leading-none ${TONE[t.tone]}`}><CountUp value={t.n} /></div>
                 <div className="mt-1 truncate text-[11px] text-faint">{t.word}</div>
               </div>
             ))}
           </div>
         )}
-        <ul className="mt-3 space-y-2 text-sm">
+        <ul ref={loopRows} className="mt-3 space-y-2 text-sm">
           {sorted.length === 0 && <li className="text-dim">Nothing open · say track it after a promise; sent mail that goes 3 days without a reply files itself.</li>}
           {(allLoops ? sorted : sorted.slice(0, 4)).map((l) => (
             // the words get their own full line: in one row with the chip and buttons, a phone squeezed them
             // to a few letters wide ("Re / ply / ab / out")
-            <li key={l.id} className="rounded-xl border border-edge px-3 py-2.5">
+            <li key={l.id} data-glide={l.id} className="rounded-xl border border-edge px-3 py-2.5">
               <div className="leading-snug">
                 {l.what}
                 {l.who ? <span className="text-dim"> · {l.who}</span> : null}
@@ -230,7 +237,7 @@ export default function Tasks({ basil }: { basil: Basil }) {
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <span className="text-xs text-dim">{l.direction === "i_owe" ? "you owe" : "owed to you"}</span>
                 {draftFor.has(l.id) && (
-                  <button className={`chip py-0.5 text-[12px] ${drafting === l.id ? "chip-glow" : ""}`} title={`${NAME} has a follow-up written`}
+                  <button aria-expanded={drafting === l.id} className={`chip py-0.5 text-[12px] ${drafting === l.id ? "chip-glow" : ""}`} title={`${NAME} has a follow-up written`}
                     onClick={() => setDrafting(drafting === l.id ? null : l.id)}>
                     Follow up · {draftFor.get(l.id)!.waited_days}d
                   </button>
@@ -276,6 +283,12 @@ export default function Tasks({ basil }: { basil: Basil }) {
         render: () => <><WatchList version={basil.version} /><InboxActions basil={basil} /></> },
       { key: "board", label: "Tasks & loops", badge: open.filter((t) => t.state === "waiting_on_you").length, render: () => board },
       { key: "waiting", label: "Waiting", render: () => <Waiting version={basil.version} /> },
+      { key: "shopping", label: "Lists", render: () => <div className="grid items-start gap-3 md:grid-cols-2">
+        {shopping.data?.shopping.length
+          ? <ShoppingCard items={shopping.data.shopping} reload={shopping.reload} />
+          : <p className="px-1 text-sm text-faint">{shopping.data ? "The shopping list is empty." : shopping.error ? "Couldn't load the list." : "Loading…"}</p>}
+        {Object.entries(shopping.data?.lists ?? {}).map(([name, items]) => <ShoppingCard key={name} list={name} items={items} reload={shopping.reload} />)}
+      </div> },
       { key: "briefing", label: "Briefing", render: () => (
         <div className="space-y-3">
           <BriefingCard basil={basil} />

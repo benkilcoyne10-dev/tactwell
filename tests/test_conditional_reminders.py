@@ -191,3 +191,10 @@ async def test_a_dry_night_is_not_snow(db) -> None:  # type: ignore[no-untyped-d
     watch.weather = SimpleNamespace(get=dry)
     ok, _ = await watch.evaluate({"type": "snow"})
     assert ok is False
+
+
+async def test_a_stale_forecast_decides_nothing(db) -> None:  # type: ignore[no-untyped-def]
+    old = Weather(temp=31)
+    old.data["stale"] = True
+    svc, _, _, _ = make(db, old)
+    assert await svc.evaluate({"type": "below_f", "f": 20}) == (None, "I couldn't check the weather")

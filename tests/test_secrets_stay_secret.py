@@ -10,7 +10,7 @@ from basil import redact as R
 
 TOKEN = "zz-test-token-6f1c2a9b8e"
 GARMIN = "hunter2-garmin-pass"
-KEY = "sk-ant-api03-zzTESTkeyAAAABBBBCCCC"
+KEY = "sk-ant-api03-" + "zzTESTkeyAAAABBBBCCCC"  # in two parts: no whole key in the source
 
 
 @pytest.fixture(autouse=True)

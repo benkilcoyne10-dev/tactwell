@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from ._extra import extra
+from ..localpack import L
 from .network import MISSION_NAMES
 from .reading import mission_of
 
@@ -26,7 +26,7 @@ _PLUMBING = re.compile(r"spotify|bluetooth|music|playlist|speaker|audio|station|
 # Items the keyword rules file oddly, pinned by id (an id that no longer ships is simply never seen).
 MISSION_PINS = {
     "23-capability-map": "", "23-night-shift": "", "23-accountability-with-receipts": "",
-    "5-bodyweight-progression": "strength", **extra("capmap.pins", {}),
+    "23-draft-factory": "coaching", "5-bodyweight-progression": "strength",
 }
 
 # Abilities older than the changelog's Try lines: the instant commands (basil/cos/instant.py), answered in code.
@@ -42,10 +42,10 @@ BUILTINS: tuple[dict[str, str], ...] = (
     {"id": "builtin-tasks", "name": "Tasks", "say": "Basil, add order the furnace filter to my tasks",
      "what": "Drops a task on your board in one breath.", "mission": ""},
     {"id": "builtin-lights", "name": "Lights", "say": "Basil, dim the living room lights to 30%",
-     "what": "Lights on, off or dimmed by room or everywhere.", "mission": "maple-ave",
-     "needs": "Home Assistant at Maple Ave"},
+     "what": "Lights on, off or dimmed by room or everywhere.", "mission": L("maple-ave"),
+     "needs": L("Home Assistant at Maple Ave")},
     {"id": "builtin-thermostat", "name": "Thermostat", "say": "Basil, set the heat to 68",
-     "what": "Sets the thermostat.", "mission": "maple-ave", "needs": "Home Assistant at Maple Ave"},
+     "what": "Sets the thermostat.", "mission": L("maple-ave"), "needs": L("Home Assistant at Maple Ave")},
 )
 
 
@@ -133,9 +133,8 @@ class CapabilityMap:
     # "what can you do on your own?" is the autonomy ladder's question and is left alone.
     _ASK = re.compile(r"^what (?:else )?can you do(?: for (?:me(?: with)?|my|the) ?(?P<about>[\w' -]{0,40}))?\??$",
                       re.I)
-    _ABOUT = {**extra("capmap.about", {}),
-              "business": "coaching", "coaching": "coaching", "clients": "coaching", "house": "maple",
-              "home": "maple", "maple": "maple", "move": "maple", "gym": "strength", "training": "strength",
+    _ABOUT = {"business": "coaching", "coaching": "coaching", "clients": "coaching", "house": L("maple"),
+              "home": L("maple"), L("maple"): L("maple"), "move": L("maple"), "gym": "strength", "training": "strength",
               "lifting": "strength", "strength": "strength", "workouts": "strength"}
 
     def spoken(self, about: str = "") -> str:
@@ -167,6 +166,6 @@ def register_capability_map_tools(registry: Any, cmap: CapabilityMap) -> None:
         return cmap.view(str(a.get("mission") or ""))
 
     registry.register(Tool(
-        "capability_map", "Everything Basil can do, grouped by mission (coaching, Maple Ave, "
+        "capability_map", L("Everything Basil can do, grouped by mission (coaching, Maple Ave, ")+
                           "strength, everyday), each with the words to ask for it. Optional mission filters.",
         obj_schema({"mission": {"type": "string"}}), capability_map, category="info", timeout_s=10))

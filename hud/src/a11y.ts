@@ -34,6 +34,16 @@ function hasText(inner: string): boolean {
   return stripped.trim().length > 0;
 }
 
+/** A switch or a chosen option that only looks on: a screen reader hears no state. */
+function stateUnsaid(open: string): string {
+  if (/className=["'`{][^>]*?(?<![\w-])switch(?![\w-])/.test(open)) {
+    return /role="switch"/.test(open) && /\baria-checked=/.test(open) ? "" : "switch that doesn't say on or off";
+  }
+  if (!/\bdata-active=|\?\s*["'`][^"'`]*chip-glow|:\s*["'`][^"'`]*chip-glow/.test(open)) return "";
+  // aria-haspopup: the glow marks something new behind the button, not a choice.
+  return /\baria-(pressed|checked|selected|current|expanded|haspopup)\b/.test(open) ? "" : "picker that doesn't say which is chosen";
+}
+
 export function scan(file: string, src: string): Finding[] {
   const out: Finding[] = [];
   const code = src.replace(/^[ \t]*\/\/.*$/gm, (m) => " ".repeat(m.length));  // same length, same lines
@@ -44,6 +54,8 @@ export function scan(file: string, src: string): Finding[] {
       const end = tagEnd(code, m.index);
       if (end < 0) continue;
       const open = code.slice(m.index, end + 1);
+      const unsaid = tag === "button" ? stateUnsaid(open) : "";
+      if (unsaid) out.push({ file, line: lineOf(code, m.index), tag, why: unsaid, snippet: open.replace(/\s+/g, " ").slice(0, 90) });
       if (NAMED.test(open)) continue;
       const selfClosing = open.endsWith("/>");
       const snippet = open.replace(/\s+/g, " ").slice(0, 90);

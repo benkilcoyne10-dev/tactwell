@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.2.0
+
+More answers from this PC, and fewer unasked ones.
+
+- **Answers without a model:** lists, where you put things, sums, kitchen units, dates, barbell plates, running pace, what's waiting on you, and whether it's safe to restart the PC.
+- **Picks up where you left off:** a conversation's last turns come back after a restart.
+- **Quieter by default:** at most 5 unasked lines a day, none said a third time, and a kind of notice dismissed 3 times must matter more for a week.
+- **Ask before it acts:** "what would you do if I said turn off the kitchen light" names the action and does nothing. Unlocking is refused.
+- **Snooze and discreet mode** by voice.
+- **Safer reminders:** a reminder's time has to come from your own words.
+- **Local model help:** picks a model for your hardware. Install Ollama runs only on a click and checks the installer's signature.
+- **Heads-ups** when a sensor or camera goes quiet.
+- **New settings:** Morning mix (on), Sensor lights (on), Leaving and arriving (on), Door left open (10 min), Light level (100%), Backup voice and Request measurement (off).
+- **Packs, off until you pick them:** Home by voice, Life admin and Fitness.
+- **Encrypted off-site backup:** `python -m basil.offsite make`.
+
+Sensor lights and Leaving and arriving do nothing until you list their lights. Morning mix needs Spotify and a speaker on this PC's Bluetooth.
+
 ## v0.1.6-beta
 
 Fixes only: nothing new to set up, and nothing you set up changes.

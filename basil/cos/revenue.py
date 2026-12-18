@@ -16,6 +16,8 @@ import math
 import re
 from typing import Any
 
+from ..localpack import L
+
 KEY = "coaching.math"
 WEEKS_PER_MONTH = 52 / 12
 MAX_MONTHS = 60
@@ -216,7 +218,7 @@ def register_revenue_tools(registry: Any, engine: CoachingMath) -> None:
         return engine.run(given, list(a.get("prices") or []))
 
     registry.register(Tool(
-        "coaching_math", "Acme Coaching revenue arithmetic on the user's own numbers: clients × price × sessions minus "
+        "coaching_math", L("Acme Coaching revenue arithmetic") + " on the user's own numbers: clients × price × sessions minus "
                          "costs, the client count a monthly target needs at each price he names, and the months to "
                          "get there at his pace of new clients. Missing numbers come from his saved ones, the client "
                          "board and the offer page. Never suggests a price or gives advice. action: figure (default) "

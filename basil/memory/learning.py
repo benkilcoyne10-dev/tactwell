@@ -138,8 +138,8 @@ class LearningMemory:
 
     def next_proposal(self) -> dict[str, Any] | None:
         """The one guess to put to the user next (highest importance, oldest first)."""
-        rows = self.db.query("SELECT id FROM memories WHERE status='proposed' ORDER BY importance DESC, created_at ASC "
-                             "LIMIT 1")
+        rows = self.db.query("SELECT id FROM memories WHERE status='proposed' AND kind!='lesson' "
+                             "ORDER BY importance DESC, created_at ASC LIMIT 1")  # lessons ask their own question
         return self.store.get(rows[0]["id"]) if rows else None
 
     async def answer_proposal(self, memory_id: int, answer: str, correction: str | None = None) -> dict[str, Any]:

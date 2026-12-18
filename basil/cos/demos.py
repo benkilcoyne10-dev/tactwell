@@ -5,12 +5,11 @@ code. Nothing here changes anything, and everything is private to the user's own
 """
 from __future__ import annotations
 
-from ._extra import extra
-
 import json
 import re
 from typing import Any
 
+from ..localpack import L
 from .familyrhythm import FamilyRhythm
 from .monthlyletter import compose
 from .odds import HIST_KEY, board_odds
@@ -35,11 +34,10 @@ class Demos:
             (_rx(r"how am i doing with my family"), self._family),
             (_rx(r"clean slate"), self._clean_slate),
             (_rx(r"how(?:'s| is| has) (?:the |my )?(?P<mission>coaching(?: business)?|"
-                 r"maple ave|strength(?: training)?) (?:been )?going"), self._journal),
+                 + L(r"maple ave|strength(?: training)?) (?:been )?going")), self._journal),
             (_rx(r"what did i promise (?:people |anyone )?(?:in|over) (?:my )?e-?mail"), self._promises),
             (_rx(r"are (?:calls and texts|texts and calls) set up"), self._phone),
         ]
-        self.routes += extra("demos.routes", lambda demos: [])(self)
 
     async def instant(self, t: str, person: bool) -> tuple[str, str] | None:
         if not person:

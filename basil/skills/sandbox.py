@@ -4,11 +4,14 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
+
+from .. import procpipe
 
 CHILD = Path(__file__).with_name("_child.py")
 
@@ -46,11 +49,9 @@ async def run_sandboxed(
     # Windows can still hold the folder for a moment after the child exits; a leftover temp dir is
     # harmless, a skill run failing on its cleanup is not.
     with tempfile.TemporaryDirectory(prefix="basil-skill-", ignore_cleanup_errors=True) as workdir:
-        proc = await asyncio.create_subprocess_exec(
-            sys.executable, "-I", str(CHILD),
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+        proc = await procpipe.spawn(
+            [sys.executable, "-I", str(CHILD)],
+            stderr=subprocess.PIPE,
             cwd=workdir,
             env=_minimal_env(),
             limit=4 * 1024 * 1024,
@@ -92,4 +93,5 @@ async def run_sandboxed(
         finally:
             if proc.returncode is None:
                 proc.kill()
-            await proc.wait()
+            # Not wait(): that leaves the pipes open for the garbage collector, after the loop is gone.
+            await proc.communicate()

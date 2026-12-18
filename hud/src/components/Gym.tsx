@@ -2,6 +2,7 @@ import { hm } from "../clock";
 import { useState } from "react";
 import { post } from "../api";
 import GymGlance from "./GymGlance";
+import WorkoutLog from "./WorkoutLog";
 import type { Basil } from "../useBasil";
 import { useAction, useData } from "./useData";
 
@@ -16,6 +17,7 @@ export default function Gym({ basil }: { basil: Basil }) {
   const g = gym.data;
   return (
     <div className="space-y-3">
+      <WorkoutLog version={basil.version} />
       <div className={`panel ${g?.active ? "border-glow" : ""}`}>
         <div className="flex items-center">
           <span className="label">Right now</span>

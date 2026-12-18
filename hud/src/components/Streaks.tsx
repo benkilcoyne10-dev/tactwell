@@ -23,7 +23,7 @@ function Heatmap({ h, today, onToggle }: { h: Habit; today: string; onToggle: (d
       {weeksGrid(h.grid_start, today).map((week, w) => (
         <div key={week.days[0]} className="flex w-[11px] flex-col gap-[3px]">
           <span className="relative h-3">
-            <span className={`absolute whitespace-nowrap text-[9px] leading-3 text-faint ${w < 2 ? "right-0" : ""}`}>{week.month}</span>
+            <span className={`absolute whitespace-nowrap text-[11px] leading-3 text-faint ${w < 2 ? "right-0" : ""}`}>{week.month}</span>
           </span>
           {week.days.map((day, d) => {
             if (!day) return <span key={d} className="h-[11px]" />;
@@ -64,7 +64,7 @@ export default function Streaks({ basil }: { basil: Basil }) {
       </div>
       {adding && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input aria-label="Stretch traps 5 min" className="input max-w-xs py-1.5" placeholder="e.g. Stretch traps 5 min" value={name} onChange={(e) => setName(e.target.value)} />
+          <input aria-label="Name of the streak" className="input max-w-xs py-1.5" placeholder="e.g. Stretch traps 5 min" value={name} onChange={(e) => setName(e.target.value)} />
           <label className="flex items-center gap-1.5 text-xs text-dim"><input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} /> private</label>
           <button className="btn-primary px-3 py-1.5 text-xs" disabled={name.trim().length < 2}
             onClick={async () => { await post("/api/habits", { name, private: priv }); setName(""); setPriv(false); setAdding(false); await reload(); }}>Add</button>
@@ -77,7 +77,7 @@ export default function Streaks({ basil }: { basil: Basil }) {
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="icon-tile icon-tile-sm shrink-0"><Icon name={h.icon} size={14} /></span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] font-medium">{h.name}{h.private ? <span className="ml-1 text-[10px] text-faint">private</span> : null}</span>
+                <span className="block truncate text-[13.5px] font-medium">{h.name}{h.private ? <span className="ml-1 text-[11px] text-faint">private</span> : null}</span>
                 <span className="text-[11.5px] text-dim">{h.last30} of the last 30 days</span>
               </span>
               {h.streak > 0 && <span className="chip chip-warm shrink-0 tabular-nums">{h.streak}-day streak</span>}

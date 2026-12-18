@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timedelta
 from typing import Any
 
 from ..security import PERSON_SOURCES
@@ -24,6 +25,8 @@ from ..security import PERSON_SOURCES
 KEY = "autonomy.ladder"
 LOG_KEY = "autonomy.ladder.done"
 LOG_KEEP = 60
+UNDONE_KEY = "autonomy.ladder.undone"
+UNDO_DAYS = 30      # two of his undos in one category inside this: that category asks first
 LEVELS = ("ask", "tell", "do")
 LEVEL_WORDS = {"ask": "asks first", "tell": "does it and tells you", "do": "just does it"}
 
@@ -66,6 +69,9 @@ _READ = re.compile(r"\b(what can you do on your own|autonomy ladder|your autonom
 
 def _reactor_level(policy: str) -> str:
     return {"act": "tell", "off": "ask"}.get(str(policy), "ask")
+
+
+_AGAIN = re.compile(r"^\W*(?:basil\W+)?(?:you can )?go ahead on your own again(?:\W+please)?\W*$", re.I)
 
 
 class AutonomyLadder:
@@ -127,19 +133,77 @@ class AutonomyLadder:
         saved = self._saved()
         saved[category] = level
         self.db.set_setting(KEY, json.dumps(saved))
+        self._forget_undos(category)  # his own choice replaces anything his undos set
         return {"category": CATEGORIES[category]["name"], "level": level, "means": LEVEL_WORDS[level]}
 
     def reset(self, source: str) -> None:
         if source not in PERSON_SOURCES:
             raise PermissionError("only the user moves the autonomy ladder")
         self.db.set_setting(KEY, "{}")
+        self.db.set_setting(UNDONE_KEY, "{}")
+
+    # ------------------------------------------------------------------ undo teaches him to ask
+    def _undos(self) -> dict[str, Any]:
+        try:
+            data = json.loads(self.db.get_setting(UNDONE_KEY, "{}") or "{}")
+        except ValueError:
+            data = {}
+        data = data if isinstance(data, dict) else {}
+        return {"undos": data.get("undos") or {}, "held": data.get("held") or {}}
+
+    def _forget_undos(self, category: str) -> None:
+        data = self._undos()
+        data["undos"].pop(category, None)
+        data["held"].pop(category, None)
+        self.db.set_setting(UNDONE_KEY, json.dumps(data))
+
+    def undone(self, undo_id: int) -> str | None:
+        """The user took back one journal entry. If Basil did it unasked and it's the second in that category this
+        month, the category now asks first; returns the one line that says so."""
+        item = next((d for d in self.done() if d.get("undo_id") == undo_id), None)
+        category = str(item.get("category")) if item else ""
+        if category not in CATEGORIES or self.level(category) == "ask":
+            return None
+        now = self.clock.now() if self.clock is not None else datetime.now()
+        since = (now - timedelta(days=UNDO_DAYS)).isoformat(timespec="minutes")
+        data = self._undos()
+        times = [t for t in data["undos"].get(category, []) if t >= since] + [now.isoformat(timespec="minutes")]
+        data["undos"][category] = times
+        line = None
+        if len(times) >= 2:
+            saved = self._saved()
+            data["held"][category] = saved.get(category)  # None: he never set it, so restoring clears it
+            data["undos"].pop(category)
+            saved[category] = "ask"  # only ever tightens, so no person check is needed
+            self.db.set_setting(KEY, json.dumps(saved))
+            name = CATEGORIES[category]["name"].split(" (")[0]
+            line = (f"That's twice this month you've undone something I did on my own with {name}, so I'll ask "
+                    "first from now on. Say \"go ahead on your own again\" to change it back.")
+        self.db.set_setting(UNDONE_KEY, json.dumps(data))
+        return line
+
+    def _go_again(self, source: str) -> str | None:
+        data = self._undos()
+        if source not in PERSON_SOURCES or not data["held"]:
+            return None
+        saved = self._saved()
+        for category, level in data["held"].items():
+            if level in LEVELS:
+                saved[category] = level
+            else:
+                saved.pop(category, None)
+        self.db.set_setting(KEY, json.dumps(saved))
+        names = " and ".join(CATEGORIES[c]["name"].split(" (")[0] for c in data["held"] if c in CATEGORIES)
+        self.db.set_setting(UNDONE_KEY, "{}")
+        return f"Done: I'll go ahead on my own again with {names}."
 
     # ------------------------------------------------------------------ the "done on my own" log
-    def record(self, category: str, text: str) -> None:
+    def record(self, category: str, text: str, undo_id: int | None = None) -> None:
         """Something Basil did without asking (at "do", or at "tell" after telling), so it's always auditable."""
         when = self.clock.now().isoformat(timespec="minutes") if self.clock is not None else ""
         items = self.done()
-        items.insert(0, {"at": when, "category": category, "text": " ".join(str(text).split())[:200]})
+        items.insert(0, {"at": when, "category": category, "text": " ".join(str(text).split())[:200],
+                         **({"undo_id": undo_id} if undo_id is not None else {})})
         self.db.set_setting(LOG_KEY, json.dumps(items[:LOG_KEEP]))
 
     def done(self) -> list[dict[str, Any]]:
@@ -153,8 +217,6 @@ class AutonomyLadder:
         """The trust ledger's weekly review: what Basil did on his own in the last week, grouped by category, each
         group with its current level and a one-tap "ask me first" (the ``tighten`` action: category → ask) unless
         it already asks. Plain code from the done log; nothing here moves a level."""
-        from datetime import datetime, timedelta
-
         since = ""
         if self.clock is not None:
             since = (self.clock.now() - timedelta(days=days)).isoformat(timespec="minutes")
@@ -207,6 +269,8 @@ class AutonomyLadder:
 
     def answer(self, text: str, source: str) -> str | None:
         t = str(text or "")
+        if _AGAIN.match(t):
+            return self._go_again(source)
         change = self.parse(t)
         if change is not None:
             cat, level = change

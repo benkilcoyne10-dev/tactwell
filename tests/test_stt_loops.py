@@ -30,3 +30,9 @@ def test_the_backups_loop_is_caught_too() -> None:
 
     stt = ParakeetSTT(fallback=Whisper(), model_obj=object())
     assert asyncio.run(stt.transcribe(b"OggS not a wav")) == "Yes."
+
+
+def test_repeated_digits_are_a_pin_not_a_stuck_model():
+    for said in ("confirm pin one one one one", "confirm pin 7 7 7 7 7 7", "the code is one two one two one two one two"):
+        assert unlooped(said) == said
+    assert unlooped("one " * 60) == "one"

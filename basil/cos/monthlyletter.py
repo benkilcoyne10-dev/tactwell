@@ -21,6 +21,7 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 KEY = "letter."  # + YYYY-MM
+SKIPPED = "letter_skipped."  # + YYYY-MM: a month with no readings at all (a new install), never written
 RANK = {"at_risk": 0, "behind": 1, "on_track": 2, "unknown": 3, "done": 4}
 NUM = re.compile(r"(?<![\w.])[+-]?\d+(?:\.\d+)?")
 VOICE_PROMPT = (
@@ -170,10 +171,15 @@ class MonthlyLetter:
         if now.day == 1 and now.hour < self.at_hour:
             return False
         y, m = last_month(now.date())
-        return not self.db.get_setting(f"{KEY}{y:04d}-{m:02d}", "")
+        month = f"{y:04d}-{m:02d}"
+        return not self.db.get_setting(f"{KEY}{month}", "") and not self.db.get_setting(f"{SKIPPED}{month}", "")
 
     async def write_if_due(self) -> dict[str, Any] | None:
         if not self.due():
+            return None
+        draft = self.letter(keep=False)
+        if not any(r["delta"] is not None for r in draft["moved"]):  # nothing was read that month: no letter, no notice
+            self.db.set_setting(f"{SKIPPED}{draft['month']}", "1")
             return None
         out = await self.write()
         if self.notify is not None:

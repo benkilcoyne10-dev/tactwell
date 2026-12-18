@@ -35,6 +35,7 @@ def _dinner(when: Any) -> bool:
 
 class ProteinPace:
     def __init__(self, db: Any, clock: Any, training_days: Callable[[date, date], set[str]]) -> None:
+        self.undo: Any = None  # set by the app
         self.db = db
         self.clock = clock
         self.training_days = training_days
@@ -94,7 +95,10 @@ class ProteinPace:
             grams = int(m.group("g"))
             if not LOW <= grams <= HIGH:
                 return f"A daily target should be between {LOW} and {HIGH} grams, so I left it as it was.", "protein"
+            old = self.db.get_setting(KEY)
             self.db.set_setting(KEY, str(grams))
+            if self.undo is not None:
+                await self.undo.record_setting(KEY, old, f"protein target of {grams} grams")
             return f"Protein target set: {grams} grams a day.", "protein"
         if _ASK.match(t):
             return self.spoken(), "protein"

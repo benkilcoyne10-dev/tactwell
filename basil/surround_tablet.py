@@ -183,6 +183,9 @@ class Leveller:
 
 
 # ------------------------------------------------------------------------------------------ the feed (relay side)
+LATE_MS = 250  # usual is 7-110 ms at the tablet
+
+
 class _Conn:
     """One of Basil's connections to the feed: what's waiting to go, newest second of sound only."""
 
@@ -196,6 +199,8 @@ class _Conn:
         self.alive = True
         self.sent = 0
         self.dropped = 0
+        self.since = 0  # capture stamp of the oldest sound waiting
+        self.late_said = 0  # when a late send was last logged
 
 
 def _audio_priority() -> None:
@@ -309,12 +314,24 @@ class TabletFeed:
                     conn.cond.wait(IDLE_S)
                 batch = conn.controls + list(conn.audio)
                 conn.controls = []
+                since, waiting = conn.since, bool(conn.audio)
                 conn.audio.clear()
             if not conn.alive:
                 return
             data = b"".join(batch) if batch else idle_frame(self.qpc())
             conn.sock.sendall(data)
             conn.sent += len(data)
+            if waiting:
+                self._note_late(conn, since)
+
+    def _note_late(self, conn: _Conn, since: int) -> None:
+        """Says when the relay itself held sound back, to set beside the tablet's "after capture" line: late here is
+        this PC's sender thread or a full socket; late only there is Basil's server loop or the Wi-Fi."""
+        now = self.qpc()
+        ms = (now - since) / 10_000
+        if ms >= LATE_MS and now - conn.late_said >= 100_000_000:  # one line per 10 s is enough to place a burst
+            conn.late_said = now
+            log.warning("surround: the relay sent the %s sound %.0f ms after capture", conn.station or "tablet", ms)
 
     @property
     def connected(self) -> bool:
@@ -336,6 +353,8 @@ class TabletFeed:
             with conn.cond:
                 if len(conn.audio) == conn.audio.maxlen:
                     conn.dropped += 1  # the oldest goes: the network fell a second behind
+                if not conn.audio:
+                    conn.since = qpc
                 conn.audio.append(data)
                 conn.cond.notify()
         self.pushed += 1
@@ -520,7 +539,10 @@ async def _pass_feed(resp: Any, sur: Any, key: str, port: int, channels: int) ->
             data = await reader.read(65536)
             if not data:
                 return True
+            began = time.monotonic()
             await resp.write(data)
+            if (took := (time.monotonic() - began) * 1000) >= LATE_MS:  # the tablet isn't taking it: the Wi-Fi
+                log.warning("surround: passing sound to the %s took %.0f ms", key, took)
     finally:
         sur.tablets.passing(key, False)
         writer.close()
@@ -610,6 +632,25 @@ def add_routes(router: Any, basil: Any) -> None:
     router.add_post("/api/surround/clock", clock)
     router.add_get("/api/surround/report", report)
 
+    async def card(request: Any) -> Any:
+        from aiohttp import web
+
+        return web.json_response(basil.surround.card())
+
+    async def switch(request: Any) -> Any:
+        """POST /api/surround {"on": true|false}: the HUD's switch, a person at a screen."""
+        from aiohttp import web
+
+        data = await request.json() if request.can_read_body else {}
+        on = data.get("on") if isinstance(data, dict) else None
+        if not isinstance(on, bool):
+            return web.json_response({"error": 'send {"on": true} or {"on": false}'}, status=400)
+        sur = basil.surround
+        return web.json_response(await (sur.turn_on("hud") if on else sur.turn_off("hud")))
+
+    router.add_get("/api/surround", card)
+    router.add_post("/api/surround", switch)
+
     async def levels(request: Any) -> Any:
         """POST /api/surround/levels (this PC only; it plays a sound): the soft level check, or {"undo": true}."""
         from aiohttp import web
@@ -642,7 +683,7 @@ def add_routes(router: Any, basil: Any) -> None:
         try:
             delay = float(data["delay_ms"])
         except (KeyError, TypeError, ValueError):
-            return web.json_response({"error": "send {\"delay_ms\": n}, {\"lineup\": true} or {\"undo\": true}"}, status=400)
+            return web.json_response({"error": 'send {"delay_ms": n}, {"lineup": true} or {"undo": true}'}, status=400)
         return web.json_response(await sur.set_timing(delay, "hud"))
 
     router.add_post("/api/surround/timing", timing)

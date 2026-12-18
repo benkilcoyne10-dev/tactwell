@@ -5,7 +5,7 @@ to /api/voice with its name; the arbiter holds the clips that arrive within a sh
 loudest one (the station closest to the user) is handled. The others get `handled_by: other_station` and stay
 quiet, so exactly one station answers. The winner becomes the *active* station: announcements nobody
 asked for (alerts, briefings) play there while the user was heard in the last 20 minutes, and on every station
-otherwise.
+otherwise, or when that station has stopped checking in.
 """
 from __future__ import annotations
 
@@ -22,8 +22,19 @@ from typing import Any, Awaitable, Callable
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,23}$")
 ACTIVE_S = 20 * 60
 SEEN_S = 5 * 60
+LIVE_S = 10 * 60  # two missed check-ins (the tablet app sends one every 4 minutes)
 WAKE_WINDOW_S = 3.0  # two stations' wakes this close together heard the same "hey basil"
-WAKE_RECENT_S = 10.0  # a station's words are ready within this long of the "hey basil" in them
+WAKE_RECENT_S = 30.0  # two paired wakes still count: the tablet records up to 12 s, then uploads it
+LONE_WAKE_S = 10.0  # a station that never heard the wake stands down for another's this recent
+# The quietest room a mic's background counts as (about -60 dBFS): a speakerphone sends pure digital silence in a quiet
+# room, and a floor of 0 would make any wake there infinitely clear.
+NOISE_MIN = 0.001
+
+
+def wake_snr(level: float, floor: float | None) -> float:
+    """How far "hey basil" stood above the room at one mic, in dB (Dec 7 research, round 3: compare voice over
+    background, not raw loudness, so a hotter mic or one beside the TV doesn't win from across the house)."""
+    return 20 * math.log10(max(level, NOISE_MIN) / max(floor or 0.0, NOISE_MIN))
 
 
 def clean_name(name: str | None) -> str:
@@ -67,7 +78,9 @@ class StationArbiter:
         self._round: _Round | None = None
         self._seen: dict[str, float] = {}
         self._heard: dict[str, float] = {}
-        self._wakes: dict[str, tuple[float, float]] = {}  # station -> (when, how loud) of its last wake
+        # station -> (when, how loud, the room's level before it or None) of its last wake
+        self._wakes: dict[str, tuple[float, float, float | None]] = {}
+        self._reported: dict[str, float] = {}  # station -> when it last reported that wake (the PC repeats it)
 
     def seen(self, station: str) -> None:
         if station:
@@ -93,28 +106,50 @@ class StationArbiter:
     # for the end of the question, the other uploads it), so `claim` can't pair them. Each says the moment it hears
     # "hey basil", and how loud; when its words are ready, the quieter one stands down before anything is
     # transcribed. Without this, a PC mic can hear someone talking to the tablet and answer from another room.
-    def woke(self, station: str, level: float) -> None:
-        """A station just heard "hey basil", this loud (0..1: the loudest 100 ms of the phrase at its mic)."""
+    def woke(self, station: str, level: float, floor: float | None = None) -> None:
+        """A station just heard "hey basil", this loud (0..1: the loudest 100 ms of the phrase at its mic), over a room
+        this loud (``floor``, 0..1, the mic's background just before; None when the station doesn't say)."""
         if not station:
             return
         now, level = self._time(), max(0.0, float(level))
+        floor = None if floor is None else max(0.0, float(floor))
         last = self._wakes.get(station)
-        if last is not None and now - last[0] <= WAKE_WINDOW_S:  # the same phrase heard again a moment later
+        again = last is not None and now - self._reported[station] <= WAKE_WINDOW_S
+        self._reported[station] = now
+        if again:  # the same phrase heard again a moment later: the wake keeps its first time
             now, level = last[0], max(level, last[1])
-        self._wakes[station] = (now, level)
+            floor = last[2] if floor is None else floor if last[2] is None else min(floor, last[2])
+        self._wakes[station] = (now, level, floor)
         self.seen(station)
 
+    @staticmethod
+    def _clearer(a: tuple[float, float, float | None], b: tuple[float, float, float | None]) -> int:
+        """1 if wake ``a`` was heard more clearly than ``b``, -1 if less, 0 for a tie. Voice over the room's own
+        background when both stations said what that was; raw loudness otherwise (an older station app)."""
+        if a[2] is not None and b[2] is not None:
+            x, y = wake_snr(a[1], a[2]), wake_snr(b[1], b[2])
+            if abs(x - y) >= 0.5:  # within half a dB is a tie: the first to wake keeps it
+                return 1 if x > y else -1
+            return 0
+        return (a[1] > b[1]) - (a[1] < b[1])
+
     def louder(self, station: str) -> str:
-        """Another station that heard this station's last wake louder, within WAKE_WINDOW_S of it, or "". Both ask
-        and the quieter one stands down, so the station nearer the user answers (a tie goes to the first to wake)."""
+        """Another station that heard this station's last wake more clearly (voice over its room's background, or
+        louder when a station doesn't send its background), within WAKE_WINDOW_S of it, or "". Both ask and the less
+        clear one stands down, so the station nearer the user answers (a tie goes to the first to wake)."""
         now = self._time()
+        recent = {s for s, at in self._reported.items() if now - at <= WAKE_RECENT_S}
         mine = self._wakes.get(station)
-        if mine is None or now - mine[0] > WAKE_RECENT_S:
+        if mine is not None:
+            paired = {o: w for o, w in self._wakes.items() if o != station and abs(w[0] - mine[0]) <= WAKE_WINDOW_S}
+            if station not in recent and not recent.intersection(paired):
+                mine = None
+        if mine is None:
             # it never said how loud "hey basil" was (heard too faintly to count): a station that did, lately, has it
-            return next((o for o, (at2, _) in self._wakes.items() if o != station and now - at2 <= WAKE_RECENT_S), "")
-        at, level = mine
-        for other, (at2, level2) in self._wakes.items():
-            if other != station and abs(at2 - at) <= WAKE_WINDOW_S and (level2 > level or (level2 == level and at2 < at)):
+            return next((o for o in self._wakes if o != station and now - self._reported[o] <= LONE_WAKE_S), "")
+        for other, theirs in paired.items():
+            better = self._clearer(theirs, mine)
+            if better > 0 or (better == 0 and theirs[0] < mine[0]):
                 return other
         return ""
 
@@ -129,7 +164,9 @@ class StationArbiter:
         if not self._heard:
             return ""
         name, ts = max(self._heard.items(), key=lambda kv: kv[1])
-        return name if self._wall() - ts <= ACTIVE_S else ""
+        now = self._wall()
+        # a station that went quiet can't be the only one that speaks: then every station does
+        return name if now - ts <= ACTIVE_S and now - self._seen.get(name, 0) <= LIVE_S else ""
 
     def status(self) -> dict[str, Any]:
         now = self._wall()

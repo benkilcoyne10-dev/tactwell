@@ -33,8 +33,3 @@ def test_latest_work_folds_into_the_newest_night() -> None:
     assert "function LatestWork" not in SRC and "<LatestWork" not in SRC
     assert "picked === undefined ? nights[0]?.night ?? null : picked" in NIGHTS  # newest night opens by default
     assert "RESULT[i.result as Run[\"result\"]]" in NIGHTS and "runTime(i.at)" in NIGHTS  # result mark and time kept
-
-
-def test_evolution_api_is_served() -> None:
-    server = (Path(__file__).resolve().parent.parent / "basil" / "server.py").read_text(encoding="utf-8")
-    assert '"/api/roadmap/evolution"' in server

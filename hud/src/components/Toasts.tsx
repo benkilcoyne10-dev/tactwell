@@ -30,7 +30,8 @@ function fixFor(action: { tool?: string; args?: Record<string, unknown> } | null
 }
 
 /** Live alerts and notices in the corner, with a one-tap fix when Basil only suggested one. */
-export default function Toasts({ basil }: { basil: Basil }) {
+/** lift: the phone's More sheet is open, so they sit near the top instead of over its last row. */
+export default function Toasts({ basil, lift = false }: { basil: Basil; lift?: boolean }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seen = useRef<Set<string>>(new Set());
   const started = useRef(Date.now() / 1000);
@@ -112,7 +113,7 @@ export default function Toasts({ basil }: { basil: Basil }) {
     alert: "border-bad/50 text-bad", warn: "border-warn/40 text-warn", info: "border-edge-strong text-glow", done: "border-glow/30 text-glow",
   };
   return (
-    <div className="pointer-events-none fixed bottom-[calc(84px+env(safe-area-inset-bottom))] right-3 z-50 flex w-[min(380px,calc(100vw-1.5rem))] flex-col gap-2 lg:bottom-4 lg:right-4" aria-live="polite">
+    <div className={`pointer-events-none fixed ${lift ? "top-[calc(64px+env(safe-area-inset-top))] lg:top-auto" : "bottom-[calc(84px+env(safe-area-inset-bottom))]"} right-3 z-50 flex w-[min(380px,calc(100vw-1.5rem))] flex-col gap-2 lg:bottom-4 lg:right-4`} aria-live="polite">
       {toasts.map((t) => (
         <div key={t.key} role={t.tone === "alert" ? "alert" : "status"}
           onPointerEnter={() => clearTimeout(timers.current.get(t.key))} onPointerLeave={() => start(t)}
@@ -133,6 +134,16 @@ export default function Toasts({ basil }: { basil: Basil }) {
               <button className="btn-primary mt-2 py-1 text-xs"
                 onClick={() => void post("/api/device", t.fix!.device).then(() => { basil.refresh(); close(t.key); })}>
                 {t.fix.label}
+              </button>
+            )}
+            {t.alertKey && (
+              <button className="chip mt-2 ml-2 py-0.5 text-xs"
+                onClick={() => { const key = t.alertKey!; // quiet for an hour, not acknowledged: said again if still true
+                  setToasts((all) => all.filter((x) => x.key !== t.key));
+                  void post("/api/alerts/snooze", { key, minutes: 60 })
+                    .then(() => toast("Snoozed for an hour", { tone: "done" }))
+                    .catch(() => toast("Couldn't snooze that", { tone: "warn" })); }}>
+                Snooze 1 h
               </button>
             )}
           </div>
