@@ -91,7 +91,7 @@ def legs(title: str, location: str) -> tuple[str | None, str | None]:
     to = None
     m = re.search(r"\bto\s+([^()]+?)\s*(?:\(|$)", t, re.IGNORECASE)
     if m:
-        to = find(m.group(1))
+        to = find(re.split(r"\b(?:from|via)\b", m.group(1), flags=re.IGNORECASE)[0])
     origin = find(location or "")
     if origin is None:
         m = re.search(r"([^:]+?)\s+to\s+", t, re.IGNORECASE)

@@ -29,6 +29,7 @@ export default function Guide({ input, listening }: { input: RefObject<HTMLInput
   useEffect(() => {
     const sync = () => setS(get());
     const tour = () => {
+      if (document.documentElement.dataset.setupCard === "open") return; // Today's setup card is still open: its Done starts the tour
       try { if (localStorage.getItem(TOUR_KEY) !== "go") return; localStorage.removeItem(TOUR_KEY); } catch { return; }
       setStep(0); setAct("hop"); go(TOUR[0].tab);
     };

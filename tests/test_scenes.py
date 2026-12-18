@@ -35,6 +35,17 @@ def test_parse() -> None:
     assert parse("movie night in the kitchen") == ("movie night", "kitchen")
     assert parse("set the house to reading") == ("reading", "house")
     assert parse("unlock the front door") is None and parse("what's cozy about winter") is None
+    assert parse("make the living room evening") == ("evening", "living")
+    assert parse("workout mode") == ("workout", "") and parse("set the lights to evening") == ("evening", "")
+    assert parse("set the gym to focus") == ("focus", "gym")
+
+
+async def test_everyday_words_are_not_scenes(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    home = Home()
+    scenes = Scenes(Database(tmp_path / "s.db"), home)
+    for said in ("evening", "workout", "get my workout", "set an alarm for evening", "set up my workout"):
+        assert await scenes.answer(said, "voice") is None, said
+    assert home.calls == []
 
 
 def test_plan_and_safety_filter() -> None:

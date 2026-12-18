@@ -33,11 +33,12 @@ def test_removing_a_person_keeps_their_notes_if_it_fails(tmp_path, clock) -> Non
     people = People(db, clock, seed=())
     who = people.upsert("Sam Rivera", relation="friend")
     people.add_note(who["id"], "gift", "a good flashlight")
+    before = db.one("SELECT COUNT(*) AS n FROM people")["n"]
     fail_on_delete(db, "people")
     with pytest.raises(sqlite3.IntegrityError):
         people.remove(who["id"])
-    assert db.one("SELECT COUNT(*) AS n FROM people")["n"] == 1
-    assert db.one("SELECT COUNT(*) AS n FROM person_notes")["n"] == 1  # not half removed
+    assert db.one("SELECT COUNT(*) AS n FROM people")["n"] == before
+    assert db.one("SELECT COUNT(*) AS n FROM person_notes WHERE person_id=?", (who["id"],))["n"] == 1  # not half removed
 
 
 def test_removing_a_client_takes_their_testimonials_or_nothing(tmp_path, clock) -> None:  # type: ignore[no-untyped-def]

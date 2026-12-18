@@ -7,8 +7,6 @@ action* because a vague task is the one that never gets started.
 """
 from __future__ import annotations
 
-from ..localpack import PACK
-
 import json
 import logging
 import re
@@ -20,6 +18,7 @@ from typing import Any, Callable
 import yaml
 
 from ..db import Database
+from ..localpack import PACK, L
 from ..relative_days import shift_relative
 from ..skills.registry import Tool, ToolContext, ToolRegistry, obj_schema
 
@@ -63,7 +62,7 @@ def home_occupation_check(garage_sqft: float, gym_sqft: float | None = None,
     return {"house_sqft": house_sqft, "garage_sqft": garage_sqft, "gym_sqft": gym, "total_sqft": total,
             "limit_sqft": limit, "fits": fits, "over_by_sqft": round(max(0.0, gym - limit), 1),
             "verdict": verdict,
-            "verify": "Confirm with the Village (the village clerk) whether the detached garage counts "
+            "verify": L("Confirm with the Village (the village clerk)") + " whether the detached garage counts "
                       "and whether a marked-off zone is acceptable."}
 
 
@@ -270,8 +269,17 @@ class FreshStart:
         return updated
 
     # ---------------------------------------------------------------- words
+    def muted(self) -> bool:
+        """The user said to stop telling them about plan steps ("stop telling me about the fresh start"): then nothing here
+        is said unasked (the welcome-home line, the daily move, the brief), and the brain is told to leave it."""
+        from . import mutes
+
+        now = datetime.now().astimezone()
+        return any("plan" in (m.get("kinds") or []) and not mutes.expired(m, now)
+                   for m in mutes.load(self.db) if m.get("type") == "kind")
+
     def briefing_data(self) -> dict[str, Any] | None:
-        if not self.available:
+        if not self.available or self.muted():
             return None
         nxt = self.next()
         due_soon = [{"title": i["title"], "due": i["due"], "days_left": i["days_left"]}
@@ -281,7 +289,7 @@ class FreshStart:
 
     def one_liner(self) -> str:
         """For status readouts: progress plus the next move, in one breath."""
-        if not self.available:
+        if not self.available or self.muted():
             return ""
         p = self.progress()
         nxt = self.next()
@@ -292,6 +300,9 @@ class FreshStart:
     def context_line(self) -> str:
         if not self.available:
             return ""
+        if self.muted():
+            return ("Fresh Start plan: the user muted plan-step mentions. Don't bring the plan or its next step up unless "
+                    "he does; fresh_start_list / fresh_start_mark still work when he asks.")
         p = self.progress()
         nxt = self.next()
         line = f"Fresh Start plan (move-in + business launch): {p['done']}/{p['total']} done"
@@ -320,7 +331,7 @@ class DailyMove:
         bits = [f"Next step: {nxt['title']}.", f"Start with this: {nxt['first_action']}"]
         if nxt["minutes"]:
             bits.append(f"About {nxt['minutes']} minutes.")
-        if nxt["days_left"] is not None and nxt["days_left"] <= 7:
+        if nxt["days_left"] is not None and -1 <= nxt["days_left"] <= 7:  # a date long gone isn't news
             bits.append("It's due today." if nxt["days_left"] == 0 else
                         f"It's {-nxt['days_left']} days past its date." if nxt["days_left"] < 0 else
                         f"Due in {nxt['days_left']} days.")
@@ -335,7 +346,7 @@ class DailyMove:
 
     async def run(self) -> str | None:
         self.db.set_setting("fresh_start_last_nudge", self.clock.now().date().isoformat())
-        text = self.text()
+        text = None if self.fresh.muted() else self.text()
         if text:
             nxt = self.fresh.next()  # the phone notification gets a "Done" button for this exact step
             await self.notifier.notify("fresh_start", text, ref={"plan_key": nxt["key"]} if nxt else None)
@@ -378,8 +389,8 @@ def register_fresh_start_tools(registry: ToolRegistry, fresh: FreshStart) -> Non
         return home_occupation_check(float(a["garage_sqft"]), a.get("gym_sqft"),
                                      float(a.get("house_sqft") or HOUSE_FINISHED_SQFT))
 
-    registry.register(Tool("fresh_start_list", "the user's Fresh Start checklist for the move to your town and "
-                           "launching Acme Coaching: each item has why, a first physical action, due date and "
+    registry.register(Tool("fresh_start_list", L("the user's Fresh Start checklist for the move to your town and ")
+                           + L("launching Acme Coaching: each item has why,") + " a first physical action, due date and "
                            "status. Lead with the next item's first action.",
                            obj_schema({"open_only": {"type": "boolean"}}), fresh_start_list, category="tasks"))
     registry.register(Tool("fresh_start_mark", "Mark a Fresh Start item done, skipped, or back to todo. 'item' is "

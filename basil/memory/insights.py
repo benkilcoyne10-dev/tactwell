@@ -24,8 +24,10 @@ The user's usual training window, and the briefing leads with the kinds of notic
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import statistics
+import threading
 import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
@@ -332,6 +334,7 @@ class InsightEngine:
                  now_fn: Callable[[], datetime] | None = None) -> None:
         self.learning = learning
         self.db = learning.db
+        self._scanning = threading.Lock()  # the Insights page scans on a worker thread
         self._time = time_fn
         self._now = now_fn or (lambda: datetime.fromtimestamp(self._time()))
         self.db.conn.executescript(SCHEMA)
@@ -376,6 +379,10 @@ class InsightEngine:
 
     def scan(self, force: bool = False) -> dict[str, Any]:
         """Find patterns and propose new ones. Cheap; runs at most every 6 hours unless forced."""
+        with self._scanning:
+            return self._scan(force)
+
+    def _scan(self, force: bool) -> dict[str, Any]:
         last = float(self.db.get_setting("insights.last_scan", "0") or 0)
         if not force and self._time() - last < RESCAN_S:
             return {"scanned": False, "proposed": 0}
@@ -499,7 +506,7 @@ def register_insight_tools(registry: Any, engine: InsightEngine) -> None:
     from ..skills.registry import Tool, ToolContext, obj_schema
 
     async def noticed(a: dict[str, Any], c: ToolContext) -> Any:
-        engine.scan()
+        await asyncio.to_thread(engine.scan)
         items = engine.list()
         return {"insights": [{k: i[k] for k in ("key", "text", "evidence", "confidence", "status", "first_seen")}
                              for i in items],

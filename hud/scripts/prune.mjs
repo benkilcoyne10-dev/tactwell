@@ -71,7 +71,9 @@ function main() {
   const keepHours = flag("--hours", KEEP_HOURS);
   const dry = process.argv.includes("--dry-run");
   const files = readdirSync(dir).filter((f) => statSync(join(dir, f)).isFile());
-  const { keep, drop, used } = planPrune(files, readFileSync(index, "utf8"),
+  const beside = join(dist, "beside.html"); // the hotkey window's own page, built apart (vite.config.ts)
+  const pages = readFileSync(index, "utf8") + (existsSync(beside) ? readFileSync(beside, "utf8") : "");
+  const { keep, drop, used } = planPrune(files, pages,
     (n) => readFileSync(join(dir, n), "utf8"), (n) => statSync(join(dir, n)).mtimeMs, Date.now(), { keepBuilds, keepHours });
   if (!used.length) { // a build that names no files is broken: never prune against it
     console.log("prune: the current build names no files; nothing removed");

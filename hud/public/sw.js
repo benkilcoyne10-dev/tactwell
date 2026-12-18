@@ -19,8 +19,6 @@ const where = () => {
     : "The laptop running Tactwell is closed, asleep or not on this network.";
 };
 where();
-// offered only where the counter was opened before and stored itself for no signal
-
 addEventListener("online", () => { where(); location.reload(); });
 addEventListener("offline", where);
 // restarts for updates take a few seconds; come back by ourselves as soon as it answers.
@@ -36,7 +34,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(SHELL).then((c) => c.addAll(["/icon-192.png", "/favicon.svg"])).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== SHELL && k !== SHARE_CACHE && k !== WALK_CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== SHELL && k !== SHARE_CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Phone notifications from Tactwell (alerts, reminders). The message arrives encrypted end to end.
 self.addEventListener("push", (event) => {
@@ -126,18 +124,7 @@ async function takeShare(req) {
   return Response.redirect(`/?${params}`, 303);
 }
 
-// A stand-alone phone counter (/?walk) opens with no signal: the page itself stores its start page and files
-// in WALK_CACHE (components/WalkScreen.tsx); this only serves them back. Still no API data or camera frames.
-const WALK_CACHE = "basil-walk";
 const outOfReach = () => new Response(OFFLINE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-async function walkPage(req) {
-  const copy = () => caches.open(WALK_CACHE).then((c) => c.match("/walk-shell", { ignoreVary: true }));
-  // a weak signal can hang for a minute: after 4 seconds the stored copy opens instead
-  const slow = new Promise((done) => setTimeout(done, 4000)).then(copy);
-  // Tactwell restarting behind Tailscale answers with an error page: the stored copy beats that too
-  const live = fetch(req).then(async (res) => (res.ok ? res : (await copy()) || res), async () => (await copy()) || outOfReach());
-  return Promise.race([live, slow.then((hit) => hit || live)]);
-}
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
@@ -149,11 +136,7 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     // Tactwell restarting behind Tailscale answers 502-504: that is out of reach too, and the offline page retries
     const open = () => fetch(req).then((res) => (res.status >= 502 && res.status <= 504 ? outOfReach() : res), outOfReach);
-    event.respondWith(url.searchParams.has("walk") ? walkPage(req) : open());
+    event.respondWith(open());
     return;
-  }
-  // built files are named by their content, so a stored one is always right
-  if (req.method === "GET" && url.origin === self.location.origin && url.pathname.startsWith("/assets/")) {
-    event.respondWith(caches.open(WALK_CACHE).then((c) => c.match(req.url, { ignoreVary: true })).then((hit) => hit || fetch(req)));
   }
 });

@@ -104,6 +104,36 @@ async def test_the_cloud_down_and_the_local_voice_says_it_without_the_tags() -> 
     assert "no internet" in (engine.last_error or "")
 
 
+async def test_offline_the_cloud_voice_isnt_even_tried() -> None:
+    """Dec 7 research (round 2): offline, each line sat through the cloud voice's timeout before the local voice
+    said it. Offline mode now goes straight to the local voice; online, the cloud voice speaks as before."""
+    cloud, local = Fake("elevenlabs", tags=True), Fake("piper")
+    cloud.cloud = True  # type: ignore[attr-defined]
+    offline = [True]
+    engine = SpeechEngine(cloud, local)
+    engine.offline_fn = lambda: offline[0]
+    speech = await engine.render("[sighs] Kitchen light on.")
+    assert cloud.said == [] and local.said == ["Kitchen light on."] and speech.audio
+    offline[0] = False
+    await engine.render("Kitchen light on.")
+    assert cloud.said == ["Kitchen light on."]
+
+
+def test_basil_offline_voice_piper_puts_piper_behind_the_cloud_voice(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    kokoro = tmp_path / "kokoro"
+    kokoro.mkdir()
+    (kokoro / "kokoro-v1.0.onnx").write_bytes(b"x")
+    (kokoro / "voices-v1.0.bin").write_bytes(b"x")
+    piper = tmp_path / "voice.onnx"
+    piper.write_bytes(b"x")
+    base = dict(tts_backend="elevenlabs", elevenlabs_api_key="k", elevenlabs_voice_id="v",
+                elevenlabs_model="eleven_v4_turbo", piper_voice=str(piper), kokoro_voice="bm_lewis",
+                kokoro_model=str(kokoro / "kokoro-v1.0.onnx"), kokoro_voices=str(kokoro / "voices-v1.0.bin"),
+                kokoro_fast=False)
+    assert build_tts(SimpleNamespace(**base)).fallback.name == "kokoro"  # as before
+    assert build_tts(SimpleNamespace(offline_voice="piper", **base)).fallback.name == "piper"
+
+
 def test_no_voice_picked_yet_means_no_cloud_voice() -> None:
     base = dict(tts_backend="elevenlabs", elevenlabs_api_key="k", elevenlabs_model="eleven_v4_turbo",
                 piper_voice="p.onnx", kokoro_voice="bm_lewis")

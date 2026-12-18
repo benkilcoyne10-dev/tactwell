@@ -1,7 +1,6 @@
 """A new install shows nothing from the first owner's life; an install that already has data is unchanged."""
 from __future__ import annotations
 
-from basil.app import has_private
 import json
 import re
 from datetime import datetime
@@ -82,9 +81,6 @@ async def test_an_install_that_already_has_data_is_unchanged(tmp_path: Path) -> 
         assert generic.FLAG not in Flags(app.db).off()
         names = {t.name for t in app.registry.list()}
         assert {"surround", "thermostat_check"} <= names
-        if has_private():  # the garden-club modules are not in the public export
-            assert "project_plan_room" in names
-            assert (await web.get("/api/planroom")).status != 404
         assert app.pain.recovery_log() is not None
     finally:
         await web.close()
@@ -116,6 +112,59 @@ async def test_a_fresh_install_gets_no_filing_window_nudge_on_today(tmp_path: Pa
     try:
         hit = OWNER.search(await (await web.get("/api/today")).text())
         assert not hit, hit
+    finally:
+        await web.close()
+        await app.stop()
+
+
+async def test_an_update_from_the_public_build_gets_no_owner_tools(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # an install updated from 0.1.6 already has data, so it is not new; the public build has no private modules
+    import basil.app as app_module
+
+    monkeypatch.setattr(app_module, "has_season", lambda: False)
+    db = Database(settings_for(tmp_path).db_path)
+    db.set_setting("anything", json.dumps(1))
+    db.close()
+    app, web = await started(tmp_path)
+    try:
+        assert not app.generic
+        for tool in app.registry.list():
+            assert not re.search(r"lacrosse", tool.name + tool.description, re.I), tool.name
+        assert all(i["from"] != "drill" for i in app.contentcalendar.plan())
+    finally:
+        await web.close()
+        await app.stop()
+
+
+async def test_a_fresh_install_doesnt_answer_the_owners_coaching_and_posting(tmp_path: Path) -> None:
+    """Player notes, coaching hours and the content calendar ("the veteran angle") are the first owner's: on a new
+    install they say nothing, so the question goes on to a model like any other."""
+    app, web = await started(tmp_path)
+    try:
+        assert app.generic
+        quiet = [app.contentcalendar, app.booking, app.player_notes]
+        assert not any(getattr(f, "__self__", None) in quiet for f in app.instant.extras)
+        for i, phrase in enumerate(("what should I post this week?", "what times can I offer?",
+                                    "player note for Jake: great footwork today")):
+            reply = (await (await web.post("/api/chat", json={"text": phrase, "session": f"q{i}"})).json())["text"]
+            assert not re.search(r"veteran|coaching hours|Noted for Jake|Kept private", reply, re.I), (phrase, reply)
+    finally:
+        await web.close()
+        await app.stop()
+
+
+async def test_a_fresh_install_has_no_coaching_job_radar_or_client_programs(tmp_path: Path) -> None:
+    """The job radar is the first owner's paid weekly search for coaching jobs, and Programs builds a client's program
+    for their coaching business: a new install neither answers for them nor runs the search."""
+    app, web = await started(tmp_path)
+    try:
+        assert not any(getattr(f, "__self__", None) in (app.jobradar, app.programs)
+                       for f in app.instant.extras + app.headsup.extras)
+        for i, phrase in enumerate(("any new coaching jobs?", "build a 3 day program for Sam")):
+            reply = (await (await web.post("/api/chat", json={"text": phrase, "session": f"j{i}"})).json())["text"]
+            assert not re.search(r"job radar|program for Sam|drafts/program", reply, re.I), (phrase, reply)
+        src = (Path(__file__).resolve().parent.parent / "basil" / "app.py").read_text(encoding="utf-8")
+        assert re.search(r"if not self\.generic:[^\n]*\n\s+self\._begin\(self\.jobradar\.start\)", src)
     finally:
         await web.close()
         await app.stop()

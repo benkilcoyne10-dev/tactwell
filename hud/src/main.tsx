@@ -4,9 +4,11 @@ import "./index.css";
 import App from "./App";
 import { fillScreenOnFirstClick } from "./install";
 import { failedTap } from "./api";
+import { installHaptics } from "./haptics";
 import { toast } from "./components/Toasts";
 
 fillScreenOnFirstClick();
+installHaptics();
 
 // many buttons post and move on: a tap whose request fails still says why
 window.addEventListener("unhandledrejection", (event) => {

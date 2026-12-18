@@ -91,7 +91,7 @@ async def test_one_dead_room_never_stops_the_rest_of_the_house(ha, db, clock) ->
     hall = ["light.hall_a", "light.hall_b"]
 
     instant = Instant(clock, db, None, None, home, None, mode_fn=lambda: "live")
-    assert await instant._lights("everywhere", False, None) == "Lights off: hall. The den light isn't responding."
+    assert await instant._lights("everywhere", False, None) == "Already off: hall. The den light isn't responding."
     assert house.calls == [("turn_off", hall)]
     assert await instant._lights("den", True, None) == "The den light isn't responding."
 

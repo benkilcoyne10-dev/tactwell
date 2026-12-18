@@ -1,6 +1,7 @@
 """Tool registry, schema validation, skill safety checks, the sandbox and the approval gate."""
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import pytest
 from basil.skills.manager import SkillManager, render_skill_file
 from basil.skills.registry import Tool, ToolContext, ToolRegistry, obj_schema
 from basil.skills.safety import check_source
+from basil import procpipe
 from basil.skills.sandbox import SkillRuntimeError, run_sandboxed
 from basil.skills.schema import SchemaError, validate
 
@@ -189,6 +191,17 @@ async def test_skill_is_pending_until_approved_then_runs(manager: SkillManager, 
     assert {"skills.pending", "skills.approved", "skills.ran"} <= set(recorder.topics())
 
 
+async def test_approval_is_for_the_code_that_was_read(manager: SkillManager) -> None:
+    info = await manager.create_skill("swap_me", "x", "def run(args, tools):\n    return 1")
+    read = info.sha256
+    info.path.write_text(info.path.read_text().replace("return 1", "return 2"))
+    with pytest.raises(ValueError, match="changed since you read it"):
+        await manager.approve("swap_me", reviewed=read)
+    assert manager.skills["swap_me"].status == "pending" and not manager.approvals_path.exists()
+    await manager.approve("swap_me", reviewed=manager.skills["swap_me"].sha256)
+    assert manager.skills["swap_me"].status == "approved"
+
+
 async def test_editing_an_approved_skill_drops_it_back_to_pending(manager: SkillManager) -> None:
     await manager.create_skill("edit_me", "x", "def run(args, tools):\n    return 1")
     await manager.approve("edit_me")
@@ -267,3 +280,24 @@ async def test_skill_tool_calls_run_with_skill_source(manager: SkillManager) -> 
     await manager.approve("who_calls")
     result = await manager.run_skill("who_calls", {}, ToolContext(source="chat"))
     assert result["result"] == {"sum": 3, "source": "skill"}
+
+
+def test_sandbox_closes_its_pipes(monkeypatch):
+    real, procs = procpipe.spawn, []
+
+    async def spy(*a, **k):
+        procs.append(await real(*a, **k))
+        return procs[-1]
+
+    monkeypatch.setattr(procpipe, "spawn", spy)
+
+    async def go():
+        await run_sandboxed("def run(args, tools):\n    return 1\n", {}, None, [])
+        proc = procs[0]
+        for _ in range(100):  # stdin is closed from its own thread
+            if proc.stdin.is_closing():
+                break
+            await asyncio.sleep(0.02)
+        return [proc.stdin.is_closing(), proc.stdout.at_eof(), proc.stderr.at_eof(), proc.returncode is not None]
+
+    assert asyncio.run(go()) == [True, True, True, True]

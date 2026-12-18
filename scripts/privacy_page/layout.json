@@ -1,0 +1,20 @@
+{
+  "about": "The one data layout. Paths are under the install folder (the folder that holds app). 'user' is where user data lives now. 'legacy_prefix' is put in front of a user path for installs that have not had a safe update yet (the old layout, with user data inside app). Version folders hold code only.",
+  "layout_version": 2,
+  "version_file": "app/VERSION",
+  "version_folders": ["app", "app.previous", "app.new", "app.discard", "app.failed"],
+  "user_roots": ["data", "voices", ".env"],
+  "legacy_prefix": "app/",
+  "categories": [
+    {"id": "settings",  "paths": ["data/settings.json", ".env"]},
+    {"id": "chat",      "paths": ["data/chat"]},
+    {"id": "memory",    "paths": ["data/memory"]},
+    {"id": "reminders", "paths": ["data/reminders"]},
+    {"id": "health",    "paths": ["data/health"]},
+    {"id": "house",     "paths": ["data/house"]},
+    {"id": "phone",     "paths": ["data/pairing"]},
+    {"id": "voices",    "paths": ["voices"]},
+    {"id": "logs",      "paths": ["data/logs", "data/status.json"]}
+  ],
+  "install_files": ["update-journal.json", "backups", "restore-report-*.txt"]
+}

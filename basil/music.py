@@ -26,7 +26,7 @@ class NoMusic:
     def __init__(self, why: str = "") -> None:
         self.why = why  # set when music is off because the chosen name isn't a service
 
-    def stop(self) -> None: ...
+    async def stop(self) -> None: ...
 
     def disconnect(self) -> None: ...
 
@@ -39,7 +39,7 @@ class NoMusic:
     async def finish_login(self, code: str, state: str) -> dict[str, Any]:
         raise MusicError(OFF)
 
-    async def play(self, query: str = "", device: str = "") -> str:
+    async def play(self, query: str = "", device: str = "", shuffle: bool = False) -> str:
         return OFF
 
     async def transfer(self, device: str) -> str:
@@ -70,6 +70,9 @@ class NoMusic:
     def systems_line(self) -> dict[str, Any] | None:
         return {"key": "music", "label": "Music", "value": self.why, "ok": False} if self.why else None
 
+    def offline_line(self, t: str) -> str | None:
+        return None
+
     async def instant(self, t: str, person: bool) -> tuple[str, str] | None:
         return None
 
@@ -87,6 +90,15 @@ class NoMusic:
 
     async def play_on_pc(self, uri: str, volume: int = 40) -> bool:
         return False
+
+    async def follow_speaker(self) -> bool:
+        return False
+
+    async def find_track(self, query: str) -> dict[str, Any] | None:
+        return None
+
+    async def morning_mix(self) -> str:
+        return OFF
 
 
 # a factory takes the database and returns (the service, the function that registers its tools, or None)

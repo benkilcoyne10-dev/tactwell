@@ -8,12 +8,15 @@ import { useAction, useData } from "./useData";
 type Analysis = { summary: string; objects: { label: string; confidence: number; location: string }[]; events: string[]; severity: string; should_alert: boolean; answer: string };
 type Camera = { id: string; name: string; room: string; source: string; latest: Analysis | null; analysed_at?: number | null; error?: string | null };
 
+type Seen = { events: { ts: number; camera: string; text: string; thumb: string | null }[]; simulated: boolean };
+
 const SEVERITY: Record<string, string> = { info: "text-dim", notice: "text-glow", warning: "text-warn", critical: "text-bad" };
 const OLD_READ_S = 3600; // past this a read no longer describes the frame under it
 
 /** Live frames from every camera with Claude's latest read laid over them. */
 export default function Vision({ basil }: { basil: Basil }) {
   const cams = useData<Camera[]>("/api/cameras", basil.version);
+  const seen = useData<Seen>("/api/cameras/events", basil.version);
   const [tick, setTick] = useState(0);
   const [question, setQuestion] = useState("");
   const act = useAction();
@@ -98,6 +101,25 @@ export default function Vision({ basil }: { basil: Basil }) {
         </Card>
         );
       })}
+      {!!seen.data?.events?.length && (
+        <Card className="p-5 sm:col-span-2">
+          <TileHead icon="vision" hue="amber" title="Last 24 hours">
+            {seen.data.simulated && <span className="chip chip-warn">Simulated</span>}
+          </TileHead>
+          <ul className="mt-2.5 space-y-2">
+            {seen.data.events.map((e) => (
+              <li key={`${e.ts}-${e.camera}`} className="flex items-center gap-3 text-sm">
+                {e.thumb ? (
+                  <img src={withToken(`/api/cameras/thumbs/${e.thumb}`)} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />
+                ) : (
+                  <span className="h-12 w-20 shrink-0 rounded-lg bg-ink" />
+                )}
+                <span>{e.text}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card className="p-5 sm:col-span-2">
         <TileHead icon="spark" hue="sky" title="Ask the cameras" />
         <input aria-label="Question about the camera" className="input mt-2.5" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Is there a package on the porch?" />

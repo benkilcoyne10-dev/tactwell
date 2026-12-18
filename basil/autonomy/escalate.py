@@ -7,7 +7,8 @@ before. If it's still a problem later, Basil follows up, louder each time:
 * +15 min: one last urgent push (gets through quiet hours), then stops
 
 It stops as soon as the problem is gone (garage closed, door locked, house no longer Away) or
-you acknowledge the alert (dismiss it in the HUD, tap its fix, or say "got it").
+you acknowledge the alert (dismiss it in the HUD, tap its fix, or say "got it"), or snooze it ("snooze that for
+an hour": the rule says it again after that if it's still true).
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ class Escalator:
         self._task: asyncio.Task[Any] | None = None
         self.simulated = False  # set by the app: a simulated house never gets a "last call" through quiet hours
         self.on_done: Any = None  # set by the app: told the key of an alert that was answered or ran out
+        self.snoozes: Any = None  # areas the user quieted for a while (snooze.py, set by the app)
 
     async def _on_anomaly(self, event: Any) -> None:
         if self.simulated:
@@ -49,6 +51,10 @@ class Escalator:
         """Stop following up on one alert (or all of them when key is None)."""
         keys = list(self.open) if key is None else [key]
         return sum(self._done(k) for k in keys)
+
+    def drop(self, key: str) -> bool:
+        """Stop following up on ``key`` without muting it: a snooze, after which the rule may speak again."""
+        return self.open.pop(key, None) is not None
 
     def _done(self, key: str) -> int:
         if self.open.pop(key, None) is None:
@@ -68,7 +74,7 @@ class Escalator:
             door = (a.get("action") or {}).get("args", {}).get("door")
             info = state.get("locks", {}).get(door or "", {})
             return info.get("locked") is True
-        if kind == "motion_while_away":
+        if kind in ("motion_while_away", "door_while_away"):
             return state.get("mode") != "away"
         return False  # camera sightings etc.: only an acknowledgement ends them
 
@@ -85,6 +91,8 @@ class Escalator:
             except Exception:  # noqa: BLE001
                 log.exception("checking an alert failed")
                 continue
+            if self.snoozes is not None and self.snoozes.covers(a):
+                continue  # no follow-ups while snoozed; still a problem afterwards, they resume
             if item["step"] >= len(self.ladder):
                 self._done(key)  # done escalating; it stays in the activity log
                 continue

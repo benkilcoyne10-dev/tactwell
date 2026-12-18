@@ -50,7 +50,7 @@ export default function LaunchList({ basil }: { basil: Basil }) {
           </button>
         ) : (
           <span className="flex gap-2">
-            <input aria-label="busy adults who want to build muscle" autoFocus value={niche} onChange={(e) => setNiche(e.target.value)} placeholder="e.g. busy adults who want to build muscle"
+            <input aria-label="Who you coach" autoFocus value={niche} onChange={(e) => setNiche(e.target.value)} placeholder="e.g. busy adults who want to build muscle"
               className="min-w-0 flex-1 rounded-lg border border-edge bg-white/[0.02] px-2 py-1 text-[12.5px] outline-none" />
             <button className="btn px-2 py-1" onClick={async () => { await post("/api/launch", { niche }); setNiche(null); await reload(); }}>Save</button>
           </span>

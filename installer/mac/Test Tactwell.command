@@ -31,6 +31,7 @@ PY="$(find_python)" || {
     printf '\nPlease email this file to the person who gave you Tactwell.\n'; } > "$REPORT" 2>/dev/null
   echo
   echo "This Mac needs Python first: install the \"macOS 64-bit universal2 installer\" from the page that opens, then double-click Test Tactwell.command again."
+  echo "Installing Python needs an administrator's name and password. Without one, ask the person who gave you Tactwell for the one-line install, which brings its own Python and needs no password."
   open "$PAGE" 2>/dev/null || echo "Page: $PAGE"
   pause
   exit 2

@@ -158,6 +158,11 @@ class WeekPlan:
                              or (_parse(h.get("start"), now.tzinfo) or now) >= now]
         return plan
 
+    def current(self, today: date | None = None) -> dict[str, Any] | None:
+        """cached(), or on a weekend with no new plan yet, the week that is ending: its holds still stand."""
+        today = today or self.clock.now().date()
+        return self.cached(today) or self.cached(_monday(today))
+
     def _relabel(self, plan: dict[str, Any], today: date) -> None:
         """"Today" and "Tomorrow" are counted from when the plan is read, not from when it was made."""
         rows = plan["days"]
@@ -471,7 +476,7 @@ class WeekPlan:
         his confirmation (and PIN); with read-only access it's marked accepted for him to add himself."""
         from .hold import PERSON
 
-        plan = self.cached()
+        plan = self.current()
         later = self.upcoming()
         if later and (hold_id == "all" or any(h["id"] == hold_id for h in later.get("holds") or [])):
             plan = later  # the next-week plan on screen

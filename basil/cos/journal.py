@@ -2,9 +2,9 @@
 
 Two of Basil's own stores fill it, nothing made up: the captain's log keeps one line per mission per day (its
 metric against the day before), sorted here into a win, a setback or plain progress by its words; and the
-decision log, where a decision whose words point at a mission ("filing the papers in person", "pricing coaching
-at $60") joins that mission's journal; the staff's finished reports, the same way; and lessons the user states in chat
-("lesson learned: book the room early, not the week of"), from his own turns only. Plain code, no
+decision log, where a decision whose words point at a mission ("pricing coaching at $60", "moving the
+gym to the garage") joins that mission's journal; the staff's finished reports, the same way; and lessons the user states in chat
+("lesson learned: book trial sessions before 7 PM, not after"), from their own turns only. Plain code, no
 model call.
 """
 from __future__ import annotations
@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ..localpack import L
 from .network import MISSION_NAMES, mission_for
 
 # The user stating a lesson in his own words: "lesson learned: …", "next time I'll …", "note to self …", "what worked
@@ -30,7 +31,7 @@ def kind_of(line: str) -> str:
 
 
 def which_mission(text: str) -> str | None:
-    """A mission id from an id, a mission's name, or words about it ("the launch", "coaching")."""
+    """A mission id from an id, a mission's name, or words about it ("the business", "coaching")."""
     t = str(text or "").strip().lower()
     if t in MISSION_NAMES:
         return t
@@ -144,7 +145,7 @@ def register_journal_tools(registry: Any, journal: MissionJournal) -> None:
                                               "setbacks and progress from the captain's log. "
                                               "Use for \"how's coaching been going?\" or \"what have I decided "
                                               "about coaching?\".",
-                           obj_schema({"mission": {"type": "string", "description": "coaching, "
-                                                   "Maple Ave or strength"},
+                           obj_schema({"mission": {"type": "string", "description": L("coaching, "
+                                                   "Maple Ave or strength")},
                                        "limit": {"type": "integer"}}, ["mission"]),
                            mission_journal, category="info", timeout_s=10))

@@ -1,0 +1,838 @@
+{
+ "tools": [
+  {
+   "name": "set_timer",
+   "group": "timers",
+   "description": "Start a countdown timer.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "seconds": {
+      "type": "integer",
+      "description": "Length in seconds",
+      "minimum": 1,
+      "maximum": 86400
+     },
+     "label": {
+      "type": "string",
+      "description": "Short name, if they gave one",
+      "maxLength": 40
+     }
+    },
+    "required": [
+     "seconds"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "duration": "seconds",
+    "name": "label"
+   },
+   "examples": {
+    "good": [
+     {
+      "seconds": 300
+     },
+     {
+      "seconds": 90,
+      "label": "pasta"
+     }
+    ],
+    "bad": [
+     {
+      "seconds": 0
+     },
+     {
+      "minutes": 5
+     },
+     {
+      "seconds": "five minutes"
+     }
+    ]
+   }
+  },
+  {
+   "name": "cancel_timer",
+   "group": "timers",
+   "description": "Stop a running timer. Leave label out to stop the only one running.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "label": {
+      "type": "string",
+      "description": "Timer name",
+      "maxLength": 40
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "name": "label"
+   },
+   "examples": {
+    "good": [
+     {},
+     {
+      "label": "pasta"
+     }
+    ],
+    "bad": [
+     {
+      "label": 5
+     }
+    ]
+   }
+  },
+  {
+   "name": "list_timers",
+   "group": "timers",
+   "description": "Say which timers are running and how long is left.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "aliases": {},
+   "examples": {
+    "good": [
+     {}
+    ],
+    "bad": [
+     {
+      "all": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_reminder",
+   "group": "reminders",
+   "description": "Set a reminder. Only when the user said when; otherwise ask.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "What to remind them about",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "when": {
+      "type": "string",
+      "description": "Local date and time like 2026-03-05T17:00",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$"
+     }
+    },
+    "required": [
+     "text",
+     "when"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "time": "when",
+    "datetime": "when",
+    "message": "text",
+    "reminder": "text"
+   },
+   "examples": {
+    "good": [
+     {
+      "text": "take out the trash",
+      "when": "2026-03-04T18:00"
+     }
+    ],
+    "bad": [
+     {
+      "text": "trash"
+     },
+     {
+      "text": "trash",
+      "when": "6pm"
+     },
+     {
+      "text": "",
+      "when": "2026-03-04T18:00"
+     }
+    ]
+   }
+  },
+  {
+   "name": "list_reminders",
+   "group": "reminders",
+   "description": "List reminders for a day, or all upcoming ones.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "day": {
+      "type": "string",
+      "description": "ISO date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "aliases": {},
+   "examples": {
+    "good": [
+     {},
+     {
+      "day": "2026-03-05"
+     }
+    ],
+    "bad": [
+     {
+      "day": "tomorrow"
+     }
+    ]
+   }
+  },
+  {
+   "name": "cancel_reminder",
+   "group": "reminders",
+   "description": "Cancel a reminder that matches their words. Ask if more than one matches.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "match": {
+      "type": "string",
+      "description": "Words from the reminder",
+      "minLength": 1,
+      "maxLength": 100
+     }
+    },
+    "required": [
+     "match"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "text": "match"
+   },
+   "examples": {
+    "good": [
+     {
+      "match": "trash"
+     }
+    ],
+    "bad": [
+     {},
+     {
+      "match": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "control_device",
+   "group": "lights",
+   "description": "Change a smart-home device by its exact id from the device list.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "device": {
+      "type": "string",
+      "description": "Device id from the list",
+      "minLength": 1,
+      "maxLength": 80
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "on",
+       "off",
+       "lock",
+       "unlock",
+       "open",
+       "close",
+       "set"
+      ]
+     },
+     "value": {
+      "type": "number",
+      "description": "Brightness or volume percent, or temperature in F, only with set",
+      "minimum": 0,
+      "maximum": 100
+     }
+    },
+    "required": [
+     "device",
+     "action"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "entity": "device",
+    "entity_id": "device",
+    "state": "action",
+    "level": "value"
+   },
+   "examples": {
+    "good": [
+     {
+      "device": "light.kitchen",
+      "action": "off"
+     },
+     {
+      "device": "light.desk",
+      "action": "set",
+      "value": 40
+     }
+    ],
+    "bad": [
+     {
+      "device": "light.kitchen",
+      "action": "dim"
+     },
+     {
+      "device": "light.desk",
+      "action": "set",
+      "value": 140
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_light",
+   "group": "lights",
+   "description": "Set a light's power, brightness or colour.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "device": {
+      "type": "string",
+      "description": "Light id from the device list",
+      "minLength": 1,
+      "maxLength": 80
+     },
+     "on": {
+      "type": "boolean"
+     },
+     "brightness": {
+      "type": "integer",
+      "description": "Percent",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "color": {
+      "type": "string",
+      "enum": [
+       "warm",
+       "neutral",
+       "cool",
+       "red",
+       "orange",
+       "yellow",
+       "green",
+       "blue",
+       "purple",
+       "pink"
+      ]
+     }
+    },
+    "required": [
+     "device"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "brightness_pct": "brightness",
+    "level": "brightness",
+    "colour": "color",
+    "entity_id": "device"
+   },
+   "examples": {
+    "good": [
+     {
+      "device": "light.desk",
+      "brightness": 30
+     },
+     {
+      "device": "light.hall",
+      "on": false
+     }
+    ],
+    "bad": [
+     {
+      "device": "light.desk",
+      "brightness": 0
+     },
+     {
+      "device": "light.desk",
+      "color": "#ff0000"
+     },
+     {
+      "brightness": 50
+     }
+    ]
+   }
+  },
+  {
+   "name": "activate_scene",
+   "group": "scenes",
+   "description": "Turn on a scene by its exact id from the scene list.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "scene": {
+      "type": "string",
+      "description": "Scene id from the list",
+      "minLength": 1,
+      "maxLength": 80
+     }
+    },
+    "required": [
+     "scene"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "name": "scene",
+    "scene_id": "scene"
+   },
+   "examples": {
+    "good": [
+     {
+      "scene": "scene.movie_night"
+     }
+    ],
+    "bad": [
+     {},
+     {
+      "scene": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "list_scenes",
+   "group": "scenes",
+   "description": "Say which scenes exist.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "aliases": {},
+   "examples": {
+    "good": [
+     {}
+    ],
+    "bad": [
+     {
+      "room": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_weather",
+   "group": "weather",
+   "description": "Weather forecast for a day. Needs the internet.",
+   "internet": true,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "day": {
+      "type": "string",
+      "description": "ISO date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+     }
+    },
+    "required": [
+     "day"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "date": "day"
+   },
+   "examples": {
+    "good": [
+     {
+      "day": "2026-03-05"
+     }
+    ],
+    "bad": [
+     {
+      "day": "tomorrow"
+     },
+     {}
+    ]
+   }
+  },
+  {
+   "name": "get_calendar",
+   "group": "calendar",
+   "description": "List calendar events for a day. Read only.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "day": {
+      "type": "string",
+      "description": "ISO date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+     }
+    },
+    "required": [
+     "day"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "date": "day"
+   },
+   "examples": {
+    "good": [
+     {
+      "day": "2026-03-04"
+     }
+    ],
+    "bad": [
+     {
+      "day": "2026-3-4"
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_next_event",
+   "group": "calendar",
+   "description": "Say what the next calendar event is. Read only.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "aliases": {},
+   "examples": {
+    "good": [
+     {}
+    ],
+    "bad": [
+     {
+      "n": 3
+     }
+    ]
+   }
+  },
+  {
+   "name": "add_task",
+   "group": "notes",
+   "description": "Add an item to the to-do list.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "title": {
+      "type": "string",
+      "description": "The task",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "due": {
+      "type": "string",
+      "description": "ISO date, if they gave one",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+     }
+    },
+    "required": [
+     "title"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "task": "title",
+    "text": "title",
+    "date": "due"
+   },
+   "examples": {
+    "good": [
+     {
+      "title": "buy milk"
+     },
+     {
+      "title": "pay rent",
+      "due": "2026-04-01"
+     }
+    ],
+    "bad": [
+     {
+      "title": ""
+     },
+     {
+      "title": "x",
+      "due": "next week"
+     }
+    ]
+   }
+  },
+  {
+   "name": "add_note",
+   "group": "notes",
+   "description": "Save a short note.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "The note",
+      "minLength": 1,
+      "maxLength": 1000
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "note": "text",
+    "content": "text"
+   },
+   "examples": {
+    "good": [
+     {
+      "text": "gate code is on the fridge"
+     }
+    ],
+    "bad": [
+     {},
+     {
+      "text": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "find_notes",
+   "group": "notes",
+   "description": "Find saved notes that contain their words.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Words to look for",
+      "minLength": 1,
+      "maxLength": 100
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "text": "query",
+    "search": "query"
+   },
+   "examples": {
+    "good": [
+     {
+      "query": "gate"
+     }
+    ],
+    "bad": [
+     {}
+    ]
+   }
+  },
+  {
+   "name": "play_music",
+   "group": "music",
+   "description": "Play music. Give what they asked for in their words.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Artist, album, song, playlist or mood",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "any",
+       "artist",
+       "album",
+       "song",
+       "playlist",
+       "mood"
+      ]
+     },
+     "room": {
+      "type": "string",
+      "description": "Speaker id from the device list, if they named one",
+      "maxLength": 80
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "song": "query",
+    "artist": "query",
+    "speaker": "room"
+   },
+   "examples": {
+    "good": [
+     {
+      "query": "jazz"
+     },
+     {
+      "query": "Abbey Road",
+      "kind": "album"
+     }
+    ],
+    "bad": [
+     {
+      "kind": "song"
+     },
+     {
+      "query": "jazz",
+      "kind": "genre"
+     }
+    ]
+   }
+  },
+  {
+   "name": "pause_music",
+   "group": "music",
+   "description": "Pause or stop the music.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room": {
+      "type": "string",
+      "description": "Speaker id",
+      "maxLength": 80
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "speaker": "room"
+   },
+   "examples": {
+    "good": [
+     {}
+    ],
+    "bad": [
+     {
+      "room": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "skip_track",
+   "group": "music",
+   "description": "Skip to the next song, or back to the last one.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "direction": {
+      "type": "string",
+      "enum": [
+       "next",
+       "previous"
+      ]
+     }
+    },
+    "required": [
+     "direction"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "dir": "direction"
+   },
+   "examples": {
+    "good": [
+     {
+      "direction": "next"
+     }
+    ],
+    "bad": [
+     {
+      "direction": "forward"
+     },
+     {}
+    ]
+   }
+  },
+  {
+   "name": "set_volume",
+   "group": "music",
+   "description": "Set speaker volume.",
+   "internet": false,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "percent": {
+      "type": "integer",
+      "description": "Volume percent",
+      "minimum": 0,
+      "maximum": 100
+     },
+     "room": {
+      "type": "string",
+      "description": "Speaker id",
+      "maxLength": 80
+     }
+    },
+    "required": [
+     "percent"
+    ],
+    "additionalProperties": false
+   },
+   "aliases": {
+    "volume": "percent",
+    "level": "percent",
+    "speaker": "room"
+   },
+   "examples": {
+    "good": [
+     {
+      "percent": 30
+     }
+    ],
+    "bad": [
+     {
+      "percent": 130
+     },
+     {
+      "percent": "loud"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -5,15 +5,17 @@ import { post } from "../api";
 import { timerLabel } from "../lib";
 import type { Basil } from "../useBasil";
 import Icon from "./Icon";
+import TimerNews from "./TimerNews";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
 import GymGlance from "./GymGlance";
+import ShoppingCard from "./ShoppingCard";
 import { useEscape } from "./useEscape";
 
 type Tile = { id: string; kind: "timer" | "ask" | "protocol"; label: string; icon: string; seconds?: number; prefill?: string; protocol?: string };
 type Timer = { id: number; label: string; due_at: number; left_s: number };
 type Room = { key: string; label: string; icon: string; blurb: string; tiles: Tile[]; timers: Timer[]; tag_url: string;
-  session?: { client: string } | null };
+  session?: { client: string } | null; shopping?: string[] };
 
 /** An NFC sticker's room (?room=gym / ?room=kitchen): big one-tap tiles for what you do there, and the
  * timers already running, counting down. Tiles start a timer, run a lights-only protocol, or start a message. */
@@ -59,8 +61,9 @@ export default function RoomMode({ basil, room, onClose }: { basil: Basil; room:
       </div>
       {glance && <GymGlance basil={basil} onClose={() => setGlance(false)} />}
 
+      <TimerNews timers={glance ? [] : timers} />
       {timers.length > 0 && (
-        <div className="mt-5 flex flex-wrap gap-3" aria-live="polite">
+        <div className="mt-5 flex flex-wrap gap-3">
           {timers.map((t) => (
             <div key={t.id} className={`deck-card px-4 py-3 ${t.left <= 10 ? "deck-card-glow" : ""}`}>
               <div className="font-mono text-[34px] leading-none tabular-nums">{t.left <= 0 ? "done" : timerLabel(t.left)}</div>
@@ -68,6 +71,10 @@ export default function RoomMode({ basil, room, onClose }: { basil: Basil; room:
             </div>
           ))}
         </div>
+      )}
+
+      {!!data?.shopping?.length && (
+        <ShoppingCard items={data.shopping} reload={reload} className="mt-5 max-h-[38vh]" />
       )}
 
       <div className="mt-5 grid flex-1 auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3">

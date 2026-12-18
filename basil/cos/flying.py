@@ -64,6 +64,7 @@ class FlightQuiet:
         self.notifier = notifier
         self._time = time_fn
         self.legs: list[dict[str, Any]] = []
+        self.meetings: list[tuple[datetime, datetime]] = []  # timed events with other people
         self._fetched = 0.0
         self._task: asyncio.Task | None = None
         # set by the app: async (leg) -> str, the landing brief for the last leg of a trip (where, the weather
@@ -85,6 +86,9 @@ class FlightQuiet:
             log.debug("flight legs refresh failed", exc_info=True)
             return
         self.legs = flight_legs(events, now.tzinfo)
+        spans = [(_when(e.get("start"), now.tzinfo), _when(e.get("end"), now.tzinfo)) for e in events
+                 if e.get("attendees") and not e.get("all_day")]
+        self.meetings = [(a, b) for a, b in spans if a is not None and b is not None]
         self._fetched = self._time()
 
     def current(self, moment: datetime | None = None) -> dict[str, Any] | None:
@@ -94,6 +98,10 @@ class FlightQuiet:
             if leg["dep"] <= moment < leg["arr"]:
                 return leg
         return None
+
+    def in_meeting(self, moment: datetime | None = None) -> bool:
+        moment = moment or self.clock.now()
+        return any(a <= moment < b for a, b in self.meetings)
 
     def _done(self) -> set[str]:
         return set(filter(None, (self.db.get_setting(LANDED_KEY, "") or "").split("\n")))

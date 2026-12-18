@@ -11,6 +11,8 @@ is never touched by it.
   Bluetooth, per speaker: what's queued in that speaker's buffer (read live), Windows' own processing on the way out
   (calibrated when the speaker opens, with an inaudible -80 dBFS marker read back through that speaker's loopback),
   its hardware (a small default per kind) and the user's trim.
+- Once a minute it hears a few seconds of each speaker's loopback against what it wrote there, and moves that
+  processing delay to what it is now (no marker: the music itself is the signal).
 - It keeps them lined up for hours: each speaker's clock runs a little fast or slow against the main speaker's, so its
   read rate is bent by up to 0.2% (a cubic resampler; inaudible), and a jump past 60 ms snaps back.
 - It follows the main speaker's own volume and mute (Bluetooth absolute volume: the loopback is at full scale, so turning
@@ -49,6 +51,10 @@ VOLUME_EVERY_S = 1.0
 STATUS_EVERY_S = 5.0
 MARKER_S = 0.2
 TICK_S = 0.004
+CHECK_EVERY_S = 60.0   # how often each speaker's processing delay is heard again while it plays
+CHECK_S = 3.0          # ...for this long (three parts that have to agree)
+CHECK_MOVE_MS = 1.5    # ...and moved only when it is this far from what's in use
+CHECK_PAD_S = 0.02     # room for a loopback that reads a little ahead of the queue (the LG: down to -5.5 ms)
 STALL_S = 1.5          # a speaker that takes no sound for this long is dropped (and reopened by the next scan)
 MEASURE_MIN_S = 8.0    # lining up listens at least this long
 SPEAKER_S = 6.0        # ...and to each speaker on its own (three 2 s parts)
@@ -189,6 +195,10 @@ class Output:
     snaps: int = 0
     calibrated: bool = False
     stopping: bool = False
+    loop: Any = None            # its own loopback, kept open to hear the processing delay again while it plays
+    heard_ms: float | None = None   # that delay as last heard
+    _check: dict[str, Any] | None = None    # while listening: what was written, when it should play, what was heard
+    _next_check: float | None = None
     resync: bool = False        # The user changed the timing: jump to it now (a 50 ms dip) instead of easing over seconds
     muted: bool = False         # muted in Windows: it plays, but nobody hears it
     own_volume: bool = False    # Windows applies its volume itself: not turned down a second time here
@@ -268,11 +278,56 @@ class Output:
         ramp = np.linspace(g0, g1, n, endpoint=False, dtype=np.float32)[:, None]  # no zipper noise
         written = int(self.render.write(block * ramp))
         if written:
+            c = self._check
+            if c is not None:  # each write says when the window's first frame plays; the middle one is taken
+                c["at"].append(qpc_now + (queued_s - c["n"] / self.dst_rate) * 1e7)
+                c["wrote"].append((block * ramp)[:written])
+                c["n"] += written
             part = written / n
             self.pos += written * step
             self.fade += (f_end - self.fade) * part
             self._prev_gain = g0 + (g1 - g0) * part
         return written
+
+    def listen(self, qpc_now: float, may_start: bool = True) -> bool:
+        """Drain this speaker's loopback; every CHECK_EVERY_S compare CHECK_S of it with what was written and move
+        ``engine_ms`` if Windows' delay has changed. True when it moved."""
+        if self.loop is None:
+            return False
+        try:
+            packets = self.loop.read()
+            rate = int(self.loop.format.rate)
+        except Exception:  # noqa: BLE001 - no loopback any more: the last delay stands, the speaker plays on
+            log.debug("lost the loopback of %s", self.name, exc_info=True)
+            _close(self.loop)
+            self.loop = self._check = None
+            return False
+        if self._next_check is None:
+            self._next_check = qpc_now + CHECK_EVERY_S * 1e7
+        c = self._check
+        if c is None:
+            if may_start and qpc_now >= self._next_check and self.fade >= 0.99 and rate == self.dst_rate:
+                self._check = {"wrote": [], "at": [], "heard": [], "n": 0, "until": qpc_now + CHECK_S * 1e7}
+            return False
+        c["heard"].extend(packets)
+        if qpc_now < c["until"]:
+            return False
+        self._check, self._next_check = None, qpc_now + CHECK_EVERY_S * 1e7
+        if not c["wrote"]:
+            return False
+        lag, _ = arrival([(np.concatenate(c["wrote"]), float(np.median(c["at"])))],
+                         [(x, q + CHECK_PAD_S * 1e7) for x, q in c["heard"]], rate, 0.0, 0.3, 3)
+        if lag is None:  # quiet, or too unclear to say
+            return False
+        ms = lag - CHECK_PAD_S * 1000
+        if not -10 < ms < 250:
+            return False
+        self.heard_ms = ms
+        if abs(max(0.0, ms) - self.engine_ms) < CHECK_MOVE_MS:
+            return False
+        log.info("surround: %s processing moved from %.1f to %.1f ms", self.name, self.engine_ms, ms)
+        self.engine_ms, self.calibrated = max(0.0, ms), True  # tick() eases into line at up to 0.2%
+        return True
 
     @property
     def silent(self) -> bool:
@@ -280,7 +335,8 @@ class Output:
 
     def status(self) -> dict[str, Any]:
         return {"key": self.key, "name": self.name, "gain_db": round(self.gain_db, 1), "delay_ms": self.delay_ms,
-                "engine_ms": round(self.engine_ms, 1), "hw_ms": self.hw_ms, "calibrated": self.calibrated,
+                "engine_ms": round(self.engine_ms, 1), "hw_ms": self.hw_ms,
+                "heard_ms": None if self.heard_ms is None else round(self.heard_ms, 1), "calibrated": self.calibrated,
                 "off_ms": round(self.err_s * 1000, 1), "behind_ms": round(self.behind_ms, 1),
                 "trim_ppm": round(self.adj * 1e6), "snaps": self.snaps, "fade": round(self.fade, 2), "muted": self.muted}
 
@@ -566,6 +622,7 @@ class Relay:
             self.error = f"can't hear the {self.source_part.title()}: {exc}"[:200]
         try:
             level = str(self.config.get("volume_from") or self.source_part)  # upstairs wait: the main speaker's, not the source's
+            _close(self.volume)  # the one from before the source dropped
             self.volume = self.io.Volume(level) if self.capture is not None else None
         except Exception:  # noqa: BLE001 - no volume to follow: full scale
             self.volume = None
@@ -619,8 +676,6 @@ class Relay:
                     return
         except Exception:  # noqa: BLE001
             log.debug("calibrating %s failed", out.name, exc_info=True)
-        finally:
-            loop.close()
 
     def _apply_scan(self, result: dict[str, Any]) -> None:
         """What the opener found: speakers no longer listed (the LG's screen asleep) or turned off are let go quietly,
@@ -645,6 +700,7 @@ class Relay:
                     out.fade_to = 0.0  # being measured, or only here to be lined up: it stays quiet
                 if loop is not None:
                     self._calibrate(out, loop)
+                    out.loop = loop  # kept: listen() hears it again every minute
             except Exception as exc:  # noqa: BLE001 - this one didn't start; the others still join
                 log.debug("starting %s failed", p["name"], exc_info=True)
                 _close(render, loop)
@@ -668,10 +724,7 @@ class Relay:
     def _drop(self, key: str, why: str) -> None:
         out = self.outputs.pop(key, None)
         if out is not None:
-            try:
-                out.render.close()
-            except Exception:  # noqa: BLE001
-                pass
+            _close(out.render, out.loop)
             self.gone[key] = why
             self.emit({"event": "output", "key": key, "name": out.name, "state": "gone", "why": why})
 
@@ -685,6 +738,7 @@ class Relay:
                 self.volume = self.io.Volume(other)
             v = self.volume.read()
         except Exception:  # noqa: BLE001 - the main speaker went away; the capture notices too
+            _close(self.volume)
             self.volume = None
             if other:
                 self.master = 0.0  # no desk speaker to follow: never the other speakers at full scale
@@ -1039,7 +1093,7 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
             ok, why = False, "the mic couldn't hear the desk speaker over the room"
         results = L["results"]
         for key, out in self.outputs.items():
-            out.resync, out._after_write = True, None  # back into line; the pause wasn't a stall
+            out.resync, out._after_write, out._check = True, None, None  # back into line; the pause wasn't a stall
             if not ok or out.muted:
                 continue
             if key not in L["heard"]:
@@ -1074,10 +1128,7 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
                 packets = self.capture.read()
             except Exception as exc:  # noqa: BLE001 - the main speaker dropped: the speakers run on silence
                 self.error = f"lost the {self.source_name or self.source_part.title()}: {exc}"[:200]
-                try:
-                    self.capture.close()
-                except Exception:  # noqa: BLE001
-                    pass
+                _close(self.capture, self.volume)
                 self.capture = self.volume = None
             if self.ring is not None:
                 gain = 10 ** (float(self.config.get("source_gain_db") or 0.0) / 20)
@@ -1098,6 +1149,9 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
             for key, out in list(self.outputs.items()):
                 try:
                     out.tick(self.ring, qpc_now, self.source_lag_s, 1.0 if out.own_volume else self.master)
+                    if out.listen(qpc_now, may_start=self._measure is None and self._lineup is None):
+                        self.emit({"event": "output", "key": key, "name": out.name, "state": "open",
+                                   "engine_ms": round(out.engine_ms, 1), "calibrated": True})  # surround keeps it
                 except Exception as exc:  # noqa: BLE001 - this speaker went away; the main speaker and the others carry on
                     self._drop(key, why_dropped(exc))
 
@@ -1154,10 +1208,7 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
             self.feed.close()  # Basil's pass-through sees the end and tells the tablet to let go
         for key in list(self.outputs):
             out = self.outputs.pop(key)
-            try:
-                out.render.close()
-            except Exception:  # noqa: BLE001
-                pass
+            _close(out.render, out.loop)
         while True:  # speakers the opener had ready that never joined
             try:
                 result = self.opener.results.get_nowait()
@@ -1166,7 +1217,8 @@ the array read ~338 ms and the speakerphone 494.9), which would read as Bluetoot
             for _p, render, loop in (result.get("opened") or {}).values():
                 _close(render, loop)
         for part in (self.capture, (self._measure or {}).get("mic"), (self._lineup or {}).get("mic"),
-                     (self._lineup or {}).get("loop"), (self._levels or {}).get("mic"), (self._levels or {}).get("source")):
+                     (self._lineup or {}).get("loop"), (self._levels or {}).get("mic"), (self._levels or {}).get("source"),
+                     self.volume):
             if part is not None:
                 try:
                     part.close()

@@ -2,7 +2,7 @@
 send gates never move; the reactor's safe house steps follow the ladder once the user sets it. Fakes only."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -11,6 +11,7 @@ from basil.autonomy.ladder import FIXED, AutonomyLadder
 from basil.autonomy.reactor import Reactor
 from basil.autonomy.rules import is_safe_action
 from basil.clock import Clock
+from basil.undo import UndoJournal
 from tests.conftest import CHICAGO
 
 
@@ -244,3 +245,52 @@ async def test_the_backup_brains_words_never_replace_what_was_done(db) -> None: 
     out = await Reactor(_Bus(), home, note, "act", brain=_Backup()).handle(dict(GARAGE))  # type: ignore[arg-type]
     assert out["acted"] and "I went ahead and closed the garage" in note.sent[-1]["text"]
     assert "can't do things" not in note.sent[-1]["text"]
+
+
+async def test_two_undos_of_something_unasked_make_him_ask_first(db) -> None:  # type: ignore[no-untyped-def]
+    lad = _ladder(db)
+    lad.set_level("house_scenes", "tell", "hud")
+    journal = UndoJournal(db)
+    journal.after_undo = lad.undone
+
+    async def unasked() -> str:
+        entry = await journal.record("setting", "a scene", {"key": "protein_target_g", "old": None, "new": None})
+        lad.record("house_scenes", "I set a scene. Undo?", entry["id"])
+        return (await journal.undo())["text"]
+
+    lad.record("house_scenes", "something not undone", 999)
+    assert "ask first" not in await unasked()
+    assert lad.level("house_scenes") == "tell"
+    assert "ask first" in await unasked() and lad.level("house_scenes") == "ask"
+    assert lad.answer("Basil, go ahead on your own again.", "autonomous") is None
+    assert "house scenes" in str(lad.answer("Basil, go ahead on your own again.", "voice"))
+    assert lad.level("house_scenes") == "tell"
+    assert lad.answer("go ahead on your own again", "voice") is None  # nothing held: not ours to answer
+    assert "ask first" not in await unasked()  # the count starts over
+
+
+def test_an_old_undo_or_one_of_his_own_commands_never_counts(db) -> None:  # type: ignore[no-untyped-def]
+    lad = _ladder(db)
+    lad.record("reminders", "I moved it. Undo?", 1)
+    lad.record("reminders", "I moved it again. Undo?", 2)
+    assert lad.undone(1) is None and lad.undone(77) is None  # 77: not something Basil did unasked
+    lad.clock.freeze(lad.clock.now() + timedelta(days=31))
+    assert lad.undone(2) is None and lad.level("reminders") == "tell"
+    assert "ask first" in str(lad.undone(1))
+    assert lad.answer("go ahead on your own again", "hud") and lad.explicit("reminders") is None
+
+
+async def test_the_app_wires_undo_and_the_phrase(settings, fake_client) -> None:  # type: ignore[no-untyped-def]
+    from basil.app import BasilApp
+
+    app = BasilApp(settings, client=fake_client, background=False)
+    try:
+        assert app.undo.after_undo == app.ladder.undone
+        for n in (1, 2):
+            app.ladder.record("reminders", "I moved it. Undo?", n)
+            app.ladder.undone(n)
+        assert app.ladder.level("reminders") == "ask"
+        reply = await app.chat("Basil, go ahead on your own again", session="zz-test", source="voice")
+        assert "on my own again with reminders" in reply["text"] and app.ladder.level("reminders") == "tell"
+    finally:
+        app.db.close()

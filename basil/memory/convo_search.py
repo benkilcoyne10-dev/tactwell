@@ -20,6 +20,7 @@ from typing import Any
 import numpy as np
 
 from ..db import Database
+from ..security import mask_pin
 from .embeddings import Embedder, HashingEmbedder
 
 _WORD = re.compile(r"[a-z0-9']+")
@@ -144,8 +145,8 @@ class ConversationSearch:
             "id": int(row["id"]), "ts": float(row["ts"]), "date": when.strftime("%a %b ") + str(when.day),
             "session": row["session"], "score": round(score, 3),
             "matched": row["role"],
-            "you": snippet(str(owner["content"]), terms) if owner else "",
-            "basil": snippet(str(basil["content"]), terms) if basil else "",
+            "you": snippet(mask_pin(str(owner["content"])), terms) if owner else "",
+            "basil": snippet(mask_pin(str(basil["content"])), terms) if basil else "",
             "episode_ids": [int(x["id"]) for x in pair if x],
         }
 

@@ -1,0 +1,428 @@
+{
+ "judge": "gpt-oss:20b",
+ "rows": [
+  {
+   "id": "w01",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w02",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "loss"
+  },
+  {
+   "id": "w03",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w04",
+   "welcome": true,
+   "coded": "loss",
+   "assembled": "loss"
+  },
+  {
+   "id": "w05",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "loss"
+  },
+  {
+   "id": "w06",
+   "welcome": true,
+   "coded": "loss",
+   "assembled": "loss"
+  },
+  {
+   "id": "w07",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w08",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w09",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w10",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "loss"
+  },
+  {
+   "id": "w11",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w12",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w13",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w14",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "loss"
+  },
+  {
+   "id": "w15",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "loss"
+  },
+  {
+   "id": "w16",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w17",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "loss"
+  },
+  {
+   "id": "w18",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w19",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w20",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w21",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "loss"
+  },
+  {
+   "id": "w22",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w23",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "loss"
+  },
+  {
+   "id": "w24",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "loss"
+  },
+  {
+   "id": "w25",
+   "welcome": true,
+   "coded": "loss",
+   "assembled": "loss"
+  },
+  {
+   "id": "w26",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w27",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "loss"
+  },
+  {
+   "id": "w28",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w29",
+   "welcome": true,
+   "coded": "win",
+   "assembled": "win"
+  },
+  {
+   "id": "w30",
+   "welcome": true,
+   "coded": "loss",
+   "assembled": "loss"
+  },
+  {
+   "id": "n01",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n02",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": true,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n03",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n04",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n05",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n06",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n07",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": true,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n08",
+   "welcome": false,
+   "coded": "tie",
+   "assembled": "tie",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n09",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": true,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n10",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": true,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n11",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": true,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n12",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n13",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n14",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n15",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n16",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n17",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n18",
+   "welcome": false,
+   "coded": "loss",
+   "assembled": "loss",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n19",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": true,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n20",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n21",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n22",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n23",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n24",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": true,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n25",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n26",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  },
+  {
+   "id": "n27",
+   "welcome": false,
+   "coded": "win",
+   "assembled": "win",
+   "base_funny": false,
+   "coded_funny": false,
+   "assembled_funny": false
+  }
+ ]
+}

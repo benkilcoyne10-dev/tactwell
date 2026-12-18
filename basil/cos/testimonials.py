@@ -42,6 +42,7 @@ _ASKED_REF = re.compile(r"^i(?:'ve| have)? asked (?P<name>.{2,60}?) for a referr
 
 class Testimonials:
     def __init__(self, db: Any, clock: Any, reports: Any) -> None:
+        self.undo: Any = None  # set by the app
         self.db = db
         self.clock = clock
         self.reports = reports
@@ -152,6 +153,9 @@ class Testimonials:
             except ValueError:
                 return "I don't have one client by that name.", "referrals"
             if new:
+                if self.undo is not None:
+                    await self.undo.record("row", f"referral ask to {row['name']}", {"table": "referral_asks", "where": {
+                        "client_id": row["client_id"], "name": row["name"]}}, source="voice")
                 return f"Noted: you asked {row['name']} for a referral.", "referrals"
             return f"I already have your referral ask to {row['name']}, on {row['day']}.", "referrals"
         if m := _ASKED.match(t):
@@ -160,7 +164,10 @@ class Testimonials:
                 return "I don't have one client by that name.", "testimonials"
             if any(r["client_id"] == client["id"] and r["name"] == client["name"] for r in self.all()):
                 return f"I already have a testimonial record for {client['name']}.", "testimonials"
-            self.save(client["name"], permission="asked")
+            row = self.save(client["name"], permission="asked")
+            if self.undo is not None:
+                await self.undo.record("row", f"testimonial ask to {row['name']}", {"table": "testimonials", "where": {
+                    k: row[k] for k in ("client_id", "name", "permission", "words")}}, source="voice")
             return f"Noted: you asked {client['name']} for a testimonial.", "testimonials"
         if _LIST.match(t):
             rows = self.all()

@@ -5,7 +5,7 @@
   font-style: normal;
   font-weight: 300 700;
   font-display: swap;
-  src: url(/fonts/geist-300-700-latin-ext.woff2) format('woff2');
+  src: url(./fonts/geist-300-700-latin-ext.woff2) format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
@@ -13,7 +13,7 @@
   font-style: normal;
   font-weight: 300 700;
   font-display: swap;
-  src: url(/fonts/geist-300-700-latin.woff2) format('woff2');
+  src: url(./fonts/geist-300-700-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
@@ -21,7 +21,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/geist-mono-400-latin-ext.woff2) format('woff2');
+  src: url(./fonts/geist-mono-400-latin-ext.woff2) format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
@@ -29,7 +29,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/geist-mono-400-latin.woff2) format('woff2');
+  src: url(./fonts/geist-mono-400-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
@@ -37,7 +37,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url(/fonts/geist-mono-500-latin-ext.woff2) format('woff2');
+  src: url(./fonts/geist-mono-500-latin-ext.woff2) format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
@@ -45,7 +45,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url(/fonts/geist-mono-500-latin.woff2) format('woff2');
+  src: url(./fonts/geist-mono-500-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -114,6 +114,7 @@
   --dur-respond: 150ms;        /* hover, press, toggles */
   --dur-move: 220ms;           /* a thing changing place or size */
   --dur-arrive: 280ms;         /* something new on screen */
+  --dur-fill: 700ms;           /* progress moved: a chart line redraws */
   --dur-exit: 160ms;           /* leaving: always quicker than arriving */
   /* the primitives' hover/press transition, written once (Tailwind's @apply expanded it ~330 B per primitive) */
   --tx: .15s cubic-bezier(0.4, 0, 0.2, 1);
@@ -138,13 +139,31 @@
   100% { transform: scale(1.04) translate(0, 0); }
 }
 .ambient-drift { animation: ambient-drift 90s ease-in-out infinite; }
+/* nobody there: loops pause where they are (entrances still run, so new content is never left invisible) */
+.still :is(.ambient-drift, .holo-spin, .ring-cw, .ring-ccw, .mm-flow, [class*="animate-spin"], [class*="animate-pulse"], [class*="animate-ping"]) { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .ambient-drift { animation: none; } }
 /* ---- native View Transitions: only the page content moves; the sidebar and header stay still */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-old(page) { animation: vt-out var(--dur-exit) var(--ease-in) both; }
 ::view-transition-new(page) { animation: vt-in var(--dur-arrive) var(--ease-out) both; }
-@keyframes vt-out { to { opacity: 0; transform: translateY(-4px); } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes vt-out { to { opacity: 0; transform: translateX(calc(var(--vt-x, 14px) / -2)); } }
+@keyframes vt-in { from { opacity: 0; transform: translateX(var(--vt-x, 14px)); } }
+[data-vt="back"] { --vt-x: -14px; }
+[data-vt="grow"]::view-transition-new(page) { animation-name: vt-grow; transform-origin: var(--vt-at); }
+@keyframes vt-grow { from { opacity: 0; transform: scale(0.9); } }
+[data-vt="shrink"] { --vt-x: 0px; }
+[data-vt="shrink"]::view-transition-old(page) { animation-name: vt-shrink; transform-origin: var(--vt-at); }
+@keyframes vt-shrink { to { opacity: 0; transform: scale(0.9); } }
+/* closing: a sheet sinks away and the notification drawer goes back up */
+::view-transition-old(overlay):only-child, ::view-transition-old(drawer):only-child { animation: vt-leave var(--dur-exit) var(--ease-in) both; }
+::view-transition-old(drawer) { --leave-y: -20px; }
+@keyframes vt-leave { to { opacity: 0; transform: translateY(var(--leave-y, 16px)); } }
+/* Basil's leaf is one character: he moves from his place on one page to his place on the next */
+::view-transition-group(leaf) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-in-out); }
+/* the phone's chat screen grows out of the talk button, bottom right */
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .chat-grow { animation: vt-grow var(--dur-arrive) var(--ease-out) backwards; transform-origin: 100% 100%; }
+}
 
 /* ---- mind map */
 @keyframes mm-pop { from { opacity: 0.35; } } /* fade only, so a stalled animation still leaves it readable */
@@ -173,6 +192,9 @@ html, body { overflow-x: clip; }
 #root { height: 100dvh; padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 html { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 html { color-scheme: dark; }
+/* The spoken-to layer is solid (SpokenLayer.tsx sets html[data-spoken] while it's up): the page under it isn't
+   drawn at all, so nothing reads through around the phone's tab bar and no tap lands on a button nobody can see. */
+html[data-spoken] main { visibility: hidden; }
 /* The sky: one soft wash at the top of the page in the color of the real sky right now (dawn, day, dusk, night),
    like a weather app's. It's the only color behind content, and it's a reading: useDaylight sets data-sky from
    today's sunrise and sunset. Without it (the daylight switch off) the wash is a neutral grey. */
@@ -241,7 +263,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--color-edge-
 }
 /* the one tile that matters now: a basil wash at its top and a basil hairline */
 .deck-card-glow {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-glow) 11%, var(--color-panel)), var(--color-panel) 72%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-glow) 7%, var(--color-panel)), var(--color-panel) 72%);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-glow) 24%, transparent),
     0 0 0 1px color-mix(in srgb, var(--color-glow) 22%, transparent), 0 18px 40px -22px rgba(0, 0, 0, 0.95);
 }
@@ -420,6 +442,13 @@ pre { font-family: var(--font-mono); }
 }
 
 /* the highlights reel: the current story bar fills over its three seconds */
+/* settle: new, or just done (DESIGN.md "Motion 3.0") */
+@keyframes settle { 50% { transform: scale(1.03); } }
+.settle { animation: settle var(--dur-arrive) var(--ease-out); }
+/* fill: a chart line draws itself again when its numbers change (the path has pathLength 1) */
+@keyframes draw { from { stroke-dashoffset: 1; } }
+.draw { stroke-dasharray: 1; animation: draw var(--dur-fill) var(--ease-out); }
+
 @keyframes reel-fill { from { transform: scaleX(0); } }
 .reel-fill { animation: reel-fill 3s linear; transform-origin: left; }
 

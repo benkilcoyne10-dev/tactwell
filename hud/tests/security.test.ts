@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { securityView, type SecStatus } from "../src/security.ts";
 
 const c = (id: string, status: string, fix = "") => ({ id, name: id, status, detail: `${id} detail`, key: `${id}:${status}`, ...(fix ? { fix } : {}) });
@@ -35,4 +36,9 @@ test("all clear and a missed night", () => {
   const none = securityView({ ...BASE, checked_at: null, checks: [], findings: [], new: [], resolved: [] }, 0);
   assert.equal(none.ageH, null);
   assert.equal(none.stale, false);
+});
+
+test("the voice upload signs in by header, never in its address", () => {
+  const src = readFileSync(new URL("../src/components/Console.tsx", import.meta.url), "utf8");
+  assert.ok(src.includes("`/api/voice?") && !src.includes("withToken"));
 });

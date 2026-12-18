@@ -30,6 +30,10 @@ def house_line(state: dict[str, Any], cameras: list[dict[str, Any]] | None = Non
     open_doors = [d.get("name") or k for k, d in locks.items() if d.get("locked") is False]
     if open_doors:
         unusual.append(f"{' and '.join(open_doors)} unlocked")
+    doors = state.get("doors") or {}  # contact sensors: open or closed, no lock
+    ajar = [d.get("name") or k for k, d in doors.items() if d.get("open")]
+    if ajar:
+        unusual.append(f"{' and '.join(ajar)} open")
     garage = state.get("garage") or {}
     if garage.get("open"):
         unusual.append("garage open")
@@ -55,6 +59,8 @@ def house_line(state: dict[str, Any], cameras: list[dict[str, Any]] | None = Non
     parts = []
     if locks and all(d.get("locked") is True for d in locks.values()):
         parts.append("doors locked")
+    if doors and all(d.get("open") is False for d in doors.values()):
+        parts.append("doors closed")
     if garage.get("available", True) and garage.get("open") is False:
         parts.append("garage closed")
     if isinstance(cur, (int, float)):

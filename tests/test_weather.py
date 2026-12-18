@@ -44,6 +44,24 @@ async def test_disabled_without_coordinates() -> None:
     assert not w.enabled and (await w.get())["available"] is False
 
 
+async def test_an_old_forecast_stands_in_only_for_hours_on_the_same_day(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from datetime import datetime
+
+    from basil.integrations import weather
+
+    def offline() -> None:
+        raise OSError("offline")
+
+    noon = datetime(2026, 11, 26, 12, 0).timestamp()
+    monkeypatch.setattr(weather.time, "time", lambda: noon)
+    w = Weather("44.9", "-89.7", session_factory=offline)
+    w._cache = (noon - 3600, shape(RAW))
+    assert (await w.get())["stale"] is True
+    for age_h in (4, 24):
+        w._cache = (noon - age_h * 3600, shape(RAW))
+        assert (await w.get())["available"] is False
+
+
 async def test_a_failed_fetch_waits_before_asking_again(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     from basil.integrations import weather
 

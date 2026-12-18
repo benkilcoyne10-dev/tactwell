@@ -43,7 +43,7 @@ READS = frozenset({
     "get_house_state", "list_devices", "house_facts", "home_maintenance",
     # people and memory, looking only
     "anniversaries", "gift_timing", "list_memories", "list_routines", "people_list", "person_get", "recall",
-    "search_conversations", "learned_today",
+    "search_conversations", "learned_today", "lessons_learned",
     # this PC, looking only
     "system_status", "security_sweep",
     # the scorecard
@@ -61,7 +61,7 @@ ASKS = frozenset({
 # health and people records: a run that can read them gets no web search or fetch, so none of it can end up in a
 # search query nobody sees
 PRIVATE_READS = frozenset({
-    "health_summary", "pain_patterns", "health_long_term", "lift_history", "lift_next", "gym_sessions",
+    "health_summary", "pain_patterns", "health_long_term", "health_patterns", "lift_history", "lift_next", "gym_sessions",
     "training_today", "how_is_my_day", "people_list", "person_get", "anniversaries", "gift_timing",
 })
 

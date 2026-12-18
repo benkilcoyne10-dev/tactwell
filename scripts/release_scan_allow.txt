@@ -13,6 +13,5 @@
 # made-up secrets that tests check never leak
 SECRET = "someone@example.com"
 TOKEN = "zz-test-token-6f1c2a9b8e"
-sk-ant-api03-zzTESTkeyAAAABBBBCCCC
 secret="s3cret-token"
 secret="another-token"

@@ -293,11 +293,11 @@ def register_whatif_tools(registry: Any, engine: WhatIf) -> None:
         return await engine.compare(items)
 
     registry.register(Tool(
-        "what_if", "Compare life options side by side from the user's own numbers (\"Acmeco 2nd shift\" vs \"YMCA plus "
-                   "coaching\"): hours a week, income a month before taxes, wake and bed times, training days that "
-                   "fit, hours left for missions vs this week's. Facts only, never a recommendation or financial "
-                   "advice. action: compare (names of saved options and/or options), save (option), list, forget (name), "
-                   "time (times: every mission's projection if he put that multiple of the time in, e.g. 1.5 or 0.5).",
+        "what_if", "Compare life options from the user's own numbers: hours a week, monthly income before taxes, "
+                   "wake and bed times, training days that fit, hours left for missions. Facts only, never a "
+                   "recommendation or financial advice. action: compare (saved names and/or options), save "
+                   "(option), list, forget (name), time (times: mission projections at that multiple of the "
+                   "time, e.g. 1.5).",
         obj_schema({"action": {"type": "string", "enum": ["compare", "save", "list", "forget", "time"]},
                     "times": {"type": "number", "minimum": 0, "maximum": 5},
                     "names": {"type": "array", "items": {"type": "string"}},

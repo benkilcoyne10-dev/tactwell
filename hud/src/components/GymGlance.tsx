@@ -5,6 +5,7 @@ import { timerLabel } from "../lib";
 import type { Basil } from "../useBasil";
 import CouldntLoad from "./CouldntLoad";
 import Icon from "./Icon";
+import TimerNews from "./TimerNews";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
 import { useEscape } from "./useEscape";
@@ -62,8 +63,9 @@ export default function GymGlance({ basil, onClose }: { basil: Basil; onClose: (
         {hm(now * 1000)}
       </div>
 
+      <TimerNews timers={timers} />
       {timer && (
-        <div className={`mt-3 font-mono text-[clamp(48px,13vw,140px)] font-semibold leading-none tabular-nums ${timer.left <= 10 ? "text-warn" : "text-glow"}`} aria-live="polite">
+        <div className={`mt-3 font-mono text-[clamp(48px,13vw,140px)] font-semibold leading-none tabular-nums ${timer.left <= 10 ? "text-warn" : "text-glow"}`}>
           {timer.left <= 0 ? "GO" : timerLabel(timer.left)}
           <span className="ml-3 align-middle font-sans text-[clamp(16px,3vw,28px)] font-normal text-white/60">{timer.label}</span>
         </div>

@@ -5,10 +5,10 @@ restate the sources in ``headsup.py``: change them there and here together. Plai
 """
 from __future__ import annotations
 
+from typing import Any
+
 from ..localpack import L
 from ._extra import extra
-
-from typing import Any
 
 # (key prefix, reason). First match wins, so the longer prefixes come before "wx:".
 BY_KEY: tuple[tuple[str, str], ...] = extra("headsup_why.by_key", ()) + (
@@ -33,7 +33,16 @@ BY_KEY: tuple[tuple[str, str], ...] = extra("headsup_why.by_key", ()) + (
                "days or times for the same thing. I say it on the day I first find it."),
     ("moment:", "Something you told me one of your people has coming; it's the day before, the day of or the day "
                 "after."),
+    ("warranty:", "The warranty end date you told me for it: it's 30 days away or less."),
+    ("paper:", "A paper you filed states its own expiry date: it's 30 days away or less."),
     ("census:", "Home Assistant answered for the first time, and I listed what it reported."),
+    ("camera:", "The frame rate Frigate reports for each camera: this one sat at zero for two minutes or more, or "
+                "has just come back from that."),
+    ("sensor:battery:", "The battery level Home Assistant reports: this one is under 15%. I say it on the day I "
+                        "first find it."),
+    ("sensor:silent:", "What Home Assistant last heard from each motion and door sensor: this one is unavailable, or "
+                       "has been quiet for two days while others reported. I say it on the day I first find it."),
+    ("sensor:", "What Home Assistant reports about your sensors."),
     ("train:swap:", "Your Garmin numbers against your calendar: readiness is low on a day with a heavy session of "
                     "your own. Nothing on the calendar changes."),
     ("fit:", "Your plan steps and coursework against the free waking hours on your calendar: the work due doesn't fit "
@@ -50,6 +59,12 @@ BY_KEY: tuple[tuple[str, str], ...] = extra("headsup_why.by_key", ()) + (
     ("caldefense:", "Your calendar: a timed event overlaps a block held for a mission in the next seven days."),
     ("eventsradar:", "A public local calendar or race listing: an event that serves one of your missions and isn't on yours."),
     ("newsradar:", "A public local news feed: a recent headline that matches one of your missions."),
+    ("github:issue:", "Tactwell's public GitHub page: someone other than you opened an issue or pull request in the last three days."),
+    ("github:comment:", "Tactwell's public GitHub page: someone other than you replied in the last three days."),
+    ("github:page:", "Tactwell's public download page and GitHub releases, read once a day: they named different "
+                     "versions two checks in a row."),
+    ("github:dead:", "Tactwell's README on GitHub, read once a day: this link or download failed two checks in a row."),
+    ("hn:", "Hacker News's public search: a post or comment with the word Tactwell in the last three days."),
     ("gift:", "A birthday on your people list against how long your own packages have taken to arrive (a week until "
               "three have been timed)."),
     ("usps:", "Today's USPS Informed Delivery email."),
@@ -58,7 +73,7 @@ BY_KEY: tuple[tuple[str, str], ...] = extra("headsup_why.by_key", ()) + (
     ("nightshift:", "Work you queued for the night shift finished, and it's in your workspace."),
     ("program:", "A weekly read of Grants.gov and public program pages: a veteran-business program I hadn't told you "
                  "about."),
-    ("job:", "The weekly web search for part-time coaching and training jobs near Springfield: a listing I hadn't told "
+    ("job:", L("The weekly web search for part-time coaching and training jobs near Springfield: a listing I hadn't told ") +
              "you about."),
     ("missionflip:", "A mission's own numbers: its status changed today."),
     ("taxdocs:", "Your tax-form list against your mail: a form is a week past its send-by date with no notice."),
@@ -80,6 +95,9 @@ def why(item: dict[str, Any]) -> str:
     key, kind = str(item.get("key") or ""), str(item.get("kind") or "")
     if kind == "route_weather":
         return BY_KIND[kind]
+    if key.startswith("github:") and key.endswith(":again"):
+        return ("Tactwell's public GitHub page: someone else wrote three or more days ago and I see no answer from "
+                "you. It shows for one day, once.")
     for prefix, reason in BY_KEY:
         if key.startswith(prefix):
             return reason

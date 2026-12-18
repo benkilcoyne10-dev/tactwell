@@ -7,6 +7,7 @@ Spend comes from the usage ledger's per-purpose cost (list-price estimates, reco
 from __future__ import annotations
 
 import json
+import math
 from datetime import date, timedelta
 from typing import Any
 
@@ -14,8 +15,9 @@ KEY = "governor.budgets"
 ALIASES = {"staff_watch": "staff"}  # a job name whose spend the ledger records under another feature
 # What a feature past its budget really does; the status line says no more than this. A new caller of
 # over_budget belongs in one of the two.
-LOCAL_FIRST = frozenset({"rewind", "war_council", "draft-factory", "moonshot", "staff_watch", "scheduler", "autonomous"})
-PAUSED = frozenset({"curiosity", "review", "inbox", "vision", "staff", "jobradar"})
+LOCAL_FIRST = frozenset({"rewind", "war_council", "draft-factory", "moonshot", "staff_watch", "scheduler", "autonomous",
+                         "user_model"})
+PAUSED = frozenset({"curiosity", "review", "inbox", "vision", "staff", "jobradar", "house_rule", "docs_in"})
 
 
 def month_costs(db: Any, today: date) -> dict[str, float]:
@@ -116,6 +118,31 @@ def status(db: Any, today: date, local: bool = False) -> dict[str, Any]:
     line = f"${total:.2f} so far in {today:%B}" + (
         "; over budget: " + ", ".join(f"{p} ({effect(p, local)})" for p in over) if over else "")
     return {"month": today.strftime("%Y-%m"), "total": total, "features": rows, "over": over, "line": line}
+
+
+def pace_heads_up(db: Any, now: Any) -> list[dict[str, Any]]:
+    """One Today line when a budget the user set will be passed before the month ends at this month's pace: the one
+    that runs out first. Nothing without a budget, after it is passed, or in the first four days (too little
+    to pace from)."""
+    today = now.date()
+    days = ((today.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)).day
+    if today.day < 5:
+        return []
+    spent, soon = month_costs(db, today), []
+    for purpose, cap in budgets(db).items():
+        so_far = spent.get(ALIASES.get(purpose, purpose), 0.0)
+        if not 0 < so_far < cap:
+            continue
+        day = math.ceil(cap * today.day / so_far)
+        if day <= days:
+            soon.append((day, purpose, cap, so_far))
+    if not soon:
+        return []
+    day, purpose, cap, so_far = min(soon)
+    on = today.replace(day=max(day, today.day))
+    return [{"key": f"spend:pace:{purpose}:{today:%Y-%m}", "kind": "spend", "icon": "spark", "urgent": False,
+             "text": f"At this month's pace {purpose.replace('_', ' ')} passes its ${cap:.2f} budget on {on:%b} {on.day} "
+                     f"(${so_far:.2f} so far, estimated)", "rank": 4}]
 
 
 PERSON_SOURCES = frozenset({"chat", "voice", "hud", "hud_button", "user", "cli", "console"})

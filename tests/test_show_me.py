@@ -13,6 +13,7 @@ def test_pages_from_plain_words() -> None:
     assert show_request("show me my flight")[0] == "Today"
     assert show_request("go to systems")[0] == "Systems"
     assert show_request("show me upkeep")[0] == "Upkeep"
+    assert show_request("show me my missions") == ("Missions", "Here are your missions.")
 
 
 def test_questions_and_unknown_pages_fall_through() -> None:
@@ -46,3 +47,10 @@ async def test_only_the_asking_screen_moves(settings, clock) -> None:  # type: i
         assert seen == [{"tab": "Fresh start", "client": "phone-abc"}]
     finally:
         await basil.stop()
+
+from basil.cos.instant import _norm
+
+
+def test_a_time_heard_with_a_space_is_one_time() -> None:
+    assert _norm("wake me up at 6 30") == "wake me up at 6:30"
+    assert _norm("set an alarm for 7 45 am") == "set an alarm for 7:45 AM"

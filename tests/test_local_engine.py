@@ -10,7 +10,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from basil.brain import local_engine
+from basil.brain import local_engine, toolparse
 from basil.brain.engine import Brain, Conversation
 from basil.brain.local_engine import LocalEngine, to_openai, tools_for
 from basil.skills.registry import Tool, ToolContext, ToolRegistry, obj_schema
@@ -33,8 +33,43 @@ def tool_call(name: str, args: dict[str, Any], cid: str = "call_1") -> list[dict
             {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": raw[5:]}}]}}]}]
 
 
+def ndjson(chunks: list[dict[str, Any]], stream: bool = True) -> bytes:
+    """The same scripted reply as Ollama's own /api/chat writes it: a line per piece of text, each tool call
+    whole with its arguments as an object, then a "done" line. One JSON object when ``stream`` is off."""
+    texts: list[str] = []
+    calls: dict[int, dict[str, Any]] = {}
+    for c in chunks:
+        for choice in c.get("choices") or []:
+            d = choice.get("delta") or choice.get("message") or {}
+            if d.get("content"):
+                texts.append(d["content"])
+            for tc in d.get("tool_calls") or []:
+                slot = calls.setdefault(tc.get("index", 0), {"id": "", "name": "", "arguments": ""})
+                fn = tc.get("function") or {}
+                slot["id"], slot["name"] = tc.get("id") or slot["id"], fn.get("name") or slot["name"]
+                a = fn.get("arguments") or ""
+                slot["arguments"] += a if isinstance(a, str) else json.dumps(a)
+    made = []
+    for slot in calls.values():
+        try:
+            args: Any = json.loads(slot["arguments"] or "{}")
+        except ValueError:
+            args = slot["arguments"]  # the real server refuses these; the engine's own check is still exercised
+        made.append({"id": slot["id"], "function": {"name": slot["name"], "arguments": args}})
+    if not stream:
+        return json.dumps({"message": {"role": "assistant", "content": "".join(texts), "tool_calls": made},
+                           "done": True, "done_reason": "stop"}).encode()
+    lines: list[dict[str, Any]] = [{"message": {"role": "assistant", "content": t}, "done": False} for t in texts]
+    if made:
+        lines.append({"message": {"role": "assistant", "content": "", "tool_calls": made}, "done": False})
+    lines.append({"message": {"role": "assistant", "content": ""}, "done": True, "done_reason": "stop"})
+    return b"".join(json.dumps(line).encode() + b"\n" for line in lines)
+
+
 class FakeModelServer:
-    """Answers /v1/models and streams scripted /v1/chat/completions replies, recording each request."""
+    """Answers /v1/models and streams scripted /v1/chat/completions replies, recording each request. The same
+    replies come from Ollama's own /api/chat, which the engine uses once the server answers /api/show (the
+    subclasses that play Ollama add it)."""
 
     def __init__(self, replies: list[Any], model: str = "gpt-oss:20b") -> None:
         self.replies = list(replies)
@@ -43,6 +78,7 @@ class FakeModelServer:
         app = web.Application()
         app.router.add_get("/v1/models", self.models)
         app.router.add_post("/v1/chat/completions", self.chat)
+        app.router.add_post("/api/chat", self.native_chat)
         self.server = TestServer(app)
 
     async def models(self, request: web.Request) -> web.Response:
@@ -57,6 +93,14 @@ class FakeModelServer:
         await resp.prepare(request)
         await resp.write(sse(*reply))
         return resp
+
+    async def native_chat(self, request: web.Request) -> web.StreamResponse:
+        body = await request.json()
+        self.requests.append(body)
+        reply = self.replies.pop(0) if self.replies else words("Okay.")
+        if reply == 500:
+            return web.json_response({"error": "model crashed"}, status=500)
+        return web.Response(body=ndjson(reply, body.get("stream", True)), content_type="application/x-ndjson")
 
     async def __aenter__(self) -> "FakeModelServer":
         await self.server.start_server()
@@ -122,7 +166,8 @@ async def test_a_turn_with_a_tool_round_trip(bus, recorder) -> None:  # type: ig
     assert "".join(e["delta"] for e in recorder.of("brain.text")) == "You fly at 5:33 PM."
     sent = fake.requests[0]
     assert sent["model"] == "gpt-oss:20b" and sent["stream"] is True
-    assert [t["function"]["name"] for t in sent["tools"]] == ["calendar_events"]
+    # tool pruning (Dec 14, brain/prune.py): every registered tool is in reach, and so is the search for more
+    assert [t["function"]["name"] for t in sent["tools"]] == ["calendar_events", "unlisted_tool", "search_tools"]
 
 
 def make_brain(settings, bus, client: Any, engine: LocalEngine | None, mode: str) -> Brain:  # type: ignore[no-untyped-def]
@@ -324,7 +369,7 @@ async def test_a_turn_is_cut_on_silence_not_on_length(bus) -> None:  # type: ign
 
     async with _Slow([]) as fake:
         engine = LocalEngine(bus, ToolRegistry(), fake.url, "gpt-oss:20b", system_fn=lambda: "S", stall_s=1.0)
-        text, _ = await engine._stream([], [], "s")
+        text, _, _ = await engine._stream([], [], "s")
         assert text.endswith("k l")  # 1.2 s in all, past the 1 s silence limit
         fake.gap, engine.stall_s = 1.0, 0.2
         with pytest.raises(asyncio.TimeoutError):
@@ -362,16 +407,20 @@ async def test_a_call_written_as_text_runs_and_a_claim_without_one_is_corrected(
         out = await engine.turn(convo, ToolContext(session="phone", source="voice", user_text=ask))
     assert out["text"] == local_engine.NOT_DONE and out["tool_calls"] == []
     assert convo.messages[-1]["content"][0]["text"] == local_engine.NOT_DONE
-    found = local_engine.text_call('Here you go: {"name": "math", "parameters": {"x": "17 * 23"}} done', {"math"})
-    assert found and found["name"] == "math" and json.loads(found["arguments"]) == {"x": "17 * 23"}
-    assert local_engine.text_call("No call here {not json}", {"math"}) is None
-    cut = local_engine.text_call('{"name": "math", "parameters": {"x": 1}', {"math"})  # never closed: sent back as invalid JSON
-    assert cut and cut["name"] == "math" and cut["arguments"] == '{"name": "math", "parameters": {"x": 1}'
+    # 0.2.0 reads calls written as text with brain/toolparse.py (0.1.x had local_engine.text_call)
+    def calls_in(text: str) -> list[dict[str, Any]]:
+        return toolparse.parse(text, {"math"}).calls
+
+    assert calls_in('Here you go: {"name": "math", "parameters": {"x": "17 * 23"}} done') == [
+        {"name": "math", "arguments": {"x": "17 * 23"}}]
+    assert calls_in("No call here {not json}") == []
+    cut = toolparse.parse('{"name": "math", "parameters": {"x": 1}', {"math"})  # never closed: nothing runs
+    assert cut.calls == [] and not cut.complete
     # JSON that isn't a call to one of its tools is an answer: a package.json, or a call it made up
-    assert local_engine.text_call('{"name": "my-app", "version": "1.0.0"}', {"math"}) is None
-    assert local_engine.text_call('{"name": "get_lock", "parameters": {"id": "front"}', {"math"}) is None
-    assert local_engine.text_call('{"name": "math", "name": ["math"], "parameters": {}}', {"math"}) is None
-    assert local_engine.text_call('{"name": "math", "parameters": "17 * 23"}', {"math"}) is None
+    assert calls_in('{"name": "my-app", "version": "1.0.0"}') == []
+    assert calls_in('{"name": "get_lock", "parameters": {"id": "front"}') == []
+    assert calls_in('{"name": "math", "name": ["math"], "parameters": {}}') == []
+    assert calls_in('{"name": "math", "parameters": "17 * 23"}') == []
 
 
 async def test_a_written_call_to_a_tool_it_was_not_given_is_an_answer_not_a_call(bus, recorder) -> None:  # type: ignore[no-untyped-def]
@@ -413,7 +462,8 @@ async def test_a_call_the_model_quotes_from_a_mail_runs_only_on_owners_own_words
         ask = "Set the house mode to away."
         convo = Conversation("phone", messages=[{"role": "user", "content": [{"type": "text", "text": ask}]}])
         out = await engine.turn(convo, ToolContext(session="phone", source="chat", user_text=ask))
-    assert calls == [{"mode": "away"}] and out["text"] == "Away."
+    # the words from before the call stay, with a space before what follows
+    assert calls == [{"mode": "away"}] and out["text"] == "The second email says: Away."
 
 
 async def test_out_of_rounds_with_every_call_failed_keeps_each_call_with_its_result(bus, recorder) -> None:  # type: ignore[no-untyped-def]
@@ -435,7 +485,7 @@ def test_string_booleans_and_numbers_get_the_schema_types() -> None:
     schema = {"properties": {"on": {"type": "boolean"}, "brightness": {"type": "integer"},
                              "level": {"type": "number"}, "room": {"type": "string"}}}
     got = local_engine.coerce({"on": "true", "brightness": "30", "level": "0.5", "room": "30", "x": "y", "color": "", "y": "None"}, schema)
-    assert got == {"on": True, "brightness": 30, "level": 0.5, "room": "30", "x": "y"}
+    assert got == {"on": True, "brightness": 30, "level": 0.5, "room": "30"}  # 0.2.0 drops keys the schema lacks
     assert local_engine.coerce({"brightness": "dim"}, schema) == {"brightness": "dim"}
 
 

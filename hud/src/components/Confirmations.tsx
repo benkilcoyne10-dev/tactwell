@@ -72,7 +72,7 @@ export default function Confirmations({ basil }: { basil: Basil }) {
               />
             )}
             <HoldButton className="btn-primary" disabled={act.busy}
-              onConfirm={() => void act.run(() => post(`/api/confirmations/${p.id}/confirm`, { pin: pins[p.id] }).then(done))}>
+              onConfirm={() => void (navigator.vibrate?.(30), act.run(() => post(`/api/confirmations/${p.id}/confirm`, { pin: pins[p.id] }).then(done)))}>
               Hold to confirm
             </HoldButton>
             <button className="btn" onClick={() => void act.run(() => post(`/api/confirmations/${p.id}/cancel`).then(done))}>

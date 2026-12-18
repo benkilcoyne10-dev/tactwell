@@ -16,6 +16,8 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
+from ..localpack import L
+
 log = logging.getLogger(__name__)
 KEY = "house.maintenance"
 SOON_DAYS = 7
@@ -197,7 +199,7 @@ def register_maintenance_tools(registry: Any, m: Maintenance) -> None:
 
     registry.register(Tool(
         "home_maintenance",
-        "Maple Ave's recurring house jobs (furnace filter, smoke/CO test, detector batteries, water heater flush, "
+        L("Maple Ave's recurring house jobs") + " (furnace filter, smoke/CO test, detector batteries, water heater flush, "
         "gutters, dryer vent), each counted from the date the user actually did it. Actions: list, done (he did a job; "
         "optional date YYYY-MM-DD and every_days), interval (change how often). Use for 'I changed the furnace "
         "filter', 'when's the filter due?', 'change it every 60 days'.",

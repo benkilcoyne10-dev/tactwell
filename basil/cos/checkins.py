@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from datetime import datetime, timedelta
 from typing import Any, Awaitable, Callable
@@ -17,13 +18,31 @@ from typing import Any, Awaitable, Callable
 from ..clock import Clock
 from ..db import Database
 from ..events import EventBus
-from ..nagfilter import OWNERS_WORDS, strip_nags
+from ..hal.simulator import URGENT
+from ..nagfilter import OWNERS_WORDS, below_floor, strip_nags
+from ..repeats import EXEMPT
 from .board import OpenLoops, TaskBoard
+from . import heldevening
+from .daybudget import DayBudget
+from .risingbar import RisingBars
 
 log = logging.getLogger(__name__)
 SpeakFn = Callable[[str, str | None], Awaitable[Any]]
 GATHERING = "notify.gathering"  # ids gathered and not yet sent: a forced restart never runs stop_folding
 RESEND_S = 3600  # a gathered notice older than this stays in the console only
+GAP_CAP_S = 1800.0  # longest a notice waits for a call or meeting to end; then screen and phone only
+GAP_POLL_S = 30.0
+FLOORED = frozenset({"scout"})  # unasked kinds the model writes: the relevance floor (nagfilter.FLOOR) applies
+
+# water, smoke and carbon monoxide are never held for quiet hours, whoever raised them and however
+SAFETY_KINDS = frozenset({"leak", "water", "water_leak", "flood", "smoke", "co", "carbon_monoxide", "fire"})
+HOUSE_KINDS = frozenset({"anomaly", "security", "automation", "senses", "house", "alert"})
+SAFETY_WORDS = re.compile(r"\b(water leak|leak(?:ing|s)?|flood(?:ing|ed)?|water on the floor|smoke|carbon monoxide|"
+                          r"co (?:alarm|detector|level)|fire alarm)\b", re.IGNORECASE)
+
+
+def is_safety(kind: str, text: str) -> bool:
+    return kind in SAFETY_KINDS or (kind in HOUSE_KINDS and bool(SAFETY_WORDS.search(text or "")))
 
 
 def _hm(value: str) -> int:
@@ -53,14 +72,23 @@ class Notifier:
         self.speak = speak
         self.quiet_start = quiet_start
         self.quiet_end = quiet_end
+        self.speaker_rooms: Callable[[], Any] = tuple  # the rooms that have a speaker, set by the app
         self.insights: Any = None  # confirmed patterns (training window), set by the app
         self.flight: Any = None  # flight legs from the calendar (quiet while flying), set by the app
         self.focus: Any = None  # a focus block the user started (cos/focus.py), set by the app
+        self.light_show: Any = None  # light show 2 playing (cos/lightshow.py): nothing non-urgent is said, set by the app
         # Burst folding: non-urgent notices that would be spoken are gathered for ``fold_window_s`` after the
         # last one (never past ``fold_cap_s`` from the first). ``fold_min`` or more go out as one line; fewer go
         # out one by one as usual. 0 turns it off (the default here; the app turns it on).
+        self.daybudget: Any = DayBudget(db, lambda: clock.now().date().isoformat())  # five unasked lines a day
+        self.bars: Any = RisingBars(db)  # three dismissals in a row raise that kind's bar for a week (cos/risingbar.py)
         self.cooldowns: Any = None  # kinds the user keeps marking "not useful" wait longer (cos/cooldown.py), set by the app
         self.hush: Any = None  # text -> text without a topic he muted everywhere (cos/mutes.py), set by the app
+        self.repeats: Any = None  # the repeat guard (basil/repeats.py): no third unasked saying of an unchanged line
+        self.learner: Any = None  # silent learning (memory/silent.py): topics the user keeps ignoring are held back
+        self.senses: Any = None  # where someone probably is, and whether the house is asleep (senses/), set by the app
+        self.busy: Any = None  # () -> True while the user is on a call or in a meeting, set by the app
+        self._waited = False
         self.fold_window_s = 0.0
         self.fold_cap_s = 60.0
         self.fold_min = 3
@@ -73,7 +101,28 @@ class Notifier:
     def quiet(self) -> bool:
         if in_quiet_hours(self.clock.now(), self.quiet_start, self.quiet_end):
             return True
-        return self.flying() or self.training() or self.focusing()
+        return self.flying() or self.training() or self.focusing() or self.showing() or self.sleeping()
+
+    def sleeping(self) -> bool:
+        try:  # an early night or a late morning: the house is asleep outside quiet hours too
+            return bool(self.senses is not None and self.senses.asleep())
+        except Exception:  # noqa: BLE001
+            log.debug("asleep check failed", exc_info=True)
+            return False
+
+    def nearest(self) -> str | None:
+        try:  # the room someone is probably in, when it has a speaker; None is every room, as before
+            return self.senses.speak_room(self.speaker_rooms()) if self.senses is not None else None
+        except Exception:  # noqa: BLE001
+            log.debug("room check failed", exc_info=True)
+            return None
+
+    def showing(self) -> bool:
+        try:  # light show 2 is playing a song for a colour game: hold anything non-urgent until it ends
+            return bool(self.light_show is not None and self.light_show.hushing())
+        except Exception:  # noqa: BLE001
+            log.debug("light show check failed", exc_info=True)
+            return False
 
     def focusing(self) -> bool:
         try:  # The user started a focus block: hold anything non-urgent until it ends
@@ -96,17 +145,30 @@ class Notifier:
             log.debug("training-window check failed", exc_info=True)
             return False
 
+    def in_something(self) -> bool:
+        try:
+            return bool(self.busy is not None and self.busy())
+        except Exception:  # noqa: BLE001 - a broken check never holds a notice
+            log.debug("busy check failed", exc_info=True)
+            return False
+
     async def notify(self, kind: str, text: str, urgent: bool = False, room: str | None = None,
                      speak: bool = True, manual: bool = False, ref: dict[str, Any] | None = None,
-                     push: bool = True) -> dict[str, Any]:
+                     push: bool = True, score: float | None = None) -> dict[str, Any]:
         """Say something unasked (or hold it for quiet hours) and record it.
 
-        ``manual`` means the user just asked for this and is looking at the answer on the screen he asked from:
-        it's recorded, but not spoken aloud or pushed to his phone a second time. ``push=False`` keeps an
+        ``score`` ranks it for the daily budget (cos/daybudget.py); the kind's default is used when it's None.
+
+        ``manual`` means the user just asked for this and is looking at the answer on the screen they asked from:
+        it's recorded, but not spoken aloud or pushed to their phone a second time. ``push=False`` keeps an
         unspoken notice off the phone (a burst-folded one is always spoken, so it ignores this).
         """
+        if not manual and not urgent and is_safety(kind, text):
+            urgent = True  # a leak, smoke or CO: every station, quiet hours or not
         if not manual and kind not in OWNERS_WORDS:
             text = strip_nags(text, kind)  # the model can slip; generic reminders never reach the user unasked
+            if kind in FLOORED and not urgent and below_floor(text, kind):
+                text = ""  # model-written and names nothing specific: default to silence
         if not manual and kind != "reminder" and self.hush is not None:
             try:  # a topic he asked not to hear about anywhere ("no homework talk until Sunday")
                 text = self.hush(text)
@@ -115,6 +177,23 @@ class Notifier:
         if not manual and not text:
             return {"id": None, "kind": kind, "text": "", "spoken": False, "held_for_quiet": False,
                     "urgent": urgent, "manual": manual, "ts": time.time(), "dropped": True}
+        # the welcome-home readout ("presence") checks each of its parts itself, so its greeting is never held back
+        guarded = not manual and not urgent and kind not in EXEMPT and kind != "presence"
+        if guarded and self.learner is not None:
+            try:  # before the repeat guard, so a line held here isn't counted as said
+                if self.learner.holds(kind, text):
+                    log.info("silent learning held back a %s line: %s", kind, text[:160])
+                    return {"id": None, "kind": kind, "text": "", "spoken": False, "held_for_quiet": False,
+                            "urgent": urgent, "manual": manual, "ts": time.time(), "dropped": True, "learned": True}
+            except Exception:  # noqa: BLE001 - learning never stops a notice
+                log.debug("silent learning check failed", exc_info=True)
+        if guarded and self.repeats is not None:
+            try:
+                if not self.repeats.allow(text, where=kind):
+                    return {"id": None, "kind": kind, "text": "", "spoken": False, "held_for_quiet": False,
+                            "urgent": urgent, "manual": manual, "ts": time.time(), "dropped": True, "repeat": True}
+            except Exception:  # noqa: BLE001 - a broken guard never stops a notice
+                log.debug("repeat guard failed", exc_info=True)
         if self.flight is not None and not urgent:
             try:
                 await self.flight.refresh()
@@ -129,15 +208,44 @@ class Notifier:
                     self.cooldowns.raised(kind)
             except Exception:  # noqa: BLE001
                 log.debug("cooldown check failed", exc_info=True)
-        if self.fold_window_s > 0 and speak and not manual and not held and not urgent and not cooled:
-            return await self._gather(kind, text, room, ref)
+        if guarded and not held and not cooled and self.bars is not None and (speak or push):
+            try:  # a kind he dismissed three times in a row: only a line with more to say gets through this week
+                cooled = self.bars.blocks(kind, text, score)
+            except Exception:  # noqa: BLE001
+                log.debug("rising bar check failed", exc_info=True)
+        if guarded and not held and not cooled and (speak or push) and self.daybudget is not None:
+            try:  # one shared daily count of unasked lines; past the cap a line waits for tomorrow's digest
+                if not self.daybudget.admit(kind, text, score):
+                    cur = self.db.execute("INSERT INTO notifications(ts, kind, text, spoken, held_for_quiet) "
+                                          "VALUES(?,?,?,?,?)", (time.time(), kind, text, 0, 0))
+                    over = {"id": int(cur.lastrowid), "kind": kind, "text": text, "spoken": False,
+                            "held_for_quiet": False, "urgent": False, "manual": False, "ts": time.time(),
+                            "over_budget": True, "no_push": True}
+                    await self.bus.publish("notification", over)
+                    return over
+            except Exception:  # noqa: BLE001 - a broken budget never stops a notice
+                log.debug("daily budget check failed", exc_info=True)
+        # it reaches the user now (spoken or on their phone), so what they do next is its outcome
+        learn = guarded and not held and not cooled and (speak or push)
+        if self.fold_window_s > 0 and speak and not manual and not held and not urgent and not cooled \
+                and not (kind in OWNERS_WORDS and self.in_something()):  # his own reminders never wait
+            item = await self._gather(kind, text, room, ref)
+            if learn:
+                self._learn(kind, text, item["id"])
+            return item
         spoken = False
         if speak and not manual and not held and not cooled:
-            spoken = await self._say(text, room)
+            token = URGENT.set(urgent)  # an urgent one plays on every station too
+            try:
+                spoken = await self._say(text, room)
+            finally:
+                URGENT.reset(token)
         cur = self.db.execute("INSERT INTO notifications(ts, kind, text, spoken, held_for_quiet) VALUES(?,?,?,?,?)",
                               (time.time(), kind, text, int(spoken), int(held)))
         item = {"id": int(cur.lastrowid), "kind": kind, "text": text, "spoken": spoken, "held_for_quiet": held,
                 "urgent": urgent, "manual": manual, "ts": time.time()}
+        if learn:
+            self._learn(kind, text, item["id"])
         if cooled:  # recorded for the console, never spoken or pushed
             item["cooled"] = True
         if not push:
@@ -146,6 +254,13 @@ class Notifier:
             item["ref"] = dict(ref)
         await self.bus.publish("notification", item)
         return item
+
+    def _learn(self, kind: str, text: str, notification_id: int) -> None:
+        if self.learner is not None:
+            try:
+                self.learner.sent(kind, text, notification_id)
+            except Exception:  # noqa: BLE001
+                log.debug("silent learning log failed", exc_info=True)
 
     # ------------------------------------------------------------------ burst folding
     async def _gather(self, kind: str, text: str, room: str | None, ref: dict[str, Any] | None) -> dict[str, Any]:
@@ -209,6 +324,10 @@ class Notifier:
             await asyncio.sleep(wait)
         except asyncio.CancelledError:
             return  # a newer notice restarted the window
+        # speak in the gap: wait for the call or meeting to end (a newer notice restarts this, the cap stays)
+        while self.in_something() and time.time() - self._burst_started < GAP_CAP_S:
+            self._waited = True
+            await asyncio.sleep(GAP_POLL_S)
         # From here a newer notice starts its own window: cancelling now would lose what's already taken off the list.
         task, self._flush_task = self._flush_task, None
         if task is not None:
@@ -227,31 +346,37 @@ class Notifier:
 
     async def _send_burst(self) -> list[dict[str, Any]]:
         burst, self._burst = self._burst, []
+        waited, self._waited = self._waited, False
         if not burst:
             return []
-        if len(burst) < self.fold_min:
+        quiet = self.quiet()  # bedtime or a focus block may have started while these waited
+        aloud = not quiet and not self.in_something()  # still busy after the cap: screen and phone only
+        if len(burst) < (2 if waited else self.fold_min):
             out = []
             for entry in burst:
                 item = {k: v for k, v in entry["item"].items() if k != "gathering"}
-                item["spoken"] = await self._say(item["text"], entry["room"])
-                self.db.execute("UPDATE notifications SET spoken=? WHERE id=?", (int(item["spoken"]), item["id"]))
+                item["spoken"] = aloud and await self._say(item["text"], entry["room"])
+                item["held_for_quiet"] = quiet
+                self.db.execute("UPDATE notifications SET spoken=?, held_for_quiet=? WHERE id=?",
+                                (int(item["spoken"]), int(quiet), item["id"]))
                 await self.bus.publish("notification", item)
                 self._sent([item["id"]])
                 out.append(item)
             return out
         texts = [b["item"]["text"].strip() for b in burst]
         shown = [t if t.endswith((".", "!", "?")) else t + "." for t in texts[:5]]
-        line = f"{len(texts)} things just came in. " + " ".join(shown)
+        lead = "came in while you were busy" if waited else "just came in"
+        line = f"{len(texts)} things {lead}. " + " ".join(shown)
         if len(texts) > 5:
             line += f" Plus {len(texts) - 5} more in the console."
         room = next((b["room"] for b in burst if b["room"]), None)
-        spoken = await self._say(line, room)
+        spoken = aloud and await self._say(line, room)
         ids = [b["item"]["id"] for b in burst]
         cur = self.db.execute("INSERT INTO notifications(ts, kind, text, spoken, held_for_quiet) VALUES(?,?,?,?,?)",
-                              (time.time(), "burst", line, int(spoken), 0))
+                              (time.time(), "burst", line, int(spoken), int(quiet)))
         marks = ",".join("?" * len(ids))
         self.db.execute(f"UPDATE notifications SET seen=1 WHERE id IN ({marks})", ids)  # the combined line carries them
-        item = {"id": int(cur.lastrowid), "kind": "burst", "text": line, "spoken": spoken, "held_for_quiet": False,
+        item = {"id": int(cur.lastrowid), "kind": "burst", "text": line, "spoken": spoken, "held_for_quiet": quiet,
                 "urgent": False, "manual": False, "ts": time.time(), "folded": ids,
                 "folded_kinds": sorted({b["item"]["kind"] for b in burst})}
         await self.bus.publish("notification", item)
@@ -261,6 +386,8 @@ class Notifier:
     async def _say(self, text: str, room: str | None) -> bool:
         if self.speak is None:
             return False
+        if room is None and not URGENT.get():  # an urgent one is for the whole house
+            room = self.nearest()
         try:
             result = await self.speak(text, room)
         except Exception:  # noqa: BLE001
@@ -418,7 +545,23 @@ class CheckinService:
                 return slot
         return None
 
+    async def evening_held(self) -> dict[str, Any] | None:
+        """From 19:00, once a day: the lines the daily budget held come out as one short line (or nothing)."""
+        now = self.clock.now()
+        today = now.date().isoformat()
+        budget = getattr(self.notifier, "daybudget", None)
+        if budget is None or self.notifier.quiet() \
+                or not heldevening.due(now.strftime("%H:%M"), self.db.get_setting("notify.held_done", ""), today):
+            return None
+        self.db.set_setting("notify.held_done", today)
+        text = heldevening.compose(budget.take_waiting(), today)
+        return await self.notifier.notify("digest", text, push=True) if text else None
+
     async def tick(self) -> dict[str, Any] | None:
+        try:
+            await self.evening_held()
+        except Exception:  # noqa: BLE001 - the evening line never stops a check-in
+            log.debug("evening held line failed", exc_info=True)
         slot = self.due_slot()
         if slot is None:
             return None

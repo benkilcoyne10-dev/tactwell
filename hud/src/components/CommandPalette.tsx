@@ -5,6 +5,7 @@ import { api, post } from "../api";
 import { runCheckin } from "../checkin";
 import type { Basil } from "../useBasil";
 import Icon from "./Icon";
+import { useModalFocus } from "./useModalFocus";
 import { contextCommandIds, paletteOrder, pushRecent } from "../lib";
 import { controllable, thermostatSteps, unlockedDoors } from "../truth";
 
@@ -22,6 +23,7 @@ export default function CommandPalette({ basil, tabs, onTab, onAmbient }: {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement | null>(null);
+  const box = useModalFocus(open); // Escape is handled with Ctrl+K below
   const [recent, setRecent] = useState<string[]>(() => {
     try { const r = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); return Array.isArray(r) ? r.filter((x) => typeof x === "string") : []; }
     catch { return []; }
@@ -51,11 +53,12 @@ export default function CommandPalette({ basil, tabs, onTab, onAmbient }: {
     list.push({ id: "ambient", title: "Ambient display", group: "Navigate", icon: "expand", hint: "full-screen clock", run: onAmbient });
     if (house) {
       for (const [key, room] of Object.entries(house.rooms)) {
+        if (room.no_light) continue;
         list.push({ id: `light:${key}`, title: `${room.light.on ? "Turn off" : "Turn on"} ${room.name.toLowerCase()} light`, group: "House",
           icon: "bulb", hint: room.light.on ? `${room.light.brightness}%` : "off", run: () => device({ kind: "light", room: key, on: !room.light.on }) });
       }
       list.push({ id: "lights:off", title: "All lights off", group: "House", icon: "bulb",
-        run: () => Object.keys(house.rooms).forEach((k) => device({ kind: "light", room: k, on: false })) });
+        run: () => Object.keys(house.rooms).filter((k) => !house.rooms[k].no_light).forEach((k) => device({ kind: "light", room: k, on: false })) });
       for (const [key, lock] of Object.entries(house.locks)) {
         if (!lock.locked) list.push({ id: `lock:${key}`, title: `Lock ${lock.name.toLowerCase()}`, group: "House", icon: "lock", run: () => device({ kind: "lock", door: key, locked: true }) });
       }
@@ -88,9 +91,10 @@ export default function CommandPalette({ basil, tabs, onTab, onAmbient }: {
     if (!open) return;
     let live = true;
     void api<{ suggest?: Suggestion[] }>("/api/today").then((r) => { if (live) setSuggest(r.suggest ?? []); }).catch(() => {});
-    void api<{ groups?: typeof caps }>("/api/capabilities").then((r) => { if (live) setCaps(r.groups ?? []); }).catch(() => {});
+    // the capability map is the first owner's (basil/generic.py): a new install has no such route, so don't ask
+    if (owner) void api<{ groups?: typeof caps }>("/api/capabilities").then((r) => { if (live) setCaps(r.groups ?? []); }).catch(() => {});
     return () => { live = false; };
-  }, [open]);
+  }, [open, owner]);
   const fromToday = useMemo<Command[]>(() => suggest.map((s) => ({
     id: `suggest:${s.key}`, title: s.text, group: "Suggested", icon: s.icon || "spark", hint: s.detail,
     run: () => (s.action ? void post(s.action.post, s.action.body).then(() => basil.refresh()) : onTab(s.tab)),
@@ -126,6 +130,7 @@ export default function CommandPalette({ basil, tabs, onTab, onAmbient }: {
   }));
   const items = [...matches, ...recalled, ...(ask ? [ask] : [])];
   useEffect(() => setSel(0), [q]);
+  useEffect(() => { document.getElementById(`palette-row-${sel}`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
   if (!open) return null;
 
   const choose = (c: Command | undefined) => {
@@ -140,10 +145,11 @@ export default function CommandPalette({ basil, tabs, onTab, onAmbient }: {
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/55 px-4 pt-[12vh] backdrop-blur-sm animate-rise" onClick={() => setOpen(false)}>
       <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-edge-strong bg-panel shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]" onClick={(e) => e.stopPropagation()}
-        role="dialog" aria-label="Command palette">
+        ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Command palette">
         <div className="flex items-center gap-3 border-b border-edge px-4 py-3">
           <Icon name="spark" size={16} className="text-glow" />
-          <input aria-label="Command or question" ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Type a command, or ask ${NAME} anything…`}
+          <input aria-label="Command or question" ref={input} role="combobox" aria-expanded="true" aria-controls="palette-list"
+            aria-activedescendant={items[sel] ? `palette-row-${sel}` : undefined} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Type a command, or ask ${NAME} anything…`}
             className="flex-1 bg-transparent text-[15px] text-text outline-none placeholder:text-faint"
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(items.length - 1, s + 1)); }
@@ -152,11 +158,11 @@ export default function CommandPalette({ basil, tabs, onTab, onAmbient }: {
             }} />
           <kbd className="rounded-md border border-edge bg-raised px-1.5 py-0.5 font-mono text-[10px] text-faint">Esc</kbd>
         </div>
-        <ul className="max-h-[50vh] overflow-y-auto p-1.5">
+        <ul id="palette-list" role="listbox" aria-label="Commands" className="max-h-[50vh] overflow-y-auto p-1.5">
           {items.length === 0 && <li className="px-3 py-6 text-center text-sm text-faint">Nothing matches. Type a question to ask {NAME}.</li>}
           {items.map((c, i) => (
-            <li key={c.id}>
-              <button onMouseEnter={() => setSel(i)} onClick={() => choose(c)}
+            <li key={c.id} role="presentation">
+              <button id={`palette-row-${i}`} role="option" aria-selected={i === sel} onMouseEnter={() => setSel(i)} onClick={() => choose(c)}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors ${i === sel ? "bg-raised text-text" : "text-dim"}`}>
                 <Icon name={c.icon} size={16} className={i === sel ? "text-glow" : "text-faint"} />
                 <span className="flex-1 truncate">{c.title}</span>

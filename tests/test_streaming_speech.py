@@ -152,6 +152,11 @@ async def test_pipeline_streams_voice_replies(monkeypatch):
     from basil.voice.pipeline import VoicePipeline
     from basil.voice.wakeword import WakeWordMatcher
 
+    from basil.voice import streaming
+
+    # the opening cut follows the learned render speed, which earlier tests move: pin it
+    monkeypatch.setitem(streaming.SPEED, "overhead", 0.6)
+    monkeypatch.setitem(streaming.SPEED, "per_char", 0.035)
     bus, tts, speakers = EventBus(), FakeTTS(), FakeSpeakers()
     said: list[dict] = []
     bus.subscribe("voice.say", lambda e: said.append(e.data))
@@ -160,6 +165,7 @@ async def test_pipeline_streams_voice_replies(monkeypatch):
         available = True
 
         async def ask(self, text, session, source, room):
+            await bus.publish("brain.turn_start", {"session": session, "text": text})
             await _stream(bus, session, "The kitchen light is on now. Anything else?")
             return SimpleNamespace(text="The kitchen light is on now. Anything else?")
 
@@ -174,5 +180,7 @@ async def test_pipeline_streams_voice_replies(monkeypatch):
     assert speakers.clients == ["phone123"]  # only the asking HUD plays the reply
     assert result.handled_by == "brain"
     # a two-line reply is one clip: two short clips would each pay the fixed render cost and leave a gap
-    assert [t for t, _ in speakers.played] == ["The kitchen light is on now. Anything else?"]
+    # "Anything else?" after the answer is a question nobody needed (basil/voice/othervoice.py): it isn't spoken
+    assert [t for t, _ in speakers.played] == ["The kitchen light is on now."]
     assert said and said[-1]["has_audio"] and said[-1]["streamed"] == 1
+    assert said[-1]["left_s"] >= 0  # seconds of speech still to play: the screens stay up that long

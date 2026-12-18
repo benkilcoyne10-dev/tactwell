@@ -12,13 +12,14 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from ..cos._extra import extra
+from ..localpack import L, own
 from .policy import tier
 
 MAX_ACTIVE = 12
 EFFORTS = ("low", "medium", "high")
 DAYS = ("daily", "weekdays", "weekends")
 NAME_RE = re.compile(r"^[A-Z][A-Za-z]{1,19}$")
-RESERVED = {"basil", "staff", "everyone", "team"}
+RESERVED = own("roster.reserved", {"basil", "staff", "everyone", "team"})
 HIRED_KEY = "staff.starters_hired"
 ADDED_KEY = "staff.added.{}"  # one per later hire: set once he's been hired (or was already here)
 
@@ -310,7 +311,7 @@ STARTERS: list[dict[str, Any]] = [
     {
         "name": "Ginger", "emoji": "\U0001F4AA", "title": "Training and coaching assistant", "effort": "low",
         "brief": (
-            "Help the user run Acme Coaching and train himself. Build sessions and progressions from his own lift log "
+            L("Help the user run Acme Coaching") + " and train himself. Build sessions and progressions from his own lift log "
             "(lift_history, lift_next), check readiness before hard days (training_today, health_summary), respect "
             "his neck and shoulder pain patterns, and keep coaching clients moving (who's due a check-in, what a "
             "client's next block should be). Use the lifting calculators when they're available. Not medical "
@@ -326,8 +327,8 @@ STARTERS: list[dict[str, Any]] = [
             "contrarian, affectionate under the sass. You sign off as Cayenne."),
         "brief": (
             "Shake up the user's routine in good ways. Your moves: a dare or side quest he can actually do today or this "
-            "week (a new route for a ruck, a Springfield spot he's never tried, calling Nia out of the blue, a no-phone "
-            "hour, a cold plunge, a yes-day with Sam); a plot twist that flips a plan into something fun; the "
+            + L("week (a new route for a ruck, a Springfield spot he's never tried, calling Nia out of the blue, a no-phone "
+                "hour, a cold plunge, a yes-day with Sam);") + " a plot twist that flips a plan into something fun; the "
             "devil's advocate when he's about to decide something; a friendly roast built on his real data (the "
             "newsletter pile, a late night his sleep data caught). Check his calendar, weather, energy and "
             "pain patterns first so the idea fits his actual day. Rules: no pranks on other people and nothing that "

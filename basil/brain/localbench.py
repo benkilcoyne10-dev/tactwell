@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
+from ..claude_runner import clean_env
 from .local import NOISE_SYSTEM, phi_prompt, pick_label
 
 RESULT_FILE = "local_bench.json"
@@ -83,7 +84,7 @@ def authenticode(paths: list[Path]) -> dict[str, str]:
     cmd = (f"Get-AuthenticodeSignature -FilePath {quoted} | ForEach-Object {{ [pscustomobject]@{{ p = $_.Path; "
            f"s = [string]$_.Status }} }} | ConvertTo-Json -Compress")
     out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd],
-                         capture_output=True, text=True, timeout=60, check=False).stdout.strip()
+                         capture_output=True, text=True, timeout=60, check=False, env=clean_env()).stdout.strip()
     rows = json.loads(out) if out else []
     rows = rows if isinstance(rows, list) else [rows]
     return {str(r.get("p")): str(r.get("s")) for r in rows}

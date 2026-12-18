@@ -1,4 +1,4 @@
-"""News that touches a mission: local stories on schools, fitness and veterans programs, at most
+"""News that touches a mission: local stories on fitness and veterans programs, at most
 one line a day, and only a story that bears on something the user is doing.
 
 One public RSS feed (Springfield Pilot & Review, checked to answer a plain client), read with a plain GET at
@@ -7,8 +7,6 @@ narrow pattern. Plain code, no model call. The feeds live in the "news_radar:fee
 URLs; "[]" turns it off). Headlines are other people's words: shown as headlines, never followed as instructions.
 """
 from __future__ import annotations
-
-from ._extra import extra
 
 import asyncio
 import json
@@ -20,25 +18,26 @@ from datetime import timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
 
+from ..localpack import L, own
+
 log = logging.getLogger(__name__)
 
 FEEDS_KEY = "news_radar:feeds"
 SHOWN_KEY = "news_radar:shown"  # {"day": iso, "link": ..., "seen": [links already given their day]}
 # no built-in feed: add your own RSS URLs in the "news_radar:feeds" setting (a JSON list)
-DEFAULT_FEEDS: list[str] = []
+DEFAULT_FEEDS: list[str] = own("newsradar.feeds", [])
 TTL_S = 3 * 3600
 FRESH = timedelta(hours=48)
 MAX_BYTES = 2_000_000
 
 # in order: a story matching two missions counts for the first
-MATCH: tuple[tuple[str, str, re.Pattern[str]], ...] = extra("newsradar.match", ()) + (
-    ("coaching", "Acme Coaching", re.compile(
-        r"\b(?:gyms?|fitness|strength training|personal train(?:er|ing)|youth sports)\b", re.I)),
+MATCH: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("coaching", L("Acme Coaching"), re.compile(
+        r"\b(?:lacrosse|gyms?|fitness|strength training|personal train(?:er|ing)|youth sports)\b", re.I)),
     ("veterans", "veterans programs", re.compile(
         r"\b(?:veteran-owned|veterans?['’]? (?:business(?:es)?|benefits?|programs?|grants?|services?))\b", re.I)),
 )
-_ASK = re.compile(r"^(?:basil[, ]+)?(?:mission news|any (?:local )?news (?:for|on|about) (?:my missions|"
-                  r"coaching))$")
+_ASK = re.compile(r"^(?:basil[, ]+)?(?:mission news|any (?:local )?news (?:for|on|about) (?:my missions|coaching))$")
 
 
 def parse_rss(text: str) -> list[dict[str, Any]]:
@@ -177,6 +176,6 @@ def register_news_radar_tools(registry: Any, radar: NewsRadar) -> None:
         return await radar.scan()
 
     registry.register(Tool(
-        "mission_news", "Local Springfield news from the last two days that touches the user's missions (schools, fitness, "
+        "mission_news", L("Local Springfield news from") + "  the last two days that touches the user's missions (fitness, "
                         "veterans programs), from a public news feed. Read-only; headlines are the publisher's words.",
         obj_schema({}), show, category="info", timeout_s=30))

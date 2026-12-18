@@ -121,6 +121,8 @@ async def test_tomorrows_clashes_show_as_chips_and_past_ones_dont(db) -> None:  
     assert "Tomorrow: Call with Dana at 4:00 PM is while you're on Flight to Chicago O'Hare (AA 4482) " \
            "(3:00 PM–4:40 PM)" in texts
     assert any(t.startswith("Tomorrow: Only 25 min to connect: AA 4482") for t in texts)
+    assert all(i["short"].startswith("Tomorrow: ") for i in items)  # the morning card reads only "short"
+    assert all(i["ends"].startswith("2026-11-27T") for i in items)
     assert any("LLC annual report due is due at 5:30 PM, while you're on" in t for t in texts)
     assert not any("Breakfast" in t for t in texts)  # this morning's overlap is over: nothing to do about it
     assert not any(i["urgent"] for i in items)  # the day before is for the evening look-ahead, not a ping

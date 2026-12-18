@@ -43,6 +43,7 @@ UNPICKED_S = 26 * 3600  # still untouched after a whole night: the builder may b
 HOLD_S = 12 * 3600  # "not tonight": a held request is back in the next night's queue
 MAX_REQUEST = 2000
 MAX_SUMMARY = 400
+ARCHIVE_S = 30 * 86400  # closed this long ago: moved to archive/, so listing stops parsing it
 WINDOW_START = dtime(21, 0)  # the overnight builder's first fire...
 WINDOW_END = dtime(5, 40)  # ...and its last
 PY = r".\.venv\Scripts\python.exe"
@@ -204,9 +205,10 @@ class ClaudeInbox:
     # ------------------------------------------------------------------ reading
     def get(self, rid: str) -> dict[str, Any] | None:
         try:
-            return self._read(self._path(rid))
+            path = self._path(rid)
         except KeyError:
             return None
+        return self._read(path) or self._read(self.root / "archive" / path.name)
 
     def all(self, limit: int | None = None) -> list[dict[str, Any]]:
         """Newest first."""
@@ -349,6 +351,35 @@ class ClaudeInbox:
             self._write(rec)
         return rec
 
+    # ------------------------------------------------------------------ old ones
+    def _finished_long_ago(self, rec: dict[str, Any]) -> bool:
+        """Closed over ARCHIVE_S ago with nothing left to say or ask."""
+        status = rec.get("status")
+        over = (status in {"done", "failed", "cancelled"} and rec.get("announced")) or (
+            status == "needs_you" and rec.get("answered"))
+        if not over:
+            return False
+        try:
+            closed = datetime.fromisoformat(str(rec.get("closed_at"))).timestamp()
+        except ValueError:
+            return False
+        return self._time() - closed > ARCHIVE_S
+
+    def archive_old(self) -> int:
+        """Move long-finished requests to archive/ (nothing is deleted; ``get`` still finds them)."""
+        if not any(self._finished_long_ago(r) for r in self._all_unlocked()):
+            return 0
+        moved = 0
+        with self._locked():
+            archive = self.root / "archive"
+            archive.mkdir(exist_ok=True)
+            for rec in self._all_unlocked():
+                if self._finished_long_ago(rec):
+                    path = self._path(rec["id"])
+                    os.replace(path, archive / path.name)
+                    moved += 1
+        return moved
+
     # ------------------------------------------------------------------ the changelog backstop
     def _runs(self) -> list[dict[str, Any]]:
         if self.changelog is None or not self.changelog.is_file():
@@ -368,6 +399,7 @@ class ClaudeInbox:
         from .roadmap import NOT_STARTED
 
         changed: list[dict[str, Any]] = []
+        self.archive_old()
         if not any(r.get("status") in OPEN for r in self._all_unlocked()):
             return changed
         runs = self._runs() if runs is None else runs

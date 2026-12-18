@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import os
 
+from .localpack import own
+
 
 def desk_mic_name() -> str:
-    return os.environ.get("BASIL_DESK_MIC", "").strip() or "desk mic"
+    return os.environ.get("BASIL_DESK_MIC", "").strip() or own("desk.mic", "desk mic")
 
 
 def desk_speaker_name() -> str:
-    return os.environ.get("BASIL_DESK_SPEAKER", "").strip() or "desk speaker"
+    return os.environ.get("BASIL_DESK_SPEAKER", "").strip() or own("desk.speaker", "desk speaker")

@@ -21,5 +21,5 @@ def test_headers_are_tiles() -> None:
 def test_the_count_and_filters_stay_in_the_header_tile() -> None:
     start = SRC.index("title={`${NAME}'s roadmap`}")
     head = SRC[start:SRC.index("</Card>", start)]
-    assert "{data.done} shipped · {data.open} to go" in head
+    assert "<CountUp value={data.done} /> shipped · <CountUp value={data.open} /> to go" in head
     assert 'placeholder="Search the roadmap"' in head and "★ Starred" in head

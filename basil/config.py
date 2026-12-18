@@ -180,6 +180,7 @@ class Settings:
     kokoro_voices: str = "voices/kokoro/voices-v1.0.bin"
     kokoro_speed: float = 1.0
     kokoro_fast: bool = True  # use kokoro-v1.0.int8.onnx beside the model when it's there (30% faster, same voice)
+    offline_voice: str = ""  # "piper": the local voice behind a cloud one is Piper (~0.2 s to start), not Kokoro
     backup_model: str = ""  # the backup brain's model folder (from_env: models/phi-3.5-mini-int4); empty = off
     env_file: str = ""  # the .env that was loaded, so the key box writes the same one; empty = none was
     local_llm_url: str = ""  # an OpenAI-compatible model server (from_env: Ollama on this PC); empty = off
@@ -192,6 +193,7 @@ class Settings:
     music_near: str = "pc"  # the mic that shares a room with the music speaker: pc, tablet, both or none (Settings)
     local_webcam: bool = False
     wake_word: str = IDENT
+    wake_by_name: bool = False  # wake on the chosen name without "hey" too (basil/voice/byname.py)
     follow_up_s: float = 8.0
     wake_model: str = ""          # openWakeWord .onnx for "basil" (hands-free mic only)
     wake_threshold: float = 0.7       # openWakeWord: 0.65-0.85 with two frames in a row (Dec 7 research)
@@ -351,6 +353,7 @@ class Settings:
             kokoro_voices=env.get("KOKORO_VOICES", "voices/kokoro/voices-v1.0.bin"),
             kokoro_speed=_float(env, "KOKORO_SPEED", 1.0),
             kokoro_fast=_bool(env, "KOKORO_FAST", True),
+            offline_voice=env.get("BASIL_OFFLINE_VOICE", "").strip().lower(),
             backup_model=env.get("BASIL_BACKUP_MODEL", "models/phi-3.5-mini-int4"),
             local_llm_url=env.get("BASIL_LOCAL_LLM_URL", "http://127.0.0.1:11434/v1"),
             # "tactwell" is the name the installer gives its copy of llama3.2 (installer/common.ps1 $AppModel). It was
@@ -366,6 +369,7 @@ class Settings:
             music_near=(env.get("BASIL_MUSIC_NEAR", "pc").strip().lower() or "pc"),
             local_webcam=_bool(env, "BASIL_LOCAL_WEBCAM", False),
             wake_word=env.get("BASIL_WAKE_WORD", IDENT),
+            wake_by_name=_bool(env, "BASIL_WAKE_BY_NAME", False),
             follow_up_s=_float(env, "BASIL_FOLLOW_UP_SECONDS", 8.0),
             wake_model=env.get("BASIL_WAKE_MODEL", "").strip() or mic_default("wake"),
             wake_threshold=_float(env, "BASIL_WAKE_THRESHOLD", 0.7),

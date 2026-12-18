@@ -70,8 +70,8 @@ SWITCHES: dict[str, dict[str, Any]] = {
     "23-hours-into-missions": {"label": "Hours into missions", "off": "Hides the hours-this-week card on Missions "
                                "and \"where did my hours go?\" goes back to the brain.",
                                "routes": ["/api/mission-hours"]},
-    "23-captain-s-log": {"label": "Captain's log", "off": "Hides the captain's log on Memory and \"what did I do "
-                         "last Tuesday?\" goes back to the brain. Entries already written stay.",
+    "23-captain-s-log": {"label": "Captain's log", "off": "Hides the captain's log on Memory, stops dictation, "
+                         "and \"what did I do last Tuesday?\" goes back to the brain. Entries already written stay.",
                          "routes": ["/api/captains-log"]},
     "23-monthly-letter-from-basil": {"label": "Monthly letter", "off": "Hides the monthly letter on Memory. Letters "
                                      "already written stay, and you can still ask for one.", "routes": ["/api/letter"]},

@@ -71,6 +71,9 @@ class NoHome(SmartHomeProvider):
                         color: str | None = None, source: str = "user") -> dict[str, Any]:
         return await self._offline()
 
+    async def set_switch(self, name: str, on: bool, source: str = "user") -> dict[str, Any]:
+        return await self._offline()
+
     async def set_lock(self, door: str, locked: bool, source: str = "user") -> dict[str, Any]:
         return await self._offline()
 

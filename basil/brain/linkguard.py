@@ -5,12 +5,15 @@ A mail or page can ask the model to write a link or picture with the user's data
 fetches pictures) sends that data out. So once a turn has read outside text, a link, picture or mailto in the reply
 is kept only if it appears, as written, in what this turn read, its live context or what the user said. Any other link is
 shown as its label and the site's name, without the address. Turns that read nothing outside are never touched.
+A saved password or code the person didn't ask for is taken out the same way (brain/secretguard.py).
 """
 from __future__ import annotations
 
 import html
 import re
 from urllib.parse import unquote, urlsplit
+
+from .secretguard import SecretGuard
 
 # a Markdown picture or link, or a bare address (http, https, www., mailto:)
 LINK = re.compile(r"(!?)\[([^\]\n]{0,300})\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))+)>?(?:\s+\"[^\"\n]*\")?\s*\)"
@@ -36,16 +39,20 @@ def _host(url: str) -> str:
 
 
 class LinkGuard:
-    def __init__(self, user_text: str = "") -> None:
+    def __init__(self, user_text: str = "", *, said: str = "", seen: str = "") -> None:
         self.active = False
         self.corpus = _forms(user_text or "")
         self.left_out = 0
         self._tail = ""
+        # said: the person's own words this turn; seen: what the model can see that isn't outside text
+        self.secrets = SecretGuard(said, seen)
 
     def read(self, text: str, outside: bool) -> None:
         """A tool result this turn: everything read can be quoted back; outside text switches the guard on."""
         self.corpus += "\n" + _forms(str(text))
         self.active = self.active or outside
+        if not outside:
+            self.secrets.add(str(text))
 
     def _kept(self, url: str) -> bool:
         u = url.rstrip(_END) or url
@@ -58,6 +65,13 @@ class LinkGuard:
     def clean(self, text: str) -> str:
         if not self.active or not text:
             return text
+        return self.secrets.clean(self._links(text))
+
+    def scrub(self, text: str) -> str:
+        """The finished reply, before it is kept: only the secrets, the links were seen to while it streamed."""
+        return self.secrets.clean(text) if self.active else text
+
+    def _links(self, text: str) -> str:
 
         def swap(m: re.Match[str]) -> str:
             if m.group(3) is not None:  # Markdown
@@ -100,8 +114,8 @@ class LinkGuard:
                 cut = m.start()
                 break
         self._tail = text[cut:]
-        return self.clean(text[:cut])
+        return self.secrets.feed(self._links(text[:cut]))
 
     def drain(self) -> str:
         rest, self._tail = self._tail, ""
-        return self.clean(rest)
+        return self.secrets.feed(self._links(rest)) + self.secrets.drain()

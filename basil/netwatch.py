@@ -41,7 +41,8 @@ ANNOUNCE_MIN = 7        # outages this long or longer get a "back" notice
 FAST_EVERY_S = 5        # the cheap line check (offline mode)
 FAST_MISSES = 2         # misses in a row before it counts as offline
 FAST_TIMEOUT_S = 2.0    # a lookup or connect slower than this is a miss (Windows waits 20-30 s on dead DNS)
-OFFLINE_REPLY = "I'm offline, so no email, Docs or Spotify. Lights, locks, timers and reminders still work."
+OFFLINE_REPLY = "I'm offline, so no email, Docs or Spotify. Lights, timers and reminders still work."
+NO_MIND_REPLY = "I'm offline, so I need the internet for that one. Lights, timers and reminders still work."
 # asks that need the internet: answered with OFFLINE_REPLY while offline, never handed to a model that can't do them
 _CLOUD_ASK = re.compile(
     r"\b(?:e-?mails?|gmail|inbox|google (?:docs?|drive|sheets?|slides?)|docs?|spreadsheet|calendar|"
@@ -64,6 +65,7 @@ class NetWatch:
                  time_fn: Any = time.time, sleep_fn: Any = None, fast_probe: Any = None,
                  fast_timeout_s: float = FAST_TIMEOUT_S) -> None:
         self.db, self.bus, self.notify = db, bus, notify
+        self.saved: list[Any] = []  # text -> the last saved reading's line, or None
         self._probe = probe or self._https_probe
         self._fast_probe = fast_probe or self._line_probe
         self.fast_timeout_s = fast_timeout_s
@@ -177,7 +179,13 @@ class NetWatch:
 
     async def offline_instant(self, t: str, person: bool) -> tuple[str, str] | None:
         """Offline, a cloud ask gets the honest line at once (an instant answer), not a model's guess."""
-        if not self.offline() or not _CLOUD_ASK.search(t or ""):
+        if not self.offline():
+            return None
+        for saved in self.saved:  # an ask Basil has a last reading for says that, with its time
+            line = saved(t or "")
+            if line:
+                return line, "offline"
+        if not _CLOUD_ASK.search(t or ""):
             return None
         log.info("offline: %r needs the internet; said so", (t or "")[:60])
         return OFFLINE_REPLY, "offline"
@@ -245,7 +253,7 @@ class NetWatch:
     # ------------------------------------------------------------------ "is the internet down?", in code
     _ASK = re.compile(r"^(?:is (?:the )?(?:internet|wifi|wi-fi|network)(?: connection)? (?:down|up|out|working|ok|okay)"
                       r"|(?:how'?s|how is) (?:the )?(?:internet|wifi|wi-fi|network|connection)"
-                      r"|(?:are we|am i) (?:online|offline)|is the fiber (?:down|up|working))\??$", re.I)
+                      r"|(?:are (?:we|you)|am i) (?:online|offline|(?:still )?connected(?: to the (?:internet|wifi|wi-fi))?)|is the fiber (?:down|up|working))\??$", re.I)
 
     async def instant(self, t: str, person: bool) -> tuple[str, str] | None:
         if not self._ASK.match(t.strip()):

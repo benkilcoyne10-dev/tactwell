@@ -20,12 +20,32 @@ FILLERS = {"um", "umm", "uh", "uhh", "er", "erm"}  # "Um, hey Basil, …" (the C
 TURNS = {"but", "then", "actually", "and", "so", "now", "well"}  # "…but hey basil, list my tasks" (C8)
 # real words close enough to pass the fuzzy match, never heard for the user's "Basil" in the logs
 NOT_NAMES = {"brazil", "hazel", "basin", "base", "bases", "basis", "baste", "bastes", "basted", "bezel", "bailey",
-             "bail", "bails", "babel", "basie", "basie'll", "vasil", "vasily", "vassil"}
+             "bail", "bails", "babel", "basie", "basie'll", "vasil", "vasily", "vassil",
+             "based", "basic", "basal", "baser", "bagel", "easel"}  # "Based on what they said" (review)
 # The false-wake test: the R6 and C1 near misses ("Hey, baste it", "Okay, Vasil, your serve")
 # "Basil plants hate the cold": the herb, not him, when one of these follows a bare "basil" with no comma between
 HERB_WORDS = {"and", "plant", "plants", "leaf", "leaves", "pesto", "seeds", "sauce", "oil", "grows"}
 # ...and someone called Basil, talked about: one of these, or a surname, right after a bare "Basil" with no comma
 THIRD_PERSON = {"is", "was", "has", "had", "says", "said", "played", "plays", "owns", "owned", "and"}
+# ...but "Basil is the speaker connected?" is a question to it whose "hey" the mic cut off, and a capital on one of
+# these is the start of a request ("Basil What's the weather?"), not a surname
+ASKED = re.compile(r"\W*(?:is|was|has|had)\s+(?:the|my|it|that|this|there|any|anyone|anybody|everything|he|she|your|our)\b.*\?\s*$", re.I)
+REQUEST_WORDS = {"what", "what's", "whats", "who", "who's", "when", "when's", "where", "where's", "why", "how", "how's", "which",
+                 "can", "could", "would", "will", "do", "does", "did", "are", "am", "should", "play", "pause", "stop", "skip",
+                 "turn", "set", "add", "remind", "tell", "show", "open", "start", "put", "cancel", "restart", "call", "text",
+                 "read", "give", "make", "find", "check", "let's", "please"}
+
+# ...and a request starts right after it ("Basil, mint and thyme." is a list of herbs)
+LATER_ASKS = REQUEST_WORDS | {"dim", "lock", "unlock", "close", "is", "mark", "move", "remember", "lower", "raise"}
+
+def for_name(name: str, by_name: bool = False) -> "WakeWordMatcher":
+    """The matcher for the assistant's name: with ``by_name`` (BASIL_WAKE_BY_NAME), a chosen name wakes it without
+    "hey" too (basil/voice/byname.py). "Basil" keeps the rules below either way."""
+    if by_name and name.lower() != "basil":
+        from .byname import NameWakeMatcher
+
+        return NameWakeMatcher(name)  # type: ignore[return-value]
+    return WakeWordMatcher(name)
 
 
 def _tokens(text: str) -> list[str]:
@@ -36,7 +56,10 @@ class WakeWordMatcher:
     def __init__(self, word: str = "basil", variants: tuple[str, ...] = DEFAULT_VARIANTS,
                  fuzz: float = 0.8, search_tokens: int = 4) -> None:
         self.basil = word.lower() == "basil"
-        self._named = re.compile(r"\b(?:basil|%s)\b" % r"[\s-]+".join(map(re.escape, re.split(r"[ -]", word.lower()))), re.I)
+        spelled = r"[\s-]+".join(map(re.escape, re.split(r"[ -]", word.lower())))
+        self._named = re.compile(r"\b(?:basil|%s)\b" % spelled, re.I)
+        # a chosen name opening a request with no "hey" and no comma: "Juniper is the door locked?" (the mic cut "hey")
+        self._bare = re.compile(r"^\W*%s\s+(\S.*)$" % spelled, re.I | re.S)
         self.variants = tuple(dict.fromkeys((word.lower(), *variants))) if self.basil else ("basil",)
         self.fuzz = fuzz
         self.search_tokens = search_tokens
@@ -64,8 +87,9 @@ class WakeWordMatcher:
                 continue
             nxt = words[j + 1] if j + 1 < len(words) else ""
             # "Tactwell is the name of…": talked about, not to
-            if (j == i and words[j][-1].isalpha() and nxt
-                    and (bare[j + 1] in THIRD_PERSON or (nxt[0].isupper() and bare[j + 1] != "i"))):
+            if (j == i and words[j][-1].isalpha() and nxt and not ASKED.match(" ".join(words[j + 1:]))
+                    and (bare[j + 1] in THIRD_PERSON or (nxt[0].isupper() and bare[j + 1] != "i"
+                                                         and bare[j + 1] not in REQUEST_WORDS))):
                 continue
             rest = " ".join(words[j + 1:]).lstrip(",.!? ").strip()
             return True, rest or " ".join(words[:i]).strip()
@@ -73,9 +97,12 @@ class WakeWordMatcher:
 
     def match(self, transcript: str) -> tuple[bool, str]:
         """Return (heard_wake_word, the rest of the sentence after it)."""
-        transcript = heard(transcript)
         if not self.basil:
-            return self._starts_a_sentence(transcript)
+            bare = self._bare.match(transcript)
+            if bare and (ASKED.match(bare[1]) or re.sub(r"[^a-z']", "", bare[1].split()[0].lower()) in REQUEST_WORDS):
+                return True, bare[1].strip()
+            return self._starts_a_sentence(heard(transcript))
+        transcript = heard(transcript)
         words = re.findall(r"\S+", transcript.strip())
         tokens = [_tokens(w) for w in words]
         flat: list[tuple[int, str]] = [(i, t) for i, parts in enumerate(tokens) for t in parts]
@@ -98,7 +125,9 @@ class WakeWordMatcher:
                     # "Basil Rathbone played…", "Basil is the name of…": someone called Basil, talked about (C1)
                     nxt = words[word_index + 1] if word_index + 1 < len(words) else ""
                     if (not before and words[word_index][-1].isalpha() and nxt
-                            and (after in THIRD_PERSON or (nxt[0].isupper() and after != "i"))):
+                            and not ASKED.match(" ".join(words[word_index + 1:]))
+                            and (after in THIRD_PERSON or (nxt[0].isupper() and after != "i"
+                                                           and after not in REQUEST_WORDS))):
                         continue
                     # "Could you, Basil, …": his name set off by commas mid-sentence is said to him (C2)
                     k = word_index - 1  # ...or "Could you, hey Basil, …"
@@ -120,4 +149,11 @@ class WakeWordMatcher:
                     and re.sub(r"[^a-z]", "", words[i].lower()) in PREFIXES and name in self.variants):
                 rest = " ".join(words[i + 2:]).lstrip(",.!? ").strip()
                 return True, rest or " ".join(words[:i]).rstrip(",.!? ").strip()
+        # "Stay tuned for the news at ten. Basil, set a timer.": the name and a comma opening a later sentence (a TV,
+        # a radio or another person spoke first); what follows is the request and the words before it are dropped
+        if self.basil:
+            for i in range(1, len(words) - 1):
+                if (words[i - 1][-1] in ".!?" and re.fullmatch(r"basil,", words[i].lower())
+                        and re.sub(r"[^a-z']", "", words[i + 1].lower()) in LATER_ASKS):
+                    return True, " ".join(words[i + 1:]).strip()
         return False, transcript.strip()

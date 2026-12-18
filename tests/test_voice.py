@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import io
 import wave
+from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
@@ -99,7 +100,17 @@ def test_pronunciation_and_cleaning() -> None:
     assert cleaned == "Done. See the plan at one x"
 
 
-async def test_speech_engine_respells_and_falls_back() -> None:
+def test_iso_dates_are_said_as_words() -> None:
+    today = date(2026, 12, 16)
+    assert clean_for_speech("Due 2026-12-21.", today) == "Due December 21st."
+    assert clean_for_speech("**2027-01-05**, then 2027-03-02 and 2027-05-13", today) == (
+        "January 5th, 2027, then March 2nd, 2027 and May 13th, 2027")
+    # not dates: a file name, a timestamp, a longer number, a month that doesn't exist
+    for left in ("2026-12-15.wav", "2026-12-15T09:30", "12026-12-150", "log-2026-12-15", "2026-13-40"):
+        assert clean_for_speech(left, today) == left
+
+
+async def test_speech_engine_respells_and_falls_back(caplog) -> None:  # type: ignore[no-untyped-def]
     sent: list[str] = []
 
     class Good:
@@ -121,6 +132,9 @@ async def test_speech_engine_respells_and_falls_back() -> None:
     fallback = await engine.render("Basil")
     assert fallback.audio is None and fallback.mime == "text/plain" and "no voice file" in engine.last_error
     assert engine.name == "broken"
+    # a stand-in voice is never silent in the log: which one spoke, and when it was the browser's own
+    assert "broken failed (RuntimeError: no voice file); browser says this one instead" in caplog.text
+    assert "browser voice reads it" in caplog.text
 
 
 async def test_piper_with_fake_voice(tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -261,10 +275,15 @@ class FakeSTT:
 class FakeSkills:
     def __init__(self) -> None:
         self.approved: list[str] = []
+        self.skills = {n: SimpleNamespace(sha256="abc", status="invalid" if n == "broken" else "pending")
+                       for n in ("weather_report", "bad", "broken", "flaky", "gym_log")}
 
-    async def approve(self, name: str, approver: str) -> dict[str, Any]:
-        if name == "unknown":
-            raise KeyError(name)
+    def scan(self) -> None:
+        pass
+
+    async def approve(self, name: str, approver: str, reviewed: str) -> dict[str, Any]:
+        if reviewed != self.skills[name].sha256:
+            raise ValueError(f"skill '{name}' changed since you read it")
         if name == "bad":
             raise ValueError("it failed validation")
         self.approved.append(name)
@@ -375,21 +394,31 @@ async def test_voice_confirm_needs_later_turn_or_pin(bus) -> None:  # type: igno
 
 
 async def test_voice_skill_approval(bus) -> None:  # type: ignore[no-untyped-def]
-    skills = FakeSkills()
-    open_, _, _ = make(bus, skills=skills)  # no PIN set: never by voice
+    skills, pinned = FakeSkills(), ConfirmationManager(pin_hash=hash_pin("2468"))
+    open_, _, _ = make(bus, skills=skills, confirmations=ConfirmationManager())  # no PIN set: never by voice
     assert "needs a PIN" in (await open_.handle_text("approve skill weather report")).reply and skills.approved == []
-    pipe, _, _ = make(bus, skills=skills, pin_hash=hash_pin("2468"))
-    pin = " pin 2 4 6 8"
-    assert (await pipe.handle_text("approve skill weather report" + pin)).reply == "Approved weather report. It's live."
-    assert skills.approved == ["weather_report"]
-    assert "don't have" in (await pipe.handle_text("approve skill unknown" + pin)).reply
-    assert "can't approve" in (await pipe.handle_text("approve skill bad" + pin)).reply
-    assert "test run failed: boom" in (await pipe.handle_text("approve the skill flaky" + pin)).reply
+    pipe, _, _ = make(bus, skills=skills, pin_hash=hash_pin("2468"), confirmations=pinned)
+    pin = "confirm pin 2 4 6 8"
 
-    locked = pipe
-    assert "needs your PIN" in (await locked.handle_text("approve skill gym log")).reply
-    assert "It's live" in (await locked.handle_text("approve skill gym log pin 2 4 6 8")).reply
-    assert skills.approved[-1] == "gym_log"
+    async def approve(said: str) -> str:
+        asked = await pipe.handle_text(f"approve skill {said}")
+        assert "say confirm and your PIN" in asked.reply
+        return (await pipe.handle_text(pin)).reply
+
+    # asking approves nothing, even with the PIN in the same breath (SR15)
+    await pipe.handle_text("approve skill weather report pin 2 4 6 8")
+    assert skills.approved == [] and len(pinned.list_pending()) == 1
+    assert (await pipe.handle_text(pin)).reply == "Approved weather report. It's live."
+    assert skills.approved == ["weather_report"]
+    assert "don't have" in (await pipe.handle_text("approve skill unknown")).reply
+    assert "safety checks" in (await pipe.handle_text("approve skill broken")).reply
+    assert "can't approve" in await approve("bad")
+    assert "test run failed: boom" in await approve("the flaky".removeprefix("the "))
+
+    await pipe.handle_text("approve skill gym log")
+    skills.skills["gym_log"].sha256 = "edited"  # the file changed after the user asked
+    assert "changed since" in (await pipe.handle_text(pin)).reply
+    assert "gym_log" not in skills.approved
 
 
 # ------------------------------------------------------------------ local mic
@@ -489,6 +518,22 @@ def test_talk_about_the_herb_doesnt_wake_him() -> None:
     for said in ("Basil, and tomorrow?", "Basil. Plants need water, remind me.", "Hey Basil and then lights off",
                  "Basil what time is it", "Basil"):
         assert wake.match(said)[0], said
+
+
+def test_the_mics_100_ms_blocks_count_as_100_ms() -> None:
+    import numpy as np
+
+    from basil.voice.audio import EnergyVAD
+
+    vad = EnergyVAD(floor_start=0, max_speech_s=15.0)
+    block = np.full(1600, 0.1, dtype=np.float32)  # what the PC mic sends
+    done: list = []
+    blocks = 0
+    while not done:
+        done = vad.feed(block)
+        blocks += 1
+    assert blocks == 150  # 15 s of talking, not 12.5
+    assert 15.0 <= len(done[0]) / 16000 < 15.1
 
 
 def test_default_piper_without_package_or_voice_falls_back_to_browser(tmp_path):

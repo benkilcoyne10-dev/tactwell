@@ -2,6 +2,7 @@ import { NAME } from "./brand.ts";
 import { isLocalHost, needsToken } from "./tokengate.ts";
 
 let memToken = "";
+let trial = ""; // a link's token that would replace a saved one: used, but not saved until Basil takes it
 
 /** The link that connects the Basil phone app (Android) to this Basil: his address and this screen's sign-in,
  *  handed over by a tap so nothing is typed. Empty where there's no token (on the PC itself). */
@@ -18,8 +19,13 @@ function token(): string {
   const fromUrl = new URLSearchParams(location.search).get("token");
   if (fromUrl) {
     memToken = fromUrl;
-    // keep it, then take it out of the address bar so it never sits in history or a screenshot
-    try { localStorage.setItem("basil.token", fromUrl); } catch { /* private mode: memory only */ }
+    // keep it (a bad link never overwrites a saved one), then take it out of the address bar so it never sits in
+    // history or a screenshot
+    try {
+      const saved = localStorage.getItem("basil.token");
+      if (saved && saved !== fromUrl) trial = fromUrl;
+      else localStorage.setItem("basil.token", fromUrl);
+    } catch { /* private mode: memory only */ }
     try {
       const url = new URL(location.href);
       url.searchParams.delete("token");
@@ -27,6 +33,7 @@ function token(): string {
     } catch { /* not a browser */ }
     return fromUrl;
   }
+  if (trial) return trial;
   try {
     return localStorage.getItem("basil.token") ?? memToken;
   } catch {
@@ -54,6 +61,7 @@ export function refreshTicket(): Promise<string> {
 
 /** Swap this device's sign-in: its own key (basil/devicekeys.py) replaces the master token from the next request on. */
 export function setToken(t: string): void {
+  trial = "";
   memToken = t;
   try { localStorage.setItem("basil.token", t); } catch { /* private mode: memory only */ }
   ticket = "";
@@ -102,10 +110,17 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   const res = await fetch(path, { ...init, headers, body }).catch((e: Error) => {
     throw e.name === "TypeError" ? failed(`Can't reach ${NAME} right now`, init.method) : e; // an abort stays an abort
   });
+  const tried = Boolean(trial) && t === trial;
+  if (tried) {
+    // only a ticket proves it: some routes answer anyone. Refused: this request fails and the saved one is back
+    if (res.status === 401) { trial = ""; memToken = ""; }
+    else if (res.ok && path === "/api/ws-ticket") setToken(t);
+  }
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) { if (res.ok) throw e; } // a proxy's error page isn't JSON
-  if (res.status === 401 && t && !isLocalHost(location.hostname)) dropRejectedToken(); // a wrong stored token must not stick
+  // a wrong stored token must not stick; a refused link's token was never stored, so the saved one stays
+  if (res.status === 401 && t && !tried && !isLocalHost(location.hostname)) dropRejectedToken();
   if (!res.ok) throw failed((data && data.error) || `${res.status} ${res.statusText}`, init.method);
   return data as T;
 }

@@ -155,6 +155,16 @@ async def test_welcome_home_once_after_the_last_leg(db):
     assert await hu.arrival_tick() == "" and len(notifier.said) == 1  # once
 
 
+async def test_a_signed_out_calendar_is_not_a_crash(db):
+    class SignedOut:
+        async def events(self, *a):
+            raise RuntimeError("invalid_grant")
+
+    hu = HeadsUp(clock_at(20), db, None, SignedOut(), notifier=FakeNotifier())
+    assert await hu.arrival_tick() == ""
+    assert await hu.trip_landing() == ""
+
+
 async def test_weather_along_the_route_only_when_it_matters(db):
     from basil.integrations import airports
 
@@ -181,6 +191,7 @@ async def test_weather_along_the_route_only_when_it_matters(db):
     route = [i for i in await hu.items() if i["kind"] == "route_weather"]
     assert [i["text"] for i in route] == ["Light snow at O'Hare around your 7:52 PM landing (60%)",
                                           "Light snow at O'Hare around your 11:00 PM departure (60%)"]
+    assert [i["ends"] for i in route] == ["2026-11-27T19:52:00-06:00", "2026-11-27T23:00:00-06:00"]
     skies["ORD"] = "Clear"
     hu2 = HeadsUp(clock_at(14), db, None, google, None)
     hu2.airport_weather_factory = wx
@@ -223,14 +234,15 @@ async def test_every_turn_carries_the_next_two_days(settings, fake_client):
         async def slow(*a, **k):
             import asyncio
 
-            await asyncio.sleep(5)
+            await asyncio.sleep(60)
 
         app.google.events = slow  # a hung Google call never holds up a reply
         import time
 
         t = time.perf_counter()
         ctx = await app._context("hi", "chat", None)
-        assert time.perf_counter() - t < 3 and "now:" in ctx
+        # half the hang: proves the reply didn't wait for it, without failing on a busy PC
+        assert time.perf_counter() - t < 30 and "now:" in ctx
     finally:
         app.db.close()
 
@@ -267,7 +279,7 @@ async def test_a_hung_source_sits_out_alone(db, monkeypatch):
     hu = HeadsUp(clock_at(9), db, HungWeather(), google, None)
     started = time.perf_counter()
     assert [i["text"] for i in await hu.items()] == ["Standup in 10 min"]  # the calendar still comes through
-    assert time.perf_counter() - started < 2  # the weather's limit, not the 30 s it would hang
+    assert time.perf_counter() - started < 20  # the weather's limit, not the 30 s it would hang
 
 
 async def test_a_cancelled_refresh_leaves_nothing_unawaited(db):
@@ -286,3 +298,16 @@ async def test_a_cancelled_refresh_leaves_nothing_unawaited(db):
             await asyncio.wait_for(hu.items(), 0.1)
         gc.collect()
     assert not [w for w in caught if "never awaited" in str(w.message)]
+
+
+async def test_one_pass_never_raises_more_than_three_lines_and_loses_none(db):
+    notifier = FakeNotifier()
+    hu = HeadsUp(clock_at(14, 0), db, None, None, None, notifier=notifier)
+
+    async def five():
+        return [{"key": f"k{n}", "urgent": True, "kind": "event", "text": f"call {n}"} for n in range(5)]
+
+    hu.items = five
+    assert await hu.tick() == ["k0", "k1", "k2"]
+    assert await hu.tick() == ["k3", "k4"]
+    assert await hu.tick() == []

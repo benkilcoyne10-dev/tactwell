@@ -10,12 +10,12 @@ asks aimed at Basil ("remind me", "can you"), anything already an open loop, and
 """
 from __future__ import annotations
 
-from ..localpack import L
-
 import json
 import re
 from datetime import date, timedelta
 from typing import Any
+
+from ..localpack import L, own
 
 PERSON_SOURCES = ("chat", "hud", "voice", "user", "cli")
 _KEY = "promises.pending"
@@ -24,10 +24,10 @@ TTL_S = 2 * 86400  # an unanswered ask fades after two days
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-FAMILY = {"mom": "Mom", "my mom": "Mom", "dad": "Dad", "my dad": "Dad"}
+FAMILY = own("promises.family", {"mom": "Mom", "my mom": "Mom", "dad": "Dad", "my dad": "Dad"})
 
 NOT_PEOPLE = {"basil", "i", "the", "it", "them", "you", "today", "tonight", "tomorrow", "thanksgiving",
-              "christmas", "springfield", L("franklin"), L("jefferson"), "home", "maple", "smith", "the",
+              "christmas", L("springfield"), L("franklin"), L("jefferson"), "home", L("maple"), L("smith"), "the",
               *WEEKDAYS, "january", "february", "march", "april", "june", "july", "august", "september",
               "october", "november", "december", "dec", "jan", "nov"}
 COMMIT = re.compile(r"\b(?:i'll|i will|i'm going to|im going to|i am going to|i'm gonna|im gonna|i gotta|"

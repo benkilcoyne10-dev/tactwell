@@ -7,6 +7,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from basil import atomic  # noqa: E402
+
 URL = "http://homeassistant.local"  # port 80: this Green stopped answering on :8123 after its first updates
 ENV = Path(__file__).resolve().parent.parent / ".env"
 
@@ -19,7 +22,7 @@ def put(env: Path, token: str) -> None:
     """Replace any HA_URL / HA_TOKEN lines; every other line stays as it was."""
     lines = env.read_text(encoding="utf-8").splitlines() if env.exists() else []
     lines = [x for x in lines if not re.match(r"\s*HA_(URL|TOKEN)\s*=", x)]
-    env.write_text("\n".join([*lines, f"HA_URL={URL}", f"HA_TOKEN={token}"]) + "\n", encoding="utf-8")
+    atomic.write_text(env, "\n".join([*lines, f"HA_URL={URL}", f"HA_TOKEN={token}"]) + "\n")
 
 
 def clipboard() -> str:
@@ -37,7 +40,7 @@ def set_url(env: Path) -> None:
     """Point Basil at URL; the token and every other line stay as they were."""
     lines = env.read_text(encoding="utf-8").splitlines()
     lines = [x for x in lines if not re.match(r"\s*HA_URL\s*=", x)]
-    env.write_text("\n".join([*lines, f"HA_URL={URL}"]) + "\n", encoding="utf-8")
+    atomic.write_text(env, "\n".join([*lines, f"HA_URL={URL}"]) + "\n")
 
 
 def main() -> None:

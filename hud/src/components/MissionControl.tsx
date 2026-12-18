@@ -13,6 +13,8 @@ import SinceSlept from "./SinceSlept";
 import MissionHours from "./MissionHours";
 import AutonomyLadder from "./AutonomyLadder";
 import Sparkline from "./Sparkline";
+import CountUp from "./CountUp";
+import { useGlide } from "../glide";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
 import { useFlags } from "./FlagSwitch";
@@ -34,18 +36,19 @@ type Project = { slug: string; title: string; path: string; notes: number; decis
 function ProjectFilesCard({ version }: { version: number }) {
   const { data } = useData<{ projects: Project[] }>("/api/projects", version);
   const ps = data?.projects ?? [];
+  const list = useGlide<HTMLUListElement>();
   return (
     <section className="deck-card p-5" aria-label="Project files">
       <div className="deck-eyebrow">Project files</div>
       {ps.length === 0 ? (
         <p className={EMPTY_LINE}>None yet · say "start a project file on …"</p>
       ) : (
-        <ul className={RULED}>
+        <ul ref={list} className={RULED}>
           {ps.map((p) => (
-            <li key={p.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-[13px]">
+            <li key={p.slug} data-glide={p.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-[13px]">
               <span className="text-text">{p.title}</span>
               <span className={SMALL}>
-                {p.decisions} decisions · {p.tasks} tasks · {p.notes} notes · {p.timeline} on the timeline · {p.path}
+                <CountUp value={p.decisions} /> decisions · <CountUp value={p.tasks} /> tasks · <CountUp value={p.notes} /> notes · <CountUp value={p.timeline} /> on the timeline · {p.path}
               </span>
             </li>
           ))}
@@ -153,7 +156,7 @@ function Inputs({ g, onLogged }: { g?: LeadGroup; onLogged: () => void }) {
     <Part label="Inputs · last 7 days">
         {rs.map((r) => (
           <li key={r.name} className={ROW}>
-            <span className="num w-14 shrink-0 text-right text-[15px] text-text">{r.n}</span>
+            <span className="num w-14 shrink-0 text-right text-[15px] text-text"><CountUp value={r.n} /></span>
             <span className={GROW}>{r.label}{r.was && <span className="text-faint"> · {r.was}</span>}</span>
             {undo === r.name && <button className="text-[11.5px] text-faint hover:text-text" onClick={() => void send(r.name, true)}>Undo</button>}
             {r.tap && <button className="chip px-2.5 py-0.5 text-[12px]" aria-label={`Log one ${r.name}`}
@@ -218,7 +221,7 @@ function Card({ m, onSaved, inputs, onLogged, threads, version }: { m: Mission; 
         <Ring m={m} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="truncate text-[15px] font-medium text-text">{m.name}</h3>
+            <h3 className="line-clamp-2 text-[15px] font-medium text-text">{m.name}</h3>
             <span className="shrink-0 font-mono text-[11px] tabular-nums text-faint">{daysLeftLabel(m.days_left)}</span>
           </div>
           <div className="mt-0.5 flex items-center gap-2"><Badge status={m.status} />{trend}</div>
@@ -422,7 +425,7 @@ export default function MissionControl({ basil }: { basil: Basil }) {
           <div className="mt-2 grid grid-cols-3 gap-2" aria-label={tally(data.counts)}>
             {tallyTiles(data.counts).map((t) => (
               <div key={t.status} className="deck-card px-3.5 py-3">
-                <div className={`num text-[28px] leading-none ${TEXT[t.tone]}`}>{t.n}</div>
+                <div className={`num text-[28px] leading-none ${TEXT[t.tone]}`}><CountUp value={t.n} /></div>
                 <div className="mt-1 truncate text-[12px] text-faint">{t.word}</div>
               </div>
             ))}
@@ -443,7 +446,7 @@ export default function MissionControl({ basil }: { basil: Basil }) {
 
       <SinceSlept version={basil.version} />
 
-      <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-3">
         {ms.map((m) => <Card key={m.id} m={m} version={basil.version} onSaved={() => void reload()} onLogged={() => void leading.reload()}
           inputs={inputs?.missions.find((g) => g.mission === m.id)}
           threads={flags.on("23-inbox-into-missions") ? mail?.missions.find((r) => r.id === m.id) : undefined} />)}

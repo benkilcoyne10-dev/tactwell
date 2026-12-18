@@ -7,6 +7,7 @@ import { standingChip, teamTiles } from "../team";
 import DoingNow from "./DoingNow";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
+import { useGlide } from "../glide";
 
 type Verdict = { approved: boolean; reason: string };
 type Step = { tool: string; kind: string; ok?: boolean; result?: string; verdict?: Verdict };
@@ -151,7 +152,7 @@ function FindCard({ w, onChange }: { w: Work; onChange: () => void }) {
 function WorkRow({ w, onChange }: { w: Work; onChange: () => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className="border-t border-white/[0.06] py-2 first:border-t-0">
+    <li data-glide={w.id} className="border-t border-white/[0.06] py-2 first:border-t-0">
       <button className="flex w-full items-start gap-2 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="w-5 shrink-0 text-center" aria-hidden="true">{w.emoji}</span>
         <span className="min-w-0 flex-1">
@@ -203,6 +204,7 @@ export default function Team({ basil }: { basil: Basil }) {
   useEffect(() => setFast(working), [working]);  // check back every few seconds while someone's working
   const [rules, setRules] = useState(false);
   const [allWork, setAllWork] = useState(false);
+  const workRows = useGlide<HTMLUListElement>(); // earlier jobs slide down under a new one
   if (!data) return null;
   const tiles = teamTiles(data.staff, data.work);
   // a find waiting for your answer never hides behind "More"
@@ -242,7 +244,7 @@ export default function Team({ basil }: { basil: Basil }) {
       {data.work.length > 0 && (
         <div className="deck-card p-4">
           <div className="deck-eyebrow mb-1">Recent work</div>
-          <ul>{work.map((w) => <WorkRow key={w.id} w={w} onChange={() => void reload()} />)}</ul>
+          <ul ref={workRows}>{work.map((w) => <WorkRow key={w.id} w={w} onChange={() => void reload()} />)}</ul>
           {(hidden > 0 || allWork) && (
             <button className="mt-1 text-[12px] text-faint hover:text-dim" aria-expanded={allWork} onClick={() => setAllWork((o) => !o)}>
               {allWork ? "Less" : `More (${hidden})`}

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { sparkPath } from "../lib";
 import { useData } from "./useData";
 import { SERIES } from "../tokens";
@@ -49,6 +50,12 @@ export default function Sparkline({ values, color = "var(--color-glow)", label, 
   values?: (number | null)[]; color?: string; label: string; w?: number; h?: number; days?: number;
 }) {
   const d = sparkPath(values ?? [], w, h);
+  const [changes, setChanges] = useState(0); // the line redraws once per real change, never on first paint
+  const drawn = useRef(d);
+  useEffect(() => {
+    if (drawn.current && d && drawn.current !== d) setChanges((n) => n + 1);
+    drawn.current = d;
+  }, [d]);
   if (!d) return null;
   const last = [...(values ?? [])].reverse().findIndex((v) => typeof v === "number");
   const n = values!.length;
@@ -58,7 +65,7 @@ export default function Sparkline({ values, color = "var(--color-glow)", label, 
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="inline-block shrink-0 align-middle" role="img"
       aria-label={`${label}, last ${days} days`}>
       <title>{`${label}, last ${days} days`}</title>
-      <path d={d} fill="none" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" opacity="0.85" />
+      <path key={changes} className={changes ? "draw" : undefined} pathLength={1} d={d} fill="none" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" opacity="0.85" />
       <circle cx={lastX} cy={endY} r="1.6" fill={color} />
     </svg>
   );

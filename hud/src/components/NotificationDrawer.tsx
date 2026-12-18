@@ -2,10 +2,12 @@ import { NAME } from "../brand";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { post } from "../api";
+import { transit } from "../motion";
 import type { Basil } from "../useBasil";
 import Icon from "./Icon";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
+import { useModalFocus } from "./useModalFocus";
 
 type Item = { id: number; ids: number[]; text: string; ts: number; time: string; seen: boolean; held: boolean; spoken: boolean; count: number };
 type Group = { kind: string; label: string; tab: string; items: Item[] };
@@ -22,12 +24,8 @@ export default function NotificationDrawer({ basil, onTab, swipeTarget }: {
   const { data, reload } = useData<Drawer>("/api/notifications/drawer", basil.version, 5 * 60000);
   const unseen = data?.unseen ?? 0;
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  const close = () => transit(() => setOpen(false));
+  const box = useModalFocus(open, close);
 
   // pull down on the header to open, like a phone's own notification shade
   const startY = useRef<number | null>(null);
@@ -60,13 +58,13 @@ export default function NotificationDrawer({ basil, onTab, swipeTarget }: {
 
   return (
     <>
-      <button className={`chip relative ${unseen ? "chip-glow" : ""} hover:brightness-125`} onClick={() => setOpen(true)}
-        title={unseen ? `${unseen} unseen notice${unseen === 1 ? "" : "s"}` : "Notifications"} aria-label="Notifications">
+      <button aria-haspopup="dialog" className={`chip relative ${unseen ? "chip-glow" : ""} hover:brightness-125`} onClick={() => setOpen(true)}
+        title={unseen ? `${unseen} unseen notice${unseen === 1 ? "" : "s"}` : "Notifications"} aria-label={unseen ? `Notifications, ${unseen} unseen` : "Notifications"}>
         <Icon name="bell" size={14} />
         {unseen > 0 && <span className="font-semibold tabular-nums">{unseen > 99 ? "99+" : unseen}</span>}
       </button>
       {open && createPortal(
-        <div className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[3px]" onClick={() => setOpen(false)} role="dialog"
+        <div ref={box} tabIndex={-1} className="fixed inset-0 z-40 bg-black/55 outline-none backdrop-blur-[3px]" style={{ viewTransitionName: "drawer" }} onClick={close} role="dialog"
           aria-modal="true" aria-label="Notifications">
           <div onClick={(e) => e.stopPropagation()}
             className="deck-card deck-card-glow drawer-in mx-auto max-h-[80dvh] w-full max-w-xl overflow-y-auto rounded-t-none p-4 pt-[calc(16px+env(safe-area-inset-top))] sm:mt-3 sm:rounded-t-3xl">
@@ -76,7 +74,7 @@ export default function NotificationDrawer({ basil, onTab, swipeTarget }: {
                 <h3 className="deck-display mt-0.5 text-[19px]">Notifications</h3>
               </div>
               {unseen > 0 && <button className="btn" onClick={() => void markSeen(null)}>Mark all seen</button>}
-              <button className="btn-ghost -mr-2 p-2" onClick={() => setOpen(false)} aria-label="Close"><Icon name="close" size={16} /></button>
+              <button className="btn-ghost -mr-2 p-2" onClick={close} aria-label="Close"><Icon name="close" size={16} /></button>
             </div>
             {!data?.days.length && <p className="mt-4 text-sm text-dim">Nothing in the last week. {NAME} only speaks up when something needs you.</p>}
             {data?.days.map((d) => (
@@ -97,6 +95,7 @@ export default function NotificationDrawer({ basil, onTab, swipeTarget }: {
                           <button onClick={() => go(g, it)} title={`Open ${g.tab}`}
                             className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[14px] leading-snug hover:bg-white/[0.04] ${it.seen ? "text-dim" : ""}`}>
                             <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${it.seen ? "bg-transparent" : "bg-glow"}`} />
+                            {!it.seen && <span className="sr-only">New:</span>}
                             <span className="flex-1">{it.text}{it.count > 1 && <span className="ml-1 text-faint">×{it.count}</span>}</span>
                             <span className="shrink-0 text-[11px] text-faint">{it.held ? "held · " : ""}{it.time}</span>
                           </button>

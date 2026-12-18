@@ -22,6 +22,24 @@ from typing import Any
 
 from ..atomic import write_text
 
+MAX_BYTES = 15 * 1024 * 1024
+
+
+def sniff(data: bytes) -> str | None:
+    """The file type from its first bytes: jpg, png, webp, heic or pdf; None for anything else."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    if data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"mif1", b"msf1", b"hevc"):
+        return "heic"
+    if data[:5] == b"%PDF-":
+        return "pdf"
+    return None
+
+
 _MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov",
                                         "dec"), 1)}
 _NUMERIC = re.compile(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b")
@@ -126,7 +144,7 @@ def kind_of(text: str) -> str:
 
 class ScanStore:
     """Files each scan under data/scans as "2026-12-01_bill_1.jpg" with a .json beside it holding what was read.
-    Images and PDFs only (checked by their first bytes, ``records.sniff``), 15 MB at most; names are Basil's own."""
+    Images and PDFs only (checked by their first bytes, ``sniff``), 15 MB at most; names are Basil's own."""
 
     def __init__(self, data_dir: Any, clock: Any) -> None:
         from pathlib import Path
@@ -137,8 +155,6 @@ class ScanStore:
     def save(self, data: bytes, text: str = "") -> dict[str, Any]:
         import json
 
-        from .records import MAX_BYTES, sniff
-
         if not data or len(data) > MAX_BYTES:
             raise ValueError("a scan must be an image or PDF under 15 MB")
         ext = sniff(data)
@@ -148,12 +164,16 @@ class ScanStore:
         day = self.clock.now().date().isoformat()
         stem = f"{day}_{read['kind'].replace(' ', '-')}"
         self.dir.mkdir(parents=True, exist_ok=True)
+        same = next((p.name for p in sorted(self.dir.iterdir()) if p.suffix != ".json" and p.is_file()
+                     and p.stat().st_size == len(data) and p.read_bytes() == data), "")
         n = 1
         while any(self.dir.glob(f"{stem}_{n}.*")):
             n += 1
         name = f"{stem}_{n}.{ext}"
         (self.dir / name).write_bytes(data)
         meta = {"name": name, "day": day, **read, "text": str(text or "")[:20000]}
+        if same:  # filed again anyway: nothing is deleted, he's only told
+            meta["same_as"] = same
         write_text(self.dir / f"{stem}_{n}.json", json.dumps(meta))
         return meta
 
@@ -229,7 +249,8 @@ def summary(meta: dict[str, Any]) -> str:
         parts.append(f"${float(meta['total']):,.2f}")
     if meta.get("due"):
         parts.append(f"due {_nice(str(meta['due']))}")
-    return ", ".join(parts) + ". Filed."
+    again = f" It's the same file as one I filed {_nice(str(meta['same_as'])[:10])}." if meta.get("same_as") else ""
+    return ", ".join(parts) + ". Filed." + again
 
 
 class ScanReader:
@@ -278,8 +299,6 @@ class ScanReader:
         return json.loads(text[start:end + 1])
 
     async def scan(self, data: bytes) -> dict[str, Any]:
-        from .records import MAX_BYTES, sniff
-
         if not data or len(data) > MAX_BYTES or sniff(data) is None:
             raise ValueError("send a photo or a PDF under 15 MB")
         seen = await self._transcribe(data)

@@ -66,6 +66,8 @@ hud/dist/
 Thumbs.db
 # Local secrets written by `elevenlabs onboard`
 /.env
+# the half-made copy of .env while it is being rewritten (basil/atomic.py)
+..env.part
 
 # written by the installer
 installer/last-run.txt

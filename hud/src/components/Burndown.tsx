@@ -2,7 +2,7 @@ import { md } from "../clock";
 import { useState } from "react";
 import { burndown, type BurnItem } from "../lib";
 
-const W = 320, H = 120, PAD = { l: 22, r: 8, t: 14, b: 18 };
+const W = 320, H = 120, PAD = { l: 22, r: 8, t: 16, b: 18 };
 const short = (iso: string) => md(`${iso}T12:00`);
 
 /** Plan burndown: steps left by day (solid, up to today) against the due-date line (dashed, the pace the due
@@ -35,13 +35,13 @@ export default function Burndown({ items, movedIn }: { items: BurnItem[]; movedI
         {[0, b.total].map((v) => (
           <g key={v}>
             <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="currentColor" strokeWidth="1" className="text-edge" />
-            <text x={PAD.l - 4} y={y(v) + 3} textAnchor="end" className="fill-current text-[8px] text-faint">{v}</text>
+            <text x={PAD.l - 4} y={y(v) + 3} textAnchor="end" className="fill-current text-[11px] text-faint">{v}</text>
           </g>
         ))}
         {b.movedIndex != null && (
           <g className="text-warm">
             <line x1={x(b.movedIndex)} x2={x(b.movedIndex)} y1={PAD.t - 4} y2={H - PAD.b} stroke="currentColor" strokeWidth="1" strokeDasharray="2 2" />
-            <text x={x(b.movedIndex) + 3} y={PAD.t - 5} className="fill-current text-[8px]">move-in</text>
+            <text x={x(b.movedIndex) + 3} y={PAD.t - 5} className="fill-current text-[11px]">move-in</text>
           </g>
         )}
         {ti >= 0 && <line x1={x(ti)} x2={x(ti)} y1={PAD.t} y2={H - PAD.b} stroke="currentColor" strokeWidth="1" className="text-edge-strong" />}
@@ -50,17 +50,17 @@ export default function Burndown({ items, movedIn }: { items: BurnItem[]; movedI
         {ti >= 0 && b.days[ti].left != null && (
           <>
             <circle cx={x(ti)} cy={y(b.days[ti].left!)} r="4" className="fill-current text-glow" stroke="var(--color-ink)" strokeWidth="2" />
-            <text x={x(ti)} y={y(b.days[ti].left!) - 7} textAnchor="middle" className="fill-current text-[8px] text-text">{b.days[ti].left} left</text>
+            <text x={x(ti)} y={y(b.days[ti].left!) - 7} textAnchor="middle" className="fill-current text-[11px] text-text">{b.days[ti].left} left</text>
           </>
         )}
-        <text x={PAD.l} y={H - 5} className="fill-current text-[8px] text-faint">{short(b.days[0].day)}</text>
-        <text x={W - PAD.r} y={H - 5} textAnchor="end" className="fill-current text-[8px] text-faint">{short(b.days[n - 1].day)}</text>
+        <text x={PAD.l} y={H - 5} className="fill-current text-[11px] text-faint">{short(b.days[0].day)}</text>
+        <text x={W - PAD.r} y={H - 5} textAnchor="end" className="fill-current text-[11px] text-faint">{short(b.days[n - 1].day)}</text>
         {h && hover != null && (
           <g pointerEvents="none">
             <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} stroke="currentColor" strokeWidth="1" className="text-dim" />
-            <rect x={Math.min(Math.max(x(hover) - 52, 0), W - 104)} y={PAD.t} width="104" height="30" rx="5" className="fill-current text-raised" />
-            <text x={Math.min(Math.max(x(hover) - 52, 0), W - 104) + 6} y={PAD.t + 12} className="fill-current text-[8.5px] text-text">{short(h.day)}{h.resolved ? ` · ${h.resolved} done` : ""}</text>
-            <text x={Math.min(Math.max(x(hover) - 52, 0), W - 104) + 6} y={PAD.t + 24} className="fill-current text-[8.5px] text-dim">
+            <rect x={Math.min(Math.max(x(hover) - 66, 0), W - 132)} y={PAD.t} width="132" height="32" rx="5" className="fill-current text-raised" />
+            <text x={Math.min(Math.max(x(hover) - 66, 0), W - 132) + 6} y={PAD.t + 13} className="fill-current text-[11px] text-text">{short(h.day)}{h.resolved ? ` · ${h.resolved} done` : ""}</text>
+            <text x={Math.min(Math.max(x(hover) - 66, 0), W - 132) + 6} y={PAD.t + 26} className="fill-current text-[11px] text-dim">
               {h.left != null ? `${h.left} left · ` : ""}due pace {h.dueLeft}
             </text>
           </g>

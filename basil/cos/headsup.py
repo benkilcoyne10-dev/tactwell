@@ -51,6 +51,7 @@ def _hits(which: str, item: dict[str, Any]) -> int:
 
 
 _LAST_SAID = "headsup.last"  # the line "why did you tell me that?" is about
+MAX_PER_TICK = 3  # urgent lines one pass may raise (quiet by default); the rest wait for the next pass
 _SNOOZED = "headsup.snoozed"
 SNOOZE_SPANS = ("1h", "tonight", "tomorrow", "monday", "home", "at")
 HOME_CAP = timedelta(hours=24)  # "when I'm home" gives up after a day, so nothing hides forever
@@ -208,7 +209,7 @@ class HeadsUp:
                 out.append({"key": f"cal:flight:{ev.get('id') or title}:{begins:%Y-%m-%d}", "kind": "flight",
                             "icon": "send", "text": f"{name} {_when(begins, now)} · airport by {by}",
                             "short": f"{name} {_when(begins, now)}" + (f" from {where}" if where else ""),
-                            "detail": where, "rank": 0 if urgent else 2, "urgent": urgent,
+                            "detail": where, "rank": 0 if urgent else 2, "urgent": urgent, "ends": begins.isoformat(),
                             "say": f"Heads up: {name} leaves {_when(begins, now)}" + (f" from {where}" if where else "")
                                    + f". Aim to be at the airport by {by}."})
                 continue
@@ -263,14 +264,20 @@ class HeadsUp:
                 continue
             clock = begins.astimezone(now.tzinfo).strftime("%I:%M %p").lstrip("0").replace(":00 ", " ")
             leg = f"during {title}" if outdoor else f"on the drive to {title}"
+            try:  # the morning card drops the line when the drive has started or the outdoor plan is over
+                ends = datetime.fromisoformat(str(ev["end"])) if outdoor else begins
+            except (KeyError, ValueError):
+                ends = begins
+            ends = ends if ends.tzinfo else ends.replace(tzinfo=now.tzinfo)
             if windy and not (matters and (pct is None or pct >= 40)):
                 out.append({"key": f"wx:plan:{ev.get('id') or title}:{begins:%Y-%m-%d}", "kind": "weather",
-                            "icon": "wind", "tone": "warn", "urgent": False, "rank": 3,
+                            "icon": "wind", "tone": "warn", "urgent": False, "rank": 3, "ends": ends.isoformat(),
                             "text": f"{round(wind)} mph wind at {clock} {leg}",
                             "short": f"{round(wind)} mph wind at {clock} {leg}"})
                 continue
             out.append({"key": f"wx:plan:{ev.get('id') or title}:{begins:%Y-%m-%d}", "kind": "weather",
                         "icon": hour.get("icon") or "rain", "tone": "warn", "urgent": False, "rank": 3,
+                        "ends": ends.isoformat(),
                         "text": f"{label} at {clock} {leg}" + (f" ({pct}%)" if pct else ""),
                         "short": f"{low} at {clock} {leg}"})
         return out
@@ -311,7 +318,7 @@ class HeadsUp:
             clock = when.astimezone(now.tzinfo).strftime("%I:%M %p").lstrip("0")
             pct = hour.get("precip_pct")
             out.append({"key": f"wx:{code}:{local}", "kind": "route_weather", "icon": hour.get("icon") or "cloud",
-                        "tone": "warn", "urgent": False, "rank": 1,
+                        "tone": "warn", "urgent": False, "rank": 1, "ends": when.isoformat(),
                         "text": f"{label} at {name} around your {clock} {what}" + (f" ({pct}%)" if pct else ""),
                         "short": f"{label.lower()} at {name} around your {clock} {what}"})
         return out
@@ -425,8 +432,8 @@ class HeadsUp:
                 soon = c["at"] - now <= timedelta(hours=3)
                 out.append({"key": f"conflict:{day}:{c['kind']}:{'|'.join(c['items'])}", "kind": "conflict",
                             "icon": "calendar", "tone": "warn", "text": lead + c["text"].rstrip("."),
-                            "short": c["text"].rstrip("."), "rank": 1, "urgent": bool(offset == 0 and soon),
-                            "say": "Heads up, a clash: " + c["text"]})
+                            "short": lead + c["text"].rstrip("."), "rank": 1, "urgent": bool(offset == 0 and soon),
+                            "say": "Heads up, a clash: " + c["text"], "ends": c["at"].isoformat()})
         return out
 
     def _recovery(self, now: datetime) -> list[dict[str, Any]]:
@@ -638,7 +645,7 @@ class HeadsUp:
                             "tone": "warn" if days <= 2 else "", "rank": 2 if days <= 2 else 6, "urgent": False})
         for item in self.fresh.open_items()[:6]:
             left = item.get("days_left")
-            if left is None or left > 1:
+            if left is None or not -1 <= left <= 1:  # a date more than a day gone isn't raised again
                 continue
             text = (f"Past its date: {item['title']}" if left < 0 else
                     f"Due {'today' if left == 0 else 'tomorrow'}: {item['title']}")
@@ -857,6 +864,14 @@ class HeadsUp:
         first = getattr(self, "census", None)  # set by the app: said once, the day Home Assistant first answers
         return await first.heads_up(now) if first is not None else []
 
+    async def _sensors(self, now: datetime) -> list[dict[str, Any]]:
+        watch = getattr(self, "sensors", None)  # set by the app: a motion or door sensor that went quiet
+        return await watch.heads_up(now) if watch is not None else []
+
+    async def _camerawatch(self, now: datetime) -> list[dict[str, Any]]:
+        watch = getattr(self, "camerawatch", None)  # set by the app: a Frigate camera that stopped sending video
+        return await watch.heads_up(now) if watch is not None else []
+
     async def _terms(self, now: datetime) -> list[dict[str, Any]]:
         """A term starting within two weeks with no certification email seen (quiet with the school talk)."""
         terms = getattr(self, "terms", None)
@@ -869,6 +884,11 @@ class HeadsUp:
         watch = getattr(self, "taxwatch", None)
         return await watch.heads_up(now) if watch is not None else []
 
+    async def _papers(self, now: datetime) -> list[dict[str, Any]]:
+        """A filed paper that says it expires soon. Reading PDFs runs off the event loop."""
+        papers = getattr(self, "papers", None)
+        return await asyncio.to_thread(papers, now.date()) if papers is not None else []
+
     async def _all_items(self) -> list[dict[str, Any]]:
         now = self.clock.now()
         found: list[dict[str, Any]] = []
@@ -880,8 +900,8 @@ class HeadsUp:
                    ("conflicts", self._conflicts), ("plans weather", self._plans_weather),
                    ("training", self._training), ("coursework", self._coursework), ("freeze", self._freeze),
                    ("snow", self._snow), ("fit", self._fit), ("contradictions", self._contradictions),
-                   ("census", self._census), ("terms", self._terms),
-                   ("tax and insurance", self._taxwatch))
+                   ("census", self._census), ("sensors", self._sensors), ("cameras", self._camerawatch), ("terms", self._terms),
+                   ("tax and insurance", self._taxwatch), ("papers", self._papers))
 
         async def one(source: Any) -> list[dict[str, Any]]:
             return await asyncio.wait_for(source(now), SOURCE_S)
@@ -1103,8 +1123,12 @@ class HeadsUp:
         from ..integrations.google import dedupe_events
 
         start = datetime.combine(day, datetime.min.time(), tzinfo=now.tzinfo)
-        events = dedupe_events(await self.google.events(start, start + timedelta(days=1)))
-        landing: tuple[datetime, str] | None = None
+        try:
+            events = dedupe_events(await self.google.events(start, start + timedelta(days=1)))
+        except Exception as exc:  # noqa: BLE001
+            log.debug("landing forecast: calendar read failed: %s", exc)
+            return ""
+        landing:tuple[datetime, str] | None = None
         for ev in events:
             title = str(ev.get("title") or "")
             if ev.get("all_day") or not FLIGHT.search(title):
@@ -1170,8 +1194,12 @@ class HeadsUp:
         from ..integrations.google import dedupe_events
 
         now = self.clock.now()
-        events = dedupe_events(await self.google.events(now - timedelta(hours=12), now + timedelta(hours=12)))
-        flights = sorted((e for e in events if not e.get("all_day") and FLIGHT.search(str(e.get("title") or ""))),
+        try:
+            events = dedupe_events(await self.google.events(now - timedelta(hours=12), now + timedelta(hours=12)))
+        except Exception as exc:  # noqa: BLE001  signed out or offline: no flights to see, try again next round
+            log.debug("welcome home: calendar read failed: %s", exc)
+            return ""
+        flights =sorted((e for e in events if not e.get("all_day") and FLIGHT.search(str(e.get("title") or ""))),
                          key=lambda e: str(e.get("end", "")))
         landed = [f for f in flights if datetime.fromisoformat(str(f["end"])) <= now]
         ahead = [f for f in flights if datetime.fromisoformat(str(f["start"])) > now]
@@ -1209,7 +1237,9 @@ class HeadsUp:
             data = json.loads(self.db.get_setting(_ANNOUNCED, "{}") or "{}")
         except json.JSONDecodeError:
             data = {}
-        cutoff = self.clock.now().timestamp() - 3 * 86400  # forget keys after three days
+        # the stamp is the last time the item was still urgent (tick refreshes it), so a line stays said for as
+        # long as its facts stand and is forgotten three days after the item resolves
+        cutoff = self.clock.now().timestamp() - 3 * 86400
         return {k: v for k, v in data.items() if v >= cutoff}
 
     async def tick(self) -> list[str]:
@@ -1218,15 +1248,26 @@ class HeadsUp:
             return []
         seen = self._announced()
         said = []
+        stamp = self.clock.now().timestamp()
+        refreshed = False
         for item in await self.items():
-            if not item.get("urgent") or item["key"] in seen:
+            if not item.get("urgent"):
                 continue
+            if item["key"] in seen:
+                if stamp - seen[item["key"]] > 60:  # still urgent: keep it said, at most one write a minute
+                    seen[item["key"]] = stamp
+                    refreshed = True
+                continue
+            if len(said) >= MAX_PER_TICK:
+                break  # the rest stay unmarked and go out on a later pass
             seen[item["key"]] = self.clock.now().timestamp()
             # saved before speaking: a restart or a failure mid-way never makes the ones already said repeat
             self.db.set_setting(_ANNOUNCED, json.dumps(seen))
             await self.notifier.notify("heads_up", item.get("say") or f"Heads up: {item['text']}.")
             said.append(item["key"])
             self.db.set_setting(_LAST_SAID, json.dumps({k: item.get(k) for k in ("key", "kind", "text")}))
+        if refreshed:
+            self.db.set_setting(_ANNOUNCED, json.dumps(seen))
         if self.anniversaries is not None:
             try:  # once, ever, on the day: "One month since we started..."
                 if await self.anniversaries.tick():
@@ -1374,17 +1415,16 @@ def register_headsup_tools(registry: Any, headsup: HeadsUp) -> None:
         headsup.unmute(target["id"])
         return {"unmuted": target["label"]}
 
-    registry.register(Tool("mute_heads_up", "Stop mentioning something (until the user undoes it, or until a time he names): "
-                                            "a whole topic (weather, flights, birthdays, packages and mail, deadlines, "
-                                            "coursework (homework, classes), house jobs, calendar clashes, recovery and "
-                                            "training, plan steps, the evening look-ahead) or one recurring heads-up. "
-                                            "Saved as a rule in his words. Use for \"stop telling me about X\", \"I "
-                                            "don't need the snow alerts\", \"no homework talk until Sunday\". until: "
-                                            "when it lifts on its own, local ISO time ('until Sunday' = that Sunday "
-                                            "08:00). anywhere: true when he says not to mention it anywhere or at all: "
-                                            "also kept out of the briefing, every notice, the plans, the scorecard "
-                                            "and the staff's reports. For 'not now' on one heads-up use "
-                                            "snooze_heads_up instead.",
+    registry.register(Tool("mute_heads_up", "Stop mentioning a topic (weather, flights, birthdays, packages "
+                                            "and mail, deadlines, coursework (homework, classes), house jobs,"
+                                            " calendar clashes, recovery and training, plan steps, the "
+                                            "evening look-ahead) or one recurring heads-up, for \"stop telling"
+                                            " me about X\" or \"no homework talk until Sunday\". Saved as a rule"
+                                            " in their words. until: when it lifts, local ISO time ('until "
+                                            "Sunday' = that Sunday 08:00). anywhere: true when they say not to"
+                                            " mention it at all (also kept out of the briefing, notices, "
+                                            "plans, scorecard and staff reports). For 'not now' on one heads-"
+                                            "up use snooze_heads_up.",
                            obj_schema({"which": {"type": "string", "description": "The user's words for what to stop"},
                                        "until": {"type": "string", "description": "e.g. 2026-11-29T08:00"},
                                        "anywhere": {"type": "boolean"}},

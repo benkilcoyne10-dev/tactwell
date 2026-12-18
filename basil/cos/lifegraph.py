@@ -18,6 +18,7 @@ import re
 from collections import Counter
 from typing import Any
 
+from ..localpack import L, own
 from .missionhours import classify
 
 log = logging.getLogger(__name__)
@@ -34,6 +35,9 @@ _OWN: re.Pattern[str] | None = None
 def set_own_name(name: str) -> None:
     """Tell the graph the user's name (as they gave it) so it is ignored inside a loop title."""
     global _OWN
+    if fixed := own("lifegraph.own_name", ""):  # the private build: the owner's full and family names
+        _OWN = re.compile(fixed, re.I)
+        return
     words = [re.escape(w) for w in str(name or "").split()]
     _OWN = re.compile(r"\b" + r"\s+".join(words) + r"\b", re.I) if words else None
 
@@ -163,7 +167,7 @@ class LifeGraph:
                 if mid and any(_mentions(str(v), p["name"], shared) or _mentions(p["name"], str(v), shared)
                                for v in m.get("people") or []):
                     link(nid, mid, "the mission names them")
-        coaching = classify("acme coaching clients", missions) if clients else None
+        coaching = classify(L("acme coaching clients"), missions) if clients else None
         if coaching and coaching in mids:
             for nid, _ in clients:
                 link(nid, mids[coaching], "a coaching client")
@@ -180,7 +184,7 @@ class LifeGraph:
             if hit and hit in mids:
                 link(pid, mids[hit], "a project for the mission")
         home = next((mids[str(m.get("id"))] for m in missions if str(m.get("id")) in mids
-                     and re.search(r"maple|home base", str(m.get("name")), re.I)), None)
+                     and re.search(L(r"maple|home base"), str(m.get("name")), re.I)), None)
         for r in self._rows("place"):
             rid = node("place", r["room"], r["room"][:1].upper() + r["room"][1:])
             titled.append((rid, r["room"], "names the room"))

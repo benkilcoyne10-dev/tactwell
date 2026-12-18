@@ -287,7 +287,7 @@ TRY_TABS = [
 
 
 _DEBRIEF_ASK = re.compile(
-    r"(what did you (build|do|make|ship|work on|get done)( last night| overnight| while i (was asleep|slept))?"
+    r"(what did you (build|change|fix|do|make|ship|work on|get done)( last night| overnight| while i (was asleep|slept))?"
     r"|what ?s new( since last night| overnight)?|what is new( since last night| overnight)?"
     r"|(give me (the|a) |the |morning )?debrief( me)?|what happened (last night|overnight))")
 

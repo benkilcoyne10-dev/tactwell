@@ -67,11 +67,23 @@ if ($absent) {
 if ($Root -match '[\[\]]') {
     Fail "The folder path has a [ or ] in it, which the start script can't handle. Move the folder somewhere else, for example $env:USERPROFILE\$AppName, and run this again."
 }
-if ($env:TEMP -and $Root.StartsWith([IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
+# %TEMP% is often the short 8.3 form (C:\Users\USERNA~1\...) when the user name has a space or is long, and
+# GetFullPath doesn't expand it, so the long %LOCALAPPDATA%\Temp is checked too.
+$tempDirs = @($env:TEMP, $env:TMP, $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Temp' })) | Where-Object { $_ }
+$inTemp = @($tempDirs | Where-Object {
+    $Root.StartsWith([IO.Path]::GetFullPath($_).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) })
+if ($inTemp.Count -gt 0) {
     Fail "This looks like a temporary folder, which Windows can empty. Extract the zip to a folder you'll keep, for example $env:USERPROFILE\$AppName, and run it from there."
 }
-if ($Root -match '\\OneDrive') {
-    Say "Note: this folder is synced by OneDrive, so your $AppName settings file would be copied to the cloud too."
+# OneDrive can sync a folder that has no "OneDrive" in its path (a moved Desktop or a renamed sync folder), so its
+# own folders from the environment count too.
+$oneDrives = @($env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial) | Where-Object { $_ }
+$synced = ($Root -match '\\OneDrive') -or @($oneDrives | Where-Object {
+    $Root.StartsWith([IO.Path]::GetFullPath($_).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+if ($synced) {
+    Say ("Note: OneDrive syncs this folder, so your $AppName settings file (with any keys you add) and your data folder " +
+         'would be copied to the cloud too, and OneDrive can lock or duplicate files while the app uses them. To keep them ' +
+         "on this PC only, move the folder to $env:USERPROFILE\$AppName and run Install from there.")
 }
 if ($Root.Length -gt 150) {
     Say 'Note: this folder path is long. If building the dashboard fails, move the folder somewhere with a shorter path.'
@@ -100,9 +112,17 @@ $built = Test-Path -LiteralPath (Join-Path $Dash 'dist\index.html')
 if ($BundledPy -and -not $Missing) {
     Say ''
     Say "This release carries its own Python and a built dashboard, so nothing is installed or downloaded for $AppName itself."
+    $longest = Get-LongestReleasePath $Root
+    $tooLong = "This folder's path is too long for this release: its deepest file needs a path of $longest characters, and " +
+               "Windows stops at $MaxPath. Move the zip to a short folder, for example $env:USERPROFILE\$AppName, extract it " +
+               'there, and run Install from there. Nothing was changed.'
+    if ($longest -gt $MaxPath) {
+        Say "Note: this folder's path is long. Its deepest file needs $longest characters, and many Windows programs stop at $MaxPath."
+    }
     Say 'Checking the files in this folder against the release list...'
     $problems = Get-BundledProblems $Root
     if ($problems.Count -gt 0) {
+        if ($longest -gt $MaxPath) { Fail $tooLong }
         Fail ("$($problems.Count) file(s) in this folder are missing or don't match the release, for example " +
               "$($problems[0]). Download the zip again from the $AppName release page, extract all of it to a new folder, " +
               'and run Install from there. Nothing was changed.')
@@ -166,7 +186,7 @@ function Request-Install([string]$What, [string]$WingetId, [string]$Page, [strin
         return $true
     }
     if ($answer -eq '2') {
-        Invoke-Change "open $Page" { Start-Process $Page }
+        $null = Open-Page $Page
         Fail "When $What is installed, double-click Install $AppName.cmd again."
     }
     Fail 'Stopped. Nothing was changed.'
@@ -383,9 +403,10 @@ if ($Want['chat']) {
             Update-PathFromWindows
             $ollama = Get-OllamaExe
         } else {
-            Say "This PC has no winget, so I'm opening Ollama's official download page ($OllamaPage)."
-            Invoke-Change "open $OllamaPage" { Start-Process $OllamaPage }
-            Say "When Ollama is installed, double-click Install $AppName.cmd again to finish local chat. Going on with the rest now."
+            Say "This PC has no winget, so I'm opening Ollama's official download page."
+            $null = Open-Page $OllamaPage
+            $LocalChat = 'skipped'
+            Say "Local chat is skipped for now. When Ollama is installed, double-click Install $AppName.cmd again to finish it. Going on with the rest now."
         }
     }
     if ($ollama -and -not (Test-Signed $ollama 'Ollama')) {
@@ -465,8 +486,8 @@ if ($NoTailscale) {
             Update-PathFromWindows
             $ts = Get-TailscaleExe
         } else {
-            Say "This PC has no winget, so I'm opening Tailscale's official download page ($TailscalePage)."
-            Invoke-Change "open $TailscalePage" { Start-Process $TailscalePage }
+            Say "This PC has no winget, so I'm opening Tailscale's official download page."
+            $null = Open-Page $TailscalePage
             Say "When Tailscale is installed and signed in, run Install $AppName.cmd again to pair your phone. Going on with the rest now."
         }
     }
@@ -662,7 +683,7 @@ if ($Want['phone']) {
                 }
                 $answer = (Read-Host 'Do that, then press Enter to try again. Type open for that Tailscale page, or skip').Trim().ToLower()
                 if ($answer -eq 'skip') { Say "Skipped. Pair later from ${AppName}: Connections, This phone, Connect a phone."; break }
-                if ($answer -eq 'open') { Start-Process $TailscaleAdminDns; [void](Read-Host 'Press Enter when that is done') }
+                if ($answer -eq 'open') { $null = Open-Page $TailscaleAdminDns 'Tailscale page'; [void](Read-Host 'Press Enter when that is done') }
             }
         }
     }

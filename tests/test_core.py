@@ -61,11 +61,11 @@ def test_ensure_dirs(tmp_path: Path) -> None:
 
 # ------------------------------------------------------------------ PIN and confirmations
 def test_pin_hash_roundtrip() -> None:
-    encoded = hash_pin("4821")
+    encoded = hash_pin("48213957")  # eight digits: four turned up in the random hex by chance
     assert encoded.startswith("pbkdf2_sha256$")
-    assert "4821" not in encoded
-    assert verify_pin("4821", encoded)
-    assert not verify_pin("4822", encoded)
+    assert "48213957" not in encoded
+    assert verify_pin("48213957", encoded)
+    assert not verify_pin("48213958", encoded)
     assert not verify_pin(None, encoded)
     assert not verify_pin("4821", "garbage")
     assert hash_pin("4821") != encoded  # salted

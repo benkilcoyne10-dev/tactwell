@@ -248,5 +248,8 @@ class InstallCount:
     async def _loop(self) -> None:
         await asyncio.sleep(300)  # not while the app is starting
         while True:
-            await self.ping()
+            try:
+                await self.ping()
+            except Exception:  # noqa: BLE001 - one bad day (a full disk, a broken file) never ends the count
+                log.debug("install count skipped", exc_info=True)
             await asyncio.sleep(3600)  # ping() itself sends at most once a UTC day

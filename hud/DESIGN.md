@@ -23,8 +23,8 @@ what's live or yours to act on; identity colors that tell you what kind of thing
 1. **Glance first, read second.** A countdown is "3 days" big in a tile, never "in 3 days" inside a sentence. A
    pace is a ring ("1/4"), the day is a timeline, a heads-up is a tile. `glanceOf()`, `ofCount()`, `eventIcon()`,
    `gapNote()` and `weekDays()` in `src/lib.ts` turn Basil's sentences into these, and `tests/today.test.ts` pins them.
-2. **One hero per screen.** Today has one card with the accent wash (`deck-card-glow`): the one thing. In overwhelm
-   mode the overwhelm card replaces it; they never both show.
+2. **One hero per screen.** Today at rest has one hero: the clock. Behind "More" there is one card with the accent
+   wash (`deck-card-glow`): the one thing. In overwhelm mode the overwhelm card replaces it; they never both show.
 3. **One accent, locked.** Basil green (`--color-glow`) is for what's live (today in the week strip, the live event,
    a done habit), the primary action, and progress. It warms with the daylight (`useDaylight`).
 4. **Identity hues name a kind of thing, only inside icon tiles and data marks**, never text or chrome: sky =
@@ -79,7 +79,7 @@ Outside `@theme` the stylesheet never spells a color: a tint of a token is
 
 Type: Geist (sans and display), Geist Mono only for ids and code. `.page-title` 28 px semibold (the greeting),
 `.section-title` 15.5-17 px semibold (a tile's title, sentence case), `.num` for any number that is the point
-(display face, tabular, tight: 26-30 px in tiles, 100 px for the desktop clock), body 14.5-15 px, small labels
+(display face, tabular, tight: 26-30 px in tiles, up to 260 px for the clock at rest), body 14.5-15 px, small labels
 12-12.5 px semibold in `text-dim` or `text-faint`, sentence case. No wide-tracked uppercase mono labels.
 
 Code that needs a color as a value (an SVG stroke, a ring, a data series) imports it from `src/tokens.ts` (`T`,
@@ -133,7 +133,10 @@ about 0.4 s, then fades out faster than it arrived. Once an hour at most; a tap 
 
 ## Today, top to bottom (phone)
 
-1. Date and a weather pill; Basil's orb beside "Good morning, the user."; at most two facts from his read (`heroFacts`).
+0. The rest view (Dec 14, see "The look: Hybrid"): the date, the big clock, ONE line and a quiet "More". It fills the
+   first screen on every size. Everything numbered below is the rest of the page: on a phone it sits under the first
+   screen (a scroll, or "More" scrolls to it); from 1024 px up it isn't drawn until "More" is tapped.
+1. A weather pill; Basil's orb beside "Good morning, <the owner's name>."; at most two facts from his read (`heroFacts`).
 2. The week strip: today filled in basil, a sky dot per calendar event, an amber dot for a key date; tap a day.
 3. Glance tiles, two up: each heads-up with its number big (`glanceOf`), "while you were away", flight legs.
 4. The one thing: the hero card, its pace as a ring, a full-width Start.
@@ -143,7 +146,7 @@ about 0.4 s, then fades out faster than it arrived. Once an hour at most; a tap 
 7. Below the fold, lazy (`TodayMore.tsx`, NearView): the weekend, the move, Needs you, key dates, habits
    as round toggles.
 
-Wider screens keep the big clock and the rings around the orb, and put the tiles in more columns.
+Wider screens put the body's rings around the orb (only once "More" is open) and the tiles in more columns.
 
 ## Plan, top to bottom (phone)
 
@@ -159,6 +162,49 @@ Reference board: `research/plan/patterns.md`.
    line with its kind's color bar, a tinted tick and a cross, the why on tap; "Yes to all" is the one filled button.
 5. The week in review and the filing forms as numbered single lines with the why
    and the answer box on tap.
+
+## Motion 3.0: movements that mean something (study: `research/hud-3/patterns.md`)
+
+Nothing moves unless data changed, Basil is doing something, or a tap landed. Reduced motion turns all of it off.
+Animate only `transform`, `opacity` and SVG stroke offsets. Nothing runs while the screen is hidden.
+
+| Movement | Timing | Means | Used for |
+|---|---|---|---|
+| move | `--dur-move` 220 ms, ease-in-out | this is the same thing, in a new place | reorder, a tile changing size, the day line's dot |
+| grow | `--dur-arrive` 280 ms in, `--dur-exit` 160 ms back, ease-out | you went into this tile | tile to page, sheets, drawer, folded lists |
+| count up | 600 ms, ease-out, from the old value | this number just changed | tile numbers, ring centers |
+| fill | 700 ms, ease-out, from the old value | progress moved | rings, bars, chart lines |
+| settle | 280 ms, one 1.03 scale and back | new, or just done | a delivery, a finished habit, a fresh result |
+| breathe | 4 s loop, only on Basil's leaf while idle and visible | he's here | the orb |
+| listen / think / speak | follows the mic level / a slow turn / follows his voice level | what he's doing now | the orb |
+
+Basil is one leaf: a page change moves him from his place to his place on the next page (`transit(apply, true)`,
+`move` timing), and he gives one small wobble when he goes quiet.
+He leans right, toward the page on a wide screen, while tools run or he speaks.
+
+Stagger at most four items, 40 ms apart. First paint shows final values: nothing counts up from zero on load.
+
+## The look: Hybrid (Dec 13): calm at rest, JARVIS when spoken to
+
+- **Rest layer** (`Rest` in `Today.tsx`; the owner, Dec 14: "Today does not look any different"): Today at rest is the
+  date, the big clock (up to 260 px, sized to its column) and ONE line, centered on the dark surface, on the tablet,
+  the desktop, the monitor and the phone's first screen. The line is the first of these that exists (`restLine()` in
+  `src/spoken.ts`): an unlocked door or the open garage (the only warn color at rest), the one thing in overwhelm
+  mode, the next calendar event with its time and countdown, the lead fact of Basil's read, else the greeting.
+  No rings, no leaf, no cyan, no accent, no tiles, no weather.
+- **More:** one quiet chip under the line. From 1024 px up it opens the rest of Today in place (the clock steps
+  back to 96 px and the chip says "Less"); the cards behind it aren't mounted, and fetch nothing, until then. Under
+  1024 px the rest of Today is always there below the first screen, and the chip scrolls to it. Every visit to Today
+  starts at rest. This morning, the one thing, the week, the health numbers and the health rings all live behind it.
+- **Spoken-to layer** (`SpokenLayer.tsx`, rules in `src/spoken.ts`): a solid surface in place of the screen
+  (`bg-ink`, no glass, no blur), the cyan core (`--color-arc`) and `HudRings` around Basil's leaf, his caption under
+  it. While it's up the page under it isn't drawn (`html[data-spoken] main { visibility: hidden }`), so nothing of
+  Today reads through and no tap can land on a button nobody can see. From 1024 px up it covers the whole screen; on
+  a phone it stops above the tab bar and the talk button. On Today, the wall or monitor display and the station
+  tablet.
+- **When:** he's heard or speaking; a voice turn in that screen's room holds it until its speaker is done; thinking alone only keeps it up; it leaves 900 ms after he's done. Never for typed
+  messages, over a waiting confirmation, or in quiet hours. It never takes a tap and stops above the phone's bottom controls.
+- Never permanent, and the rest layer never goes pastel.
 
 ## Never (the cheap-AI tells)
 
@@ -177,7 +223,9 @@ Reference board: `research/plan/patterns.md`.
   (`basil/redact.py`); the full address only ever goes into a Maps link.
 
 `tests/glow.test.ts`, `tests/surfaces.test.ts`, `tests/tokens.test.ts`, `tests/motion.test.ts`, `tests/a11y.test.ts`,
-`tests/addresses.test.ts`, `tests/overflow.test.ts` and `tests/today.test.ts` pin these.
+`tests/addresses.test.ts`, `tests/overflow.test.ts`, `tests/today.test.ts` and `tests/spoken.test.ts` (the rest view, the
+one line, the solid spoken-to layer) pin these. Before and after pictures of the rest view at tablet, desktop and
+phone sizes: `research/hud-3/calm-2026-12-14/`.
 
 ## Pre-flight (Appllama's mechanical gate)
 

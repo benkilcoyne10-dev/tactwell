@@ -110,6 +110,8 @@ function DemoOffer({ done }: { done: (s: Setup) => void }) {
 
 /** The first run is over: start the guide's tour if the name step asked for it. */
 function firstRunDone() {
+  document.documentElement.dataset.firstRun = "done"; // NamePrompt waits for this: one question at a time
+  dispatchEvent(new Event("tactwell:first-run-done"));
   try { if (localStorage.getItem("tactwell.tour") === "1") localStorage.setItem("tactwell.tour", "go"); } catch { return; }
   dispatchEvent(new Event("tactwell:tour"));
 }

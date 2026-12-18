@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import logging
+from collections import deque
 from typing import Any
 
 from ..events import Event, EventBus
@@ -35,7 +36,7 @@ class Reactor:
         self.notifier = notifier
         self.policy = policy
         self.brain = brain
-        self.log: list[dict[str, Any]] = []
+        self.log: deque[dict[str, Any]] = deque(maxlen=200)  # runs for months: keep the newest
         self._unsub: Any = None
         # The simulator's motion and doors aren't the user's house: no paid model call to word them, a
         # "Simulator:" label, and nothing spoken or pushed to his phone. Set by the app.
@@ -45,6 +46,7 @@ class Reactor:
         # "off" in config still silences everything. Unlocking and opening are never safe steps (rules.py).
         self.ladder: Any = None
         self.journal: Any = None  # the undo journal (set by the app): a step it can reverse ends in "Undo?"
+        self.snoozes: Any = None  # areas the user quieted for a while (snooze.py, set by the app)
 
     def _level(self) -> str | None:
         if self.ladder is None or self.policy == "off":
@@ -121,7 +123,8 @@ class Reactor:
         if self.simulated:
             outcome["text"] = f"Simulator: {outcome['text']}"
             outcome["notification"] = await self.notifier.notify("simulator", outcome["text"], speak=False)
-        elif level == "do" and outcome["acted"]:  # "just do it": shown on the HUD and logged, not spoken or pushed
+        elif (level == "do" and outcome["acted"]) or (self.snoozes is not None and self.snoozes.covers(anomaly)):
+            # "just do it", or an area he snoozed: shown on the HUD and logged, not spoken or pushed
             outcome["notification"] = await self.notifier.notify("anomaly", outcome["text"], speak=False, push=False)
         elif outcome.get("undo_id") is not None:  # the phone gets an Undo button for this one action
             outcome["notification"] = await self.notifier.notify("anomaly", outcome["text"], urgent=urgent,
@@ -130,7 +133,7 @@ class Reactor:
             outcome["notification"] = await self.notifier.notify("anomaly", outcome["text"], urgent=urgent)
         if outcome["acted"] and self.ladder is not None and not self.simulated:
             try:
-                self.ladder.record("safe_house_steps", outcome["text"])
+                self.ladder.record("safe_house_steps", outcome["text"], outcome.get("undo_id"))
             except Exception:  # noqa: BLE001
                 log.debug("ladder log failed", exc_info=True)
         await self.bus.publish("autonomy.reacted", {k: v for k, v in outcome.items() if k != "notification"})

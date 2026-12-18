@@ -27,8 +27,15 @@ def spoken_time(moment: Any) -> str:
 
 GARAGE_ROOMS = ("garage", "gym")
 # alerts about something that stays true until fixed; never the auto-close, which acts
-MUTABLE = ("garage_open_", "unlocked_night:")
+MUTABLE = ("garage_open_", "unlocked_night:", "door_open:")
 MUTE_MAX_S = 12 * 3600  # in case no event showed it clearing: the next night speaks up again
+# The alert manager (Dec 8, JARVIS research round 1: "one mention per transition plus saturating backoff"). An alert
+# that stays true is said when it starts, then again after the cooldown, twice that, four times that, and never more
+# often than REPEAT_CAP_S after that (cooldown 15 min: 0, 15, 45, 105, 165 ... minutes). Closing the door (or anything
+# in MUTABLE clearing) ends the episode, so a reopen is said at once. "Got it" mutes until it clears (mute()), and
+# "snooze that for an hour" quiets it for that long (snooze()).
+REPEAT_CAP_S = 3600.0
+EPISODE_GAP_S = 2 * REPEAT_CAP_S  # nothing tried to fire this key for this long: whatever it was has ended
 
 
 def garage_activity(state: dict[str, Any], now_ts: float) -> float | None:
@@ -68,7 +75,7 @@ def is_safe_action(action: dict[str, Any] | None) -> bool:
 class AnomalyRules:
     def __init__(self, bus: EventBus, clock: Clock, home: Any, cooldown_s: float = 900,
                  garage_open_minutes: float = 10, garage_night_minutes: float = 10,
-                 garage_auto_close_minutes: float = 60, time_fn: Any = time.time) -> None:
+                 garage_auto_close_minutes: float = 60, door_open_minutes: float = 10, time_fn: Any = time.time) -> None:
         self.bus = bus
         self.clock = clock
         self.home = home
@@ -76,9 +83,15 @@ class AnomalyRules:
         self.garage_open_minutes = garage_open_minutes
         self.garage_night_minutes = garage_night_minutes
         self.garage_auto_close_minutes = garage_auto_close_minutes  # 0 turns auto-close off
+        self.arrive_grace_s = 120.0
+        self._arriving: set[asyncio.Task[Any]] = set()
+        self.door_open_minutes = door_open_minutes  # a door sensor open this long is worth a word; 0 is off
         self._time = time_fn
         self._last: dict[str, float] = {}
         self._muted: dict[str, float] = {}  # answered or fully escalated, and still the same problem
+        self._strikes: dict[str, int] = {}  # times said this episode
+        self._tried: dict[str, float] = {}  # when the condition was last seen true
+        self._snoozed: dict[str, float] = {}  # key -> quiet until
         self._unsubs: list[Any] = []
 
     def _night(self, state: dict[str, Any]) -> bool:
@@ -87,6 +100,39 @@ class AnomalyRules:
     def reset(self) -> None:
         self._last.clear()
         self._muted.clear()
+        self._strikes.clear()
+        self._tried.clear()
+        self._snoozed.clear()
+
+    def _wait_after(self, strikes: int) -> float:
+        """How long after the last mention the next may come: cooldown, 2x, 4x, ..., capped at REPEAT_CAP_S."""
+        if self.cooldown_s <= 0:
+            return 0.0
+        return min(self.cooldown_s * (2 ** max(0, strikes - 1)), max(self.cooldown_s, REPEAT_CAP_S))
+
+    def _end_episode(self, key: str) -> None:
+        for book in (self._last, self._strikes, self._tried, self._snoozed):
+            book.pop(key, None)
+
+    def snooze(self, key: str, seconds: float) -> bool:
+        """Quiet ``key`` for ``seconds``; it's said again after that if it's still true (it ends early if it clears)."""
+        if not key or seconds <= 0:
+            return False
+        self._snoozed[key] = self._time() + float(seconds)
+        return True
+
+    def snoozed(self) -> dict[str, float]:
+        """Snoozed keys and when each comes back (expired ones dropped)."""
+        now = self._time()
+        for key in [k for k, until in self._snoozed.items() if until <= now]:
+            del self._snoozed[key]
+        return dict(self._snoozed)
+
+    def recent(self, within_s: float) -> list[str]:
+        """Keys said in the last ``within_s`` that aren't muted or snoozed: what "snooze that" is about."""
+        now, quiet = self._time(), self.snoozed()
+        return [k for k, at in sorted(self._last.items(), key=lambda kv: -kv[1])
+                if now - at <= within_s and k not in quiet and now - self._muted.get(k, -1e18) >= MUTE_MAX_S]
 
     def mute(self, key: str) -> None:
         """The user answered this alert, or its follow-ups ran out: don't raise it again until it has cleared."""
@@ -96,25 +142,42 @@ class AnomalyRules:
     def _unmute_cleared(self, state: dict[str, Any], night: bool) -> None:
         if state.get("connected") is False:  # a house that can't be read clears nothing
             return
-        for key in list(self._muted):
+        for key in {*self._muted, *(k for k in {*self._last, *self._snoozed} if k.startswith(MUTABLE))}:
             if key.startswith("unlocked_night:"):
                 door = (state.get("locks") or {}).get(key.split(":", 1)[1]) or {}
                 cleared = not night or door.get("locked") is True
+            elif key.startswith("door_open:"):
+                cleared = ((state.get("doors") or {}).get(key.split(":", 1)[1]) or {}).get("open") is False
             else:
                 cleared = (state.get("garage") or {}).get("open") is False
             if cleared:
-                del self._muted[key]
+                self._muted.pop(key, None)
+                self._end_episode(key)  # closed: a reopen is a new episode, said at once
+
+    async def _away(self) -> bool:
+        try:
+            return (await self.home.get_state()).get("mode") == "away"
+        except Exception:  # noqa: BLE001
+            return True  # can't tell: a snooze must not swallow it
 
     async def _fire(self, key: str, kind: str, severity: str, text: str,
                     action: dict[str, Any] | None = None, extra: dict[str, Any] | None = None) -> dict[str, Any] | None:
         now = self._time()
+        if now - self._tried.get(key, now) > EPISODE_GAP_S:
+            self._end_episode(key)  # not seen for hours: a new episode
+        self._tried[key] = now
         if now - self._muted.get(key, -1e18) < MUTE_MAX_S:
             return None
-        if now - self._last.get(key, -1e18) < self.cooldown_s:
+        if self._snoozed.get(key, -1e18) > now and not await self._away():
+            return None  # snoozed ("snooze that"), unless the house is away: nothing then is ever snoozed
+        self._snoozed.pop(key, None)
+        if now - self._last.get(key, -1e18) < self._wait_after(self._strikes.get(key, 0)):
             return None
         self._last[key] = now
+        self._strikes[key] = self._strikes.get(key, 0) + 1
+        away = await self._away()
         anomaly = {"key": key, "kind": kind, "severity": severity, "text": text, "action": action,
-                   "time": self.clock.now().strftime("%H:%M"), **(extra or {})}
+                   "time": self.clock.now().strftime("%H:%M"), "away": away, **(extra or {})}
         await self.bus.publish("anomaly.detected", anomaly)
         return anomaly
 
@@ -142,6 +205,18 @@ class AnomalyRules:
                 fired.append(await self._fire("garage_open_long", "garage_open", "warning",
                                               f"The garage has been open for {int(minutes)} minutes.",
                                               {"tool": "set_garage", "args": {"open": False}}))
+        now_ts = self.clock.now().timestamp()
+        for door, info in (state.get("doors") or {}).items():
+            opened = _ts(info.get("changed_at"))
+            if not (self.door_open_minutes and info.get("open") and opened):
+                continue
+            if "garage" in door:  # the gym's door stands open while someone trains: moving in there resets the clock
+                opened = max(opened, garage_activity(state, now_ts) or 0)
+            minutes = (now_ts - opened) / 60
+            if minutes >= self.door_open_minutes:
+                name = str(info.get("name") or f"{door.replace('_', ' ')} door")
+                fired.append(await self._fire(f"door_open:{door}", "door_open", "alert" if night else "warning",
+                                              f"The {name[0].lower() + name[1:]} has been open {int(minutes)} minutes."))
         if night:
             for door, info in state.get("locks", {}).items():
                 if info.get("locked") is False:  # a lock that can't be read is not "unlocked"
@@ -160,6 +235,24 @@ class AnomalyRules:
                                     f"Motion in the {room.replace('_', ' ')} while the house is set to away.",
                                     {"tool": "set_light", "args": {"room": room, "on": True}}, {"room": room})
         return None
+
+    async def on_door(self, event: Event) -> None:
+        """A door opened while the house is set to away. Waits first: whoever is arriving opens the door before
+        presence has noticed them."""
+        d = event.data
+        if d.get("kind") != "door" or not (d.get("state") or {}).get("open"):
+            return
+        if (await self.home.get_state()).get("mode") != "away":
+            return
+        task = asyncio.get_running_loop().create_task(self._door_while_away(str(d.get("id") or "")))
+        self._arriving.add(task)
+        task.add_done_callback(self._arriving.discard)
+
+    async def _door_while_away(self, door: str) -> None:
+        await asyncio.sleep(self.arrive_grace_s)
+        if (await self.home.get_state()).get("mode") == "away":
+            await self._fire(f"door_away:{door}", "door_while_away", "alert",
+                             f"The {door.replace('_', ' ')} door opened while the house is set to away.")
 
     async def on_vision(self, event: Event) -> dict[str, Any] | None:
         analysis = event.data.get("analysis") or {}
@@ -210,6 +303,7 @@ class AnomalyRules:
             self.bus.subscribe("clock.tick", self._on_state_event),
             self.bus.subscribe("device.changed", self._on_state_event),
             self.bus.subscribe("sensor.motion", self.on_motion),
+            self.bus.subscribe("device.changed", self.on_door),
             self.bus.subscribe("vision.analysis", self.on_vision),
             self.bus.subscribe("vision.detection", self.on_detection),
         ]
@@ -218,3 +312,5 @@ class AnomalyRules:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        for task in self._arriving:
+            task.cancel()

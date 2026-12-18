@@ -309,10 +309,18 @@ class VoskWakeGate:
 
 def build_wake_gate(path: str, threshold: float = 0.7) -> WakeGate | VoskWakeGate | None:
     """An openWakeWord .onnx file, or a Vosk model folder (the one the Basil app ships)."""
-    if path and Path(path).is_file():
-        return WakeGate(path, threshold)
-    if path and Path(path).is_dir() and (Path(path) / "am").is_dir():
-        return VoskWakeGate(path)
+    try:  # loaded here, once: a damaged model used to raise on every chunk and leave the mic deaf
+        if path and Path(path).is_file():
+            gate = WakeGate(path, threshold)
+            gate.model
+            return gate
+        if path and Path(path).is_dir() and (Path(path) / "am").is_dir():
+            vosk_gate = VoskWakeGate(path)
+            vosk_gate.recognizer
+            return vosk_gate
+    except Exception:  # noqa: BLE001
+        log.warning("wake word model %s didn't load; matching the wake word in transcripts instead", path, exc_info=True)
+        return None
     if path:
         log.warning("wake word model %s not found; matching the wake word in transcripts instead", path)
     return None

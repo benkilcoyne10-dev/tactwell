@@ -54,7 +54,7 @@ class Liberty:
         undo_id = _undo_id(entry)
         line = liberty_line(past, because, undo_id is not None)
         try:
-            self.ladder.record(category, line)
+            self.ladder.record(category, line, undo_id)
         except Exception:  # noqa: BLE001
             log.debug("ladder log failed", exc_info=True)
         if level == "tell":

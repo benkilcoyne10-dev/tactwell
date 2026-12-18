@@ -21,10 +21,10 @@ def feed(*items: str) -> str:
 
 
 FEED = feed(item("Greene County plans timber sale", 29, "https://x.test/timber"),
-            item("Springfield Garden Club weighs referendum", 29, "https://x.test/board"),
+            item("Springfield gym adds youth sports nights", 29, "https://x.test/gym"),
             item("New grant program for veteran-owned shops", 28, "https://x.test/vets"),
             item("Lacrosse club forms", 20, "https://x.test/old"),
-            item("Garden club recap", 29, "http://x.test/plain"))
+            item("Fitness recap", 29, "http://x.test/plain"))
 
 
 

@@ -11,6 +11,7 @@ import-health   import a Garmin / food-log CSV or a .fit file
 briefing        print the morning briefing
 checkin         run a check-in now
 mindmap         print the mind map; --refresh files new items, --import re-reads a board export
+frigate-config  write a starting Frigate config from camera names and IPs
 google-auth     sign in to Google once (read-only scopes) and save the token
 """
 from __future__ import annotations
@@ -18,14 +19,17 @@ from __future__ import annotations
 import argparse
 import asyncio
 import getpass
+import faulthandler
 import importlib.util
 import json
 import logging
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any, Sequence
 
+from . import atomic
 from .brand import NAME, said
 from .config import Settings
 from .security import hash_pin
@@ -110,6 +114,20 @@ def cmd_serve(settings: Settings, args: argparse.Namespace) -> int:
     if host not in ("127.0.0.1", "localhost", "::1") and not settings.api_token:
         print("Refusing to listen on the network without BASIL_API_TOKEN. Set one in .env, or use --host 127.0.0.1.")
         return 2
+    from .supervise import hold
+
+    # One Basil per data folder, whoever starts him (the supervisor, a deploy, a terminal): a second copy would
+    # share the database and the mic. Windows drops the lock when this process ends. Tried twice: the supervisor
+    # looks at the same lock for a moment to see whether Basil is running.
+    lock_path = Path(settings.data_dir) / "logs" / "serve.lock"
+    lock = hold(lock_path) or (time.sleep(0.5), hold(lock_path))[1]
+    if lock is None:
+        print("Basil is already running from this folder: not starting a second copy.")
+        return 3
+    try:  # a crash in native code (Dec 11: exit 0xC0000005, nothing in the log) leaves every thread's stack in the log
+        faulthandler.enable()
+    except (RuntimeError, ValueError, OSError):  # no stderr to write to (pythonw)
+        pass
     above_normal_priority()
     watch_python_pauses()
     try:
@@ -121,7 +139,29 @@ def cmd_serve(settings: Settings, args: argparse.Namespace) -> int:
         print(said(f"Port {port} is in use, so {NAME} is probably already running: open http://127.0.0.1:{port}. "
                    "Nothing was started."))
         return 1
+    except Exception as exc:
+        if not disk_full(exc):
+            raise
+        print(said(f"The disk is full, so {NAME} couldn't start. Free some space on this drive, then start {NAME} "
+                   "again."))
+        return 4
     return 0
+
+
+def disk_full(exc: BaseException | None) -> bool:
+    """A full disk, as SQLite or the file system reports it, anywhere in the chain of causes."""
+    import errno
+    import sqlite3
+
+    seen = 0
+    while exc is not None and seen < 10:
+        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+            return True
+        if isinstance(exc, sqlite3.Error) and ("disk is full" in str(exc) or
+                                               getattr(exc, "sqlite_errorcode", None) == 13):  # SQLITE_FULL
+            return True
+        exc, seen = exc.__cause__ or exc.__context__, seen + 1
+    return False
 
 
 async def _chat_loop(settings: Settings, lines: Sequence[str] | None = None) -> int:
@@ -222,7 +262,8 @@ def doctor_report(settings: Settings) -> dict[str, Any]:
     }
     warn = report["warnings"]
     if not report["anthropic_api_key"]:
-        warn.append("No ANTHROPIC_API_KEY: the house, tasks and HUD work, but " f"{NAME} can only chat through a local model (README, Free local chat). Add a key under Assistant, then Settings.")
+        warn.append("No ANTHROPIC_API_KEY: the model on this PC answers once the first run has checked it "
+                    "(Settings, \"Runs on this PC\"). A Claude key is optional.")
     if not settings.pin_hash:
         warn.append("No PIN: unlocking and opening still need a second 'confirm', but set a PIN with 'set-pin'.")
     if settings.hardware_mode == "live":
@@ -269,7 +310,7 @@ def cmd_set_pin(settings: Settings, args: argparse.Namespace) -> int:
         lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
         lines = [line for line in lines if not line.startswith("BASIL_PIN_HASH=")]
         lines.append(f"BASIL_PIN_HASH={encoded}")
-        env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        atomic.write_text(env_path, "\n".join(lines) + "\n")
         print(f"Saved the PIN hash to {env_path}.")
     else:
         print(f"BASIL_PIN_HASH={encoded}")
@@ -289,6 +330,8 @@ async def _skills(settings: Settings, args: argparse.Namespace) -> int:
             return 1
         _print(match[0])
     elif args.action == "approve":
+        info = app.skills.skills.get(args.name)
+        reviewed = info.sha256 if info else None  # taken before the PIN prompt, which can sit for a while
         if settings.pin_hash:
             from .security import verify_pin
 
@@ -296,7 +339,7 @@ async def _skills(settings: Settings, args: argparse.Namespace) -> int:
             if not verify_pin(pin, settings.pin_hash):
                 print("Wrong PIN.")
                 return 1
-        _print(await app.skills.approve(args.name, approver="cli"))
+        _print(await app.skills.approve(args.name, approver="cli", reviewed=reviewed))
     elif args.action == "revoke":
         await app.skills.revoke(args.name)
         print(f"Revoked {args.name}.")
@@ -573,6 +616,19 @@ def cmd_install_startup(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_frigate_config(settings: Settings, args: argparse.Namespace) -> int:
+    from . import frigateconfig
+
+    try:
+        text = frigateconfig.build([frigateconfig.parse_camera(c) for c in args.cameras], openvino=args.openvino)
+    except ValueError as e:
+        print(e)
+        return 2
+    Path(args.out).write_text(text, encoding="utf-8")
+    print(f"wrote {args.out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="basil", description="Tactwell, a local-first AI chief of staff.")
     parser.add_argument("--env", default=".env", help="path to the .env file (default .env)")
@@ -625,6 +681,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("google-auth", help="sign in to Google (read-only)").set_defaults(func=cmd_google_auth)
     sub.add_parser("garmin-login", help="sign in to Garmin once; tokens are saved, the password isn't").set_defaults(
         func=cmd_garmin_login)
+    frigate = sub.add_parser("frigate-config", help="write a starting Frigate config for Reolink cameras")
+    frigate.add_argument("cameras", nargs="+", metavar="name=ip", help="e.g. driveway=192.168.1.20")
+    frigate.add_argument("--openvino", action="store_true", help="detect with OpenVINO instead of the CPU")
+    frigate.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "config" / "frigate.example.yml"))
+    frigate.set_defaults(func=cmd_frigate_config)
     pair = sub.add_parser("hue-pair", help="connect a Philips Hue bridge (press its button first)")
     pair.add_argument("bridge", help="the bridge's home-network address, e.g. 192.168.1.20")
     pair.set_defaults(func=cmd_hue_pair)
@@ -650,6 +711,11 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def utf8_output() -> None:
+    """The supervisor hands Basil basil.log as his output, and Windows would write it as cp1252 ("22\ufffdF")."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # pythonw has none
+            stream.reconfigure(encoding="utf-8", errors="replace")
 def public_name(record: logging.LogRecord) -> bool:
     """Log lines use the public name. Only the message template changes, never what was heard or typed."""
     if isinstance(record.msg, str):
@@ -657,16 +723,22 @@ def public_name(record: logging.LogRecord) -> bool:
     return True
 
 
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    utf8_output()
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if not args.verbose:  # one line per HUD request buries the lines that matter; -v brings them back
         for noisy in ("aiohttp.access", "httpx2", "httpx"):
             logging.getLogger(noisy).setLevel(logging.WARNING)
+    from .paid import quiet_refusal
+
     for handler in logging.getLogger().handlers:
         handler.addFilter(public_name)
+        handler.addFilter(quiet_refusal)  # paid background jobs off: one line, not a traceback
     settings = Settings.from_env(dotenv=args.env)
     from .redact import install as hide_secrets
 

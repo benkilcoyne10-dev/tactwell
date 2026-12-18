@@ -13,21 +13,38 @@ USER_SOURCES = {"chat", "voice", "hud", "cli", "user"}
 def register_cos_tools(registry: ToolRegistry, tasks: TaskBoard, loops: OpenLoops, checkins: Any = None,
                        learning: Any = None, journal: Any = None) -> None:
     async def add_task(a: dict[str, Any], c: ToolContext) -> Any:
-        return await tasks.add(a["title"], a.get("state", "working"), a.get("note", ""), a.get("next_action", ""),
+        task = await tasks.add(a["title"], a.get("state", "working"), a.get("note", ""), a.get("next_action", ""),
                                a.get("due", ""), a.get("question", ""), a.get("default_answer", ""),
                                a.get("blocked_reason", ""))
+        if journal is not None and task["state"] == "working":  # "undo" sets it aside, as after the instant answer
+            await journal.record("task_park", f"new task: {task['title']}", {"id": task["id"]}, source=c.source)
+        return task
 
     async def update_task(a: dict[str, Any], c: ToolContext) -> Any:
         fields = {k: a.get(k) for k in ("title", "state", "note", "question", "default_answer", "blocked_reason",
                                         "next_action", "due")}
-        return await tasks.update(int(a["id"]), **fields)
+        if fields["note"] is not None:  # the scout's idea list stays on its task: the page's buttons are built from it
+            from .scout import keep_ideas
+
+            fields["note"] = keep_ideas(str((tasks.get(int(a["id"])) or {}).get("note") or ""), str(fields["note"]))
+        old = tasks.get(int(a["id"]))
+        task = await tasks.update(int(a["id"]), **fields)
+        if journal is not None and old is not None:
+            if task["state"] == "done" != old["state"]:
+                await journal.record("task_reopen", f"task done: {task['title']}", {k: old[k] for k in (
+                    "id", "state", "question", "default_answer", "blocked_reason")}, source=c.source)
+            elif a.get("due") and task["due"] != old["due"]:
+                await journal.record("task_due", f"due date of task: {task['title']}",
+                                     {"id": task["id"], "old": old["due"] or "", "new": task["due"]}, source=c.source)
+        return task
 
     async def list_tasks(a: dict[str, Any], c: ToolContext) -> Any:
         return {"tasks": tasks.list(a.get("state"), include_done=bool(a.get("include_done"))),
                 "counts": tasks.counts()}
 
     async def add_open_loop(a: dict[str, Any], c: ToolContext) -> Any:
-        loop = await loops.add(a["what"], a.get("who", ""), a.get("direction", "i_owe"), a.get("due", ""))
+        loop = await loops.add(a["what"], a.get("who", ""), a.get("direction", "i_owe"), a.get("due", ""),
+                               hard=bool(a.get("hard")))
         if journal is not None:  # "undo" stops tracking it
             await journal.record("loop_drop", f"track: {loop['what']}", {"id": loop["id"]}, source=c.source)
         return loop
@@ -66,7 +83,10 @@ def register_cos_tools(registry: ToolRegistry, tasks: TaskBoard, loops: OpenLoop
                            "or someone owes the user (owed_to_me).",
                            obj_schema({"what": {"type": "string", "minLength": 2}, "who": {"type": "string"},
                                        "direction": {"type": "string", "enum": list(LOOP_DIRECTIONS)},
-                                       "due": {"type": "string", "description": "YYYY-MM-DD"}}, ["what"]),
+                                       "due": {"type": "string", "description": "YYYY-MM-DD"},
+                                       "hard": {"type": "boolean", "description": "true when the date is fixed by "
+                                                "someone else (a filing, a flight); false for a goal date"}},
+                                      ["what"]),
                            add_open_loop, category="tasks"))
     registry.register(Tool("close_open_loop", "Close (done) or drop an open loop.",
                            obj_schema({"id": {"type": "integer"},

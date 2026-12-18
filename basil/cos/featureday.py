@@ -16,13 +16,13 @@ SHOW_FROM, SHOW_UNTIL = 5, 12
 NOT_PEOPLE = ("autonomous", "briefing", "scheduler", "skill", "scout", "review", "hold")
 
 CATALOG: list[dict[str, str]] = [
-    {"key": "hold", "id": "21-hold-time-on-the-calendar", "say": "Basil, hold Saturday 2 to 4 for the LLC filing",
+    {"key": "hold", "id": "21-hold-time-on-the-calendar", "say": "Basil, hold Saturday 2 to 4 for the dentist",
      "hint": "checks your calendar first, then waits for your OK", "used": r"\b(?:hold|block(?: out)?) (?:today|tomorrow|\w+day)\b"},
     {"key": "fits", "id": "21-what-fits-in-20-minutes", "say": "Basil, I've got 20 minutes",
      "hint": "the one thing that fits, then \"start\" for a focus block", "used": r"\b(?:i'?ve got|i have|got) \d+ min|what fits in"},
     {"key": "pin", "id": "21-pin-to-today", "say": "Pin that",
      "hint": "right after Basil answers: it stays on Today until morning", "used": r"\bpin (?:that|this|it)\b"},
-    {"key": "readmail", "id": "21-read-me-that-email", "say": "Read me the American Airlines email",
+    {"key": "readmail", "id": "21-read-me-that-email", "say": "Read me the airline email",
      "hint": "who, when, the gist, then the email itself", "used": r"\bread me (?:the|that)\b"},
     {"key": "since", "id": "21-how-long-since", "say": "How long since I trained?",
      "hint": "from your own logs, with the date", "used": r"\bhow long since\b"},
@@ -30,9 +30,9 @@ CATALOG: list[dict[str, str]] = [
      "hint": "your real calendar's open stretches", "used": r"\bwhen am i free\b|\bam i free\b|\bdo i have (?:an|a free) hour\b"},
     {"key": "showme", "id": "21-show-me", "say": "Show me the plan",
      "hint": "the screen you're holding jumps there", "used": r"^\W*(?:basil\W+)?show me\b"},
-    {"key": "numbers", "id": "21-find-a-number", "say": "What's my AA confirmation?",
+    {"key": "numbers", "id": "21-find-a-number", "say": "What's my flight confirmation?",
      "hint": "from your calendar and email, never a card number", "used": r"\bconfirmation (?:number|code)\b|\bwhat'?s my \w+ (?:confirmation|number|code)\b"},
-    {"key": "stop_about", "id": "21-stop-telling-me-about-x", "say": "Stop telling me about Cash App",
+    {"key": "stop_about", "id": "21-stop-telling-me-about-x", "say": "Stop telling me about the newsletter",
      "hint": "mutes that topic; Us lists what's muted", "used": r"\bstop telling me about\b"},
     {"key": "undo", "id": "2-undo-the-last-thing", "say": "Basil, undo that",
      "hint": "puts back the last thing Basil did (never unlocks or opens)", "used": r"\bundo\b"},

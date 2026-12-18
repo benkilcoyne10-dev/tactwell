@@ -231,6 +231,18 @@ def close_after(inbox: ClaudeInbox, rid: str, data: dict[str, Any], timed_out: b
     return inbox.close(rid, "done", last or "Claude finished without a summary.")["status"]
 
 
+def _handoff_flag(root: Path) -> Path:
+    return root / "claude.running"
+
+
+def handoff_running(root: Path) -> bool:
+    """A headless Claude run is on this PC now. A flag left by a run that was killed stops counting after its limit."""
+    try:
+        return time.time() - _handoff_flag(root).stat().st_mtime < RUN_TIMEOUT_S + 300
+    except OSError:
+        return False
+
+
 def run_request(rid: str, mode: str, *, inbox: ClaudeInbox | None = None, cli: Path | None = None,
                 runner: Callable[..., Any] = subprocess.run, lock: Path | None = None, now: datetime | None = None,
                 timeout_s: float = RUN_TIMEOUT_S, force_window: bool = False) -> dict[str, Any]:
@@ -257,6 +269,7 @@ def run_request(rid: str, mode: str, *, inbox: ClaudeInbox | None = None, cli: P
         cmd = run_command(cli, mode, f"Basil: {short_name(rec, 60).split(': ', 1)[-1]}", session_id)
         started = time.time()
         timed_out, code, out = False, None, ""
+        _handoff_flag(inbox.root).write_text(rid, encoding="utf-8")
         try:
             main = run_tree if runner is subprocess.run else runner  # a hung run's tools stop with it
             proc = main(cmd, input=build_prompt(rec), cwd=str(ROOT), env=clean_env(), capture_output=True, text=True,
@@ -264,6 +277,8 @@ def run_request(rid: str, mode: str, *, inbox: ClaudeInbox | None = None, cli: P
             code, out = proc.returncode, proc.stdout
         except subprocess.TimeoutExpired as exc:
             timed_out, out = True, exc.stdout or ""
+        finally:
+            _handoff_flag(inbox.root).unlink(missing_ok=True)
         data = parse_result(out)
         record = {"request_id": rid, "attempt": rec.get("attempts"), "session_id": session_id, "mode": mode,
                   "started": datetime.fromtimestamp(started).isoformat(timespec="seconds"),

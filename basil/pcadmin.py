@@ -46,6 +46,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from .claude_runner import clean_env
 from .brand import assistant
 
 log = logging.getLogger(__name__)
@@ -212,7 +213,7 @@ def run_command(cmd: list[str], timeout: float) -> tuple[int, str]:
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, creationflags=flags,
-                              encoding="utf-8", errors="replace")
+                              encoding="utf-8", errors="replace", env=clean_env())
     except (OSError, subprocess.SubprocessError) as exc:
         return 1, f"{type(exc).__name__}: {exc}"
     return done.returncode, (done.stdout or "") + (done.stderr or "")

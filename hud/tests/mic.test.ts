@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hearsNothing, levelToBar, liftFloor, pcListens, pushLevel } from "../src/lib.ts";
+import { hearsNothing, levelToBar, liftFloor, micRetryMs, pcListens, pushLevel, spaceTalk } from "../src/lib.ts";
 
 test("a HUD on Basil's PC stays off the mic while the PC's own listener runs", () => {
   assert.equal(pcListens(true, { pc_mic: true }), true);
@@ -36,4 +36,25 @@ test("hears nothing only when the whole window is near silent", () => {
   assert.equal(hearsNothing([0, 0.05, 0.02]), true);
   assert.equal(hearsNothing([0, 0.3, 0]), false);
   assert.equal(hearsNothing([]), false);
+});
+
+test("hold Space: every release stops the mic, and Space on a button is left alone", () => {
+  const calls: string[] = [];
+  const space = spaceTalk(() => calls.push("start"), () => calls.push("stop"));
+  const key = (over: object = {}) => ({ code: "Space", repeat: false, target: null, preventDefault() {}, ...over }) as unknown as KeyboardEvent;
+  space.down(key()); space.down(key({ repeat: true })); space.up(key()); // a quick tap, before the mic has opened
+  assert.deepEqual(calls, ["start", "stop"]);
+  space.down(key()); space.release(); space.up(key()); // the window lost focus mid-hold
+  assert.deepEqual(calls, ["start", "stop", "start", "stop"]);
+  space.down(key({ target: { closest: () => ({}) } })); space.up(key());
+  assert.equal(calls.length, 4);
+});
+
+test("an always-listening mic that stops or fails to open is tried again, further apart, never past a minute", async () => {
+  assert.deepEqual([0, 1, 2, 5, 30].map(micRetryMs), [2000, 4000, 8000, 60000, 60000]);
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/components/Console.tsx", import.meta.url), "utf8");
+  assert.match(src, /getAudioTracks\(\)\[0\]\.onended = /);
+  assert.match(src, /setMicError\(describeMicError\(e\)\);\s+retryMic\(\);/);
+  assert.match(src, /window\.clearTimeout\(retry\.current\.timer\);/);
 });

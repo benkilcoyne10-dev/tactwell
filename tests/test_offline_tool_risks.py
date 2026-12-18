@@ -66,7 +66,8 @@ async def test_offline_no_cloud_tool_is_offered_or_runs(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", sorted(set(CORE_TOOLS) - set(FAST_TOOLS)))
-async def test_the_compact_tier_runs_only_its_own_tools_even_online(name: str) -> None:
+async def test_the_compact_tier_runs_only_its_own_tools_even_online(name: str, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("BASIL_TOOL_PRUNING", "0")  # pruned, every active tool is in reach by design (brain/prune.py)
     out, ran, _, fake = await _run([tool_call(name, {}), words("Done.")], offline=False, tier="compact")
     assert _offered(fake) <= set(FAST_TOOLS) and name not in _offered(fake)
     assert ran == [] and out["tool_calls"][0]["ok"] is False
@@ -116,7 +117,8 @@ async def test_offline_one_done_and_one_refused_says_both_honestly() -> None:
     assert out["text"] == f"Office light off. {NOT_OFFERED}" and "playing" not in out["text"]
 
 
-async def test_a_failing_offline_check_counts_as_online_not_as_anything_goes() -> None:
+async def test_a_failing_offline_check_counts_as_online_not_as_anything_goes(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("BASIL_TOOL_PRUNING", "0")  # the fixed toolbelt; pruned, the tools' own gates decide
     bus, ran = EventBus(), []
     convo = Conversation("voice:kitchen", messages=[{"role": "user", "content": [{"type": "text", "text": "hi"}]}])
     async with FakeModelServer([tool_call("spotify", {}), words("Playing.")]) as fake:

@@ -9,5 +9,12 @@
   "locks": {"front": "lock.front_door", "back": "lock.back_door"},
   "garage": "cover.garage_door",
   "thermostat": "climate.thermostat",
-  "house_mode": "input_select.house_mode"
+  "house_mode": "input_select.house_mode",
+  "cameras": {"driveway": "binary_sensor.driveway_person"},
+  "camera_images": {"driveway": "camera.driveway"},
+  "switches": {"fan": "switch.fan_plug"},
+  "goodnight_off": {"fan": "the fan"},
+  "leave_off": {"living_room": "living room lights", "fan": "the fan"},
+  "arrive_on": {"living_room": "living room lights"},
+  "light_show": ["light.living_room_bulb_1", "light.living_room_bulb_2"]
 }

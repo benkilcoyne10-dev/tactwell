@@ -128,3 +128,48 @@ async def test_everyday_commands_never_reach_a_model(settings, clock) -> None:  
         assert claude.stream_calls == []
     finally:
         await app.stop()
+
+
+# Dec 8 (JARVIS research round 1, "execute immediately with a 1-tap undo"): right after a bare-time alarm, the
+# natural take-backs ("never mind", "no, cancel that", "that's wrong") cancel that alarm. Before, "never mind" was a
+# stop word: it cancelled pending confirmations and left the alarm set.
+@pytest.mark.parametrize("take_back", ["never mind", "no cancel that", "cancel", "that's wrong", "no", "undo"])
+async def test_right_after_a_bare_time_alarm_a_take_back_cancels_it(settings, clock, take_back) -> None:  # type: ignore[no-untyped-def]
+    app, claude = await _app(settings, clock)
+    try:
+        await app.voice.handle_text("hey basil 330 pm", room="living_room")
+        assert len(app.reminders.list()) == 1
+        back = await app.voice.handle_text(take_back, room="living_room")  # in the follow-up window, no wake word
+        assert back.reply == "Okay, no alarm at 3:30 PM."
+        assert app.reminders.list() == [] and claude.stream_calls == []
+        assert app.undo.peek().get("kind") != "reminder_cancel"  # its undo row is used up: "undo" won't redo it
+    finally:
+        await app.stop()
+
+
+async def test_the_take_back_targets_the_alarm_and_runs_out(settings, clock) -> None:  # type: ignore[no-untyped-def]
+    app, _ = await _app(settings, clock)
+    try:
+        await app.voice.handle_text("hey basil 330 pm", room="living_room")
+        app.voice._alarm_set["living_room"] = app.voice._time() - 1  # the window has passed
+        app.voice._awake_until["living_room"] = app.voice._time() + 8
+        await app.voice.handle_text("never mind", room="living_room")
+        assert len(app.reminders.list()) == 1  # an ordinary "never mind" again: the alarm stays
+    finally:
+        await app.stop()
+
+
+async def test_the_hud_undo_button_names_the_alarm(settings, clock) -> None:  # type: ignore[no-untyped-def]
+    from tests.conftest import Recorder
+
+    app, _ = await _app(settings, clock)
+    try:
+        rec = Recorder(app.bus, "undo.recorded")
+        await app.voice.handle_text("hey basil 330 pm", room="living_room")
+        await app.bus.drain()
+        row = rec.of("undo.recorded")[-1]
+        assert row["label"] == "alarm for 3:30 PM" and row["undoable"] and row["source"] == "voice"
+        out = await app.undo.undo(row["id"])  # the toast's Undo button
+        assert out["undone"] and out["text"] == "Done. I cancelled the alarm."
+    finally:
+        await app.stop()

@@ -2,6 +2,7 @@ import { NAME } from "../brand";
 import { useState } from "react";
 import { post } from "../api";
 import type { Basil } from "../useBasil";
+import SoundMap from "./SoundMap";
 import { useData } from "./useData";
 import ServiceMap from "./ServiceMap";
 import Sparkline, { useTrends } from "./Sparkline";
@@ -10,6 +11,7 @@ import Fresh from "./Fresh";
 import { usePref } from "../prefs";
 import { play } from "../sounds";
 import InstallButton from "./InstallButton";
+import BesideSettings from "./BesideSettings";
 import PcControl from "./PcControl";
 import PhoneApp from "./PhoneApp";
 import BrainChoice from "./BrainChoice";
@@ -28,6 +30,7 @@ type Vitals = {
   uptime_min: number;
   spend_today: { cost?: number; calls?: number };
   subsystems: { name: string; ok: boolean; detail: string; error?: string }[];
+  holds?: { count: number; worst_ms: number; where: string } | null;
 };
 
 /** A JARVIS-style arc gauge: 270° sweep, value arc on a faint track, number in the middle. */
@@ -144,7 +147,7 @@ function SelfCheckStrip({ version }: { version: number }) {
 
 /** How fast Basil talks, for every voice he has ("talk faster" / "slow down" by voice does the same). */
 function SpeakingSpeed() {
-  const { data, reload } = useData<{ voice_speed?: number }>("/api/state", 0, 0);
+  const { data, reload } = useData<{ voice_speed?: number; voice_speed_max?: number }>("/api/state", 0, 0);
   const now = data?.voice_speed ?? 1.2;
   const pick = async (speed: number) => {
     try { await post("/api/voice/speed", { speed }); } catch { /* the chips just stay as they were */ }
@@ -154,7 +157,7 @@ function SpeakingSpeed() {
     <>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12.5px]">
         <span className="mr-1 text-dim">Speaking speed</span>
-        {[1.0, 1.2, 1.35, 1.5].map((s) => (
+        {[1.0, 1.2, 1.35, 1.5].filter((s) => s <= (data?.voice_speed_max ?? 1.6)).map((s) => (
           <button key={s} className={`chip py-0.5 text-[11.5px] ${Math.abs(now - s) < 0.04 ? "chip-glow" : ""}`}
             aria-pressed={Math.abs(now - s) < 0.04} onClick={() => void pick(s)}>{s === 1 ? "1× natural" : `${s}×`}</button>
         ))}
@@ -164,7 +167,7 @@ function SpeakingSpeed() {
   );
 }
 
-type Timing = { turns: number; median_ms: Record<string, number>; slowest: string; line: string };
+type Timing = { turns: number; median_ms: Record<string, number>; p95_ms?: Record<string, number>; slowest: string; line: string };
 
 /** Where voice turns spend their time, measured on every phone turn: hearing, thinking, talking. */
 function VoiceTiming() {
@@ -181,6 +184,7 @@ function VoiceTiming() {
               <span className={`w-16 ${s === data.slowest ? "text-warn" : "text-dim"}`}>{s}</span>
               <span className="h-1.5 rounded-full bg-glow/50" style={{ width: `${Math.max(4, (data.median_ms[s] / max) * 160)}px` }} />
               <span className="font-mono text-faint">{(data.median_ms[s] / 1000).toFixed(1)} s</span>
+              {data.p95_ms?.[s] != null && <span className="font-mono text-faint" title="95 turns in 100 are this fast or faster">slow {(data.p95_ms[s] / 1000).toFixed(1)} s</span>}
             </div>
           ))}
         </div>
@@ -292,12 +296,19 @@ export default function Systems({ basil }: { basil: Basil }) {
           )}
         </div>
       </div>
+      {!!data.holds?.count && (
+        <p className="mt-3 truncate font-mono text-[11px] text-faint" title={data.holds.where}>
+          Loop pauses {data.holds.count} since start · longest {data.holds.worst_ms} ms · {data.holds.where}
+        </p>
+      )}
       <ServiceMap basil={basil} />
+      <SoundMap version={basil.version} />
       <SelfCheckStrip version={basil.version} />
       <ScreenPrefs />
       <BrainChoice version={basil.version} />
       <LocalModelPicker version={basil.version} />
       <PcControl version={basil.version} />
+      <BesideSettings version={basil.version} />
       {errs.data?.log && (
         <div className="mt-5 border-t border-white/[0.06] pt-4">
           <div className="flex items-center gap-2">

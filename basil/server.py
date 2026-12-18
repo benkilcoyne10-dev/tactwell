@@ -13,7 +13,9 @@ from __future__ import annotations
 from . import paid
 
 import asyncio
+import base64
 import contextlib
+import faulthandler
 import hashlib
 import json
 import logging
@@ -25,17 +27,26 @@ import subprocess
 import sys
 import tempfile
 import time
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
 from aiohttp import WSMsgType, web
 import aiohttp.web_fileresponse as _fileresponse
 
+from . import measure
 from . import generic
 from .app import BasilApp
-from .brand import NAME, said
+from .automations import web as automations_web
+from .companion import host as beside_host
+from .cos import billcheck, docsin
+from .senses import web as senses_web
+from .integrations import voicelog
+from .claude_runner import handoff_running
+from .brand import NAME, assistant, said
 from .cos._extra import extra
 from . import assistant_choice, feedback, garmin_link, house_choice, keybox, updates
+
 
 # Big files (the 54 MB Android app, briefing audio) went out with Windows' TransmitFile, and Tailscale's proxy on this
 # PC aborted them partway (the tablet's download stopped at 1.1 MB, WinError 10053). Plain chunked sends
@@ -45,6 +56,7 @@ if sys.platform == "win32":
 from .brain import governor
 from .brain.jobs import JOB_MODEL_KEY, job_costs
 from .brain.local_engine import NUM_CTX
+from .cos.discreet import PHONE_LABELS, SILENCE
 from .doors import push_act_path, skips_token
 from .events import Event
 from .hal import sunrise_lamp
@@ -52,7 +64,7 @@ from .hal.offline import HouseOffline
 from .integrations import health_import
 from .memory.store import light_action
 from .screens import Screen
-from .security import ConfirmationError, verify_pin
+from .security import ConfirmationError, verify_pin, OWN_CODE
 from .unblock import Unblock
 
 log = logging.getLogger(__name__)
@@ -343,17 +355,33 @@ def phone_room(request: web.Request) -> str:
     return clean_name(request.query.get("station")) or "phone"
 
 
-def wake_heard(request: web.Request, voice: Any, heard: str, room: str) -> bool:
+_GREETED = re.compile(r"\W*(?:hey|hi|okay|ok)\b", re.I)
+
+
+def nearly_named(heard: str) -> bool:
+    """Words that open the way a misheard "hey" and the assistant's chosen name do: a greeting, or a first word close
+    to the name ("Hassle, what time is it?" for Basil, "Junebug, is the door locked?" for Juniper)."""
+    first = re.match(r"\W*([A-Za-z']{4,})", heard)
+    name = (assistant().split() or [NAME])[0].lower()
+    return bool(_GREETED.match(heard) or first and SequenceMatcher(None, first[1].lower(), name).ratio() >= 0.5)
+
+
+async def wake_heard(request: web.Request, voice: Any, heard: str, room: str) -> bool:
     """A station that woke on a guessed "hey basil" (``?wake=heard``: mid-phrase) needs the wake word in what was
-    heard, the PC mic's rule: the tablet's tiny wake grammar forces room talk and songs onto "hey basil". A finished
-    phrase (``wake=finished``),
-    a follow-up, a tap on Talk and the phone in the user's pocket need none."""
+    heard, the PC mic's rule: the tablet's tiny wake grammar forces room talk and songs onto "hey basil". Words that
+    nearly have it get the meant-for-me check instead of being thrown away (half of a clear voice's questions were).
+    A finished phrase (``wake=finished``), a follow-up, a tap on Talk and the phone in the user's pocket need none."""
     if request.query.get("wake") != "heard":
         return True
     try:
-        return bool(voice.answers(heard, room, True))
+        if voice.answers(heard, room, True):
+            return True
     except Exception:  # noqa: BLE001 - never lose a real question to a failed check
         return True
+    try:
+        return nearly_named(heard) and bool(await voice.addressed(heard, room, fresh=True))
+    except Exception:  # noqa: BLE001 - a guess the check can't settle stays a guess
+        return False
 
 
 async def finished_wake_meant(request: web.Request, voice: Any, heard: str, room: str) -> bool:
@@ -605,7 +633,9 @@ def create_app(basil: BasilApp) -> web.Application:
 
     # ------------------------------------------------------------------ state and devices
     async def ping(request: web.Request) -> web.Response:
-        return _json({"ok": True, "hardware": basil.hardware.mode, "brain": basil.brain.available})
+        # "busy": replies to the user in progress and how long since they last spoke, for a planned restart to wait on
+        return _json({"ok": True, "hardware": basil.hardware.mode, "brain": basil.brain.available,
+                      "busy": basil.busy.state()})
 
     async def state(request: web.Request) -> web.Response:
         return _json(await basil.state())
@@ -669,6 +699,13 @@ def create_app(basil: BasilApp) -> web.Application:
 
     r.add_get("/api/ping", ping)
     r.add_get("/api/state", state)
+
+    async def station_alone(request: web.Request) -> web.Response:
+        """May a shared screen show a personal card? Only a yes or no; the reason stays in the debug log."""
+        read = await basil.closeness.alone.read(request.query.get("room") or "living_room")
+        return _json({"alone": read["alone"] is True})
+
+    r.add_get("/api/station/alone", station_alone)
     r.add_post("/api/user-name", user_name_set)
     async def undo_peek(request: web.Request) -> web.Response:
         return _json(basil.undo.peek())
@@ -735,7 +772,16 @@ def create_app(basil: BasilApp) -> web.Application:
         data = await _body(request)
         return _json(await basil.vision.analyze_now(request.match_info["cam"], data.get("question")))
 
+    async def camera_summaries(request: web.Request) -> web.Response:
+        return _json(basil.camera_memory.summaries())
+
+    async def camera_thumb(request: web.Request) -> web.StreamResponse:
+        path = basil.camera_memory.picture(request.match_info["name"])
+        return web.FileResponse(path) if path else _error("no picture for that event", 404)
+
     r.add_get("/api/cameras", cameras)
+    r.add_get("/api/cameras/events", camera_summaries)
+    r.add_get("/api/cameras/thumbs/{name}", camera_thumb)
     r.add_get("/api/cameras/{cam}/frame.jpg", frame)
     r.add_post("/api/cameras/{cam}/upload", upload)
     r.add_delete("/api/cameras/{cam}/upload", clear_upload)
@@ -814,10 +860,14 @@ def create_app(basil: BasilApp) -> web.Application:
         finally:
             ASKED_AT_PC.reset(at_pc)
             CURRENT_CLIENT.reset(token)
-        if station and result.handled_by not in ("ignored", "error"):
+        await heard_at_station(station, result.handled_by)
+        return _json(result.to_dict())
+
+    async def heard_at_station(station: str, handled_by: str) -> None:
+        """The user was answered at a station, so announcements follow them there. "phone" is their pocket, not a station."""
+        if station and station != "phone" and handled_by not in ("ignored", "error"):
             basil.stations.heard(station)
             await basil.bus.publish("station.heard", {"station": station, "active": basil.stations.active()})
-        return _json(result.to_dict())
 
     async def voice_phone(request: web.Request) -> web.Response:
         """The Basil phone app (Hey Basil, screen locked): a WAV in, and back the words Basil heard, his reply and
@@ -827,6 +877,7 @@ def create_app(basil: BasilApp) -> web.Application:
         from .voice.pipeline import CURRENT_CLIENT
 
         audio = await request.read()
+        measure.HEARD_AT.set(time.monotonic())
         if not audio:
             return _error("no audio", 400)
         client = request.query.get("client") or "android"
@@ -837,27 +888,43 @@ def create_app(basil: BasilApp) -> web.Application:
                 heard = (await basil.voice.stt.transcribe(audio)).strip()
             except Exception as exc:  # noqa: BLE001
                 return _json({"heard": "", "reply": "", "handled_by": "error", "error": f"{type(exc).__name__}: {exc}"})
-            if not heard or basil.voice.duplicate(heard) or not wake_heard(request, basil.voice, heard, room):
+            if not heard or basil.voice.duplicate(heard) or not await wake_heard(request, basil.voice, heard, room):
                 return _json({"heard": heard, "reply": "", "handled_by": "ignored"})
             if request.query.get("wake") == "follow" and not await basil.voice.addressed(heard, room):
                 return _json({"heard": heard, "reply": "", "handled_by": "ignored"})
             if not await finished_wake_meant(request, basil.voice, heard, room):
                 return _json({"heard": heard, "reply": "", "handled_by": "ignored"})
-            await basil.bus.publish("voice.transcript", {"room": room, "text": heard, "client": client})
+            await basil.bus.publish("voice.transcript", {"room": room, "text": await basil.voice.shown(heard),
+                                                         "client": client})
             result = await basil.voice.handle_text(heard, room=room, speak=False, checked=True)
         finally:
             CURRENT_CLIENT.reset(token)
+        await heard_at_station(room, result.handled_by)
         out: dict[str, Any] = {"heard": result.heard, "reply": result.reply, "handled_by": result.handled_by}
-        if result.reply:
+        if result.reply and room == "phone" and basil.discreet.active:
+            out.update(audio_b64=base64.b64encode(SILENCE).decode(), mime="audio/wav", volume=1.0)
+            await push_quietly(result.reply)
+        elif result.reply:
             speech = await basil.tts.render(result.reply)
             if speech.audio is not None:
-                out.update(audio_b64=base64.b64encode(speech.audio).decode(), mime=speech.mime)
+                from .voice.audio import lead_silence
+
+                # the phone's speaker starts cold: the first words would go waking it up (as in _ClipSink)
+                out.update(audio_b64=base64.b64encode(lead_silence(speech.audio)).decode(), mime=speech.mime)
             out["volume"] = basil.voice.night_volume if basil.voice.soft() else 1.0
         return _json(out)
 
+    async def push_quietly(reply: str) -> None:
+        """Discreet mode: the words go to the phone's notifications, with no sound."""
+        try:
+            await basil.push.send("Basil", reply, tag="basil-reply", silent=True, labels=PHONE_LABELS)
+        except Exception as exc:  # noqa: BLE001 - the reply is still in the chat
+            log.warning("discreet reply not pushed (%s)", type(exc).__name__)
+
     async def voice_woke(request: web.Request) -> web.Response:
         """A station just heard "hey basil", before the user's question. ``peak`` (the loudest 100 ms of the phrase at its
-        mic, 16-bit) goes in the station arbiter, so the station nearer the user answers and the other stands down."""
+        mic, 16-bit) and ``floor`` (its room's level just before, 16-bit, optional) go in the station arbiter, so the
+        station that heard the user most clearly answers and the other stands down."""
         from .voice.stations import clean_name
 
         station = clean_name(request.query.get("station"))
@@ -865,8 +932,12 @@ def create_app(basil: BasilApp) -> web.Application:
             peak = max(0.0, float(request.query.get("peak") or 0))
         except ValueError:
             peak = 0.0
+        try:  # the room's own level before the wake (16-bit), from a station app that sends it: compared as SNR
+            floor: float | None = max(0.0, float(request.query["floor"])) / 32768.0
+        except (KeyError, ValueError):
+            floor = None
         if station:
-            basil.stations.woke(station, peak / 32768.0)
+            basil.stations.woke(station, peak / 32768.0, floor)
         # The music isn't touched here: a station's wake is only a guess until its words are heard ("basil keeps turning my music down with whatever it's doing and I'm not talking to it"). Once the words have
         # "hey basil" in them, Basil's answer turns it down, if the main speaker is in that station's room.
         return _json({"ok": True})
@@ -886,14 +957,27 @@ def create_app(basil: BasilApp) -> web.Application:
         """Stands in for the HUD speakers on one phone turn: each spoken clip goes down that phone's stream."""
         supports_queue = True
 
-        def __init__(self) -> None:
+        def __init__(self, room: str = "") -> None:
+            self.room = room
             self.queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+            self.quiet_at = 0.0  # when the clips handed over so far have played out on the phone (monotonic)
 
         async def speak(self, room: Any, text: str, audio: bytes | None = None, mime: str = "audio/wav",
                         queue: bool = False, client: Any = None, volume: float = 1.0, **kw: Any) -> dict[str, Any]:
             import base64
 
+            from .hal.simulator import wav_seconds
+            from .voice.audio import lead_silence
+
+            if audio and self.room == "phone" and basil.discreet.active:  # asked as it speaks: the reply to "discreet mode" too
+                audio, mime = SILENCE, "audio/wav"
             if audio:
+                now = time.monotonic()
+                # the turn's first clip, or one after a real pause: the speaker has gone quiet and would swallow the
+                # first words waking up. A clip that follows within a second still finds it awake (no extra gap).
+                if now >= self.quiet_at + 1.0:
+                    audio = lead_silence(audio)
+                self.quiet_at = max(now, self.quiet_at) + wav_seconds(audio)
                 await self.queue.put({"type": "clip", "text": text, "mime": mime, "volume": volume,
                                       "audio_b64": base64.b64encode(audio).decode()})
             return {"spoken": bool(audio)}
@@ -924,6 +1008,7 @@ def create_app(basil: BasilApp) -> web.Application:
             audio = await request.read()
             if not audio:
                 return _error("no audio", 400)
+        measure.HEARD_AT.set(time.monotonic())  # the words or the clip are in
         client = request.query.get("client") or "android"
         room = phone_room(request)
         resp = web.StreamResponse(headers={"Content-Type": "application/x-ndjson", "Cache-Control": "no-cache"})
@@ -950,7 +1035,7 @@ def create_app(basil: BasilApp) -> web.Application:
             await send({"type": "done", "heard": "", "reply": "", "handled_by": "error",
                         "error": f"{type(exc).__name__}: {exc}"})
             return resp
-        if not heard or basil.voice.duplicate(heard) or not wake_heard(request, basil.voice, heard, room):
+        if not heard or basil.voice.duplicate(heard) or not await wake_heard(request, basil.voice, heard, room):
             await send({"type": "done", "heard": heard, "reply": "", "handled_by": "ignored"})
             return resp
         # a follow-up (no "hey basil" of its own): answered only if it was meant for Basil, not the room
@@ -962,9 +1047,9 @@ def create_app(basil: BasilApp) -> web.Application:
             return resp
         timer.heard()
         await send({"type": "heard", "text": heard, "on_device": on_device is not None})
-        await basil.bus.publish("voice.transcript", {"room": room, "text": heard, "client": client,
+        await basil.bus.publish("voice.transcript", {"room": room, "text": await basil.voice.shown(heard), "client": client,
                                                      "on_device": on_device is not None})
-        sink = _ClipSink()
+        sink = _ClipSink(room)
         token = CURRENT_CLIENT.set(client)
         try:
             turn = asyncio.ensure_future(basil.voice.handle_text(heard, room=room, speak=True, checked=True,
@@ -990,6 +1075,7 @@ def create_app(basil: BasilApp) -> web.Application:
         timer.done()
         try:
             result = turn.result()
+            await heard_at_station(room, result.handled_by)
             try:
                 basil.voice_latency.record(timer, "tablet" if on_device is not None or room != "phone" else "phone",
                                            result.handled_by)
@@ -997,6 +1083,8 @@ def create_app(basil: BasilApp) -> web.Application:
                 log.debug("voice timing not recorded", exc_info=True)
             await send({"type": "done", "heard": result.heard, "reply": result.reply, "handled_by": result.handled_by,
                         "volume": basil.voice.night_volume if basil.voice.soft() else 1.0})
+            if result.reply and room == "phone" and basil.discreet.active:
+                await push_quietly(result.reply)
         except Exception as exc:  # noqa: BLE001
             log.exception("phone voice turn failed")
             await send({"type": "done", "heard": heard, "reply": "", "handled_by": "error", "error": str(exc)[:200]})
@@ -1012,7 +1100,7 @@ def create_app(basil: BasilApp) -> web.Application:
 
     async def wall_get(request: web.Request) -> web.Response:
         """What the wall stations should be showing right now (a station that loads mid-throw catches up)."""
-        return _json({"showing": basil.wall.current(), "screen": basil.wall.screen()})
+        return _json({"showing": basil.wall.current(), "screen": basil.wall.commanded_screen()})
 
     async def wall_post(request: web.Request) -> web.Response:
         """The HUD's own "throw to the wall": {view, minutes} or {clear: true}. A person at a screen."""
@@ -1263,10 +1351,46 @@ def create_app(basil: BasilApp) -> web.Application:
         await basil.bus.publish("protocol.ran", result)
         return _json(result)
 
+    async def light_show_get(request: web.Request) -> web.Response:
+        return _json(basil.light_shows.status())
+
+    async def light_show_run(request: web.Request) -> web.Response:
+        which = request.match_info["which"]
+        if which == "stop":
+            text = await basil.light_shows.stop()
+        elif which in ("1", "2"):
+            data = await _body(request)
+            try:
+                bpm = float(data["bpm"]) if data.get("bpm") else None
+            except (TypeError, ValueError):
+                return _json({"error": "bpm must be a number"}, status=400)
+            song = str(data.get("song") or "").strip()[:120] or None
+            text = await basil.light_shows.start(int(which), song, bpm)  # from the HUD: never in quiet hours
+        else:
+            raise web.HTTPNotFound()
+        return _json({"text": text, **basil.light_shows.status()})
+
     async def alerts_ack(request: web.Request) -> web.Response:
         data = await _body(request)
         return _json({"acknowledged": basil.escalator.acknowledge(data.get("key") or None),
                       "open": list(basil.escalator.open)})
+
+    async def alerts_snooze(request: web.Request) -> web.Response:
+        """Snooze one alert (or everything being chased) for ``minutes`` (default 60): quiet that long, then the rule
+        says it again if it's still true (Dec 8, alert manager)."""
+        data = await _body(request)
+        try:
+            minutes = float(data.get("minutes") or 60)
+        except (TypeError, ValueError):
+            return _error("minutes must be a number", 400)
+        if not 1 <= minutes <= 24 * 60:
+            return _error("minutes must be 1 to 1440", 400)
+        key = str(data.get("key") or "")
+        keys = [key] if key else list(basil.escalator.open)
+        for k in keys:
+            basil.escalator.drop(k)
+            basil.rules.snooze(k, minutes * 60)
+        return _json({"snoozed": keys, "minutes": minutes, "open": list(basil.escalator.open)})
 
     async def fresh_start(request: web.Request) -> web.Response:
         return _json(basil.fresh.snapshot())
@@ -1306,6 +1430,8 @@ def create_app(basil: BasilApp) -> web.Application:
         return _json(await basil.inbox.ingest_and_triage(messages[:100], source=str(data.get("source") or "gmail")))
 
     async def inbox_decide(request: web.Request) -> web.Response:
+        if own_code_running(request):
+            return _error("a command or skill Basil started is running on this PC; tap again when it's done", 409)
         data = await _body(request)
         try:
             out = await basil.inbox.decide(request.match_info["msg_id"], int(request.match_info["pid"]),
@@ -1564,7 +1690,8 @@ def create_app(basil: BasilApp) -> web.Application:
         return _json({"today": sum(1 for e in errors if e["at"].startswith(today)), "recent": errors[-5:][::-1], "log": True})
 
     async def roadmap_get(request: web.Request) -> web.Response:
-        return _json(await asyncio.to_thread(basil.roadmap.snapshot))
+        snap = await asyncio.to_thread(basil.roadmap.snapshot)
+        return _json({**snap, "outages": basil.reminders.outages()})
 
     async def keydates_get(request: web.Request) -> web.Response:
         try:
@@ -1803,7 +1930,11 @@ def create_app(basil: BasilApp) -> web.Application:
 
     async def settings_get(request: web.Request) -> web.Response:
         """Basil → Settings: every switch with its value, what it does and where it's saved."""
-        return _json(basil.switchboard.page())
+        from .voice.speaker_jobs import speaker_jobs
+
+        jobs = speaker_jobs(basil.hardware.speakers, basil.bluetooth.connected())
+        await basil.switchboard.load_cloud_voices()
+        return _json({**basil.switchboard.page(), "speakers": jobs})
 
     # Signed updates for the one-click install (basil/updates.py): a daily check, applied by launch.ps1 at start
     updater = updates.Updater(basil.db)
@@ -1948,6 +2079,13 @@ def create_app(basil: BasilApp) -> web.Application:
             await basil.bus.publish("persona.changed", {"wit": out["value"]})
         return _json(out)
 
+    async def voice_sample(request: web.Request) -> web.Response:
+        try:
+            audio, mime = await basil.switchboard.voice_sample()
+        except ValueError as exc:
+            return _error(str(exc))
+        return _json({"audio_b64": base64.b64encode(audio).decode(), "mime": mime})
+
     async def assistant_get(request: web.Request) -> web.Response:
         return _json(assistant_choice.read(basil))
 
@@ -1974,6 +2112,7 @@ def create_app(basil: BasilApp) -> web.Application:
             return _error("say yes first: send {\"consent\": true}")
         return _json(await house_choice.find())
 
+
     async def sunrise_get(request: web.Request) -> web.Response:
         try:
             return _json(await sunrise_lamp.read(basil.hardware.home))
@@ -1991,6 +2130,15 @@ def create_app(basil: BasilApp) -> web.Application:
             return _error(str(exc))
         except (HouseOffline, PermissionError) as exc:
             return _error(str(exc), 502)
+
+    async def wake_light_get(request: web.Request) -> web.Response:
+        return _json({**basil.wakelight.status(), "choices": await basil.wakelight.choices()})
+
+    async def wake_light_set(request: web.Request) -> web.Response:
+        try:  # the screen is the user's own hand: the same check as a typed request
+            return _json(await basil.wakelight.save(await _body(request), "hud"))
+        except (ValueError, TypeError, PermissionError) as exc:
+            return _error(str(exc))
 
     async def rewind_strip(request: web.Request) -> web.Response:
         return _json({"days": basil.rewind.strip(int(request.query.get("days", 14)))})
@@ -2085,12 +2233,22 @@ def create_app(basil: BasilApp) -> web.Application:
              "error": inbox.last_error},
             {"name": "Inbox agent", "ok": inbox.enabled, "detail": f"last scan {int((time.time() - inbox.last_scan) / 60)}m ago"
              if inbox.last_scan else "waiting for first scan"},
-            {"name": "Voice", "ok": True, "detail": f"{basil.tts.name} · {getattr(basil.stt, 'name', type(basil.stt).__name__)}"},
+            {"name": "Voice", "ok": getattr(basil.tts, "backup_ok", None) is not False,
+             "detail": f"{basil.tts.name} · {getattr(basil.stt, 'name', type(basil.stt).__name__)}"
+             + (" · backup voice not working" if getattr(basil.tts, "backup_ok", None) is False else "")},
             {"name": "Weather", "ok": basil.weather.enabled, "detail": "Open-Meteo" if basil.weather.enabled else "off"},
             {"name": "Reflection", "ok": bool(basil.settings.reflect_time),
              "detail": f"nightly {basil.settings.reflect_time}" if basil.settings.reflect_time else "off"},
             await house_line(),
         ]
+        try:
+            from .voice.allowance import systems_line as credits_line
+
+            credits = await credits_line(basil.tts, basil.db)
+            if credits:
+                subsystems.append(credits)
+        except Exception:  # noqa: BLE001
+            log.debug("voice credits line failed", exc_info=True)
         try:
             from .lockpin import systems_line
 
@@ -2118,6 +2276,10 @@ def create_app(basil: BasilApp) -> web.Application:
                 log.debug("zigbee line failed", exc_info=True)
             if basil.habackup.line:  # silent until Home Assistant's backup sensor has been read
                 subsystems.append(basil.habackup.line)
+        if basil.settings.frigate_url:
+            from .cos.camerawatch import CameraWatch
+
+            subsystems.append(await CameraWatch(basil.db, basil.settings).systems_line())
         try:
             from .brain.localbench import systems_line as bench_line
 
@@ -2141,7 +2303,9 @@ def create_app(basil: BasilApp) -> web.Application:
             s = summary(proof)
             subsystems.append({"name": "Unlock gate", "ok": s["ok"], "detail": s["value"],
                                **({"error": s["text"]} if not s["ok"] else {})})
-        return _json({**snap, "spend_today": spend, "subsystems": subsystems})
+        watch = getattr(basil, "loopwatch", None)
+        return _json({**snap, "spend_today": spend, "subsystems": subsystems,
+                      "holds": watch.summary() if watch else None})
 
     async def review_get(request: web.Request) -> web.Response:
         return _json(basil.review.latest() or {})
@@ -2187,6 +2351,7 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/persona", persona_set)
     r.add_get("/api/settings", settings_get)
     r.add_post("/api/settings", settings_set)
+    r.add_post("/api/settings/voice-sample", voice_sample)
     r.add_get("/api/updates", updates_get)
     r.add_post("/api/updates", updates_set)
     r.add_get("/api/feedback", feedback_get)
@@ -2205,6 +2370,8 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/house-setup/find", house_setup_find)
     r.add_get("/api/sunrise-lamp", sunrise_get)
     r.add_post("/api/sunrise-lamp", sunrise_set)
+    r.add_get("/api/wake-light", wake_light_get)
+    r.add_post("/api/wake-light", wake_light_set)
     r.add_get("/api/errors", log_errors)
     r.add_get("/api/roadmap", roadmap_get)
     r.add_post("/api/roadmap/star", roadmap_star)
@@ -2268,6 +2435,8 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/inbox/cold", inbox_cold_post)
 
     async def inbox_send(request: web.Request) -> web.Response:
+        if own_code_running(request):
+            return _error("a command or skill Basil started is running on this PC; tap Send again when it's done", 409)
         data = await _body(request)
         try:
             to = str(data.get("to") or "")
@@ -2308,8 +2477,11 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/fresh-start/{key}", fresh_start_mark)
     r.add_get("/api/fresh-start/home-occupation", home_occupation)
     r.add_post("/api/alerts/ack", alerts_ack)
+    r.add_post("/api/alerts/snooze", alerts_snooze)
     r.add_get("/api/protocols", protocols_list)
     r.add_post("/api/protocols/{key}", protocol_run)
+    r.add_get("/api/lightshow", light_show_get)
+    r.add_post("/api/lightshow/{which}", light_show_run)
     r.add_get("/api/push/key", push_key)
     r.add_post("/api/push/subscribe", push_subscribe)
     r.add_post("/api/push/unsubscribe", push_unsubscribe)
@@ -2413,14 +2585,14 @@ def create_app(basil: BasilApp) -> web.Application:
 
     async def keep_list(request: web.Request) -> web.Response:
         """What I keep: every kind of data, how many, from when to when, and where it lives."""
-        return switched_off(request) or _json(basil.keep.inventory())
+        return switched_off(request) or _json(await asyncio.to_thread(basil.keep.inventory))  # walks folders
 
     async def keep_export(request: web.Request) -> web.Response:
         if (off := switched_off(request)) is not None:
             return off
         kind = request.match_info["kind"]
         try:
-            data = basil.keep.export(kind)
+            data = await asyncio.to_thread(basil.keep.export, kind)  # reads every note or row
         except KeyError:
             return _error("no kind of data called that", 404)
         resp = _json(data)
@@ -2443,9 +2615,24 @@ def create_app(basil: BasilApp) -> web.Application:
             await basil.bus.publish("keep.deleted", {"kind": kind, "deleted": out["deleted"]})
         return _json(out)
 
+    # cards of features that are off by default: name -> is it on right now ("cards" in /api/flags; the HUD shows them)
+    extra_cards: dict[str, Any] = {}
+    if automations_web.install(app, basil, lambda q: own_code_running(q)):  # off unless BASIL_AUTOMATIONS=on
+        extra_cards["automations"] = lambda: True
+
+    if senses_web.install(app, basil, lambda q: own_code_running(q)):  # with the rules engine, or in the demo house
+        extra_cards["senses"] = lambda: True
+    docsin.install(app, basil, lambda q: own_code_running(q))  # every route answers "off" unless BASIL_DOCS_IN=on
+    extra_cards["docs_in"] = docsin.enabled  # read each time: the card comes and goes with the switch
+    billcheck.install(app, basil)  # every route answers 404 unless BASIL_BILL_CHECK=on (read each request)
+    extra_cards["bill_check"] = billcheck.enabled
+    beside_host.install(app, basil, lambda q: own_code_running(q), HUD_DIST)  # off until the person turns it on
+    voicelog.install(app, basil)  # the Gym page's confirm step; every route answers "off" unless BASIL_TRAINING_LOG=on
+
     async def flags_get(request: web.Request) -> web.Response:
         """Feature flags: which overnight features are switched off, and what each switch does."""
-        return _json(basil.flags.page())
+        cards = [name for name, on in extra_cards.items() if on()]
+        return _json({**basil.flags.page(), **({"cards": cards} if cards else {})})
 
     async def flags_set(request: web.Request) -> web.Response:
         data = await _body(request)
@@ -2560,7 +2747,8 @@ def create_app(basil: BasilApp) -> web.Application:
         data = await _body(request)
         if not _pin_ok(data):
             return _error("approving a skill needs your PIN", 403)
-        return _json(await basil.skills.approve(request.match_info["name"], approver="hud"))
+        return _json(await basil.skills.approve(request.match_info["name"], approver="hud",
+                                               reviewed=str(data.get("sha256") or "")))
 
     async def revoke_skill(request: web.Request) -> web.Response:
         await basil.skills.revoke(request.match_info["name"])
@@ -2576,10 +2764,21 @@ def create_app(basil: BasilApp) -> web.Application:
 
     # ------------------------------------------------------------------ confirmations
     def own_code_running(request: web.Request) -> bool:
-        """A call from this PC while a PC command or a skill Basil started is running could be that code pressing
-        The user's button: Confirm, approving a skill and answering the builder refuse it."""
+        """A call from this PC while a PC command, a skill or a Claude run Basil started is going could be that code
+        pressing the user's button: Confirm, approving a skill and answering the builder refuse it."""
         busy = getattr(getattr(basil, "pc", None), "running", 0) or getattr(getattr(basil, "skills", None), "running", 0)
+        busy = busy or handoff_running(basil.claude_inbox.root)
         return bool(busy) and request.remote in ("127.0.0.1", "::1")
+
+    @web.middleware
+    async def mark_own_code(request: web.Request, handler: Any) -> web.StreamResponse:
+        token = OWN_CODE.set(lambda: own_code_running(request))  # a socket's chat tasks inherit it (SR13)
+        try:
+            return await handler(request)
+        finally:
+            OWN_CODE.reset(token)
+
+    app.middlewares.append(mark_own_code)
 
     async def confirmations(request: web.Request) -> web.Response:
         return _json({"pin_required": basil.confirmations.pin_required,
@@ -2693,13 +2892,16 @@ def create_app(basil: BasilApp) -> web.Application:
             cooldown = basil.notifier.cooldowns.record(note["kind"], str(data.get("outcome", "")))
             if cooldown.get("changed"):
                 await basil.bus.publish("notify.cooldown", cooldown)
-        return _json({"ok": True, "kind": note["kind"], "outcome": data.get("outcome"), "cooldown": cooldown})
+        bar = basil.notifier.bars.record(note["kind"], str(data.get("outcome", ""))) if basil.notifier.bars is not None else None
+        if bar and (bar.get("raised") or bar.get("lifted")):
+            await basil.bus.publish("notify.bar", bar)
+        return _json({"ok": True, "kind": note["kind"], "outcome": data.get("outcome"), "cooldown": cooldown, "bar": bar})
 
     async def station_heartbeat(request: web.Request) -> web.Response:
         body = await _body(request)
         try:
             out = basil.station_health.heartbeat(str(body.get("station") or ""), body.get("battery"),
-                                                 body.get("charging"))
+                                                 body.get("charging"), body.get("device"))
         except ValueError as exc:
             return _error(str(exc))
         basil.stations.seen(out["station"])
@@ -2721,18 +2923,20 @@ def create_app(basil: BasilApp) -> web.Application:
 
     async def cooldowns_get(request: web.Request) -> web.Response:
         cd = basil.notifier.cooldowns
-        return _json({"cooldowns": cd.listing() if cd is not None else []})
+        bars = basil.notifier.bars
+        return _json({"cooldowns": cd.listing() if cd is not None else [], "bars": bars.listing() if bars is not None else []})
 
     async def cooldowns_delete(request: web.Request) -> web.Response:
         kind = request.query.get("kind") or str((await _body(request)).get("kind") or "")
         cd = basil.notifier.cooldowns
-        if cd is None or not cd.reset(kind):
+        lifted = basil.notifier.bars.reset(kind) if basil.notifier.bars is not None else False
+        if (cd is None or not cd.reset(kind)) and not lifted:
             return _error("that kind isn't waiting longer", 404)
         await basil.bus.publish("notify.cooldown", {"kind": kind, "level": 0, "changed": True})
         return _json({"ok": True})
 
     async def insights(request: web.Request) -> web.Response:
-        scan = basil.insights.scan(force=request.query.get("rescan") == "1")
+        scan = await asyncio.to_thread(basil.insights.scan, force=request.query.get("rescan") == "1")
         return _json({"insights": basil.insights.list(), "scan": scan})
 
     async def answer_insight(request: web.Request) -> web.Response:
@@ -3030,7 +3234,9 @@ def create_app(basil: BasilApp) -> web.Application:
 
     async def pc_get(request: web.Request) -> web.Response:
         """Basil's control of this PC: on or off, and what he did lately (the audit trail)."""
-        return _json({"enabled": basil.pc.enabled, "history": basil.pc.history(12)})
+        # supported: PC control is Windows-only; the HUD hides the card elsewhere
+        return _json({"enabled": basil.pc.enabled, "history": basil.pc.history(12),
+                      "supported": sys.platform == "win32"})
 
     async def pc_set(request: web.Request) -> web.Response:
         data = await _body(request)
@@ -3130,6 +3336,7 @@ def create_app(basil: BasilApp) -> web.Application:
         for key, setting in (("mode", "brain.mode"), ("background", "brain.background")):
             if key in data:
                 basil.db.set_setting(setting, str(data[key]))
+                basil.db.set_setting("brain.until", "")  # the user's own flip cancels a "rest of the night" revert
         out = {"mode": basil.brain.mode(), "background": basil.brain.background_mode()}
         if "claude_fallback" in data:
             out["claude_fallback"] = basil.brain.claude_fallback()
@@ -3152,8 +3359,37 @@ def create_app(basil: BasilApp) -> web.Application:
         except Exception as exc:  # noqa: BLE001 - Ollama not running: say so, the page still works
             return _json({"configured": True, "models": [], "current": local.model, "bench": benches,
                           "error": f"Ollama isn't answering ({type(exc).__name__})"})
+        from .brain import model_router
+
+        info = getattr(local, "_info", {})
         return _json({"configured": True, "current": local.model, "bench": benches,
-                      "models": [{**m, "current": local.is_current(m["name"])} for m in models]})
+                      "tier": (local.hw or {}).get("tier"), "recommend": model_router.recommend(local.hw),
+                      "routes": {k: {"model": r.model, "tools": r.tools, "why": r.reason}
+                                 for k, r in local.routes.items()},
+                      "models": [{**m, "current": local.is_current(m["name"]), "refused": model_router.banned(m["name"]),
+                                  "tools": model_router.tool_ok({**m, **info.get(m["name"], {})})} for m in models]})
+
+    async def local_model_pull(request: web.Request) -> web.Response:
+        """Download the model recommended for this PC: {"model": tag}. Only on the owner's click in Systems, and
+        only the recommended tag (brain/model_router.py). It runs in the background; progress is "brain.local.pull"."""
+        local = basil.local_mind
+        if local is None:
+            return _error("the local brain isn't set up", 409)
+        from .brain import model_router
+
+        model = str((await _body(request)).get("model") or "").strip()
+        offer = model_router.recommend(local.hw)["model"]
+        if model != offer:
+            return _error(f"only the model recommended for this PC ({offer}) can be downloaded here", 400)
+        from . import localsetup
+
+        if (block := localsetup.pull_block(local)):  # not enough free space: said before anything downloads
+            return _error(block, 409)
+        if local.pulling and local.pulling.get("status") not in ("success", "failed"):
+            return _json({"ok": True, "model": model, "started": False})  # one download at a time
+        local.pulling = {"model": model, "status": "starting", "percent": -1, "mbps": 0.0, "done": False, "error": ""}
+        basil.bus.spawn(local.pull(model), name="local-pull")
+        return _json({"ok": True, "model": model, "started": True})
 
     async def local_model_set(request: web.Request) -> web.Response:
         """Switch the local model, with a test run first: {"model": "gpt-oss:20b"}. A model that fails the test (or
@@ -3168,11 +3404,18 @@ def create_app(basil: BasilApp) -> web.Application:
             return _error(f"Ollama isn't answering ({type(exc).__name__})", 503)
         if model not in names:
             return _error(f"{model or 'that'} isn't installed in Ollama", 404)
+        from .brain import model_router
+
+        if model_router.banned(model):
+            return _error(f"{model} is an abliterated or uncensored model; Tactwell never uses one", 403)
         try:
             ctx = await local.context_length(model)
         except Exception as exc:  # noqa: BLE001
             return _error(f"I couldn't read {model}'s settings from Ollama ({type(exc).__name__})", 502)
-        if ctx < NUM_CTX and await local.tier(model) != "compact":  # a 4k tool model runs the compact turn
+        tier = await local.tier(model)
+        if tier == "chat":
+            return _error(f"{model} can't use tools reliably, so I kept {local.model}", 409)
+        if ctx < NUM_CTX and tier != "compact":  # a small-context tool model runs the compact turn
             return _error(f"{model} reads only {ctx:,} tokens and a turn needs {NUM_CTX:,}, so I kept {local.model} "
                           "(config/ollama/basil.Modelfile shows the fix)", 409)
         try:
@@ -3185,7 +3428,7 @@ def create_app(basil: BasilApp) -> web.Application:
             benches = {}
         benches[model] = result
         basil.db.set_setting("brain.local_bench", json.dumps(benches))
-        if result["write_tps"] <= 0:
+        if result.get("write_tps", 0) <= 0 or not result.get("sample"):  # tokens but no words is a failed run too
             return _error(f"{model} answered nothing in its test run, so I kept {local.model}", 502)
         local.use(model)
         basil.db.set_setting("brain.local_model", model)
@@ -3194,6 +3437,72 @@ def create_app(basil: BasilApp) -> web.Application:
 
     r.add_get("/api/brain/local/models", local_models_get)
     r.add_post("/api/brain/local/model", local_model_set)
+    r.add_post("/api/brain/local/pull", local_model_pull)
+
+    from . import localfirst, localsetup, packs
+
+    async def packs_get(request: web.Request) -> web.Response:
+        """The first-run packs: which are on, which pages a skipped pack hides, and whether the picker shows."""
+        return _json(packs.status(basil.db))
+
+    async def packs_set(request: web.Request) -> web.Response:
+        """{"packs": ["home_voice", "fitness"]} saves the pick: any of the three, or none. It applies at once:
+        each chosen pack's tools, pages and features are on; a pack left out adds nothing."""
+        try:
+            picked = packs.choose(basil.db, (await _body(request)).get("packs"))
+        except ValueError as exc:
+            return _error(str(exc), 400)
+        packs.apply(basil, picked)
+        out = packs.status(basil.db)
+        await basil.bus.publish("packs.changed", {"packs": picked, "hidden_tabs": out["hidden_tabs"]})
+        return _json(out)
+
+    async def packs_sample(request: web.Request) -> web.Response:
+        """{"pack": "fitness"} runs that pack's try-it card on made-up data (basil/pack_samples.py). Nothing of the
+        owner's is read or written, no device moves and nothing goes online."""
+        from . import pack_samples
+
+        pack = (await _body(request)).get("pack")
+        if not isinstance(pack, str) or pack not in pack_samples.SAMPLES:
+            return _error(f"pack is one of: {', '.join(pack_samples.SAMPLES)}", 400)
+        return _json(await pack_samples.run(pack, basil.clock))
+
+    local_first_lock = asyncio.Lock()  # one test run at a time: a second click waits for the first
+
+    async def local_first_get(request: web.Request) -> web.Response:
+        """How the last local setup went, and the plain list of what still goes online."""
+        return _json(localfirst.last_result(basil))
+
+    async def local_first_run(request: web.Request) -> web.Response:
+        """Find or start Ollama, pick a model that answers, and turn the local text jobs on once one does
+        (basil/localfirst.py). Only on the owner's click; nothing is downloaded."""
+        async with local_first_lock:
+            return _json(await localfirst.setup(basil))
+
+    r.add_get("/api/packs", packs_get)
+    r.add_post("/api/packs", packs_set)
+    r.add_post("/api/packs/sample", packs_sample)
+    async def local_first_install(request: web.Request) -> web.Response:
+        """Put Ollama on this PC: download its own installer from ollama.com, check the signature is Ollama's, run
+        it for this user (basil/localsetup.py). Only on the owner's click, and only with {"agree": true}; it runs
+        in the background and GET /api/local-first shows how far it is."""
+        local = basil.local_mind
+        if (await _body(request)).get("agree") is not True:
+            return _error("nothing is downloaded without your yes", 400)
+        if not localsetup.can_install(local):
+            return _error(f"Ollama can only be installed from here on a Windows PC. Get it from "
+                          f"{localfirst.OLLAMA_DOWNLOAD}.", 409)
+        if localfirst.ollama_exe():
+            return _error("Ollama is already on this PC. Press Check again.", 409)
+        if localsetup.INSTALL.get("status") not in localsetup.WORKING:  # one install at a time
+            localsetup.INSTALL.update(busy=False, status="downloading", percent=-1, mbps=0.0, ok=False,
+                                      say="Downloading Ollama from ollama.com.")
+            basil.bus.spawn(localsetup.install_ollama(local), name="ollama-install")
+        return _json(localfirst.last_result(basil))
+
+    r.add_get("/api/local-first", local_first_get)
+    r.add_post("/api/local-first", local_first_run)
+    r.add_post("/api/local-first/install", local_first_install)
 
     async def backup_brain_get(request: web.Request) -> web.Response:
         """The backup brain: is it ready (model on disk, engine installed), loaded, and how often it stood in."""
@@ -3292,7 +3601,32 @@ def create_app(basil: BasilApp) -> web.Application:
     async def roadmap_evolution(request: web.Request) -> web.Response:
         """How Basil changed night by night, before and after: tests, things to ask for, upgrades shipped."""
         evo = getattr(basil, "evolution", None)
-        return _json(evo.view() if evo is not None else {"nights": [], "line": "", "first": ""})
+        # off the event loop: it parses the whole changelog
+        return _json(await asyncio.to_thread(evo.view) if evo is not None else {"nights": [], "line": "", "first": ""})
+
+    async def leading_get(request: web.Request) -> web.Response:
+        """Each mission's leading inputs, last 7 days against the 7 before (read-only), plus what "+1" can log."""
+        lead = getattr(basil, "leading", None)
+        if lead is None:
+            return _json({"since": "", "missions": [], "line": ""})
+        await lead.refresh_meetings()
+        return _json(lead.view())
+
+    async def leading_log(request: web.Request) -> web.Response:
+        """A "+1" tap on a mission card (the user's own tap, never an automation). {mission, name, n?, undo?}; undo takes
+        back today's latest tap of that input."""
+        lead = getattr(basil, "leading", None)
+        if lead is None:
+            return _error("leading indicators are off", 404)
+        body = await _body(request)
+        try:
+            if body.get("undo"):
+                out = lead.undo(str(body.get("mission") or ""), str(body.get("name") or ""))
+            else:
+                out = lead.log(str(body.get("mission") or ""), str(body.get("name") or ""), int(body.get("n", 1)))
+        except (ValueError, TypeError) as exc:
+            return _error(str(exc))
+        return _json(out)
 
     async def capabilities_get(request: web.Request) -> web.Response:
         """The capability map: everything Basil can do, grouped by mission, with the words to ask for each
@@ -3481,7 +3815,7 @@ def create_app(basil: BasilApp) -> web.Application:
 
         mid = request.match_info["mid"]
         if mid not in MISSION_NAMES:  # exact ids only: a custom mission never borrows another's journal by its words
-            return _json({"entries": [], "note": "Basil keeps journals for his four built-in missions only."})
+            return _json({"entries": [], "note": "Basil keeps journals for his three built-in missions only."})
         return _json(basil.journal.entries(mid, 12))
 
     async def quarterly_get(request: web.Request) -> web.Response:
@@ -3980,28 +4314,6 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/house/facts/{key}", house_fact_set)
     r.add_get("/api/movein/utilities", utilities_get)
     r.add_post("/api/movein/utilities/scan", utilities_scan)
-    async def records_get(request: web.Request) -> web.Response:
-        return _json({"records": basil.records.list(), **basil.records.summary()})
-
-    async def records_post(request: web.Request) -> web.Response:
-        try:
-            out = basil.records.save(request.match_info["kind"], request.match_info["ref"], await request.read(),
-                                     request.query.get("day", ""))
-        except ValueError as exc:
-            return _error(str(exc))
-        await basil.bus.publish("records.saved", out)
-        return _json(out)
-
-    async def records_file(request: web.Request) -> web.Response:
-        path = basil.records.path(request.match_info["name"])
-        if path is None:
-            return _error("no record by that name", 404)
-        entry = basil.records._entry(path.name)
-        return web.Response(body=path.read_bytes(), content_type=entry["type"], headers={"Cache-Control": "no-store"})
-
-    r.add_get("/api/records", records_get)
-    r.add_post("/api/records/{kind}/{ref}", records_post)
-    r.add_get("/api/records/file/{name}", records_file)
     r.add_get("/api/missions", missions_get)
     r.add_post("/api/missions", missions_add)
     r.add_post("/api/missions/{mid}", missions_edit)
@@ -4067,6 +4379,8 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_get("/api/feature-of-the-day", feature_day)
     r.add_get("/api/roadmap/nights", roadmap_nights)
     r.add_get("/api/roadmap/evolution", roadmap_evolution)
+    r.add_get("/api/leading", leading_get)
+    r.add_post("/api/leading/log", leading_log)
     r.add_get("/api/capabilities", capabilities_get)
     r.add_post("/api/errors/client", errors_client)
     r.add_get("/api/pc", pc_get)
@@ -4126,6 +4440,14 @@ def create_app(basil: BasilApp) -> web.Application:
         return _json({"items": items, "ok": sum(1 for i in items if i["ok"]), "total": len(items)})
 
     r.add_get("/api/systems", systems_get)
+
+    async def soundmap_get(request: web.Request) -> web.Response:
+        """Every speaker and mic with its room, link, delay and job (reads only)."""
+        from .soundmap import sound_map
+
+        return _json({"devices": sound_map(basil.surround, basil.stations.status(), basil.voice.music_near)})
+
+    r.add_get("/api/soundmap", soundmap_get)
 
     async def bluetooth_get(request: web.Request) -> web.Response:
         """The PC's Bluetooth: the radio, paired devices, what's connected, batteries ("?fresh=1" scans now)."""
@@ -4226,7 +4548,7 @@ def create_app(basil: BasilApp) -> web.Application:
         return web.Response(text=said(page), content_type="text/html", status=200 if ok else 400)
 
     async def spotify_control(request: web.Request) -> web.Response:
-        """The Music card's buttons: The user's own taps."""
+        """The Music card's buttons: the user's own taps."""
         body = await _body(request)
         action = str(body.get("action") or "")
         sp = basil.spotify
@@ -4260,10 +4582,22 @@ def create_app(basil: BasilApp) -> web.Application:
         return _json(d.status() if d is not None else {"active": False, "since": None})
 
     async def driving_set(request: web.Request) -> web.Response:
-        """The HUD's driving chip: The user's own tap."""
+        """The HUD's driving chip: the user's own tap."""
         body = await _body(request)
         return _json(await basil.driving.set(bool(body.get("on")), "hud"))
 
+    async def discreet_get(request: web.Request) -> web.Response:
+        return _json({"active": basil.discreet.active})
+
+    async def discreet_set(request: web.Request) -> web.Response:
+        """The HUD's discreet chip: the user's own tap."""
+        on = (await _body(request)).get("on")
+        if not isinstance(on, bool):
+            return _error("on must be true or false")
+        return _json(await basil.discreet.set(on, "hud"))
+
+    r.add_get("/api/discreet", discreet_get)
+    r.add_post("/api/discreet", discreet_set)
     r.add_get("/api/driving", driving_get)
     r.add_post("/api/driving", driving_set)
 
@@ -4390,6 +4724,24 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_get("/api/learned-today", learned_get)
     r.add_delete("/api/learned-today/{id}", learned_undo)
 
+    async def lessons_get(request: web.Request) -> web.Response:
+        """What corrections taught, newest first."""
+        return _json({"items": [{k: i[k] for k in ("id", "text", "uses", "at", "heard", "correction")}
+                                for i in basil.corrections.lessons()]})
+
+    async def lessons_forget(request: web.Request) -> web.Response:
+        try:
+            gone = basil.corrections.forget(int(request.match_info["id"]))
+        except ValueError:
+            return _error("bad id")
+        if gone is None:
+            return _error("no such lesson", 404)
+        await basil.bus.publish("lessons.changed", {})
+        return _json({"forgotten": True})
+
+    r.add_get("/api/lessons-learned", lessons_get)
+    r.add_delete("/api/lessons-learned/{id}", lessons_forget)
+
     # ------------------------------------------------------------------ room modes (NFC tags)
     async def rooms_list(request: web.Request) -> web.Response:
         from .rooms import room_list
@@ -4400,10 +4752,27 @@ def create_app(basil: BasilApp) -> web.Application:
     async def room_get(request: web.Request) -> web.Response:
         from .rooms import room_state
 
+        room = request.match_info["room"]
         if basil.generic and request.match_info["room"] == "gym":
             raise web.HTTPNotFound()
-        return _json(room_state(request.match_info["room"], basil.reminders, basil.clock, getattr(basil, "gym", None),
-                                basil.settings.public_base_url or ""))
+        state = room_state(room, basil.reminders, basil.clock, getattr(basil, "gym", None),
+                           basil.settings.public_base_url or "")
+        if room == "kitchen":
+            state["shopping"] = basil.shopping.items()
+        return _json(state)
+
+    async def shopping_list(request: web.Request) -> web.Response:
+        return _json({"shopping": basil.shopping.items(), "lists": basil.named_lists.all()})
+
+    async def shopping_remove(request: web.Request) -> web.Response:
+        body = await _body(request)
+        item, name = str(body.get("item", "")).strip(), str(body.get("list") or "")
+        if item and not name:
+            await basil.shopping.change(basil.shopping.remove, [item])
+        elif item and name in basil.named_lists.all():
+            await basil.named_lists.remove(name, [item])
+        return _json({"shopping": basil.shopping.items(), "lists": basil.named_lists.all()})
+
 
     async def room_timer(request: web.Request) -> web.Response:
         from .rooms import start_tile_timer
@@ -4416,6 +4785,8 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_get("/api/rooms", rooms_list)
     r.add_get("/api/rooms/{room}", room_get)
     r.add_post("/api/rooms/{room}/timer", room_timer)
+    r.add_get("/api/shopping", shopping_list)
+    r.add_post("/api/shopping/remove", shopping_remove)
 
     # ------------------------------------------------------------------ chains (license)
     async def chains_get(request: web.Request) -> web.Response:
@@ -4554,6 +4925,10 @@ def create_app(basil: BasilApp) -> web.Application:
             return _error("send a CSV export as the request body")
         return _json(await asyncio.to_thread(basil.health.import_csv_text, text, source="upload"))
 
+    async def judgment(request: web.Request) -> web.Response:
+        """Today's morning judgment for the HUD card. The first ask after quiet hours makes it (never spoken here)."""
+        return _json({"card": await basil.judgment.fire(speak=False)})
+
     # Apple Health / WHOOP: read the chosen file, show what's in it, write only when the user confirms
     waiting: dict[str, Any] = {}  # the one previewed import: {"id", "result"}
     this_pc_only = "importing an export works only in a browser on the PC that runs this"
@@ -4619,6 +4994,7 @@ def create_app(basil: BasilApp) -> web.Application:
             return _error("that import couldn't be saved; nothing was changed")
         return _json(done)
 
+
     async def briefing(request: web.Request) -> web.Response:
         from .hal.simulator import ASKED_AT_PC
 
@@ -4647,6 +5023,7 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/health/export/apply", health_export_apply)
     r.add_post("/api/health/recovery", health_recovery)
     r.add_post("/api/briefing", briefing)
+    r.add_get("/api/judgment", judgment)
     r.add_get("/api/mcp", mcp_status)
     r.add_get("/api/reminders", reminders)
     r.add_get("/api/tools", tools)
@@ -4711,34 +5088,91 @@ def create_app(basil: BasilApp) -> web.Application:
     return app
 
 
+def _watch_listener(loop: asyncio.AbstractEventLoop) -> asyncio.Event:
+    """Set when Windows closes the listening socket (one failed accept, WinError 64): the process would live on
+    unreachable, so ``serve`` ends and the supervisor starts a fresh one."""
+    deaf = asyncio.Event()
+    before = loop.get_exception_handler()  # the app's own (quiet_dropped_sockets) stays in charge of logging
+
+    def on_error(running: asyncio.AbstractEventLoop, context: dict[str, Any]) -> None:
+        if before is not None:
+            before(running, context)
+        else:
+            running.default_exception_handler(context)
+        if context.get("message") == "Accept failed on a socket":
+            deaf.set()
+
+    loop.set_exception_handler(on_error)
+    return deaf
+
+
+async def _record_stalls(path: Path, stall_s: float = 60.0) -> None:
+    """If the event loop stops for ``stall_s`` (Dec 10: Basil hung and nothing said why), every thread's stack goes
+    to ``path``; once it moves again, basil.log dates the freeze. The PC sleeping reads the same way."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as out:
+        try:
+            while True:
+                beat = time.monotonic()
+                faulthandler.dump_traceback_later(stall_s, file=out)
+                await asyncio.sleep(stall_s / 4)
+                if time.monotonic() - beat >= stall_s:
+                    log.warning("Basil stood still for %.0f s; thread stacks are in %s", time.monotonic() - beat, path)
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+
+
 class PortTaken(OSError):
     """The address couldn't be claimed: nearly always a copy that is already running."""
 
 
-async def serve(basil: BasilApp, host: str, port: int) -> bool:
-    """Runs until stopped; True when it stopped so an update can be installed (the caller exits with code 3)."""
-    # The port is claimed before anything starts, so a second copy never opens the mic or fires reminders.
+def claim_port(host: str, port: int) -> socket.socket:
+    """The listening address, bound before anything starts, so a second copy never opens the mic or fires reminders.
+
+    On Linux and macOS the port of a copy that has just stopped stays in TIME_WAIT for about a minute once it has
+    served a page, and a plain bind was refused all that time: a restart said "probably already running" and
+    started nothing. SO_REUSEADDR lets the restart bind, and a copy that is still listening still refuses it. Not
+    on Windows, where it would let a second copy take a port that is in use."""
     sock = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET)
     try:
+        if os.name != "nt":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind((host, port))
     except OSError as exc:
         sock.close()
         raise PortTaken(exc.errno, exc.strerror) from exc
+    return sock
+
+
+async def serve(basil: BasilApp, host: str, port: int) -> bool:
+    """Runs until stopped; True when it stopped so an update can be installed (the caller exits with code 3)."""
+    sock = claim_port(host, port)
     runner = None
+    stalls = None
     try:
+        stalls = asyncio.create_task(_record_stalls(Path(basil.settings.data_dir) / "logs" / "stalls.log"))
         await basil.start()
         web_app = create_app(basil)
         web_app[STOP_KEY] = stop = asyncio.Event()
         runner = web.AppRunner(web_app)
         await runner.setup()
+        deaf = _watch_listener(asyncio.get_running_loop())
         await web.SockSite(runner, sock).start()
         log.info("Basil is up: http://%s:%d (hardware: %s, Claude: %s)", host, port, basil.hardware.mode,
-                 "on" if basil.brain.available else "off, no API key")
+                 "on" if basil.brain.available else "off, the model on this PC answers"
+                 if getattr(basil.brain, "mode", lambda: "claude")() == "local" else "off, no model yet")
         updates.started()  # an update launch.ps1 just installed is kept only once this is written
-        await stop.wait()
+        stopped, lost = asyncio.create_task(stop.wait()), asyncio.create_task(deaf.wait())
+        await asyncio.wait((stopped, lost), return_when=asyncio.FIRST_COMPLETED)
+        stopped.cancel()
+        lost.cancel()
+        if not stop.is_set():
+            raise RuntimeError("Windows closed the listening socket; restarting")
         return True
     finally:
         if runner is not None:
             await runner.cleanup()
         sock.close()
         await basil.stop()
+        if stalls:
+            stalls.cancel()

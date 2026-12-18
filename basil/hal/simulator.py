@@ -13,6 +13,7 @@ import io
 import logging
 import os
 import re
+import threading
 import time
 from contextvars import ContextVar
 from typing import Any
@@ -281,8 +282,10 @@ class SimulatedSpeakers(SpeakerProvider):
         # Windows' default output or another desk speaker; no desk mic means silence and a notice, never a fallback.
         self.desk_mic_only = DESK_MIC_ONLY
         self._conv: Any = None  # one player thread, so streamed sentences keep their order
+        self._local: Any = None  # the same for queued clips on this PC's own speakers (supports_queue)
         self.playing: dict[str, dict[str, Any]] = {}
         self.history: list[dict[str, Any]] = []
+        self.stations_fn: Any = None  # () -> names of the station screens online (basil/app.py), for the log
 
     def _bt_speaker(self) -> bool:
         try:
@@ -297,34 +300,53 @@ class SimulatedSpeakers(SpeakerProvider):
 
     @property
     def supports_queue(self) -> bool:
-        """The HUD plays queued clips back to back; PC playback (winsound) can't queue, so not then."""
-        return not self.local_playback
+        """The HUD plays queued clips back to back; PC playback (winsound) can't queue, so not then, unless the faster
+        first sound is on (brain/firstsound.py): then this PC plays queued clips one after another on its own player
+        thread, so the first sentence is heard while the rest of the reply is still being written."""
+        from ..brain import firstsound
+
+        return not self.local_playback or firstsound.enabled()
 
     async def speak(self, room: str | None, text: str, audio: bytes | None = None,
                     mime: str = "audio/wav", queue: bool = False, client: str | None = None,
                     volume: float = 1.0) -> dict[str, Any]:
         targets = self.rooms if room in (None, "", "all", "everywhere") else [normalize_key(room)]
+        # a timer or reminder set at the tablet or phone carries that name, which is no speaker: everywhere instead,
+        # and every station screen gets its own copy so the tablet hears it
+        station = targets[0] not in self.rooms and targets[0] in {
+            "tablet", "phone", *(self.stations_fn() if self.stations_fn is not None else [])}
+        if station:
+            targets = self.rooms
         for target in targets:
             if target not in self.rooms:
                 raise ValueError(f"no speaker in '{room}'")
         entry = {"rooms": targets, "text": text, "ts": time.time(), "has_audio": audio is not None}
         self.history.append(entry)
+        del self.history[:-200]  # runs for months: keep the newest
         for target in targets:
             self.playing[target] = entry
         volume = max(0.0, min(1.0, float(volume)))
         pinned = self.desk_mic_only and bool(self.conversation_device)
         pc_voice = client == PC_MIC_CLIENT or ASKED_AT_PC.get() or (
             pinned and (client is None or self.local_playback))
+        # an urgent alert nobody asked for also goes to every station screen with its own copy, whatever this PC plays
+        # it on (the user may be on the other floor); the HUD on this PC stays quiet, so no room hears it twice
+        urgent = {"urgent": True} if (URGENT.get() or station) and client is None else {}
+        if urgent:
+            online = self.stations_fn() if self.stations_fn is not None else []
+            log.info("urgent alert: this PC and station screens (online: %s)", ", ".join(online) or "none")
         if audio and self.conversation_device and pc_voice:
             # an answer to someone at this PC (its own mic, or the HUD here): on the conversation speaker (the speakerphone,
             # whose echo cancelling then keeps Basil out of its own mic), never the announcement speaker
             clip = softer(audio, volume) if volume < 0.999 else audio
             # the clip, plus what waits in the speaker's buffer ahead of it (StandingStream.LATENCY_S)
             self._conv_talk(wav_seconds(clip) + 0.2 + StandingStream.LATENCY_S, text)
-            await self.bus.publish("speaker.play", {"rooms": targets, "text": text, "mime": mime, "audio_b64": None,
-                                                    "queue": queue, "client": client, "volume": volume, "local": True})
+            await self.bus.publish("speaker.play", {
+                "rooms": targets, "text": text, "mime": mime,
+                "audio_b64": base64.b64encode(audio).decode() if urgent else None,
+                "queue": queue, "client": client, "volume": volume, "local": True, **urgent})
             self._conversation_player().submit(self._play_on, clip, self.conversation_device, *self._pin())
-            return {"spoken": True, "rooms": targets, "local": True}
+            return {"spoken": True, "rooms": targets, "local": True, **urgent}
         # the PC plays it itself: always with BASIL_LOCAL_PLAYBACK, and announcements while a Bluetooth speaker is
         # on (a reply to one HUD still plays on that HUD)
         local = bool(audio) and (self.local_playback or (client is None and self._bt_speaker()))
@@ -334,18 +356,22 @@ class SimulatedSpeakers(SpeakerProvider):
             "mime": mime,
             # the PC is playing it: no HUD gets the clip (exactly one device speaks, and a HUD still on an older build
             # can't play it twice), and the flag keeps newer ones quiet too
-            "audio_b64": base64.b64encode(audio).decode() if audio and not local else None,
+            "audio_b64": base64.b64encode(audio).decode() if audio and (urgent or not local) else None,
             "queue": queue,
             "client": client,  # the HUD that asked; None = an announcement
             "volume": volume,  # night voice plays softer
             "local": local,
+            **urgent,
         })
         if local and audio:
             clip = softer(audio, volume) if volume < 0.999 else audio
             # plus the Bluetooth speaker's own delay: the sound leaves the main speaker a beat after it leaves the PC
             self.busy_until = max(self.busy_until, time.monotonic()) + wav_seconds(clip) + 0.35
-            asyncio.get_running_loop().run_in_executor(None, self._play, clip)
-        return {"spoken": True, "rooms": targets, **({"local": True} if local else {})}
+            if queue and self.local_playback and self.supports_queue:  # clip after clip, in order, never at once
+                self._local_player().submit(self._play, clip)
+            else:
+                asyncio.get_running_loop().run_in_executor(None, self._play, clip)
+        return {"spoken": True, "rooms": targets, **({"local": True} if local else {}), **urgent}
 
     def _pin(self) -> tuple[bool, ...]:
         """Extra play_on_device argument: strict (desk mic only, no fallback) while the pin is on."""
@@ -371,6 +397,14 @@ class SimulatedSpeakers(SpeakerProvider):
         if text:
             self.conv_texts.append(text)
 
+    def _local_player(self) -> Any:
+        """One thread for queued clips on this PC's speakers (see supports_queue)."""
+        if self._local is None:
+            from concurrent.futures import ThreadPoolExecutor
+
+            self._local = ThreadPoolExecutor(max_workers=1, thread_name_prefix="basil-pc-clips")
+        return self._local
+
     def _conversation_player(self) -> Any:
         if self._conv is None:
             from concurrent.futures import ThreadPoolExecutor
@@ -391,6 +425,9 @@ class SimulatedSpeakers(SpeakerProvider):
             self._conv = None
             self.conv_until = min(self.conv_until, time.monotonic())
             asyncio.get_running_loop().run_in_executor(None, stop_device_playback)
+        if self._local is not None:  # queued clips that haven't played yet go too
+            self._local.shutdown(wait=False, cancel_futures=True)
+            self._local = None
         if self.local_playback or self._bt_speaker():
             self.busy_until = min(self.busy_until, time.monotonic())  # the mic listens again right away
             asyncio.get_running_loop().run_in_executor(None, self._stop_play)
@@ -475,6 +512,8 @@ PC_MIC_CLIENT = "pc-mic"  # a turn the PC's own mic heard (basil/voice/local_mic
 # conversation speaker (the speakerphone) too, like a turn the PC mic heard; the main speaker is for Spotify and the announcements
 # nobody asked for.
 ASKED_AT_PC: ContextVar[bool] = ContextVar("basil_asked_at_pc", default=False)
+# set while an urgent notice is being spoken (basil/cos/checkins.py)
+URGENT: ContextVar[bool] = ContextVar("basil_urgent_alert", default=False)
 
 
 class StandingStream:
@@ -561,15 +600,35 @@ class StandingStream:
 _standing: dict[str, StandingStream] = {}
 
 
+_closers: list[threading.Thread] = []  # dropped streams still inside abort/close
+
+
+def _close_stream(stream: Any) -> None:
+    inner = getattr(stream, "_stream", None)
+    for step in ("abort", "close"):
+        try:
+            getattr(inner, step)()
+        except Exception:  # noqa: BLE001 - it may be dead already
+            pass
+
+
+def _drop_stream(name: str) -> None:
+    """Take a dead or failed stream out of use and close it on its own thread: a dead device can hang close."""
+    _closers[:] = [t for t in _closers if t.is_alive()]
+    stream = _standing.pop(name, None)
+    if stream is not None:
+        closer = threading.Thread(target=_close_stream, args=(stream,), daemon=True)
+        closer.start()
+        _closers.append(closer)
+
+
 def close_standing_streams() -> None:
-    """Close the speaker streams (PortAudio is about to re-read Windows' devices); the next sentence opens a new one."""
+    """Close the speaker streams (PortAudio is about to re-read Windows' devices); the next sentence opens a new one.
+    Waits for dropped ones too: PortAudio can't restart under a close that's still running."""
     for name in list(_standing):
-        inner = getattr(_standing.pop(name, None), "_stream", None)
-        for step in ("abort", "close"):
-            try:
-                getattr(inner, step)()
-            except Exception:  # noqa: BLE001 - it may be dead already
-                pass
+        _close_stream(_standing.pop(name, None))
+    for closer in list(_closers):
+        closer.join()
 
 
 # () -> the names of the Bluetooth audio devices connected to this PC ("desk speaker D12", "desk mic OfficeCore Luna"), from
@@ -693,6 +752,7 @@ def play_on_device(wav: bytes, name: str, strict: bool = False) -> None:
         key = str(devices[idx].get("name", "")).lower()
         stream = _standing.get(key)
         if stream is None or not stream.alive:
+            _drop_stream(key)
             stream = _standing[key] = StandingStream(idx, sd)
             log.info("conversation speaker: a stream stays open on #%d %r", idx, devices[idx].get("name"))
         stream.take_dropouts()  # what came before this sentence (silence between answers) isn't counted
@@ -701,11 +761,15 @@ def play_on_device(wav: bytes, name: str, strict: bool = False) -> None:
         if dropped:  # the breakup the user hears ("choppy"), in numbers
             log.warning("conversation speaker: %d dropout(s) in that sentence (Python kept the speaker waiting up to "
                         "%.0f ms)", dropped, waited * 1000)
+        _desk_route["failed"] = False
     except Exception as exc:  # noqa: BLE001 - never lose Basil's voice over a sound-device hiccup
         log.warning("playing on %r failed (%s)", name, exc)
+        if not _desk_route.get("failed"):  # said once per run of failures, not once per sentence
+            _desk_route["failed"] = True
+            _note("The desk speaker didn't play my answer. It's in the chat on the screen.")
         for key in list(_standing):
             if name.lower() in key or key in name.lower():
-                _standing.pop(key, None)
+                _drop_stream(key)
 
 
 def stop_device_playback() -> None:

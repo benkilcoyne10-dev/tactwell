@@ -85,7 +85,7 @@ async def test_a_draft_that_ran_out_of_room_says_where(tmp_path) -> None:  # typ
 async def test_no_model_gives_a_labelled_outline_and_tool_validates(tmp_path) -> None:  # type: ignore[no-untyped-def]
     ws = Workspace(tmp_path)
     factory = DraftFactory(ws, None, lambda: date(2026, 12, 2))
-    out = await factory.make("talking_points", "Dec 9 board meeting")
+    out = await factory.make("talking_points", "Dec 9 VBOC meeting")
     text = (tmp_path / out["path"]).read_text(encoding="utf-8")
     assert out["mind"] == "none" and out["missing"] == KINDS["talking_points"]["sections"]
     assert "No model was reachable" in out["note"] and "[core message: to write]" in text
@@ -93,6 +93,6 @@ async def test_no_model_gives_a_labelled_outline_and_tool_validates(tmp_path) ->
     register_draft_tools(reg, factory)
     tool = reg.get("draft_factory")
     assert "error" in await tool.handler({"kind": "press_release", "brief": "x y z"}, SimpleNamespace(source="chat"))
-    assert "error" in await tool.handler({"kind": "flyer", "brief": ""}, SimpleNamespace(source="chat"))
+    assert "error" in await tool.handler({"kind": "offer", "brief": ""}, SimpleNamespace(source="chat"))
 
 

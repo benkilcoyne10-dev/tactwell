@@ -111,11 +111,16 @@ async def test_instant_house_is_honest_when_not_connected() -> None:
                                             "house_status")
 
 
-def test_app_wires_the_instant_house() -> None:
-    from pathlib import Path
+async def test_app_wires_the_instant_house(settings, clock) -> None:  # type: ignore[no-untyped-def]
+    from basil.app import BasilApp
+    from tests.conftest import FakeAnthropic
 
-    src = (Path(__file__).resolve().parent.parent / "basil" / "app.py").read_text(encoding="utf-8")
-    assert "self.instant.extras.append(house_instant(self.hardware))" in src
+    basil = BasilApp(settings, FakeAnthropic(), clock=clock, background=False, mcp_config={})
+    try:
+        said = [await extra("house", True) for extra in basil.instant.extras]
+        assert any(s and s[1] == "house_status" for s in said)
+    finally:
+        await basil.stop()
 
 
 async def test_a_live_house_with_no_locks_is_never_called_secure(settings, clock) -> None:  # type: ignore[no-untyped-def]
@@ -135,3 +140,11 @@ async def test_a_live_house_with_no_locks_is_never_called_secure(settings, clock
     finally:
         basil.hardware = real
         await basil.stop()
+
+
+def test_door_sensors_count_as_doors():
+    from basil.cos.housestatus import house_line
+    base = {"rooms": {}, "locks": {}, "garage": {"open": None, "available": False}, "mode": "home"}
+    shut = house_line({**base, "doors": {"front": {"name": "Front door", "open": False}}})
+    assert "Doors closed" in shut["line"] and not shut["unusual"]
+    assert house_line({**base, "doors": {"front": {"name": "Front door", "open": True}}})["unusual"] == ["Front door open"]

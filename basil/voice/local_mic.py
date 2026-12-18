@@ -67,7 +67,10 @@ def reread_sound_devices(sd: Any) -> None:
     close_standing_streams()
     terminate, initialize = getattr(sd, "_terminate", None), getattr(sd, "_initialize", None)
     if callable(terminate) and callable(initialize):
-        terminate()
+        try:
+            terminate()
+        except Exception:  # noqa: BLE001 - not started: an earlier start failed, so just start it
+            pass
         initialize()
 
 
@@ -119,6 +122,8 @@ def keep_clip(folder: Any, wav: bytes, info: dict[str, Any], keep: int) -> None:
     import json
     from pathlib import Path
 
+    from .. import atomic
+
     try:
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
@@ -133,7 +138,7 @@ def keep_clip(folder: Any, wav: bytes, info: dict[str, Any], keep: int) -> None:
         index = folder / "index.jsonl"
         if index.stat().st_size > 400_000:  # the index keeps its newest lines too
             lines = index.read_text(encoding="utf-8").splitlines()[-keep * 4:]
-            index.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            atomic.write_text(index, "\n".join(lines) + "\n")
     except OSError:
         log.debug("keeping a mic clip failed", exc_info=True)
 
@@ -149,6 +154,7 @@ class LocalMicListener:
         self._sd = sd_module
         self._queue: asyncio.Queue[np.ndarray] = asyncio.Queue()
         self._stream: Any = None
+        self._closing: set[asyncio.Future[None]] = set()  # dead streams still inside abort/close on their threads
         self._task: asyncio.Task[Any] | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
 
@@ -170,7 +176,24 @@ class LocalMicListener:
             log.debug("mic status: %s", status)
         chunk = np.asarray(indata, dtype=np.float32).reshape(-1).copy()
         if self._loop is not None:
-            self._loop.call_soon_threadsafe(self._queue.put_nowait, chunk)
+            self._loop.call_soon_threadsafe(self._enqueue, chunk)
+
+    # A transcription that never returns leaves _run waiting inside feed(): the queue only holds the newest few
+    # seconds, and after STUCK_S of nothing being taken the user is told, once, instead of a silently deaf mic.
+    QUEUE_MAX = 50  # 100 ms chunks: 5 s
+    STUCK_S = 30.0
+    _took_at = 0.0  # the last chunk _run took
+    _stuck_told = False
+
+    def _enqueue(self, chunk: np.ndarray) -> None:
+        if self._queue.qsize() >= self.QUEUE_MAX:
+            self._queue.get_nowait()  # the oldest sound is no use by now
+            if not self._stuck_told and time.monotonic() - self._took_at >= self.STUCK_S:
+                self._stuck_told = True
+                log.warning("pc mic: nothing has been taken from the mic for %.0f s: a turn is stuck", self.STUCK_S)
+                self._tell("The desk mic is stuck on something it heard, so I can't hear you at the desk. "
+                           "Restarting me fixes it.")
+        self._queue.put_nowait(chunk)
 
     def _basil_talking(self, seconds: float = 0.0) -> bool:
         """This stretch of audio (the last ``seconds``) overlaps Basil's own voice from this PC's speaker (the main speaker): the mic (the speakerphone, which can't cancel a speaker it isn't driving) hears it, and in the follow-up
@@ -293,6 +316,17 @@ must not cut him off mid-answer)."""
         if self._music_near():
             self._music_down("finished, over Basil")
 
+    _woke_called_at = -1e9
+
+    def _woke(self) -> None:
+        """``on_wake`` once per wake: Vosk reports one phrase on several chunks, and each report used to warm the
+        voice and the local model again (wake refractory audit, Dec 15)."""
+        now = time.monotonic()
+        if self.on_wake is None or now - self._woke_called_at < self.WAKE_AGAIN_S:
+            return
+        self._woke_called_at = now
+        self.on_wake()
+
     _gate_pool: Any = None
 
     async def _gate_feed(self, chunk: np.ndarray) -> bool:
@@ -354,7 +388,14 @@ must not cut him off mid-answer)."""
         log.info("pc mic: %r while Basil was still thinking: he stops", text[:60])
         await self._barge_in("a stop (no Vosk wake)", listen=not stop, wake=True)
         self._chime()
-        return "stop" if stop else "ask"
+        if not stop:
+            return "ask"
+        # this clip never reaches the pipeline, so "cancel" has to drop the action waiting for his yes here
+        cancel = getattr(self.pipeline, "_cancel_pending", None)
+        dropped = cancel(text) if callable(cancel) else 0
+        if dropped:
+            await self.pipeline.say(f"Cancelled {dropped} pending action{'s' if dropped != 1 else ''}.", self.room)
+        return "stop"
 
     YES_CLIP_MAX_S = 2.5  # "yes", "Basil, yes", "no": short; a longer clip over Basil isn't checked for one
 
@@ -612,6 +653,7 @@ must not cut him off mid-answer)."""
 
     STATION = "pc"  # this mic's name among the stations that can hear the same "hey basil"
     arbiter: Any = None  # the app's StationArbiter: the station that heard the wake louder answers
+    on_wake: Any = None  # () -> None: the wake word was heard (the local model starts loading: brain/warm.py)
     _recent_levels: list[float] | None = None
 
     async def feed(self, chunk: np.ndarray) -> list[dict[str, Any]]:
@@ -666,7 +708,8 @@ must not cut him off mid-answer)."""
                 self._chime()
                 self._music_down("finished")
                 if self.arbiter is not None:
-                    self.arbiter.woke(self.STATION, max(recent))
+                    self.arbiter.woke(self.STATION, max(recent), floor)
+                self._woke()
             elif sure or level >= max(2.5 * floor, getattr(self.vad, "start_rms", 0.02)):
                 # the tone at once only for a phrase Vosk finished with no song on; otherwise once Parakeet agrees
                 tone_now = sure and not self._song_on()
@@ -674,7 +717,8 @@ must not cut him off mid-answer)."""
                 if tone_now:
                     self._chime()
                 if self.arbiter is not None:
-                    self.arbiter.woke(self.STATION, max(recent))
+                    self.arbiter.woke(self.STATION, max(recent), floor)
+                self._woke()
         # a bare "Hey Basil." came back a moment ago and no question has started: now Basil says "Yes?"
         if (self._awaiting and not getattr(self.vad, "speaking", False)
                 and time.monotonic() - self._awaiting > self.PARK_S):
@@ -752,9 +796,13 @@ must not cut him off mid-answer)."""
                     continue  # no wake word heard: don't even transcribe it
                 other = self.arbiter.louder(self.STATION) if self.arbiter is not None and self.wake_gate.armed() else ""
                 if other:
+                    from .stations import wake_snr
+
                     wakes = getattr(self.arbiter, "_wakes", {})
-                    log.info("pc mic: the %s heard \"hey basil\" louder (%.3f vs %.3f here): left to it", other,
-                             wakes.get(other, (0, 0.0))[1], wakes.get(self.STATION, (0, 0.0))[1])
+                    theirs, mine = wakes.get(other, (0, 0.0, None)), wakes.get(self.STATION, (0, 0.0, None))
+                    log.info("pc mic: the %s heard \"hey basil\" more clearly (%.3f at %.0f dB over its room vs %.3f at "
+                             "%.0f dB here): left to it", other, theirs[1], wake_snr(theirs[1], theirs[2]), mine[1],
+                             wake_snr(mine[1], mine[2]))
                     self.wake_gate.disarm()
                     self._held = None
                     continue  # The user is nearer the other station: it answers
@@ -797,6 +845,7 @@ must not cut him off mid-answer)."""
                         self._awaiting = time.monotonic()
                     else:
                         self._after_lost_wake(result, sure or sure_voice, sure_voice)
+                        await self._say_unheard(result, sure or sure_voice)
                     results.append(result)
                     continue
                 result = await self._send(utterance, wake_needed, implicit, wake_check=wake_check, sure_voice=sure_voice)
@@ -804,6 +853,7 @@ must not cut him off mid-answer)."""
                     # a "Hey Basil," heard in a follow-up window comes back empty just the same (15:16:29, right after
                     # another session's typed turns)
                     self._after_lost_wake(result, sure or sure_voice, sure_voice)
+                    await self._say_unheard(result, sure or sure_voice)
                 results.append(result)
                 continue
             results.append(await self._send(utterance, wake_needed, implicit))
@@ -879,6 +929,36 @@ must not cut him off mid-answer)."""
         finally:
             CURRENT_CLIENT.reset(token)
 
+    # (text) -> None, set by the app: a quiet notice on the HUD. A mic that's gone can't be heard failing, so it's shown.
+    notice: Any = None
+    UNHEARD = "I couldn't make that out."
+    TURN_NOTICE_EVERY_S = 60.0
+    _turn_told_at = float("-inf")
+
+    def _tell(self, text: str) -> None:
+        try:
+            if callable(self.notice):
+                self.notice(text)
+        except Exception:  # noqa: BLE001 - never in the way of listening
+            log.debug("the mic notice failed", exc_info=True)
+
+    async def _say_unheard(self, result: dict[str, Any], sure: bool) -> None:
+        """A sure "hey basil" whose clip couldn't be transcribed at all (the speech-to-text failed): said out loud,
+        never silence. Not over a song, where the wake itself is a guess."""
+        say = getattr(self.pipeline, "say", None)
+        if result.get("handled_by") != "error" or not sure or not callable(say) or self._song_on():
+            return
+        from ..hal.simulator import PC_MIC_CLIENT
+        from .pipeline import CURRENT_CLIENT
+
+        token = CURRENT_CLIENT.set(PC_MIC_CLIENT)
+        try:
+            await say(self.UNHEARD, self.room)
+        except Exception:  # noqa: BLE001 - never in the way of listening
+            log.exception("saying the clip wasn't understood failed")
+        finally:
+            CURRENT_CLIENT.reset(token)
+
     async def _send(self, utterance: np.ndarray, wake_needed: bool, implicit: bool,
                     hold: bool = False, wake_check: bool = False, sure_voice: bool = False) -> dict[str, Any]:
         """Hand one utterance to the pipeline; the answer plays where it was heard (the PC's desk mic)."""
@@ -931,12 +1011,20 @@ must not cut him off mid-answer)."""
 
     async def _run(self) -> None:
         self.detach_answers = True
+        self._took_at = time.monotonic()
         while True:
             chunk = await self._queue.get()
+            self._took_at = time.monotonic()
+            if self._stuck_told:
+                self._stuck_told = False
+                self._tell("The desk mic is working again: I can hear you.")
             try:
                 await self.feed(chunk)
             except Exception:  # noqa: BLE001
                 log.exception("voice turn from the mic failed")
+                if time.monotonic() - self._turn_told_at >= self.TURN_NOTICE_EVERY_S:  # not once per 100 ms chunk
+                    self._turn_told_at = time.monotonic()
+                    self._tell("Something went wrong with what the desk mic just heard, so I didn't answer it.")
 
     # Windows takes the microphone away from a session that leaves the screen (a sign-in that opens a session of its
     # own, switching user, Remote Desktop) and PortAudio never says so: the callbacks just stop. The user's password
@@ -948,6 +1036,7 @@ must not cut him off mid-answer)."""
     _heard_at = 0.0  # the mic's last callback
     _opened_at = 0.0  # when the stream was (re)opened: a new one gets STALL_S to start sending
     _watcher: asyncio.Task[Any] | None = None
+    _open_told = False  # start() said the mic didn't open: the watchdog says when it's back, and not a second time
 
     def _sd_module(self) -> Any:
         if self._sd is None:
@@ -1003,8 +1092,17 @@ must not cut him off mid-answer)."""
         return not self.preferred or self.preferred.lower() in self.device.lower()
 
     async def _watch(self) -> None:
+        while True:
+            try:
+                return await self._watch_mic()
+            except Exception:  # noqa: BLE001 - a dead watchdog would leave a stopped mic unnoticed
+                log.exception("pc mic: the watchdog failed; starting it again")
+                await asyncio.sleep(self.WATCH_EVERY_S)
+
+    async def _watch_mic(self) -> None:
         stalled_at = 0.0  # the last sound before the stream went quiet; 0 while it sends
         tries, next_try, told = 0, 0.0, False
+        gone_told = self._stream is None and self._open_told  # start() already said the mic didn't open
         looked_at, missing_told = time.monotonic(), False
         shift_at, shift_seen, shift_done = time.monotonic(), None, None
         while True:
@@ -1013,7 +1111,9 @@ must not cut him off mid-answer)."""
             if now - max(self._heard_at, self._opened_at) < self.STALL_S:
                 if stalled_at and self._heard_at > stalled_at:
                     log.info("pc mic: hearing again after %.0f s without sound", now - stalled_at)
-                    stalled_at, tries, next_try, told = 0.0, 0, 0.0, False
+                    if gone_told:
+                        self._tell("The desk mic is working again: I can hear you.")
+                    stalled_at, tries, next_try, told, gone_told = 0.0, 0, 0.0, False, False
                 # on another mic than the speakerphone (it was unplugged): look for it again now and then
                 if not self._on_preferred() and now - looked_at >= self.PREFERRED_EVERY_S and not self._basil_talking():
                     looked_at = now
@@ -1021,9 +1121,13 @@ must not cut him off mid-answer)."""
                         log.warning("pc mic: the %s isn't connected; listening on %s until it's back", self.preferred,
                                     self.device or "the default mic")
                         missing_told = True
+                        self._tell(f"The {self.preferred} mic isn't connected. I'm listening on "
+                                   f"{self.device or 'the default mic'} until it's back.")
                     await self._reopen(quietly=True)
                     if self._on_preferred():
                         log.info("pc mic: the %s is back: listening on it again", self.preferred)
+                        if missing_told:
+                            self._tell(f"The {self.preferred} mic is back: I'm listening on it again.")
                         missing_told = False
                 # a speaker came or went since PortAudio read the list: re-read it, or names open the wrong speaker.
                 # Twice the same (the list has settled), and once per change.
@@ -1057,14 +1161,30 @@ must not cut him off mid-answer)."""
                 continue
             tries += 1
             await self._reopen(quietly=tries > 3)
+            # at the desk, and the mic won't open or a reopened one stays dead: shown, not just logged
+            if not gone_told and (self._stream is None or tries >= 2):
+                gone_told = True
+                self._tell("The desk mic stopped working, so I can't hear \"hey basil\" at the desk. "
+                           "I'm trying to reopen it.")
             next_try = time.monotonic() + self.REOPEN_AFTER_S[min(tries, len(self.REOPEN_AFTER_S)) - 1]
+
+    CLOSE_WAIT_S = 5.0
 
     async def _reopen(self, quietly: bool = False) -> None:
         """Close the dead stream, have PortAudio re-read Windows' sound devices (unless Basil is talking: his speaker
         stream would close mid-sentence), and open the mic again."""
         warn, info = (log.debug, log.debug) if quietly else (log.warning, log.info)
         old, self._stream = self._stream, None
-        stuck = False
+
+        async def close_off_loop(shut: Any, what: str) -> None:
+            """A dead device can hang abort/close: run it on a thread and give up after CLOSE_WAIT_S."""
+            closing = asyncio.ensure_future(asyncio.to_thread(shut))
+            self._closing.add(closing)
+            closing.add_done_callback(self._closing.discard)
+            done, _ = await asyncio.wait({closing}, timeout=self.CLOSE_WAIT_S)
+            if not done:
+                warn("pc mic: %s wouldn't close; leaving it", what)
+
         if old is not None:
             def shut() -> None:
                 for step in ("abort", "close"):
@@ -1073,12 +1193,12 @@ must not cut him off mid-answer)."""
                     except Exception:  # noqa: BLE001 - it's dead already
                         pass
 
-            try:
-                await asyncio.wait_for(asyncio.to_thread(shut), 5.0)
-            except TimeoutError:
-                stuck = True  # left behind; PortAudio can't restart under it
-                warn("pc mic: the dead stream wouldn't close; leaving it")
-        reread = not stuck and not self._basil_talking()
+            await close_off_loop(shut, "the dead stream")
+        if not self._closing and not self._basil_talking():
+            from ..hal.simulator import close_standing_streams
+
+            await close_off_loop(close_standing_streams, "a speaker stream")
+        reread = not self._closing and not self._basil_talking()  # PortAudio can't restart under a hung close
         if reread:
             try:
                 reread_sound_devices(self._sd_module())  # on this thread, where PortAudio started
@@ -1107,6 +1227,10 @@ must not cut him off mid-answer)."""
             self._opened_at = time.monotonic()
             log.warning("pc mic: the microphone didn't open (%s); it opens once Windows gives the session its "
                         "sound devices back", exc)
+            if session_on_screen():  # off the screen (Remote Desktop, the nightly restart) nobody is at the desk
+                self._open_told = True
+                self._tell("The desk mic didn't open, so I can't hear \"hey basil\" at the desk yet. "
+                           "I'll keep trying.")
         self._task = self._loop.create_task(self._run(), name="local-mic")
         self._watcher = self._loop.create_task(self._watch(), name="local-mic-watch")
         log.info("listening on the default microphone for the wake word")

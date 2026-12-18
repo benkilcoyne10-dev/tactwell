@@ -1,0 +1,19 @@
+{
+  "profile": "minimal",
+  "act_without_asking": {
+    "timer": true,
+    "scene": true,
+    "light": true,
+    "plug": true,
+    "climate": true,
+    "media": true,
+    "reminder": true
+  },
+  "confirm_messages_and_calls": true,
+  "confirm_money": true,
+  "confirm_after_reading_outside_text": true,
+  "block_locks": true,
+  "block_garage": true,
+  "block_alarm": true,
+  "block_cameras": true
+}

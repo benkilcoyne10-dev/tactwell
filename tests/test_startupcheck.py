@@ -95,7 +95,7 @@ async def test_failures_say_why_and_demo_or_missing_pieces_are_off(db, bus, cloc
     assert got["voice"] == ("fail", "no answer in 0 s")
     assert got["whisper"][0] == "off" and got["weather"] == ("off", "no home coordinates set")
     assert got["garmin"] == ("fail", "last sync failed: GarminConnectAuthenticationError: 401")
-    assert report["status"] == "bad" and report["summary"] == "Google, Garmin, Voice (Kokoro) failed at startup."
+    assert report["status"] == "bad" and report["summary"] == "Google, Garmin, Voice failed at startup."
 
 
 async def test_never_a_fake_ok_for_demo_data(db, bus, clock) -> None:  # type: ignore[no-untyped-def]
@@ -118,3 +118,32 @@ async def test_push_without_phones_or_with_a_failing_send(db, bus, clock) -> Non
     assert got["push"]["status"] == "off"
     got = {c["key"]: c for c in (await run_startup_check(basil(db, bus, clock, push=Broken())))["checks"]}
     assert got["push"]["status"] == "fail" and "410" in got["push"]["detail"]
+
+
+async def test_a_cloud_voice_that_the_backup_covers_is_never_ok(db, bus, clock) -> None:  # type: ignore[no-untyped-def]
+    class Cloud(TTS):
+        name = "elevenlabs"
+
+        def __init__(self, used=10, down=False, render_fails=False):
+            async def subscription():
+                if down:
+                    raise TimeoutError()
+                return {"character_count": used, "character_limit": 100}
+
+            self.backend = SimpleNamespace(cloud=True, subscription=subscription)
+            self.render_fails, self.last_error = render_fails, "an older hiccup"
+
+        async def render(self, text):
+            if self.render_fails:
+                self.last_error = "RuntimeError: 500"
+            return await super().render(text)
+
+    async def voice(tts):  # type: ignore[no-untyped-def]
+        report = await run_startup_check(basil(db, bus, clock, tts=tts))
+        return next((c["status"], c["detail"]) for c in report["checks"] if c["key"] == "voice")
+
+    assert (await voice(Cloud()))[0] == "ok"
+    assert "didn't answer (TimeoutError)" in (await voice(Cloud(down=True)))[1]
+    assert "out of credits" in (await voice(Cloud(used=100)))[1]
+    status, detail = await voice(Cloud(render_fails=True))
+    assert status == "fail" and "RuntimeError: 500" in detail

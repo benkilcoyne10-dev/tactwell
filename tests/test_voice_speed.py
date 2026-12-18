@@ -38,3 +38,13 @@ def test_every_render_uses_the_setting() -> None:
     tts.speed = 1.25
     asyncio.run(tts.render("Hello there."))
     assert engine.used == [1.25]
+
+
+def test_the_cap_is_the_active_voices_own(db) -> None:  # type: ignore[no-untyped-def]
+    from basil.voice.tts import ElevenLabsTTS
+
+    tts = SpeechEngine(ElevenLabsTTS("key", "voice"))
+    db.set_setting(speed.KEY, "1.5")  # set while the local voice was talking
+    assert speed.answer(db, tts, "talk faster") == "That's as fast as I go."
+    assert speed.answer(db, tts, "slow down") == "Slower: 1.1×."  # audible at once
+    assert speed.set_speed(db, tts, 1.5) == 1.2 and tts.speed == 1.2

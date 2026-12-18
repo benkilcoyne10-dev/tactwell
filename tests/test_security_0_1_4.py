@@ -210,7 +210,11 @@ async def test_a_model_that_is_really_gone_still_falls_back(settings, bus) -> No
         brain = make_brain(settings, bus, claude, local, "local")
         brain.claude_fallback_fn = lambda: True
         reply = await brain.ask("hi", session="s", source="chat")
-    assert reply.engine != "local" and fake.requests == []
+        # 0.2.0 pins the turn's model when it starts: model-a, installed and checked, answers the turn under way
+        assert reply.engine == "local" and [r["model"] for r in fake.requests] == ["model-a"]
+        assert local.model not in fake.listed  # the last pick is not installed
+        again = await brain.ask("again", session="s", source="chat")
+    assert again.engine != "local" and [r["model"] for r in fake.requests] == ["model-a"]  # nothing sent to it
 
 
 class _CompactSwitchingServer(_SwitchingServer):
@@ -223,15 +227,9 @@ class _CompactSwitchingServer(_SwitchingServer):
                                   "details": {"family": "qwen3" if model == "model-b" else "llama"}})
 
 
-async def test_a_turn_pinned_mid_switch_uses_the_pinned_models_own_tier(settings, bus, monkeypatch) -> None:
-    """With the voice fixes' compact tier: a turn that pins the model selected last runs that model's tier (a 4k
-    Qwen3 gets the compact toolbelt), not the tier of the model it was looking at before the switch."""
-    from basil.brain import local_engine
-
-    asked: list[tuple[str, ...]] = []
-    real = local_engine.tools_for
-    monkeypatch.setattr(local_engine, "tools_for", lambda reg, names=local_engine.CORE_TOOLS, offline=False:
-                        asked.append(tuple(names)) or real(reg, names, offline=offline))
+async def test_a_turn_pinned_mid_switch_uses_the_pinned_models_own_tier(settings, bus) -> None:
+    """With the voice fixes' compact tier: a turn runs the tier and size of the model it pinned, never those of a
+    model it looked at during the switches (0.2.0 pins the model a turn starts with: here model-a, full)."""
     claude = FakeAnthropic(script=[text_message("Claude must not run.")], create_replies=[text_message("nor this")])
     async with _CompactSwitchingServer({"model-a": 100_000, "model-b": 4096}) as fake:
         local = LocalEngine(bus, ToolRegistry(), fake.url, "model-a", lambda: "S")
@@ -241,5 +239,7 @@ async def test_a_turn_pinned_mid_switch_uses_the_pinned_models_own_tier(settings
         brain = make_brain(settings, bus, claude, local, "local")
         brain.claude_fallback_fn = lambda: True
         reply = await brain.ask("hi", session="s", source="chat")
-        assert reply.engine == "local" and [r["model"] for r in fake.requests] == ["model-b"]
-    assert asked == [local_engine.FAST_TOOLS]
+        assert reply.engine == "local" and [r["model"] for r in fake.requests] == ["model-a"]
+        assert fake.requests[0]["options"]["num_ctx"] >= 100_000  # model-a's own size, not model-b's 4k
+        assert local._tiers.get("model-a") == "full" and "model-b" not in local._tiers
+    assert claude.stream_calls == [] and claude.create_calls == []
