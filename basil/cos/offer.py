@@ -23,6 +23,8 @@ import json
 import re
 from typing import Any
 
+from ..localpack import L
+
 KEY = "offer.doc"
 EXPORT_PATH = "coaching/offer.md"
 SECTIONS = ("audience", "promise", "packages", "included", "trial", "next_step")
@@ -91,7 +93,7 @@ class OfferBuilder:
             text = _clean(m.get("content"), 220)
             if str(m.get("status") or "active") != "active":  # a proposed guess never shapes his offer
                 continue
-            if re.search(r"coach|client|acme coaching|train(ing)? (people|clients|athletes)", text, re.I):
+            if re.search(L(r"coach|client|acme coaching|train(ing)? (people|clients|athletes)"), text, re.I):
                 out.append(text)
         return out[:5]
 
@@ -121,7 +123,7 @@ class OfferBuilder:
     def _drafts(self, ev: dict[str, Any]) -> dict[str, dict[str, Any]]:
         goals = list(ev["goals"])
         if goals:
-            audience = ("People in and around Springfield who want " + ", ".join(goals[:3])
+            audience = (L("People in and around Springfield who want ") + ", ".join(goals[:3])
                         + f" (the goals of the {ev['clients']} people on your client board).")
             a_src = "your data"
         else:
@@ -216,7 +218,7 @@ class OfferBuilder:
     # ------------------------------------------------------------------ export
     def markdown(self, doc: dict[str, Any] | None = None) -> str:
         doc = doc or self.page()
-        lines = ["# Acme Coaching", ""]
+        lines = [L("# Acme Coaching"), ""]
         for key in SECTIONS:
             part = doc.get(key) or {}
             lines += [f"## {TITLES[key]}", ""]
@@ -236,7 +238,7 @@ class OfferBuilder:
         if self.workspace is None:
             raise ValueError("no workspace")
         text = self.markdown()
-        self.workspace.write(EXPORT_PATH, "<!-- Acme Coaching offer, from Basil's offer builder; edit freely -->\n" + text)
+        self.workspace.write(EXPORT_PATH, L("<!-- Acme Coaching offer, from Basil's offer builder; edit freely -->\n") + text)
         return {"path": EXPORT_PATH, "words": len(text.split())}
 
 
@@ -262,7 +264,7 @@ def register_offer_tools(registry: Any, offer: OfferBuilder) -> None:
         return offer.update(str(a.get("part", "")), a.get("value"))
 
     registry.register(Tool(
-        "coaching_offer", "Acme Coaching's offer page (who it's for, packages, what's included, the trial, how to "
+        "coaching_offer", L("Acme Coaching's offer page") + " (who it's for, packages, what's included, the trial, how to "
         "start), drafted from the user's client board, trial funnel and his own words; parts marked 'starting point' are "
         "drafts. Prices are only ever the user's: never suggest one. redraft=true refreshes the parts he hasn't edited.",
         obj_schema({"redraft": {"type": "boolean"}}), coaching_offer))

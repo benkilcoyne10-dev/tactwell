@@ -8,6 +8,7 @@ import HudRings from "./HudRings";
 import OfflineBanner from "./OfflineBanner";
 import { useData } from "./useData";
 import { wallChips } from "../wall";
+import { WIDE_QUERY } from "../wide";
 import { photoUrl } from "./homePhotos";
 import ActivityTicker from "./ActivityTicker";
 import AttentionQueue from "./AttentionQueue";
@@ -16,7 +17,7 @@ import { useTrends, VitalsStrip } from "./Sparkline";
 import { greeting } from "../presence";
 import { useFlags } from "./FlagSwitch";
 import { usePresence } from "./usePresence";
-import StationHome, { Agenda, ArrivingChips, Clock, HouseChip, WallFocus, WeatherPanel, type Feed, type Weather } from "./StationHome";
+import StationHome, { Agenda, ArrivingChips, Clock, FullStep, HouseChip, WallFocus, WeatherPanel, type Feed, type Weather } from "./StationHome";
 
 const NowPlaying = lazy(() => import("./NowPlaying"));
 
@@ -70,6 +71,8 @@ export default function Ambient({ basil, onClose }: { basil: Basil; onClose: () 
   });
   const greet = greetAt && now.getTime() - greetAt < 8000 ? greeting(now.getHours()) : "";
   const glow = seen.live ? (seen.present ? seen.brightness : Math.min(seen.brightness, 0.2)) : 1;
+  // the station camera sees an empty room: drifting and looping things hold still (index.css .still, and the orb)
+  const still = seen.live && !seen.present && !basil.speaking;
   const state = basil.orb;
   const last = [...basil.messages].reverse().find((m) => m.role === "basil" && m.text);
   const f = feed.data;
@@ -79,9 +82,11 @@ export default function Ambient({ basil, onClose }: { basil: Basil; onClose: () 
   const brief = wallBriefing(basil.events, now.getTime() / 1000);
   // across the room, four chips read at a glance; the rest are one glance away on Today
   const chips = wallChips(f?.heads_up, 4);
+  // the curved monitor: Basil takes the middle of the curve, with the time on one side and the day on the other
+  const wide = typeof matchMedia === "function" && matchMedia(WIDE_QUERY).matches; // the wall re-renders every second
 
   return (
-    <div className="fixed inset-0 z-50 cursor-pointer overflow-y-auto overflow-x-hidden lg:overflow-hidden"
+    <div className={`fixed inset-0 z-50 cursor-pointer overflow-y-auto overflow-x-hidden lg:overflow-hidden ${still ? "still" : ""}`}
       style={{ background: "var(--color-ink)", isolation: "isolate", filter: glow < 1 ? `brightness(${glow})` : undefined, transition: "filter 1.5s" }}
       onClick={STATION ? undefined : onClose} role="dialog" aria-label={STATION ? `${stationLabel(STATION)} station` : "Ambient display"}>
       {/* this screen covers the app's own banner, so it says for itself when Basil is out of reach */}
@@ -113,7 +118,7 @@ export default function Ambient({ basil, onClose }: { basil: Basil; onClose: () 
         <StationHome basil={basil} now={now} shift={shift} feed={f ?? null} weather={weather.data ?? null} brief={brief}
           greet={greet} trends={trends} mindQuestion={!!mind.data?.question} onOpenBasil={onClose} />
       ) : (
-        <div className="relative grid min-h-full gap-8 p-[clamp(20px,4vw,56px)] pb-28 lg:h-full lg:pb-[clamp(20px,4vw,56px)] transition-transform duration-[2000ms] lg:grid-cols-[1.1fr_1fr]"
+        <div className={`relative grid min-h-full gap-8 p-[clamp(20px,4vw,56px)] pb-28 lg:h-full lg:pb-[clamp(20px,4vw,56px)] transition-transform duration-[2000ms] ${wide ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)]" : "lg:grid-cols-[1.1fr_1fr]"}`}
           style={{ transform: `translate(${shift.x}px, ${shift.y}px)` }}>
           {/* left: time + weather */}
           <div className="flex min-w-0 flex-col justify-center">
@@ -127,7 +132,7 @@ export default function Ambient({ basil, onClose }: { basil: Basil; onClose: () 
           </div>
 
           {/* right: agenda, the next step, what Basil wants to know */}
-          <div className="flex min-w-0 flex-col justify-center gap-6">
+          <div className={`flex min-w-0 flex-col justify-center gap-6 ${wide ? "lg:order-3" : ""}`}>
             {brief && (
               <div className="rounded-3xl border border-white/[0.09] bg-black/40 p-6 backdrop-blur-md animate-rise motion-reduce:animate-none">
                 <div className="flex items-baseline gap-3 text-[12px] font-medium text-faint">
@@ -152,7 +157,7 @@ export default function Ambient({ basil, onClose }: { basil: Basil; onClose: () 
               <div className="rounded-3xl border border-glow/20 bg-glow/[0.05] p-6 backdrop-blur-md">
                 <div className="text-[12px] font-medium text-glow">Next step</div>
                 <div className="deck-display mt-2 text-[24px] leading-snug">{f.fresh.next.title}</div>
-                <div className="mt-1.5 line-clamp-2 text-[15px] leading-relaxed text-dim">{f.fresh.next.first_action}</div>
+                <FullStep text={f.fresh.next.first_action} className="line-clamp-2 text-[15px]" />
               </div>
             )}
             <div className="flex flex-wrap gap-2.5">
@@ -173,8 +178,8 @@ export default function Ambient({ basil, onClose }: { basil: Basil; onClose: () 
           </div>
 
           {/* bottom: Basil + live caption */}
-          <div className="pointer-events-none flex items-center lg:absolute lg:inset-x-0 lg:bottom-[clamp(16px,3vw,36px)] justify-center gap-4 px-6">
-            <HudRings state={state} size={72}><Orb state={state} level={basil.micLevel} speech={basil.speechLevel} tools={basil.tools} size={40} /></HudRings>
+          <div className={`pointer-events-none flex items-center justify-center px-6 ${wide ? "flex-col gap-10 text-center lg:order-2" : "gap-4 lg:absolute lg:inset-x-0 lg:bottom-[clamp(16px,3vw,36px)]"}`}>
+            <HudRings state={state} size={wide ? 520 : 72}><Orb state={state} level={basil.micLevel} speech={basil.speechLevel} tools={basil.tools} size={wide ? 300 : 40} /></HudRings>
             <div className="min-w-0">
               {basil.caption ? (
                 // live captions: the sentence Basil is saying right now

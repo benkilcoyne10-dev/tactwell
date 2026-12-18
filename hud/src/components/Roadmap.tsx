@@ -5,6 +5,7 @@ import type { Basil } from "../useBasil";
 import Icon from "./Icon";
 import { Card, TileHead } from "./Tile";
 import Unblock from "./Unblock";
+import CountUp from "./CountUp";
 import { useData } from "./useData";
 import { DEFAULT_FILTER, filtering, matches, readFilter, type RoadmapFilter } from "../roadmapFilter";
 
@@ -15,7 +16,7 @@ type Item = {
 const FILTER_KEY = "basil.roadmap.filter";
 type Section = { n: number; title: string; items: Item[]; done: number; total: number };
 type Run = { at: string; kind: string; name: string; id: string; result: "shipped" | "failed" | "partial"; summary: string };
-type Snap = { sections: Section[]; starred: string[]; open: number; done: number; runs?: Run[] };
+type Snap = { outages?: { start: number; minutes: number }[]; sections: Section[]; starred: string[]; open: number; done: number; runs?: Run[] };
 
 const WHEN: Record<string, string> = { NOW: "This week", DEC: "December", Q1: "Jan–Mar", LATER: "Later" };
 const EFFORT: Record<string, string> = { S: "under an hour", M: "an afternoon", L: "a few days" };
@@ -37,6 +38,25 @@ type Night = {
 type Count = { tests: number; asks: number; upgrades: number };
 type Evo = { nights: { night: string; before: Count; after: Count; new_asks: string[] }[]; line: string };
 const num = (n: number) => n.toLocaleString();
+
+/** The last times the assistant wasn't running for over five minutes, newest first. Nothing to show: no card. */
+function Outages({ gaps }: { gaps: { start: number; minutes: number }[] }) {
+  if (!gaps.length) return null;
+  const long = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
+  return (
+    <Card className="p-4">
+      <div className="mb-2"><TileHead icon="activity" hue="violet" title={`When ${NAME} was down`} /></div>
+      <ul className="divide-y divide-white/[0.05]">
+        {[...gaps].reverse().map((g) => (
+          <li key={g.start} className="flex justify-between gap-3 py-2 text-[13px]">
+            <span>{new Date(g.start * 1000).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+            <span className="text-faint">{long(g.minutes)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
 
 /** Each past night's debrief, newest first: how many shipped, the starred picks, what waited on the user, and how
  * Basil changed that night (tests, things to ask for, upgrades: before → after, from /api/roadmap/evolution). */
@@ -153,7 +173,7 @@ export default function Roadmap({ basil }: { basil: Basil }) {
     <div className="space-y-4">
       <Card className="p-5">
         <TileHead icon="flag" hue="violet" title={`${NAME}'s roadmap`}>
-          <span className="text-[12px] text-faint">{data.done} shipped · {data.open} to go</span>
+          <span className="text-[12px] text-faint"><CountUp value={data.done} /> shipped · <CountUp value={data.open} /> to go</span>
         </TileHead>
         <div className="mt-3 h-1.5 rounded-full bg-white/[0.06]">
           <div className="h-full rounded-full bg-glow" style={{ width: `${pct}%` }} />
@@ -177,7 +197,7 @@ export default function Roadmap({ basil }: { basil: Basil }) {
         </div>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {["", "NOW", "DEC", "Q1", "LATER"].map((w) => (
-            <button key={w || "all"} onClick={() => setFilter({ when: w })} className={`chip py-1 text-[11.5px] ${when === w ? "chip-glow" : ""}`}>
+            <button key={w || "all"} aria-pressed={when === w} onClick={() => setFilter({ when: w })} className={`chip py-1 text-[11.5px] ${when === w ? "chip-glow" : ""}`}>
               {w ? WHEN[w] : "Any time"}
             </button>
           ))}
@@ -198,6 +218,8 @@ export default function Roadmap({ basil }: { basil: Basil }) {
 
       {!on && <Nights version={basil.version} />}
 
+      {!on && <Outages gaps={data?.outages ?? []} />}
+
       {!on && picks.length > 0 && (
         <Card className="p-4" glow>
           <div className="mb-2"><TileHead icon="target" hue="amber" title="Your picks · built first" /></div>
@@ -212,7 +234,7 @@ export default function Roadmap({ basil }: { basil: Basil }) {
           <div key={s.n} className="deck-card p-4">
             <button className="flex w-full items-center gap-3 text-left" onClick={() => setOpenSection(isOpen ? null : s.n)}>
               <span className="min-w-0 flex-1 text-[14px] font-medium">{s.title}</span>
-              <span className="text-[11.5px] text-faint">{s.done}/{s.total}</span>
+              <span className="text-[11.5px] text-faint"><CountUp value={s.done} />/{s.total}</span>
               <span className="h-1 w-14 rounded-full bg-white/[0.06]">
                 <span className="block h-full rounded-full bg-glow/70" style={{ width: `${s.total ? (s.done / s.total) * 100 : 0}%` }} />
               </span>

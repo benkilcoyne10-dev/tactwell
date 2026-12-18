@@ -59,6 +59,13 @@ def test_only_owner_changes_the_screen_and_offline_says_so() -> None:
     assert len(bus.events) == 1
 
 
+def test_a_fresh_start_does_not_tell_a_sleeping_wall_to_wake() -> None:
+    wall = Wall(Bus(), Stations(online=1))
+    assert wall.commanded_screen() is None  # a station catching up leaves its screen as it is
+    asyncio.run(wall.set_screen("wake", None, "chat"))
+    assert wall.commanded_screen() == {"asleep": False, "brightness": 100}
+
+
 def test_tool_screen_and_brightness() -> None:
     from types import SimpleNamespace
 

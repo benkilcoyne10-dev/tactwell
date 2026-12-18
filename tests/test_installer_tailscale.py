@@ -44,7 +44,7 @@ def test_installs_only_the_official_signed_package_or_opens_the_official_page():
     assert "$TailscalePublisher = 'Tailscale Inc'" in common
     s = step()
     assert "install --id $TailscaleWingetId --exact --source winget" in s
-    assert "Start-Process $TailscalePage" in s
+    assert "Open-Page $TailscalePage" in s
     # the signature is checked before tailscale.exe is ever run
     assert s.index("Test-Signed $ts $TailscalePublisher") < s.index("Get-TailscaleState $ts")
 
@@ -55,7 +55,7 @@ def test_it_runs_only_when_kept_and_nothing_stops_the_install():
     assert not re.search(r"\bFail\b", s), "the Tailscale step must never stop the install"
     assert "-NoTailscale" in text("installer/install.ps1") and "if ($NoTailscale)" in s
     # no winget: the official page is opened and the install goes on
-    assert "Start-Process $TailscalePage" in s and "Going on with the rest now" in s
+    assert "Open-Page $TailscalePage" in s and "Going on with the rest now" in s
 
 
 def test_never_signs_in_serves_or_funnels():
@@ -76,8 +76,9 @@ def test_never_signs_in_serves_or_funnels():
 def test_dry_run_changes_nothing():
     s = step()
     assert "if (-not $DryRun)" in s   # no waiting for a sign-in that a dry run never opened
-    # every install and every app it opens goes through Invoke-Change
-    assert s.count("Invoke-Change") >= 3
+    # every install and every app it opens goes through Invoke-Change (Open-Page uses it for the download page)
+    assert s.count("Invoke-Change") + s.count("Open-Page") >= 3
+    assert "Invoke-Change" in text("installer/common.ps1").split("function Open-Page(")[1].split("\n}\n")[0]
 
 
 def test_says_it_needs_windows_admin_prompt():
@@ -98,15 +99,17 @@ def test_phone_guide_mentions_the_installer_offer():
 
 def _run_step(tmp_path, exe, state, want=True, winget=False):
     """Runs only the Tailscale step with stand-ins: nothing is installed, opened or run."""
+    get_command = "[pscustomobject]@{ Source = 'winget.exe' }" if winget else "$null"
     stubs = (
         "function Say([string]$t) { Write-Host $t }\n"
         "function Fail([string]$t) { Write-Host \"FAIL $t\"; exit 1 }\n"
         "function Invoke-Change([string]$w, [scriptblock]$d) { Write-Host \"CHANGE $w\" }\n"
         "function Update-PathFromWindows { }\n"
+        "function Open-Page([string]$p) { Invoke-Change \"open $p\" { } }\n"
         "function Show-Part([string]$p) { Write-Host \"PART $p\" }\n"
         "function Wait-Until([scriptblock]$d, [int]$s) { & $d }\n"
         "function Test-Signed([string]$e, [string]$p) { $true }\n"
-        f"function Get-Command {{ {'[pscustomobject]@{ Source = \'winget.exe\' }' if winget else '$null'} }}\n"
+        f"function Get-Command {{ {get_command} }}\n"
         f"function Get-TailscaleExe {{ {exe} }}\n"
         f"function Get-TailscaleState([string]$e) {{ '{state}' }}\n"
         "$TailscaleWingetId = 'Tailscale.Tailscale'\n$TailscalePage = 'https://tailscale.com/download/windows'\n"

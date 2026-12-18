@@ -19,7 +19,9 @@ import logging
 from datetime import date, datetime, timedelta
 from typing import Any
 
-DEFAULT_MOVE_IN: date | None = None  # no move-in date until the Fresh Start plan has one (tests set a date)
+from ..localpack import L, own
+
+DEFAULT_MOVE_IN: date | None = own("anniversaries.move_in", None)  # no move-in date until the Fresh Start plan has one (tests set a date)
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +30,7 @@ GRACE_DAYS = 2  # still said if Basil was down on the day itself
 SAY_FROM, SAY_UNTIL = 9, 21
 
 # (id, clock, months, days, label, lead)
-MARKS = (
+MARKS = own("anniversaries.marks", None) or (
     ("met-1m", "met", 1, 0, "one month together", "One month since we started, the user."),
     ("met-100d", "met", 0, 100, "100 days together", "A hundred days since we started."),
     ("met-6m", "met", 6, 0, "six months together", "Six months since we started, the user."),
@@ -202,6 +204,6 @@ def register_anniversary_tools(registry: Any, anniv: Anniversaries) -> None:
         return anniv.snapshot()
 
     registry.register(Tool("anniversaries", "Upcoming anniversaries between you and the user (a month, 100 days, six "
-                                            "months, a year since you started; a month and a year at Maple Ave) "
+                                            + L("months, a year since you started; a month and a year at Maple Ave) ") +
                                             "and which ones you've already marked. Use for 'when's our one month?'.",
                            obj_schema(), anniversaries, category="memory"))

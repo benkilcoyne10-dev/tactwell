@@ -5,6 +5,7 @@ import { type Pref, usePref } from "../prefs";
 import { numberFrom } from "../reviewActions";
 import { play } from "../sounds";
 import type { Basil } from "../useBasil";
+import { LocalFirstPanel, PacksSetting } from "./FirstRun";
 import SunriseLamp from "./SunriseLamp";
 import AssistantCard from "./AssistantCard";
 import { GuideSwitch } from "./Guide";
@@ -21,7 +22,7 @@ type Row = {
   key: string; label: string; kind: "choice" | "number" | "range" | "bool"; what: string; where: string;
   value: unknown; choices?: string[]; min?: number; max?: number; step?: number; unit?: string; effective?: string;
 };
-type Page = { server: Row[]; device: Row[] };
+type Page = { server: Row[]; device: Row[]; speakers?: { name: string; job: string; now?: string }[] };
 
 const ARC: Row = { key: "arc", label: "Arc reactor theme", kind: "bool", value: false, where: "device",
   what: "Cyan glow and faint scanlines, made for the wall display. Nothing moves." };
@@ -35,6 +36,24 @@ export default function SettingsPanel({ basil }: { basil: Basil }) {
       <Group icon="spark" hue="violet" title={NAME} note="Saved on the PC, the same on every screen. Changes apply at once.">
         {data.server.map((r) => <ServerRow key={r.key} row={r} saved={reload} />)}
       </Group>
+      <Group icon="flag" hue="basil" title="Packs" note="What this is for. A pack you leave out adds nothing to the screen.">
+        <PacksSetting version={basil.version} />
+      </Group>
+      <Group icon="shield" hue="sky" title="Runs on this PC" note="A model on this PC does the thinking: no account, no key. Claude is an optional upgrade.">
+        <LocalFirstPanel version={basil.version} />
+      </Group>
+      {!!data.speakers?.length && (
+        <Group icon="spark" hue="sky" title="Speaker jobs" note="What each speaker is for.">
+          {data.speakers.map((s) => (
+            <div key={s.name} className="py-3">
+              <div className="flex flex-wrap items-center gap-2 text-[13px] text-text">
+                {s.name}{s.now && <span className="chip">{s.now}</span>}
+              </div>
+              <div className="text-[11.5px] text-faint">{s.job}</div>
+            </div>
+          ))}
+        </Group>
+      )}
       <Group icon="spark" hue="violet" title="API key" note={`Only a browser on the PC ${NAME} runs on can change it.`}>
         <div className="py-3"><KeyCard /></div>
       </Group>
@@ -91,6 +110,11 @@ function ServerRow({ row, saved }: { row: Row; saved: () => void }) {
     setBusy(true);
     try {
       await post("/api/settings", { key: row.key, value });
+      if (row.key === "cloud_voice") { // the choice is saved either way; no sample just means no sound
+        void post<{ audio_b64: string; mime: string }>("/api/settings/voice-sample", {})
+          .then((s) => new Audio(`data:${s.mime};base64,${s.audio_b64}`).play())
+          .catch(() => undefined);
+      }
       toast(`${row.label} saved`, { tone: "done" });
       saved();
     } catch (e) {
@@ -105,7 +129,7 @@ function ServerRow({ row, saved }: { row: Row; saved: () => void }) {
       <Line row={row}>
         <div className="flex flex-wrap gap-1.5">
           {row.choices?.map((c) => (
-            <button key={c} disabled={busy} onClick={() => c !== row.value && save(c)}
+            <button key={c} aria-pressed={c === row.value} disabled={busy} onClick={() => c !== row.value && save(c)}
               className={c === row.value ? "chip chip-glow" : "chip"}>{c}</button>
           ))}
         </div>

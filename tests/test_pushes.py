@@ -10,6 +10,7 @@ import pytest
 from basil.cos.closeness import Closeness, channel_line
 from basil.cos.lifts import LiftLog
 from basil.cos.pushes import PUSH_HOW, RAISE_HOW, Pushes, quiet
+from basil.memory.silent import SilentLearning
 
 CHI = ZoneInfo("America/Chicago")
 BANNED = ("stale", "broken", "neglected", "behind")
@@ -100,11 +101,11 @@ async def test_a_week_that_cant_be_reached_gets_no_push(db, clock) -> None:  # t
 
 async def test_things_he_said_he_would_do_with_a_date(db, clock) -> None:  # type: ignore[no-untyped-def]
     at(clock, 26)
-    loops = Loops({"id": 7, "what": "send Irma the deck", "who": "Irma", "direction": "i_owe", "due": "2026-11-27"},
+    loops = Loops({"id": 7, "what": "send Ines the deck", "who": "Ines", "direction": "i_owe", "due": "2026-11-27"},
                   {"id": 8, "what": "send the invoice", "who": "Dana", "direction": "they_owe", "due": "2026-11-26"},
                   {"id": 9, "what": "renew the tags", "who": "", "direction": "i_owe", "due": "2026-12-20"})
     push = await Pushes(db, clock, loops=loops).next()
-    assert push["goal"] == "owed:7" and "They told Irma they'd do this, and it's due tomorrow" in push["facts"]
+    assert push["goal"] == "owed:7" and "They told Ines they'd do this, and it's due tomorrow" in push["facts"]
     assert await Pushes(db, clock, loops=loops).next() is None  # what Dana owes them, and a far date, aren't pushes
 
 
@@ -198,7 +199,7 @@ async def test_no_push_from_9_pm_to_8_am(db, clock, hour: int, minute: int, is_q
 async def test_no_banned_words_in_any_push(db, clock) -> None:  # type: ignore[no-untyped-def]
     at(clock, 26)
     LiftLog(db, clock)  # the lift log exists, with nothing in it this week
-    loops = Loops({"id": 7, "what": "send Irma the deck", "who": "Irma", "direction": "i_owe", "due": "2026-11-26"})
+    loops = Loops({"id": 7, "what": "send Ines the deck", "who": "Ines", "direction": "i_owe", "due": "2026-11-26"})
     lines = []
     for kw in ({"targets": Targets(target("behind"))}, {"targets": Targets(target("done"))},
                {"targets": Targets(target("on_track", projected=232.0))}, {"habits": Habits(30)}, {"loops": loops},
@@ -220,7 +221,7 @@ async def test_a_record_that_cant_be_read_makes_no_push(db, clock) -> None:  # t
 
     assert await Pushes(db, clock, targets=Down(), habits=Habits(7)).candidates() == [
         {"goal": "habit:read", "kind": "raise", "facts": "Read, a habit they track: 7 days running as of today.",
-         "next": "14 is the next mark."}]
+         "say": "Read is at 7 days running; 14 is the next mark.", "next": "14 is the next mark."}]
 
 
 # ------------------------------------------------------------------ where a push is said
@@ -250,3 +251,22 @@ async def test_a_check_in_goes_first_and_the_push_waits_a_reply(db, clock) -> No
     assert "you noticed today" in (await close.context("hey", "chat"))[1]
     assert (await close.context("hey", "chat"))[1].startswith("A push")
 
+
+
+
+
+# ------------------------------------------------------------------ let them go first
+async def test_a_training_push_waits_for_their_usual_time_and_drops_once_they_trained(db, clock) -> None:  # type: ignore[no-untyped-def]
+    silent = SilentLearning(db, clock)
+    usual = [(12 + n) for n in range(12)]  # they have been training at 5 PM
+    for day in usual:
+        db.execute("INSERT INTO workouts(date, start, source, kind) VALUES(?,?,?,'strength')",
+                   (f"2026-11-{day:02d}", f"2026-11-{day:02d}T17:00:00", "garmin"))
+    pushes = four_a_week(db, clock, learner=silent)
+    at(clock, 26, 15)
+    assert await pushes.next() is None and silent.training_wait() == "wait"
+    at(clock, 26, 18, 5)
+    assert (await pushes.next())["goal"] == "weekly:lifts"
+    db.set_setting("closeness.pushes", "")
+    LiftLog(db, clock).add("squat", 5, 225)
+    assert silent.training_wait() == "done" and await pushes.next() is None

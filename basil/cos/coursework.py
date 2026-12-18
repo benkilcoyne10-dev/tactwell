@@ -22,6 +22,13 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 DAILY_MIN = 90  # the most coursework planned into one day
+_WORK = r"(?:homework|school ?work|course ?work|assignments?)"
+# "what homework is due tomorrow", "do I have any assignments this week", "when is my next assignment due"
+_DUE_ASK = re.compile(
+    rf"^(?:(?:what|which|how much|how many) {_WORK}(?: is| are| do i have)?(?: due)?"
+    rf"|what {_WORK} do i have(?: due)?|(?:do i have|is there) (?:any )?{_WORK}(?: due)?)"
+    r"(?: (?P<when>today|tonight|tomorrow|this week))?$"
+    r"|^(?:what(?:'s| is)|when(?:'s| is)) my (?P<next>next) assignment(?: due)?$", re.I)
 SIZES: tuple[tuple[re.Pattern[str], int, str], ...] = (
     (re.compile(r"\b(final project|research paper|term paper|portfolio|capstone)\b", re.I), 300, "big project"),
     (re.compile(r"\b(essay|paper|project|report|presentation|lab report|case study)\b", re.I), 180, "writing"),
@@ -157,6 +164,27 @@ class Coursework:
             line = f"Next to start: {n['title']} ({n['size_text']}) by {start.strftime('%a')} {start.day}"
         return {"enabled": True, "items": items, "line": line, "load": week,
                 "total_open_min": sum(i["minutes"] for i in open_)}
+
+    async def instant(self, text: str, person: bool) -> tuple[str, str] | None:
+        """Due dates read straight from the feed, no model call; marked-submitted work is left out."""
+        m = _DUE_ASK.match(text) if person and self.enabled else None
+        if not m:
+            return None
+        done = self._done()
+        items = [i for i in await self.courses.upcoming(60 if m.group("next") else 7) if i["uid"] not in done]
+        if self.courses.error:
+            return None  # an unreachable feed must not read as "nothing due"; the model can say so
+        if m.group("next"):
+            return (f"{items[0]['text']}." if items else "Nothing due in the next 60 days."), "coursework_next"
+        when = (m.group("when") or "this week").lower()
+        said = "in the next 7 days" if when == "this week" else "today" if when == "tonight" else when
+        if when != "this week":
+            days = 1 if when == "tomorrow" else 0
+            items = [i for i in items if i["days_left"] == days]
+        if not items:
+            return f"No coursework due {said}.", "coursework_due"
+        more = f"; and {len(items) - 3} more" if len(items) > 3 else ""
+        return f"{len(items)} due {said}: " + "; ".join(i["text"] for i in items[:3]) + more + ".", "coursework_due"
 
     async def heads_up(self, now: datetime) -> list[dict[str, Any]]:
         """One line on the day an assignment should start; nothing on other days, nothing once submitted."""

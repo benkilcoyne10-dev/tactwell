@@ -68,8 +68,11 @@ class ActionTokens:
         data = self._load()
         if not token:
             return None
-        # by its hash; a token minted before hashing was stored as itself (those expire within a day)
-        item = data.pop(_stored(token), None) or data.pop(str(token), None)
+        # by its hash; a token minted before hashing was stored as itself (those expire within a day). A stored
+        # hash is never a token: anyone who reads the database or a backup would have it
+        item = data.pop(_stored(token), None)
+        if item is None and not str(token).startswith("h:"):
+            item = data.pop(str(token), None)
         self._save(data)
         if item is None or item.get("exp", 0) <= self._time() or item.get("kind") not in ALLOWED:
             return None

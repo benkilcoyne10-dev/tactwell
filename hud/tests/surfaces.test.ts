@@ -19,6 +19,7 @@ const GRADIENTS: Record<string, [number, string]> = {
   "components/Ambient.tsx": [1, "the wall's scrim over the photo"],
   "components/HomeMap.tsx": [1, "the shaded face of a wall in the 3D map"],
   "components/Vision.tsx": [1, "a caption scrim over a camera frame"],
+  "components/SpokenLayer.tsx": [1, "the cyan core behind Basil while he is spoken to (the Hybrid look)"],
 };
 const BLURS: Record<string, [number, string]> = {
   "components/Ambient.tsx": [3, "the wall's panels float over a full-bleed photo"],

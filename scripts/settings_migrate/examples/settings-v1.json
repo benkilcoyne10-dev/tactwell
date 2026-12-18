@@ -1,0 +1,8 @@
+{
+  "wake_word": "hey basil",
+  "speech_speed": 120,
+  "voice": "basil-calm",
+  "confirm_timers": false,
+  "theme": "dark",
+  "plugin_notes": {"weather": {"units": "F", "added_later": true}}
+}

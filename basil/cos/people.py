@@ -178,6 +178,25 @@ class People:
         return int(cur.lastrowid)
 
     # ------------------------------------------------------------------ lookups
+    async def instant(self, text: str, person: bool) -> tuple[str, str] | None:
+        """"What's my sister's name?", from the relations saved here; "when is Nia's birthday?", from her card. Nothing saved: the model's."""
+        if person and (b := re.fullmatch(r"(?:when(?:'s| is)|what day is) (?:my )?([a-z]+)'s (?:birthday|bday)",
+                                         text.strip().rstrip(".?!").replace("\u2019", "'"), re.I)):
+            row = self.find(b[1])
+            nxt = next_birthday(row["birthday"], self._today()) if row else None
+            if nxt is None:
+                return None
+            left = (nxt - self._today()).days
+            when = "today" if not left else "tomorrow" if left == 1 else f"in {left} days"
+            return f"{row['name']}'s birthday is {nxt:%B} {nxt.day}, {when}.", "people"
+        m = re.fullmatch(r"what(?:'s| is) my (mom|mother|sister|girlfriend)'?s name",
+                         text.strip().rstrip(".?!").replace("\u2019", "'"), re.I)
+        if not m or not person:
+            return None
+        relation = "mom" if m[1].lower() == "mother" else m[1].lower()
+        names = [r["name"] for r in self.db.query("SELECT name FROM people WHERE lower(relation)=?", (relation,))]
+        return (f"Your {relation} is {names[0]}.", "people") if len(names) == 1 else None
+
     def find(self, ref: str | int) -> dict[str, Any] | None:
         """By id, name, first name or a family word ("mom")."""
         if isinstance(ref, int) or str(ref).isdigit():

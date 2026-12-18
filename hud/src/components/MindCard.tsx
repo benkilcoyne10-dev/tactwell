@@ -6,6 +6,7 @@ import Icon from "./Icon";
 import Sheet from "./Sheet";
 import { Card, TileHead } from "./Tile";
 import { useData } from "./useData";
+import CountUp from "./CountUp";
 
 type Q = { id: string; question: string; why: string; branch: string; priority: number; status: string; answer: string };
 type Mind = {
@@ -87,7 +88,7 @@ export default function MindCard({ basil }: { basil: Basil }) {
         {counts.map((c) => (
           <button key={c.key} disabled={!c.rows.length} aria-expanded={shown === c.key} onClick={() => setShown(shown === c.key ? "" : c.key)}
             className={`press rounded-xl p-3 text-left ${shown === c.key ? "bg-selected" : "bg-raised"}`}>
-            <span className="num block text-[26px] leading-none">{c.rows.length}</span>
+            <span className="num block text-[26px] leading-none"><CountUp value={c.rows.length} /></span>
             <span className={`mt-1 block text-[12px] ${shown === c.key ? "text-text" : "text-faint"}`}>{c.label}</span>
           </button>
         ))}

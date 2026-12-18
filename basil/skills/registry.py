@@ -19,6 +19,7 @@ class ToolContext:
     room: str | None = None
     turn_id: int = 0
     user_text: str = ""  # the person's own words this turn; the unlock/open gate checks consent against it
+    request: str = ""  # the same with a lesson put in: helps pick tools, and no gate ever reads it
     read_outside: tuple[str, ...] = ()  # the message itself carries other people's words (the briefing's mail)
     context_outside: bool = False  # this turn's context carries them too: calendar titles, senders (brain/taint.py)
     saw_outside: bool = False  # a tool or a web page has brought some in earlier this turn
@@ -86,6 +87,10 @@ class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, Tool] = {}
         self._listeners: list[Callable[[], Any]] = []
+        # packs.py sets this when a pick is saved: which tools the model is offered. None: all of them.
+        self.offer: Callable[[Tool], bool] | None = None
+        # memory/corrections.py sets this: a setting the person taught goes into a call their words left it open in
+        self.adjust: Callable[[str, dict[str, Any], str], Any] | None = None
 
     def on_change(self, callback: Callable[[], Any]) -> None:
         self._listeners.append(callback)
@@ -133,9 +138,14 @@ class ToolRegistry:
         tools = [self._tools[n] for n in sorted(self._tools)]
         return [t for t in tools if category is None or t.category == category]
 
+    def active(self) -> list[Tool]:
+        """The tools the model is offered right now: all of them, minus those of a pack the owner didn't pick.
+        Read on every turn, so a saved pick applies at once. ``execute`` still runs any registered tool."""
+        return [t for t in self.list() if self.offer is None or self.offer(t)]
+
     def api_tools(self, eager: bool = True) -> list[dict[str, Any]]:
-        """Tool definitions sorted by name so the cached prompt prefix stays byte-stable."""
-        return [t.api_dict(eager) for t in self.list()]
+        """Active tool definitions sorted by name so the cached prompt prefix stays byte-stable."""
+        return [t.api_dict(eager) for t in self.active()]
 
     async def execute(self, name: str, args: Any, ctx: ToolContext | None = None) -> ToolResult:
         ctx = ctx or ToolContext()
@@ -144,6 +154,11 @@ class ToolRegistry:
             return ToolResult(f"Unknown tool: {name}", is_error=True)
         if not isinstance(args, dict):
             return ToolResult(json.dumps({"INVALID_JSON": _serialize(args)}), is_error=True)
+        if self.adjust is not None and ctx.user_text:
+            try:
+                self.adjust(name, args, ctx.user_text)
+            except Exception:  # noqa: BLE001 - a lesson never stops a tool
+                log.exception("adjusting %s failed", name)
         try:
             validate(args, tool.input_schema)
         except SchemaError as exc:

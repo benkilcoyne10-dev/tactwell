@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
+from datetime import date, datetime
 from typing import Any
 
 log = logging.getLogger(__name__)
@@ -12,6 +14,7 @@ log = logging.getLogger(__name__)
 URL = "https://api.open-meteo.com/v1/forecast"
 TTL_S = 900
 RETRY_S = 120  # after a failed fetch, answer from what's here this long before asking again
+STALE_MAX_S = 3 * 3600
 
 # WMO weather codes -> (label, icon)
 CODES: dict[int, tuple[str, str]] = {
@@ -129,6 +132,141 @@ def cold_nights(hourly: dict[str, Any], now_key: str = "") -> list[dict[str, Any
     return sorted(nights.values(), key=lambda n: n["night_of"])[:3]
 
 
+_DAY = r"(?: (?P<day>today|tomorrow))?"
+_NOW = re.compile(rf"^(?:(?:what|how)(?:'s| is) the weather(?: like)?(?: outside)?{_DAY}(?: right now| now| outside)?"
+                  r"|(?:what(?:'s| is) the temperature|what(?:'s| is) the temp|how (?:cold|warm|hot) is it) (?:outside|out)"
+                  r"(?: right now| now)?)$", re.I)
+_WET = re.compile(rf"^(?:will it|is it going to|is it gonna) (?P<what>rain|snow){_DAY}$", re.I)
+_WEEK = re.compile(r"^(?:will it|is it going to|is it gonna) (?P<what>rain|snow) (?:at all )?this week$", re.I)
+
+_SUN = re.compile(r"^(?:what time is|when is|when's|what time's) (?:the )?(?P<sun>sunrise|sunset)"
+                  rf"{_DAY}$|^what time does the sun (?P<does>rise|set|come up|go down){_DAY.replace('day>', 'day2>')}$", re.I)
+
+_UNTIL = re.compile(r"^how (?:long|much time) (?:is it )?(?:until|till|til|to|before) (?:the )?(?P<sun>sunrise|sunset)$", re.I)
+_LIGHT = re.compile(r"^how (?:much|long) (?:day ?light|light) (?:is |do (?:i|we) have |have (?:i|we) got )?"
+                    r"(?:is )?left(?: today)?$", re.I)
+
+# "is it dark out", "when does it get dark"
+_DARK = re.compile(r"^is it (?P<ask>dark|light) (?:out|outside)(?: yet| now| right now)?$", re.I)
+_GETS = re.compile(r"^(?:when|what time) (?:does|will) it (?:get|be) (?P<ask>dark|light)(?: out| outside)?"
+                   r"(?: today| tonight)?$", re.I)
+
+
+def _asks(text: str) -> bool:
+    return bool(_NOW.match(text) or _WET.match(text) or _WEEK.match(text) or _SUN.match(text) or _UNTIL.match(text)
+                or _LIGHT.match(text) or _DARK.match(text) or _GETS.match(text))
+
+
+def _week(data: dict[str, Any], what: str) -> str | None:
+    """"Will it rain this week": the wet days in the forecast held, naming how far it reaches."""
+    days = data.get("days") or []
+    key = "snow_in" if what == "snow" else "precip_pct"
+    if len(days) < 2 or any(d.get(key) is None or not d.get("date") for d in days):
+        return None
+    hits = []
+    for i, d in enumerate(days):
+        if d[key] and (what == "snow" or d[key] >= 40):
+            name = "today" if i == 0 else date.fromisoformat(str(d["date"])).strftime("%A")
+            hits.append(f"{name} {d[key]:g} inches" if what == "snow" else f"{name} {round(d[key])}%")
+    old = " That reading is a while old." if data.get("stale") else ""
+    if not hits:
+        none = "No snow" if what == "snow" else "No day above a 40% chance of rain or snow"
+        return f"{none} in the next {len(days)} days.{old}"
+    head = "Snow" if what == "snow" else "Chance of rain or snow"
+    return f"{head} in the next {len(days)} days: {', '.join(hits)}.{old}"
+
+
+def _until(data: dict[str, Any], what: str, now: datetime) -> str | None:
+    """Time left to the next sunrise or sunset in the forecast held: today's, else tomorrow's."""
+    for day in (data.get("days") or [])[:2]:
+        if not day.get(what):
+            return None
+        left = int((datetime.fromisoformat(str(day[what])) - now).total_seconds() // 60)
+        if left > 0:
+            hours, mins = divmod(left, 60)
+            parts = [f"{n} {unit}{'s' if n != 1 else ''}" for n, unit in ((hours, "hour"), (mins, "minute")) if n]
+            return f"{what.capitalize()} is in {' and '.join(parts)}."
+    return None
+
+
+def _light(data: dict[str, Any], now: datetime) -> str | None:
+    """Daylight left today, or that the sun is down and how long until it's up."""
+    day = (data.get("days") or [{}])[0]
+    if not day.get("sunrise") or not day.get("sunset"):
+        return None
+    if datetime.fromisoformat(str(day["sunrise"])) <= now < datetime.fromisoformat(str(day["sunset"])):
+        return _until(data, "sunset", now)
+    up = _until(data, "sunrise", now)
+    return f"The sun is down. {up}" if up else None
+
+
+def _sky(data: dict[str, Any], text: str, now: datetime) -> str | None:
+    """Daylight left, dark or light now, and when that changes, all from the forecast's sun times."""
+    if gets := _GETS.match(text):
+        return _until(data, "sunset" if gets.group("ask").lower() == "dark" else "sunrise", now)
+    light = _light(data, now)
+    if light is None or not (dark := _DARK.match(text)):
+        return light
+    down = light.startswith("The sun is down. ")
+    yes = down == (dark.group("ask").lower() == "dark")
+    return f"{'Yes' if yes else 'No'}. {light}"
+
+
+def said(data: dict[str, Any], text: str, at: datetime | None = None) -> str | None:
+    """"What's the weather", "will it snow tomorrow": the reply from a fetched forecast, or None for the model."""
+    if (until := _UNTIL.match(text)) and data.get("available"):
+        left = _until(data, until.group("sun").lower(), at or datetime.now())
+        return f"{left} That forecast is a while old." if left and data.get("stale") else left
+    if (_LIGHT.match(text) or _DARK.match(text) or _GETS.match(text)) and data.get("available"):
+        light = _sky(data, text, at or datetime.now())
+        return f"{light} That forecast is a while old." if light and data.get("stale") else light
+    now_ask, wet = _NOW.match(text), _WET.match(text)
+    sun, week = _SUN.match(text), _WEEK.match(text)
+    if week and data.get("available"):
+        return _week(data, week.group("what").lower())
+    if not (now_ask or wet or sun) or not data.get("available"):
+        return None
+    when = ((wet or now_ask or sun).group("day") or (sun and sun.group("day2")) or "").lower()
+    days = data.get("days") or []
+    i = 1 if when == "tomorrow" else 0
+    if len(days) <= i:
+        return None
+    day, name = days[i], "Tomorrow" if i else "Today"
+    old = " That reading is a while old." if data.get("stale") else ""
+    if sun:
+        key = "sunrise" if (sun.group("sun") or sun.group("does")).lower() in ("sunrise", "rise", "come up") else "sunset"
+        clock = str(day.get(key) or "")[11:16]  # "2026-12-13T16:14", already home time
+        if not clock:
+            return None
+        hour, minute = int(clock[:2]), clock[3:]
+        return f"{key.capitalize()} {name.lower()} is {hour % 12 or 12}:{minute} {'PM' if hour >= 12 else 'AM'}."
+    pct, label = day.get("precip_pct"), str(day.get("label") or "").lower()
+    if wet:
+        if wet.group("what").lower() == "snow":
+            inches = day.get("snow_in")
+            if inches is None:
+                return None
+            if inches:
+                return f"{name}: {inches:g} inches of snow forecast.{old}"
+            return f"No snow in {name.lower()}'s forecast.{old}"
+        if pct is None:
+            return None
+        return f"{name}: {round(pct)}% chance of rain or snow, {label}.{old}"
+    high, low = day.get("high_f"), day.get("low_f")
+    if high is None or low is None:
+        return None
+    if i:
+        chance = f", {round(pct)}% chance of rain or snow" if pct and pct >= 20 else ""
+        return f"Tomorrow: {label}, high {round(high)}, low {round(low)}{chance}.{old}"
+    now = data.get("now") or {}
+    temp, feels = now.get("temp_f"), now.get("feels_f")
+    if temp is None:
+        return None
+    felt = f", feels like {round(feels)}" if feels is not None and abs(feels - temp) >= 4 else ""
+    return (f"{round(temp)} degrees and {str(now.get('label') or '').lower()}{felt}. "
+            f"High {round(high)}, low {round(low)}.{old}")
+
+
 class Weather:
     def __init__(self, lat: str, lon: str, timezone: str = "auto", session_factory: Any = None,
                  hours: int = 12) -> None:
@@ -177,8 +315,16 @@ class Weather:
             self._cache = (time.time(), data)
             return data
 
+    async def instant(self, t: str, person: bool) -> tuple[str, str] | None:
+        if not _asks(t):
+            return None
+        reply = said(await self.get(), t)
+        return (reply, "weather") if reply else None
+
     def _fallback(self, reason: str) -> dict[str, Any]:
-        if self._cache:
+        now = time.time()  # an old copy stands in for a few hours, never past midnight (days[0] is "today")
+        if self._cache and now - self._cache[0] < STALE_MAX_S \
+                and date.fromtimestamp(self._cache[0]) == date.fromtimestamp(now):
             return {**self._cache[1], "stale": True}
         return {"available": False, "reason": reason}
 

@@ -12,8 +12,9 @@ type Client = { id: number; name: string; stage: string; goal: string; start_dat
   checkin?: string; form?: string };
 /** The lead pipeline (basil/cos/pipeline.py): by where conversations came from, and the leads going cold. */
 type Pipe = { channels: { channel: string; label: string; lead: number; trial: number; paying: number; alumni: number; lost: number; total: number }[];
-  stalled: { id: number; name: string; days: number }[]; line: string; labels: Record<string, string> };
-const CHANNELS = ["ymca", "team", "veterans", "referral", "gym", "online", "other"];
+  stalled: { id: number; name: string; days: number }[]; line: string; labels: Record<string, string>;
+  options?: string[] };
+const CHANNELS = ["referral", "gym", "online", "other"];  // the server's own list (options) wins
 type Board = { clients: Client[]; counts: Record<string, number>; due: { id: number; name: string; what: string; late: number }[];
   quiet: { id: number; name: string; days: number }[]; line: string };
 
@@ -84,7 +85,8 @@ export default function ClientsCard({ basil }: { basil: Basil }) {
                     <select className="input py-0.5 text-[12px]" value={c.channel ?? ""} aria-label="Where they came from"
                       onChange={(e) => void act(`/api/pipeline/${c.id}/channel`, { channel: e.target.value }, "Saved where they came from")}>
                       <option value="" disabled>pick one</option>
-                      {CHANNELS.map((k) => <option key={k} value={k}>{pipe.labels[k] ?? k}</option>)}
+                      {[...(pipe.options ?? CHANNELS), ...(c.channel && !(pipe.options ?? CHANNELS).includes(c.channel) ? [c.channel] : [])]
+                        .map((k) => <option key={k} value={k}>{pipe.labels[k] ?? k}</option>)}
                     </select>
                   </label>
                 )}

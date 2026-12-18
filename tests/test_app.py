@@ -167,3 +167,22 @@ async def test_background_services_start_and_stop(settings, clock, monkeypatch) 
     assert basil.started and basil.mic is None  # no sound device in tests, so the mic stays off
     await basil.stop()
     assert not basil.started
+
+
+async def test_what_did_you_just_do(app) -> None:  # type: ignore[no-untyped-def]
+    client: FakeAnthropic = app.brain._client
+    client.script = [tool_message(("t1", "set_light", {"room": "office", "on": True})), text_message("Done.")]
+    await app.chat("Basil, light up the desk area for me", session="s1", source="chat")
+    said = (await app.chat("what did you just do?", session="s1"))["text"]
+    assert 'I heard: "Basil, light up the desk area for me". Set light' in said
+    assert len(client.stream_calls) == 2  # the question itself asked no model
+
+
+async def test_no_i_meant_redoes_the_reminder(app) -> None:  # type: ignore[no-untyped-def]
+    await app.chat("remind me on Friday at 5 pm to call Dave", source="chat")
+    said = (await app.chat("no, Saturday", source="chat"))["text"]
+    assert said.startswith("Changed Friday to Saturday.")
+    again = (await app.chat("no, I meant Irma", source="chat"))["text"]
+    assert again.startswith("Changed Dave to Irma.")
+    live = [r["text"] for r in app.db.query("SELECT text FROM reminders WHERE status='pending'")]
+    assert len([x for x in live if "Irma" in x or "Dave" in x]) == 1 and not app.brain._client.stream_calls

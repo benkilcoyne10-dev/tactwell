@@ -266,3 +266,18 @@ async def test_plan_carries_each_link_for_the_card(setup) -> None:  # type: igno
     register_coursework_tools(registry, cw)
     out = (await registry.execute("coursework_plan", {}, ToolContext(session="zz-test", source="chat"))).data
     assert [i["has_page"] for i in out["items"]] == [True, False] and "link" not in out["items"][0]
+
+
+async def test_due_asks_are_answered_from_the_feed(setup) -> None:  # type: ignore[no-untyped-def]
+    cw, feed, _ = setup
+    feed(_item("a", "Quiz 1", 0), _item("b", "Essay 1", 1), _item("c", "Project", 20))
+    assert await cw.instant("what homework is due tomorrow", True) == (
+        "1 due tomorrow: ENGL 1711: Essay 1 due tomorrow 11:59 PM.", "coursework_due")
+    assert (await cw.instant("do I have any assignments this week", True))[0].startswith("2 due in the next 7 days: ")
+    cw.mark("a")
+    assert (await cw.instant("what assignments are due today", True))[0] == "No coursework due today."
+    assert "Essay 1" in (await cw.instant("when is my next assignment due", True))[0]
+    assert await cw.instant("what's due this week", True) is None  # could mean bills too: the model decides
+    assert await cw.instant("what homework is due", False) is None
+    cw.courses.error = "ClientError"
+    assert await cw.instant("what homework is due", True) is None

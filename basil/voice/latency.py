@@ -13,6 +13,7 @@ Systems shows and "why are you slow?" answers. Test sessions never record.
 from __future__ import annotations
 
 import json
+import math
 import re
 import statistics
 import time
@@ -93,13 +94,16 @@ class LatencyLog:
     def summary(self) -> dict[str, Any]:
         turns = self.turns()
         med: dict[str, float] = {}
+        p95: dict[str, float] = {}
         for stage in (*STAGES, "total"):
-            vals = [float(t[stage]) for t in turns if isinstance(t.get(stage), (int, float))]
+            vals = sorted(float(t[stage]) for t in turns if isinstance(t.get(stage), (int, float)))
             if vals:
                 med[stage] = round(statistics.median(vals))
+            if len(vals) >= 10:  # nearest rank: the time 95 turns in 100 stay within
+                p95[stage] = round(vals[math.ceil(len(vals) * 0.95) - 1])
         staged = {s: med[s] for s in STAGES if s in med}
         slowest = max(staged, key=lambda s: staged[s]) if staged else ""
-        return {"turns": len(turns), "median_ms": med, "slowest": slowest,
+        return {"turns": len(turns), "median_ms": med, "p95_ms": p95, "slowest": slowest,
                 "line": self.line(med, slowest, len(turns)), "recent": turns[-5:][::-1]}
 
     @staticmethod

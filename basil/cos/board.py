@@ -134,7 +134,8 @@ class OpenLoops:
     def get(self, loop_id: int) -> dict[str, Any] | None:
         return self.db.one("SELECT * FROM open_loops WHERE id=?", (loop_id,))
 
-    async def add(self, what: str, who: str = "", direction: str = "i_owe", due: str = "") -> dict[str, Any]:
+    async def add(self, what: str, who: str = "", direction: str = "i_owe", due: str = "",
+                  hard: bool = False) -> dict[str, Any]:
         if not what.strip():
             raise ValueError("say what the loop is")
         if direction not in LOOP_DIRECTIONS:
@@ -142,8 +143,9 @@ class OpenLoops:
         if due and _date(due) is None:
             raise ValueError("due must be a date like 2026-12-03")
         now = self._time()
-        cur = self.db.execute("INSERT INTO open_loops(what, who, direction, due, created_at, updated_at) "
-                              "VALUES(?,?,?,?,?,?)", (what.strip(), who.strip(), direction, due, now, now))
+        cur = self.db.execute("INSERT INTO open_loops(what, who, direction, due, hard, created_at, updated_at) "
+                              "VALUES(?,?,?,?,?,?,?)",
+                              (what.strip(), who.strip(), direction, due, int(bool(hard and due)), now, now))
         loop = self.get(int(cur.lastrowid))
         await self._emit({"loop": loop, "change": "added"})
         return loop  # type: ignore[return-value]
@@ -169,6 +171,11 @@ class OpenLoops:
     def due_soon(self, today: date, days: int = 2) -> list[dict[str, Any]]:
         return [loop for loop in self.list()
                 if (d := _date(loop["due"])) is not None and 0 <= (d - today).days <= days]
+
+    def hard_soon(self, today: date, days: int = 3) -> list[dict[str, Any]]:
+        """Hard-dated loops (a filing, a flight) due today through ``days`` out, nearest first. Soft goal dates
+        never appear here, and an overdue one is already in ``overdue``."""
+        return [loop for loop in self.due_soon(today, days) if loop.get("hard")]
 
     def stale(self, now: float, days: int = 7) -> list[dict[str, Any]]:
         """Loops nobody has touched in a week: worth a push-or-drop question."""

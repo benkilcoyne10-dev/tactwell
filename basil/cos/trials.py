@@ -17,6 +17,8 @@ import time
 from datetime import date, timedelta
 from typing import Any
 
+from ..localpack import L
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS trial_leads(
     id INTEGER PRIMARY KEY,
@@ -132,7 +134,7 @@ def register_trial_tools(registry: Any, funnel: TrialFunnel) -> None:
             return {"lead": funnel.close(name, str(a.get("outcome") or ""))}
         return funnel.summary()
 
-    registry.register(Tool("coaching_trials", "Acme Coaching two-week trials: add a lead's trial (start date), "
+    registry.register(Tool("coaching_trials", L("Acme Coaching two-week trials:") + " add a lead's trial (start date), "
                                               "mark the day 3 check-in or day 10 conversation done, close as "
                                               "joined/passed, or list open trials with what's due.",
                            obj_schema({"action": {"type": "string", "enum": ["list", "add", "done", "close"]},

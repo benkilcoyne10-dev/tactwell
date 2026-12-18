@@ -14,17 +14,20 @@ can't open anything (``tests/test_undo.py`` pins this).
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from typing import Any, Awaitable, Callable
 
 from .hal.offline import NotResponding, not_responding
 
+log = logging.getLogger(__name__)
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS undo_journal(
     id INTEGER PRIMARY KEY,
     ts REAL NOT NULL,
-    kind TEXT NOT NULL,                 -- house | reminder_cancel | reminder_restore | loop_reopen | loop_drop | blocked
+    kind TEXT NOT NULL,                 -- one of KINDS
     label TEXT NOT NULL,
     inverse TEXT NOT NULL DEFAULT '{}',
     source TEXT NOT NULL DEFAULT '',
@@ -33,7 +36,11 @@ CREATE TABLE IF NOT EXISTS undo_journal(
 """
 WINDOW_S = 6 * 3600          # older than this, "undo" would surprise more than help
 KEEP = 50                    # journal rows kept
-KINDS = ("house", "reminder_cancel", "reminder_restore", "loop_reopen", "loop_drop", "blocked")
+# the tables "undo" may take an added row out of, and the columns that name that one row
+ROWS = {"player_notes": ("id",), "indicator_log": ("id",), "pain_tags": ("day", "tag"),
+        "testimonials": ("client_id", "name", "permission", "words"), "referral_asks": ("client_id", "name")}
+KINDS = ("house", "reminder_cancel", "reminder_restore", "reminder_move", "reminder_move_many", "reminder_pause", "reminder_rename", "loop_reopen", "loop_drop", "task_reopen", "task_park", "task_rename", "task_due",
+         "setting", "term_books", "bookmark", "row", "birthday", "blocked")
 _UNDO_PHRASES = {"undo", "undo that", "undo it", "undo the last thing", "undo last", "undo the last one",
                  "undo what you just did", "take that back", "reverse that", "put it back", "put it back how it was",
                  "never mind undo that", "nevermind undo that", "scratch that undo it"}
@@ -44,12 +51,15 @@ def is_undo_request(text: str) -> bool:
     norm = re.sub(r"[^a-z' ]+", " ", (text or "").lower()).strip()
     norm = re.sub(r"\s+", " ", norm)
     norm = re.sub(r"^(?:hey |ok |okay )?(?:basil|bazil|bahzil|bazel) ", "", norm)
-    norm = re.sub(r" please$", "", re.sub(r"^please ", "", norm))
+    norm = re.sub(r"^(?:(?:whoa|wait|no|nah|nope|hmm+|oh|oops|ugh|sorry|actually|please|ok|okay|hey) )+", "", norm)
+    norm = re.sub(r"(?: (?:please|sorry|my bad|i wasn't clear|i misspoke))+$", "", norm)
+    norm = re.sub(r"^(undo (?:that|it))(?: one| \1)$", r"\1", norm)  # "undo that one", "undo that, undo that"
     return norm in _UNDO_PHRASES
 
 
 def _light_view(light: dict[str, Any]) -> dict[str, Any]:
-    return {"on": bool(light.get("on")), "brightness": light.get("brightness"), "color": light.get("color")}
+    return {"on": bool(light.get("on")), "brightness": light.get("brightness"), "color": light.get("color"),
+            **({"kelvin": light["kelvin"]} if light.get("kelvin") else {})}
 
 
 def _house_inverse(before: dict[str, Any], after: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
@@ -64,6 +74,11 @@ def _house_inverse(before: dict[str, Any], after: dict[str, Any]) -> tuple[dict[
             lights[room] = was
     if lights:
         inverse["lights"] = lights
+    switches = {name: bool(s.get("on")) for name, s in (before.get("switches") or {}).items()
+                if name in (after.get("switches") or {})
+                and bool(s.get("on")) != bool(after["switches"][name].get("on"))}
+    if switches:
+        inverse["switches"] = switches
     if before.get("mode") and before.get("mode") != after.get("mode"):
         inverse["mode"] = before["mode"]
     t0, t1 = before.get("thermostat") or {}, after.get("thermostat") or {}
@@ -118,6 +133,8 @@ def describe_inverse(inv: dict[str, Any]) -> str:
     for room, light in (inv.get("lights") or {}).items():
         name = room.replace("_", " ")
         parts.append(f"{name} light back {'on' if light['on'] else 'off'}")
+    for name, on in (inv.get("switches") or {}).items():
+        parts.append(f"{name.replace('_', ' ')} plug back {'on' if on else 'off'}")
     if inv.get("mode"):
         parts.append(f"house back to {inv['mode']} mode")
     th = inv.get("thermostat") or {}
@@ -142,6 +159,8 @@ class UndoJournal:
         self.home = home
         self.reminders = reminders
         self.loops = loops
+        self.board: Any = None  # set by the app
+        self.after_undo: Callable[[int], str | None] | None = None  # may add one line (the autonomy ladder)
         self._time = time_fn
         self.db.conn.executescript(SCHEMA)
 
@@ -192,6 +211,12 @@ class UndoJournal:
             return await self.record("blocked", label, {"held": held}, source)
         return None
 
+    async def record_setting(self, key: str, old: str | None, label: str, source: str = "voice") -> None:
+        """Journal the way back for a saved setting (``old`` is its value before). Unchanged: nothing recorded."""
+        new = self.db.get_setting(key)
+        if new != old:
+            await self.record("setting", label, {"key": key, "old": old, "new": new}, source)
+
     # ------------------------------------------------------------------ reading
     def _row(self, entry_id: int) -> dict[str, Any]:
         row = self.db.one("SELECT * FROM undo_journal WHERE id=?", (entry_id,))
@@ -206,6 +231,13 @@ class UndoJournal:
         row = self.db.one("SELECT * FROM undo_journal WHERE status='pending' AND ts>=? ORDER BY id DESC LIMIT 1",
                           (self._time() - WINDOW_S,))
         return self._fmt(row) if row else None
+
+    def recent(self, limit: int = 3) -> list[tuple[str, int]]:
+        """(label, minutes ago) of the newest changes "undo" can still take back, newest first."""
+        now = self._time()
+        rows = self.db.query("SELECT label, ts FROM undo_journal WHERE status='pending' AND kind!='blocked' AND ts>=? "
+                             "ORDER BY id DESC LIMIT ?", (now - WINDOW_S, limit))
+        return [(r["label"], round((now - r["ts"]) / 60)) for r in rows]
 
     def peek(self) -> dict[str, Any]:
         entry = self.last()
@@ -230,7 +262,7 @@ class UndoJournal:
         inv = entry["inverse"]
         if entry["kind"] == "blocked":
             return {"undone": False, "id": entry["id"], "label": entry["label"],
-                    "text": f"The last thing was \"{entry['label']}\". Undoing that would mean unlocking or opening, "
+                    "text": inv.get("why") or f"The last thing was \"{entry['label']}\". Undoing that would mean unlocking or opening, "
                             "which never happens on an undo. If you want it, ask me to unlock or open it and confirm."}
         try:
             text = await self._run(entry["kind"], inv, entry["label"])
@@ -239,6 +271,12 @@ class UndoJournal:
             return {"undone": False, "id": entry["id"], "label": entry["label"],
                     "text": f"I couldn't undo \"{entry['label']}\": {exc}"}
         self.db.execute("UPDATE undo_journal SET status='undone' WHERE id=?", (entry["id"],))
+        if self.after_undo is not None:
+            try:
+                more = self.after_undo(entry["id"])
+                text = f"{text} {more}" if more else text
+            except Exception:  # noqa: BLE001  (the undo itself already happened)
+                log.exception("after-undo note failed")
         await self._emit("undo.done", {"id": entry["id"], "label": entry["label"]})
         return {"undone": True, "id": entry["id"], "label": entry["label"], "text": text}
 
@@ -252,25 +290,138 @@ class UndoJournal:
         if kind == "reminder_restore":
             if self.reminders is None:
                 raise RuntimeError("reminders aren't running")
+            if "ids" in inv:  # "cancel all my reminders": one undo brings back every one still ahead
+                back = 0
+                for rid in inv["ids"]:
+                    row = self.reminders.get(int(rid))
+                    if (row and row["status"] == "cancelled"
+                            and (row["due_at"] > self._time() or str(rid) in self.reminders._paused())):
+                        self.reminders.restore(int(rid))
+                        back += 1
+                if not back:
+                    raise RuntimeError("none of those reminders can come back")
+                return f"Done. {back} {'reminder is' if back == 1 else 'reminders are'} back on."
             row = self.reminders.get(int(inv["id"]))
             if row is None or row["status"] != "cancelled":
                 raise RuntimeError("that reminder isn't cancelled any more")
-            if row["due_at"] <= self._time():
+            if row["due_at"] <= self._time() and str(row["id"]) not in self.reminders._paused():
                 raise RuntimeError("its time has already passed")
-            self.reminders.db.execute("UPDATE reminders SET status='pending' WHERE id=? AND status='cancelled'",
-                                      (int(inv["id"]),))
+            self.reminders.restore(int(inv["id"]))
             return f"Done. \"{row['text']}\" is back on."
+        if kind == "reminder_pause":
+            back = self.reminders and (self.reminders.resume if inv["paused"] else self.reminders.pause)
+            if not back or not back(int(inv["id"])):
+                raise RuntimeError("that timer has finished or was changed since")
+            return "Done. The timer is running again." if inv["paused"] else "Done. The timer is paused again."
+        if kind == "reminder_rename":
+            if not self.reminders or not self.reminders.rename(int(inv["id"]), inv["text"]):
+                raise RuntimeError("that timer has finished or was cancelled")
+            return f"Done. It's \"{inv['text']}\" again."
+        if kind == "reminder_move_many":
+            if self.reminders is None:
+                raise RuntimeError("reminders aren't running")
+            now = self._time()  # one whose old time has passed stays on tomorrow rather than going off at once
+            back = sum(1 for rid, due in inv["moves"] if due > now and self.reminders.move(int(rid), float(due)))
+            if not back:
+                raise RuntimeError("their old times have passed, or they were cancelled")
+            return f"Done. {back} of {len(inv['moves'])} back to today."
+        if kind == "reminder_move":
+            if self.reminders is None:
+                raise RuntimeError("reminders aren't running")
+            row = self.reminders.get(int(inv["id"]))
+            if inv["due_at"] <= self._time():
+                raise RuntimeError("its old time has already passed")
+            if row is None or not self.reminders.move(int(inv["id"]), float(inv["due_at"])):
+                raise RuntimeError("that reminder has already fired or was cancelled")
+            return f"Done. \"{row['text']}\" is back at its old time."
         if kind == "loop_reopen":
             loop = self._loop(inv)
             self.loops.db.execute("UPDATE open_loops SET status='open', closed_at=NULL, updated_at=? WHERE id=?",
                                   (self._time(), int(inv["id"])))
             await self._emit("loops.changed", {"loop": self.loops.get(int(inv["id"])), "change": "reopened"})
             return f"Done. \"{loop['what']}\" is open again."
+        if kind == "task_reopen":
+            task = self.board.get(int(inv["id"])) if self.board is not None else None
+            if task is None or task["state"] not in ("done", "parked"):
+                raise RuntimeError("that task isn't marked done any more")
+            await self.board.update(task["id"], **{k: v for k, v in inv.items() if k != "id"})
+            return f"Done. \"{task['title']}\" is back on your list."
+        if kind == "task_rename":
+            task = self.board.get(int(inv["id"])) if self.board is not None else None
+            if task is None or task["title"] != inv["new"]:
+                raise RuntimeError("that task has changed since")
+            await self.board.update(task["id"], title=inv["old"])
+            return f"Done. It's \"{inv['old']}\" again."
+        if kind == "task_due":
+            task = self.board.get(int(inv["id"])) if self.board is not None else None
+            if task is None or task["due"] != inv["new"]:
+                raise RuntimeError("that task has changed since")
+            await self.board.update(task["id"], due=inv["old"])
+            return f"Done. \"{task['title']}\" has its old date back."
+        if kind == "task_park":  # undoing a new task sets it aside, never deletes it
+            task = self.board.get(int(inv["id"])) if self.board is not None else None
+            if task is None or task["state"] != "working":
+                raise RuntimeError("that task has changed since")
+            await self.board.update(task["id"], state="parked")
+            return f"Done. I took \"{task['title']}\" off your list."
         if kind == "loop_drop":
             loop = self._loop(inv)
             await self.loops.close(int(inv["id"]), "dropped")
             return f"Done. I stopped tracking \"{loop['what']}\"."
+        if kind == "setting":
+            said = self._run_setting(inv, label)
+            for tid in inv.get("park", []):  # "move milk to my task list": its task goes too
+                task = self.board.get(int(tid)) if self.board is not None else None
+                if task is not None and task["state"] == "working":
+                    await self.board.update(task["id"], state="parked")
+            for tid in inv.get("unpark", []):  # "move milk to my shopping list": the task comes back
+                task = self.board.get(int(tid)) if self.board is not None else None
+                if task is not None and task["state"] == "parked":
+                    await self.board.update(task["id"], state="working")
+            return said
+        if kind == "birthday":  # only ever added where none was saved, so the way back is empty
+            if not self.db.execute("UPDATE people SET birthday='' WHERE id=? AND birthday=?",
+                                   (int(inv["id"]), inv["day"])).rowcount:
+                raise RuntimeError("that birthday has changed since")
+            return f"Done. I took back the {label}."
+        if kind == "term_books":
+            if not self.db.execute("UPDATE terms SET books=0 WHERE name=? AND books=1", (inv["name"],)).rowcount:
+                raise RuntimeError("that term has changed since")
+            return f"Done. Books are back to not done for {inv['name']}."
+        if kind == "bookmark":
+            if not self.db.execute("DELETE FROM reading WHERE id=?", (int(inv["id"]),)).rowcount:
+                raise RuntimeError("that bookmark is gone already")
+            for row in inv.get("old") or []:  # saving a link again replaced its earlier entry: put that back
+                self.db.execute("INSERT INTO reading(day, title, url, mission, summary, body, created_at) "
+                                "VALUES(?,?,?,?,?,?,?)",
+                                tuple(row[k] for k in ("day", "title", "url", "mission", "summary", "body",
+                                                       "created_at")))
+            return f"Done. I took back the {label}."
+        if kind == "row":
+            table, where = inv["table"], inv["where"]
+            if set(where) != set(ROWS.get(table, ())):  # only a row one of these commands added
+                raise RuntimeError("that can't be undone")
+            sql = " AND ".join(f"{col}=?" for col in ROWS[table])
+            if not self.db.execute(f"DELETE FROM {table} WHERE {sql}", tuple(where[c] for c in ROWS[table])).rowcount:
+                raise RuntimeError("it has changed since")
+            return f"Done. I took back the {label}."
         raise RuntimeError(f"don't know how to undo {kind}")
+
+    def _run_setting(self, inv: dict[str, Any], label: str) -> str:
+        from .autonomy import snooze
+        from .cos import booking, braindump, expenses, housemanual, instant, namedlists, protein, putaway, shopping, waiting
+
+        # only these: a forged row can never rewrite a PIN, a gate or a quiet-hours setting
+        if inv["key"] not in (booking.HOURS, booking.LINK, expenses.KEY, housemanual.KEY, protein.KEY, waiting.KEY,
+                              shopping.KEY, namedlists.KEY, braindump.NOTES_KEY, instant.PARKED_KEY, instant._STOPWATCH_KEY, putaway.KEY, snooze._KEY):  # away alerts are never snoozed, whatever this holds
+            raise RuntimeError("that setting can't be undone")
+        if self.db.get_setting(inv["key"]) != inv["new"]:
+            raise RuntimeError("it has changed since")
+        if inv["old"] is None:
+            self.db.execute("DELETE FROM settings WHERE key=?", (inv["key"],))
+        else:
+            self.db.set_setting(inv["key"], inv["old"])
+        return f"Done. I took back the {label}."
 
     def _loop(self, inv: dict[str, Any]) -> dict[str, Any]:
         loop = self.loops.get(int(inv["id"])) if self.loops is not None else None
@@ -287,7 +438,8 @@ class UndoJournal:
         for room, light in (inv.get("lights") or {}).items():
             try:
                 if light.get("on"):
-                    await self.home.set_light(room, True, light.get("brightness"), light.get("color"), source="undo")
+                    color = f"{light['kelvin']}K" if light.get("kelvin") else light.get("color")
+                    await self.home.set_light(room, True, light.get("brightness"), color, source="undo")
                 else:
                     await self.home.set_light(room, False, source="undo")
             except NotResponding:  # one dead bulb never stops the rest of the undo
@@ -296,6 +448,8 @@ class UndoJournal:
             inv = {**inv, "lights": {r: light for r, light in inv["lights"].items() if r not in silent}}
             if not describe_inverse(inv):
                 raise NotResponding(not_responding(silent).strip())
+        for name, on in (inv.get("switches") or {}).items():
+            await self.home.set_switch(name, bool(on), source="undo")
         if inv.get("mode"):
             await self.home.set_house_mode(inv["mode"], source="undo")
         th = inv.get("thermostat") or {}

@@ -100,9 +100,9 @@ class _Session:
 
     def post(self, url, json=None, timeout=None):
         self.posts.append((url, json))
-        if url.endswith("/api/generate"):
+        if url.endswith(("/api/generate", "/api/show")):  # /api/show answers: the server is Ollama
             return _Resp({})
-        return _Resp({"choices": [{"message": {"content": " The day in two lines. "}}]})
+        return _Resp({"message": {"content": " The day in two lines. "}, "done_reason": "stop"})
 
     async def __aenter__(self):
         return self
@@ -115,8 +115,8 @@ async def test_local_engine_complete_is_one_plain_call_with_no_tools(bus):
     sess = _Session()
     eng = LocalEngine(bus, None, "http://127.0.0.1:11434/v1", "basil", lambda: "", session_factory=lambda: sess)
     assert await eng.complete("sys", "facts", 200) == "The day in two lines."
-    url, body = sess.posts[0]
-    assert url.endswith("/v1/chat/completions") and body["stream"] is False and "tools" not in body
-    assert body["max_tokens"] == 200 and body["messages"][0] == {"role": "system", "content": "sys"}
-    assert sess.posts[1][0].endswith("/api/generate")  # kept warm for the next job
+    url, body = next(p for p in sess.posts if p[0].endswith("/api/chat"))  # Ollama's own API: it takes a context size
+    assert body["stream"] is False and "tools" not in body and body["options"] == {"num_ctx": 32768, "num_predict": 200}
+    assert body["messages"][0] == {"role": "system", "content": "sys"}
+    assert sess.posts[-1][0].endswith("/api/generate")  # kept warm for the next job
     assert eng.stats["jobs"] == 1

@@ -34,6 +34,10 @@ def test_trial_clients_are_the_move_for_coaching():
     assert two["move"] == "Book a trial session with one of your 2 leads"
 
 
+def test_a_missing_target_asks_for_one():
+    mv = next_move(_row(value=12, target=None, target_note="The user sets one when they want one"), TODAY)
+    assert mv["move"] == "Set a target for Thing"
+    assert "12 steps" in mv["why"] and "The user sets one" in mv["why"]
 
 
 def test_strength_well_short_of_the_rolling_target_is_urgent():
@@ -55,21 +59,26 @@ def test_a_free_block_gives_the_training_move_a_time():
 
 
 def test_behind_pace_beats_a_date_and_a_proposal():
-    row = _row(status="behind", value=20, target=150, unit="signatures", pace={"need_per_day": 4.2, "per_day": 1.5},
-               dates=[{"date": "2026-12-02", "what": "a candidate forum"}], proposed=True)
+    row = _row(status="behind", value=20, target=150, unit="list items", pace={"need_per_day": 4.2, "per_day": 1.5},
+               dates=[{"date": "2026-12-02", "what": "the internet install"}], proposed=True)
     mv = next_move(row, TODAY)
-    assert mv["move"] == "Add 4 signatures today"
+    assert mv["move"] == "Finish 4 list items today"
     assert "about 4.2 a day vs 1.5 a day lately" in mv["why"]
     assert len(candidates(row, TODAY)) == 3
 
 
+def test_a_slow_or_falling_pace_is_said_in_words():
+    row = _row(status="behind", value=0, target=1, unit="list items", pace={"need_per_day": 0.05, "per_day": -0.464})
+    assert next_move(row, TODAY)["why"] == "0 of 1; the deadline needs about 1 every 20 days."
+
+
 def test_a_close_date_beats_an_on_pace_nudge_and_far_dates_are_ignored():
-    row = _row(pace={"need_per_day": 0.4}, dates=[{"date": "2026-11-30", "what": "application papers due, 5 PM"},
-                                                  {"date": "2027-02-16", "what": "primary"}])
+    row = _row(pace={"need_per_day": 0.4}, dates=[{"date": "2026-11-30", "what": "lease papers due, 5 PM"},
+                                                  {"date": "2027-02-16", "what": "the walkthrough"}])
     mv = next_move(row, TODAY)
-    assert mv["move"] == "Get ready for application papers due, 5 PM (Mon Nov 30)"
-    assert mv["why"] == "Application papers due, 5 PM is in 2 days."
-    assert not any("primary" in c[1]["move"] for c in candidates(row, TODAY))
+    assert mv["move"] == "Get ready for lease papers due, 5 PM (Mon Nov 30)"
+    assert mv["why"] == "Lease papers due, 5 PM is in 2 days."
+    assert not any("walkthrough" in c[1]["move"] for c in candidates(row, TODAY))
 
 
 def test_nothing_to_say_when_done_or_without_data():
@@ -81,7 +90,7 @@ def test_every_move_carries_a_number_or_a_date():
     rows = [
         (_row(metric="move_list"), {"overdue": 1}),
         (_row(metric="paying_clients", value=0, target=3), {"trial": 1}),
-        (_row(metric="signatures", value=5, target=None), {}),
+        (_row(value=5, target=None), {}),
         (_row(kind="rate", value=2, target=4), {}),
         (_row(status="at_risk", pace={"need_per_day": 2.0}), {}),
         (_row(dates=[{"date": "2026-12-01", "what": "move-in day"}], pace={}, value=10, target=10), {}),

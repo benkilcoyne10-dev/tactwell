@@ -9,8 +9,6 @@ A commitment with no real count behind it is left alone, because a receipt Basil
 """
 from __future__ import annotations
 
-from ._extra import extra
-
 import asyncio
 import json
 import logging
@@ -18,6 +16,7 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from ..localpack import L
 from .promises import DUE_WORDS, HEDGE, PERSON_SOURCES, due_date
 
 log = logging.getLogger(__name__)
@@ -26,11 +25,11 @@ _ASK, _HELD, _NO = "receipts.pending", "receipts.held", "receipts.declined"
 ASK_TTL_S = 2 * 86400
 REPORT_HOUR = 8  # the morning after the deadline, so the whole day counts
 # unit words -> the mission whose real metric checks them
-UNITS: tuple[tuple[re.Pattern[str], str, str], ...] = extra("receipts.units", ()) + (
+UNITS: tuple[tuple[re.Pattern[str], str, str], ...] = (
     (re.compile(r"(?:paying )?clients?", re.I), "coaching", "paying clients"),
     (re.compile(r"(?:training days?|workouts?|lifts?|gym (?:days?|sessions?)|training sessions?)", re.I), "strength",
      "training days"),
-    (re.compile(r"(?:(?:move )?list items?|things? (?:off|on) the (?:move )?list)", re.I), "maple-ave", "list items"),
+    (re.compile(r"(?:(?:move )?list items?|things? (?:off|on) the (?:move )?list)", re.I), L("maple-ave"), "list items"),
 )
 NUMBER = re.compile(r"\b(\d{1,4})\s+(" + "|".join(p.pattern for p, _, _ in UNITS) + r")\b", re.I)
 WEEK = re.compile(r"\bthis week\b", re.I)
@@ -73,7 +72,7 @@ def receipt_line(c: dict[str, Any], now_value: float | None) -> str:
     got = int(now_value) if float(now_value).is_integer() else round(float(now_value), 1)
     since = ""
     base = c.get("baseline")
-    if c.get("mission") == "maple-ave" and isinstance(base, (int, float)):
+    if c.get("mission") == L("maple-ave") and isinstance(base, (int, float)):
         # the move list only counts up: "5 list items by Sunday" means 5 more than when he said it
         gain = got - base
         verdict = "done" if gain >= c["target"] else f"{c['target'] - gain:g} short"

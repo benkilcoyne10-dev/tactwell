@@ -12,11 +12,13 @@ import logging
 from datetime import date
 from typing import Any
 
-DEFAULT_MOVE_IN: date | None = None  # no move-in date until the Fresh Start plan has one (tests set a date)
+from ..localpack import L, own
+
+DEFAULT_MOVE_IN: date | None = own("first_arrival.move_in", None)  # no move-in date until the Fresh Start plan has one (tests set a date)
 
 log = logging.getLogger(__name__)
 
-DONE = "arrival.maple.done"
+DONE = L("arrival.maple.done")
 
 
 class FirstArrival:
@@ -93,7 +95,7 @@ class FirstArrival:
     async def text(self) -> str:
         house = await self._house()
         left = self._left()
-        lead = "Welcome home. First time home."
+        lead = own("first_arrival.lead", "Welcome home. First time home.")
         body = (" " + house[0][:1].upper() + house[0][1:] + "".join(f", {b}" for b in house[1:]) + ".") if house else ""
         tail = f" Still to do: {left}." if left else ""
         return f"{lead}{body}{tail}"

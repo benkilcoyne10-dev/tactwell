@@ -47,7 +47,8 @@ def test_keep_warm_uses_the_native_api_with_no_prompt():
     calls: list = []
     eng = _engine(calls)
     assert asyncio.run(eng.keep_warm()) is True
-    assert calls == [("http://127.0.0.1:11434/api/generate", {"model": "basil", "keep_alive": KEEP_ALIVE})]
+    assert calls == [("http://127.0.0.1:11434/api/generate",  # with the context a turn asks for, so it isn't reloaded
+                      {"model": "basil", "keep_alive": KEEP_ALIVE, "options": {"num_ctx": 32768}})]
     assert "prompt" not in calls[0][1]  # loads and sets the timer only; never generates
     assert eng.status()["warm_at"] > 0 and eng.status()["keep_alive"] == "30m"
 

@@ -223,6 +223,7 @@ async def test_the_turn_context_carries_the_flag_on_both_sides(settings, clock) 
         await basil.stop()
 
 
+# ------------------------------------------------------------------ the run the user dropped never comes back
 
 # ------------------------------------------------------------------ the Closeness setting: reserved, warm, close
 def test_the_closeness_setting() -> None:

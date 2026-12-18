@@ -16,6 +16,7 @@ PAGES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\b(inbox|email|emails|mail)\b"), "Inbox", "Here's your inbox."),
     (re.compile(r"\b(open loops|loops|tasks)\b"), "Tasks", "Here are your tasks."),
     (re.compile(r"\b(roadmap|backlog|what you built|upgrades)\b"), "Roadmap", "Here's the roadmap."),
+    (re.compile(r"\b(missions?|mission control)\b"), "Missions", "Here are your missions."),
     (re.compile(r"\b(health|sleep|recovery|readiness|vitals)\b"), "Health", "Here's your health."),
     (re.compile(r"\b(gym|training|lifts?)\b"), "Gym", "Here's the gym."),
     (re.compile(r"\b(mind ?map|the map|my map)\b"), "Mind map", "Here's the map."),

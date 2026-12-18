@@ -46,6 +46,9 @@ def test_googles_token_file_is_sealed_and_an_old_plain_one_gets_sealed(tmp_path)
     path.write_text(json.dumps({"sealed": vault.PREFIX + base64.b64encode(b"y" * 80).decode()}), encoding="utf-8")
     with pytest.raises(PermissionError):
         GoogleWorkspace(tmp_path / "creds.json", path).credentials()
+    path.write_text('{"sealed": "half', encoding="utf-8")  # damaged: signed out too, so google-auth can run again
+    with pytest.raises(PermissionError):
+        GoogleWorkspace(tmp_path / "creds.json", path).credentials()
 
 
 def test_notification_buttons_keep_only_a_hash(db) -> None:  # type: ignore[no-untyped-def]

@@ -214,9 +214,9 @@ class SkillManager:
         self._snapshot = self._file_snapshot()
         return found
 
-    def check_for_changes(self) -> bool:
+    def check_for_changes(self, current: dict[str, float] | None = None) -> bool:
         """Hot reload: rescan if any skill file or the approvals file changed."""
-        if self._file_snapshot() != self._snapshot:
+        if (self._file_snapshot() if current is None else current) != self._snapshot:
             self.scan()
             return True
         return False
@@ -225,7 +225,9 @@ class SkillManager:
         while True:
             await asyncio.sleep(interval)
             try:
-                if self.check_for_changes():
+                # the folder listing runs in a thread: a slow disk held the event loop 579 ms (Dec 11)
+                current = await asyncio.to_thread(self._file_snapshot)
+                if self.check_for_changes(current):
                     await self._emit("skills.reloaded", {"skills": self.list_dicts(False)})
             except Exception:  # noqa: BLE001
                 log.exception("skill hot-reload failed")
@@ -335,13 +337,16 @@ class SkillManager:
         await self._emit("skills.pending", {"skill": info.to_dict()})
         return info
 
-    async def approve(self, name: str, approver: str = "hud") -> dict[str, Any]:
+    async def approve(self, name: str, approver: str = "hud", reviewed: str | None = None) -> dict[str, Any]:
+        """``reviewed`` is the sha256 of the code the person read: a file that changed since is refused."""
         self.scan()
         info = self.skills.get(name)
         if info is None:
             raise KeyError(f"no skill named {name}")
         if info.status == "invalid":
             raise ValueError("this skill fails safety checks and cannot be approved: " + "; ".join(info.errors))
+        if reviewed is not None and reviewed != info.sha256:
+            raise ValueError(f"skill '{name}' changed since you read it; read the new code, then approve")
         approvals = self._load_approvals()
         approvals[name] = {"sha256": info.sha256, "by": approver, "at": time.time()}
         self._save_approvals(approvals)

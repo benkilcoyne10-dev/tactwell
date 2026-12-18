@@ -8,11 +8,14 @@ import io
 import logging
 import re
 import threading
+import time
+import unicodedata
 from pathlib import Path
 from typing import Any
 
 from ..addons import one_zip
 from ..brand import INTERNAL, NAME, assistant, heard, not_internal
+from ..localpack import own
 
 log = logging.getLogger(__name__)
 
@@ -20,6 +23,7 @@ PARAKEET_MODEL = "nemo-parakeet-tdt-0.6b-v2"  # onnx-asr's name for it
 PARAKEET_REPO = "istupakov/parakeet-tdt-0.6b-v2-onnx"  # its ONNX export on Hugging Face (int8 files: ~630 MB)
 PARAKEET_FILES = ["config.json", "vocab.txt", "encoder-model.int8.onnx", "decoder_joint-model.int8.onnx"]
 PARAKEET_THREADS = 8
+PARAKEET_RETRY_S = 300.0  # a load that failed for a passing reason is tried again after this
 # The one-click zip's own ears: a speech model next to its Python (scripts/build_release.py --stt-model), on
 # onnxruntime through onnx-asr, both inside the zip. Nothing to install and nothing downloads.
 BUNDLED_STT = Path(__file__).resolve().parents[2] / "runtime" / "stt" / "whisper-base.en"
@@ -29,6 +33,31 @@ BUNDLED_THREADS = 4  # most PCs have at least 4 fast cores; more threads gain li
 
 class STTUnavailable(RuntimeError):
     pass
+
+
+# Words that are one language and not the other ("no", "a", "me", "he", "son", "come" and "van" are both, so
+# they're in neither list). Spanish ones are written without accents: a hearing model may leave them out.
+_SPANISH = frozenset("""el la los las un una unos unas y que de del en es esta estan estoy hay por para con mi tu su
+lo le se yo nos hoy manana ayer ahora aqui alli luego tarde noche dia hora cuando donde como cual quien cuanto porque
+pero muy mas menos bien gracias hola adios favor buenos buenas dias noches si tengo tienes tiene quiero quieres puedo
+puedes necesito dime pon ponme apaga enciende prende sube baja abre cierra luz luces casa cocina sala cuarto musica
+tiempo hace llama manda recuerdame despiertame cancion temporizador minutos""".split())
+_ENGLISH = frozenset("""the and is are am was what when where who how why which my your his her our their it its this
+that these those to of in on at for with from you i we they she can could would will should do does did turn set play
+stop off light lights please thanks hello hey tell call text remind wake up down open close music weather today
+tomorrow tonight morning night timer minutes some any not yes have has need want get got be of""".split())
+
+
+def spoken_language(text: str) -> str:
+    """"es" or "en" for a transcript (the hearing model doesn't say which). Anything short, mixed or unsure is
+    "en": an English turn must never be answered in Spanish."""
+    folded = "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
+    words = re.findall(r"[a-z]+(?:'[a-z]+)?", folded)
+    if words[:2] == ["hey", "basil"]:
+        words = words[2:]
+    spanish = sum(w in _SPANISH for w in words)
+    english = any(w in _ENGLISH or "'" in w for w in words)
+    return "es" if len(words) >= 3 and not english and spanish >= 2 and spanish * 2 >= len(words) else "en"
 
 
 class WhisperSTT:
@@ -146,9 +175,12 @@ _NAMES: list[tuple[re.Pattern[str], str]] = [
      "keep Claude busy"),  # Whisper heard "Just keep club busy"
     (re.compile(r"\bclaude\b"), "Claude"),
 ]
+_NAMES += [(re.compile(p, f), r) for p, f, r in own("stt.names", [])]  # the private build: the owner's street
 
 
 LOOP_MIN = 4  # the same word or short phrase this many times in a row is the model stuck, not the user
+_DIGITS = {"zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", *"0123456789"}
+DIGITS_MAX = 12  # repeated digits up to this many words are a PIN or a number; past it the model is stuck
 
 
 def unlooped(text: str) -> str:
@@ -166,15 +198,17 @@ def unlooped(text: str) -> str:
             times = 1
             while len(phrase) == n and all(phrase) and keys[i + times * n:i + (times + 1) * n] == phrase:
                 times += 1
-            step = n * times if times >= LOOP_MIN else 1
-            keep = n if times >= LOOP_MIN else 1
+            number = n * times <= DIGITS_MAX and all(k in _DIGITS for k in phrase)
+            loop = times >= LOOP_MIN and not number
+            step = n * times if loop else 1
+            keep = n if loop else 1
             out_w += words[i:i + keep]
             out_k += keys[i:i + keep]
             i += step
         words, keys = out_w, out_k
     fixed = " ".join(words)
     if fixed != text.strip():
-        log.info("stt: a stuck transcript (%d words) taken as %r", len(text.split()), fixed[:60])
+        log.info("stt: a stuck transcript (%d words) cut to %d", len(text.split()), len(words))
     return heard(fixed)
 
 
@@ -277,7 +311,8 @@ office (scripts/bench_stt.py) Parakeet got 1.7% of words wrong where Whisper got
         self._speech = speech  # samples -> [{"start", "end"}, ...]; None: Silero, looked up on first use
         self._speech_looked = speech is not None
         self._lock = threading.Lock()
-        self.broken = ""  # why Parakeet didn't load; Whisper listens from then on
+        self.broken = ""  # why Parakeet didn't load; Whisper listens meanwhile
+        self._retry_at: float | None = None  # None: not installed or downloaded, so no second try
 
     @property
     def model(self) -> Any:
@@ -287,14 +322,16 @@ office (scripts/bench_stt.py) Parakeet got 1.7% of words wrong where Whisper got
             return self._model
 
     def _usable(self) -> bool:
-        if self.broken:
+        if self.broken and (self._retry_at is None or time.monotonic() < self._retry_at):
             return False
         try:
             _ = self.model
         except Exception as exc:  # noqa: BLE001 - STTUnavailable, or onnxruntime refusing the file
             self.broken = str(exc) or type(exc).__name__
+            self._retry_at = None if isinstance(exc, STTUnavailable) else time.monotonic() + PARAKEET_RETRY_S
             log.warning("Parakeet didn't load (%s): Whisper is listening instead", self.broken)
             return False
+        self.broken = ""
         return True
 
     def warm(self) -> None:

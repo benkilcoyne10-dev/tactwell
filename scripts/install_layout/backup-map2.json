@@ -1,0 +1,13 @@
+{
+  "about": "What backup2.ps1 and restore2.ps1 save. Paths are written the new way (LAYOUT.md): under the install folder, beside app. On an install that has not had a safe update yet, the same paths are read from and restored into app (legacy_prefix). Change the paths here only, and keep them in step with layout.json.",
+  "version_file": "app/VERSION",
+  "user_roots": ["data", "voices", ".env"],
+  "legacy_prefix": "app/",
+  "secret_names": "KEY|TOKEN|SECRET|PASSWORD|PASSWD|PWD|AUTH|CREDENTIAL|PRIVATE",
+  "categories": [
+    {"id": "settings", "what": "Settings: settings.json, and .env with any key values left out unless you ask", "paths": ["data/settings.json", ".env"]},
+    {"id": "memory", "what": "Things the assistant was told to remember", "paths": ["data/memory"]},
+    {"id": "reminders", "what": "Reminders and their history", "paths": ["data/reminders"]},
+    {"id": "voices", "what": "Voice samples and the speaker profile", "paths": ["voices"]}
+  ]
+}

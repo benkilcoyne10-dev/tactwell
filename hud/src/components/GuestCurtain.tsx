@@ -7,6 +7,7 @@ import HoldButton from "./HoldButton";
 import { useFlags } from "./FlagSwitch";
 import { toast } from "./Toasts";
 import { useData } from "./useData";
+import { useModalFocus } from "./useModalFocus";
 
 const FLAG = "23-guest-protocol";
 const setGuest = (on: boolean) => post("/api/guest", { on }).then(() => window.dispatchEvent(new Event("basil:guest")))
@@ -27,6 +28,7 @@ export default function GuestCurtain({ basil }: { basil: Basil }) {
   }, [reload]);
   const face = flags.on(FLAG) ? guestFace(!!data?.on, STATION, window.innerWidth) : "off";
   const end = () => void setGuest(false);
+  const box = useModalFocus(face !== "off" && face !== "chip"); // no Escape: ending guest mode takes the hold
   if (face === "off") return null;
   if (face === "chip") {
     return (
@@ -34,7 +36,7 @@ export default function GuestCurtain({ basil }: { basil: Basil }) {
     );
   }
   return (
-    <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center gap-5 bg-ink px-8 text-center"
+    <div ref={box} tabIndex={-1} className="fixed inset-0 z-[90] flex flex-col items-center justify-center gap-5 bg-ink px-8 text-center outline-none"
       role="dialog" aria-modal="true" aria-label="Guest mode">
       <div className="deck-eyebrow">Welcome</div>
       <div className="deck-display text-[clamp(80px,14vw,196px)] leading-none">

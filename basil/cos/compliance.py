@@ -15,13 +15,13 @@ counts them down on Today and in heads-up. Deadlines only, never tax or financia
 """
 from __future__ import annotations
 
-from ..localpack import L
-
 import calendar
 import json
 import logging
 from datetime import date, datetime, timedelta
 from typing import Any
+
+from ..localpack import L
 
 log = logging.getLogger(__name__)
 
@@ -147,7 +147,7 @@ class BusinessCompliance:
         if formed is not None:
             due = annual_report_due(formed, today)
             out.append({"key": "llc_annual_report", "date": due.isoformat(), "warn_days": 30, "tag": "business",
-                        "title": "Acme Coaching LLC annual report due (DFI)", "source": DFI_GUIDE,
+                        "title": L("Acme Coaching LLC annual report due (DFI)"), "source": DFI_GUIDE,
                         "basis": f"formed {formed:%b} {formed.day}, {formed.year} ({basis}); due by the end of that "
                                  f"quarter each year", "confirmed": bool(facts.get("formed"))})
 
@@ -223,7 +223,7 @@ def register_compliance_tools(registry: Any, comp: BusinessCompliance) -> None:
                        None if est is None else bool(est))
         return comp.snapshot()
 
-    registry.register(Tool("business_compliance", "Acme Coaching's compliance calendar: LLC annual report, "
+    registry.register(Tool("business_compliance", L("Acme Coaching's compliance calendar: LLC annual report, ") +
                                                   "insurance renewal and (if the user pays them) quarterly estimated tax "
                                                   "dates, with how each was worked out and what's still unknown.",
                            obj_schema(), listing, category="reminders"))

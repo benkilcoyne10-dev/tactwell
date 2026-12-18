@@ -58,7 +58,7 @@ class VisionPipeline:
         frame = await self.cameras.get_frame(camera)
         if frame is None:
             return None
-        changed, score = self.detector.update(camera, frame, force=force)
+        changed, score = await asyncio.to_thread(self.detector.update, camera, frame, force=force)  # decodes the image
         entry = self.latest.setdefault(camera, {})
         entry.update(camera=camera, frame_ts=time.time(), score=score)
         if not changed:
@@ -81,7 +81,7 @@ class VisionPipeline:
             return None
         entry.update(analysis=analysis, analysed_at=time.time())
         await self.bus.publish("vision.analysis", {"camera": camera, "score": score, "analysis": analysis,
-                                                   "thumbnail_b64": thumbnail_b64(frame)})
+                                                   "thumbnail_b64": await asyncio.to_thread(thumbnail_b64, frame)})
         return analysis
 
     async def analyze_now(self, camera: str, question: str | None = None) -> dict[str, Any]:

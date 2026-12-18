@@ -1,0 +1,42 @@
+{
+  "about": "Where each value sits in a Garmin account data export. Every file pattern, key name and unit here is a best guess and Not verified against a real export. If Garmin moves or renames something, add the new name to the list; the first name found wins. A path like a.b reads a key inside a key; a[type=TOTAL].b picks the list item whose type is TOTAL.",
+  "kinds": {
+    "daily": {
+      "files": ["*udsfile*.json", "*dailysummar*.json"],
+      "needs": ["date"],
+      "fields": {
+        "date": ["calendarDate", "summaryDate"],
+        "steps": ["totalSteps", "steps"],
+        "stress": ["averageStressLevel", "allDayStress.aggregatorList[type=TOTAL].averageStressLevel", "stress.avgStressLevel"],
+        "rhr": ["restingHeartRate", "currentDayRestingHeartRate"],
+        "kcal": ["totalKilocalories", "totalCalories"]
+      }
+    },
+    "sleep": {
+      "files": ["*sleepdata*.json", "*sleep*.json"],
+      "needs": ["date"],
+      "fields": {
+        "date": ["calendarDate", "sleepDate"],
+        "deep": ["deepSleepSeconds", "deepSleepDuration"],
+        "light": ["lightSleepSeconds", "lightSleepDuration"],
+        "rem": ["remSleepSeconds", "remSleepDuration"],
+        "awake": ["awakeSleepSeconds", "awakeDuration"],
+        "score": ["sleepScores.overallScore", "sleepScores.overall.value", "overallSleepScore"]
+      },
+      "units": {"deep": "s", "light": "s", "rem": "s", "awake": "s"}
+    },
+    "activities": {
+      "files": ["*summarizedactivities*.json", "*activities*.json"],
+      "needs": ["start"],
+      "fields": {
+        "id": ["activityId"],
+        "type": ["activityType", "activityType.typeKey", "activityTypeDTO.typeKey", "sportType"],
+        "start": ["startTimeLocal", "beginTimestamp"],
+        "minutes": ["duration", "elapsedDuration"],
+        "km": ["distance"],
+        "kcal": ["calories"]
+      },
+      "units": {"minutes": "ms", "km": "cm"}
+    }
+  }
+}

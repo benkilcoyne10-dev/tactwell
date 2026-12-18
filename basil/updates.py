@@ -71,8 +71,11 @@ def _norm(v: Any) -> str:
 
 
 def verify_signature(data: bytes, sig: bytes, key_hex: str | None = None) -> bool:
-    from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    except ImportError:  # the Intel Mac package leaves it out: an update that can't be checked is never applied
+        raise UpdateError("can't verify the update: the cryptography package is missing") from None
 
     if len(sig) != 64:
         return False

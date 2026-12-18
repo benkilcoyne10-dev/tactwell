@@ -1,0 +1,107 @@
+{
+  "title": "Your data and {NAME}",
+  "intro": [
+    "{NAME} runs on your PC. By default it uses a local model, so your chats and voice stay on this computer [P1].",
+    "Some things can leave your PC, but only when you turn them on. This page lists each one."
+  ],
+  "stays": [
+    {
+      "category": "chat",
+      "label": "Chats and voice transcripts"
+    },
+    {
+      "category": "memory",
+      "label": "Things you asked it to remember"
+    },
+    {
+      "category": "reminders",
+      "label": "Reminders"
+    },
+    {
+      "category": "health",
+      "label": "Health summary notes"
+    },
+    {
+      "category": "house",
+      "label": "Your smart home devices and rooms"
+    },
+    {
+      "category": "voice",
+      "label": "Voice samples and your speaker profile"
+    },
+    {
+      "category": "phone",
+      "label": "Phone pairing records"
+    },
+    {
+      "category": "logs",
+      "label": "App logs"
+    },
+    {
+      "category": "update_copies",
+      "label": "Copies of the above kept by updates"
+    },
+    {
+      "category": "settings",
+      "label": "Settings, including a cloud key if you add one"
+    }
+  ],
+  "leaves": [
+    {
+      "what": "Your message and the context sent with it",
+      "when": "Only if you add a cloud key and pick a cloud model",
+      "to": "The model company you chose, under its own privacy terms",
+      "claim": "P2"
+    },
+    {
+      "what": "Chats and your house view",
+      "when": "Only if you set up the phone link",
+      "to": "Your own phone, over an encrypted Tailscale link",
+      "claim": "P3"
+    },
+    {
+      "what": "Device commands",
+      "when": "When you ask it to change a device",
+      "to": "Your Home Assistant or hub on your own network",
+      "claim": "P4"
+    },
+    {
+      "what": "A request for the latest version number",
+      "when": "When it checks for updates",
+      "to": "The release page",
+      "claim": "P5"
+    },
+    {
+      "what": "Redacted logs and settings",
+      "when": "Only if you make a diagnostics file and send it yourself",
+      "to": "Whoever you send it to",
+      "claim": "P6"
+    }
+  ],
+  "telemetry": [
+    "{NAME} has no telemetry. It does not send usage stats, crash reports or analytics anywhere [P7]."
+  ],
+  "cloud": [
+    "A cloud model can be smarter than a local one, but your words leave your PC to reach it.",
+    "It is off until you add a key. To turn it off, remove the key in Settings [P8]."
+  ],
+  "delete": [
+    "Close {NAME} first.",
+    "Run the uninstaller and pick Remove everything. It shows what it will delete first [P9].",
+    "Local models live in Ollama's own folder. Remove each one with the ollama rm command.",
+    "If you set up the phone link, log out of Tailscale or uninstall it from Tailscale itself.",
+    "If you used a cloud model, deleting files on your PC can't remove what the model company already got. Ask that company under its own terms.",
+    "If your data is in OneDrive or a folder like it, look there for a copy online too."
+  ],
+  "claims": {
+    "P1": "With a local model, chats and voice are not sent off the PC",
+    "P2": "Cloud model use needs a key the user adds; nothing goes to a cloud model without one",
+    "P3": "Phone link traffic goes over Tailscale between the user's own devices",
+    "P4": "Smart home commands go only to the local Home Assistant or hub",
+    "P5": "Update checks send no personal data",
+    "P6": "Diagnostics files are made only on request and never sent by the app",
+    "P7": "No telemetry: no usage stats, crash reports or analytics",
+    "P8": "Removing the cloud key in Settings turns cloud use off",
+    "P9": "The uninstaller lists what it will delete before deleting"
+  }
+}

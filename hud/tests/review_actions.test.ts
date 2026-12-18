@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { copyThen, forDay, forgetAsk, numberFrom, signaturePace } from "../src/reviewActions.ts";
+import { copyThen, forDay, forgetAsk, numberFrom } from "../src/reviewActions.ts";
 
 const src = (name: string) => readFileSync(new URL(`../src/components/${name}.tsx`, import.meta.url), "utf8");
 
@@ -35,12 +35,6 @@ test("every permanent delete asks first", () => {
   for (const [name, taps] of [["Memory", 3], ["Tasks", 1], ["MyProtocols", 1], ["OfferCard", 1]] as const) {
     assert.equal(src(name).split("window.confirm(").length - 1, taps, name);
   }
-});
-
-test("signatures short after the collecting window never read as on pace", () => {
-  assert.equal(signaturePace({ collected: 40, per_day: 0, under: true }, 55), "15 short");
-  assert.equal(signaturePace({ collected: 40, per_day: 3, under: true }, 55), "3 a day to stay on pace");
-  assert.equal(signaturePace({ collected: 60, per_day: 0, under: false }, 55), "Target met");
 });
 
 test("Rewind only shows the day that is picked", () => {

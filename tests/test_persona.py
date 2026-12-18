@@ -100,7 +100,7 @@ async def test_wit_reaches_the_live_context_and_api(settings, clock) -> None:  #
     await client.start_server()
     try:
         assert (await (await client.get("/api/persona")).json())["wit"] == "light"
-        assert "Wit: light" in await basil._context("hi", "chat", None)
+        assert "Wit: none this turn" in await basil._context("hi", "chat", None)  # light, and no fact today (wit.py)
         assert (await client.post("/api/persona", json={"wit": "off"})).status == 200
         assert "Wit: off" in await basil._context("hi", "chat", None)
         assert (await client.post("/api/persona", json={"wit": "loud"})).status == 400

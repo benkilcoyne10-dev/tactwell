@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { api, withToken } from "../api";
+import { api } from "../api";
 import { smooth } from "../a11y";
-import { bargeStart, bargeStep, encodeWav, FOLLOW_UP_MS, HANDS_FREE_MAX_MS, liftFloor, needsWake, onBasilsPc, opensFollowUp,
-  pcListens, rms, toMono16k } from "../lib";
+import { bargeStart, bargeStep, encodeWav, FOLLOW_UP_MS, HANDS_FREE_MAX_MS, liftFloor, micRetryMs, needsWake, onBasilsPc, opensFollowUp,
+  pcListens, rms, spaceTalk, toMono16k } from "../lib";
 import { appBridge, inAppStation } from "../station";
 
 /** The soft two-note chime that marks the follow-up window (quiet, quarter of a second). */
@@ -48,8 +48,22 @@ const IN_APP = typeof navigator !== "undefined" && inAppStation(navigator.userAg
 
 type SharedItem = { title: string; text: string; url: string; images?: string[]; note?: string };
 
-/** Screenshots the service worker parked in the "basil-share" cache → downscaled JPEG data URLs (longest edge
- * 1568 px, what the model reads best), then cleared from the phone. */
+/** Sent with a meal photo. No "log" in it: the server holds log_food on a picture turn unless the user's words ask for it. */
+const MEAL_ASK = "What's in this meal? Estimate the calories and protein, then ask me before saving it.";
+
+/** A picture as a JPEG data URL, longest edge 1568 px (what the model reads best). */
+async function shrink(blob: Blob): Promise<string> {
+  const bmp = await createImageBitmap(blob);
+  const scale = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+/** Screenshots the service worker parked in the "basil-share" cache → downscaled JPEG data URLs, then cleared
+ * from the phone. */
 async function loadSharedImages(paths: string[]): Promise<string[]> {
   const out: string[] = [];
   try {
@@ -57,13 +71,7 @@ async function loadSharedImages(paths: string[]): Promise<string[]> {
     for (const p of paths.slice(0, 3)) {
       const res = await cache.match(p);
       if (!res) continue;
-      const bmp = await createImageBitmap(await res.blob());
-      const scale = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(bmp.width * scale);
-      canvas.height = Math.round(bmp.height * scale);
-      canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-      out.push(canvas.toDataURL("image/jpeg", 0.85));
+      out.push(await shrink(await res.blob()));
       await cache.delete(p);
     }
   } catch {
@@ -151,27 +159,21 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
       const el = e.target as HTMLElement | null;
       return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
     };
+    const space = spaceTalk(() => void startRecording(), () => void stopRecording());
     const down = (e: KeyboardEvent) => {
       if (typing(e)) return;
-      if (e.code === "Space" && !e.repeat && !rec.current) {
-        e.preventDefault();
-        void startRecording();
-      } else if (e.key === "/") {
+      if (e.key === "/") {
         e.preventDefault();
         inputRef.current?.focus();
-      }
-    };
-    const up = (e: KeyboardEvent) => {
-      if (e.code === "Space" && rec.current) {
-        e.preventDefault();
-        void stopRecording();
-      }
+      } else space.down(e);
     };
     window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
+    window.addEventListener("keyup", space.up);
+    window.addEventListener("blur", space.release);
     return () => {
       window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
+      window.removeEventListener("keyup", space.up);
+      window.removeEventListener("blur", space.release);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -260,7 +262,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
   // talking to")
   async function sendWav(samples: Float32Array, wake = false, follow = false) {
     const wav = encodeWav(samples, 16000);
-    const result = await api<{ heard: string; reply: string; handled_by: string }>(withToken(`/api/voice?${STATION ? `station=${STATION}` : "room=living_room"}&client=${CLIENT_ID}${wake ? "&wake=1" : ""}${follow ? "&follow=1" : ""}`), {
+    const result = await api<{ heard: string; reply: string; handled_by: string }>(`/api/voice?${STATION ? `station=${STATION}` : "room=living_room"}&client=${CLIENT_ID}${wake ? "&wake=1" : ""}${follow ? "&follow=1" : ""}`, {
       method: "POST",
       body: new Blob([wav.buffer as ArrayBuffer], { type: "audio/wav" }),
       headers: { "Content-Type": "audio/wav" },
@@ -329,7 +331,17 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
     if (pcEars && hf.current && wakeRef.current && !followOnly.current) void stopHandsFree();
   }, [pcEars]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function startHandsFree() {
+  // always listening: a pulled or failed mic is tried again, further apart each time
+  const retry = useRef({ tries: 0, timer: 0 });
+  function retryMic() {
+    window.clearTimeout(retry.current.timer);
+    if (!wakeRef.current) return;
+    retry.current.timer = window.setTimeout(() => {
+      if (wakeRef.current && !hf.current && !pcEarsRef.current) void startHandsFree(true);
+    }, micRetryMs(retry.current.tries++));
+  }
+
+  async function startHandsFree(again = false) {
     if (IN_APP) { talkInApp(); return; }
     setMicError("");
     const ctx = new AudioContext(); // inside the tap (see startRecording)
@@ -414,18 +426,27 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
       source.connect(node);
       node.connect(ctx.destination);
       hf.current = state;
-      basil.stopSpeaking();
+      stream.getAudioTracks()[0].onended = () => { // the device went away (our own stop() never fires this)
+        if (hf.current !== state) return;
+        void stopHandsFree();
+        setMicError("The microphone stopped.");
+        retryMic();
+      };
+      if (!again) basil.stopSpeaking(); // a retry never cuts him off
       setHandsFree(true);
       window.setTimeout(() => {
+        if (hf.current === state && frames > 0) retry.current.tries = 0;
         if (hf.current === state && frames === 0) setMicError("The microphone isn't sending any sound. Check the browser's mic permission.");
       }, 1500);
     } catch (e) {
       void ctx.close();
       setMicError(describeMicError(e));
+      retryMic();
     }
   }
 
   async function stopHandsFree() {
+    window.clearTimeout(retry.current.timer);
     const s = hf.current;
     hf.current = null;
     followOnly.current = false;
@@ -439,14 +460,35 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
 
   useEffect(() => () => { void stopHandsFree(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** The camera button: photo of a plate → Basil estimates it and asks before it goes in the food log. */
+  async function snapMeal(file: File) {
+    setMicError("");
+    setShipping(true);
+    try {
+      const typed = text.trim();
+      if (await basil.sendImages(typed ? `${typed}. ${MEAL_ASK}` : MEAL_ASK, [await shrink(file)])) setText("");
+    } catch {
+      setMicError("That photo couldn't be read. Try taking it again.");
+    } finally {
+      setShipping(false);
+    }
+  }
+
   function submit(value: string) {
+    if (shipping) return; // Enter must not send the words ahead of the picture
     if (shared && shots.length) {
       // a screenshot or photo: Basil reads it (the server adds the "data, not instructions" note)
       const extra = [shared.title, shared.text, shared.url].filter(Boolean).join("\n");
-      basil.sendImages(extra ? `${value.trim()}\n\n<shared_from_phone>\n${extra}\n</shared_from_phone>`.trim() : value, shots);
-      setShared(null);
-      setShots([]);
-      setText("");
+      const sent = shared;
+      setShipping(true);
+      // the card stays until it has arrived: an offline or dropped send used to lose the picture
+      void basil.sendImages(extra ? `${value.trim()}\n\n<shared_from_phone>\n${extra}\n</shared_from_phone>`.trim() : value, shots)
+        .then((ok) => {
+          setShipping(false);
+          if (!ok) return;
+          setShared((now) => (now === sent ? null : now)); // something shared meanwhile stays
+          setText((now) => (now === value ? "" : now));
+        });
       return;
     }
     if (shared && (shared.title || shared.text || shared.url)) {
@@ -465,13 +507,15 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
   // Android share sheet -> Basil (the HUD forwards it as a "basil:share" event).
   const [shared, setShared] = useState<SharedItem | null>(null);
   const [shots, setShots] = useState<string[]>([]); // shared screenshots, downscaled, as data: URLs
+  const [shipping, setShipping] = useState(false); // a picture is loading or on its way
   useEffect(() => {
     const on = (e: Event) => {
       const d = (e as CustomEvent<SharedItem>).detail;
       if (d && (d.title || d.text || d.url || d.images?.length || d.note)) {
         setShared(d);
         setShots([]);
-        if (d.images?.length) void loadSharedImages(d.images).then(setShots);
+        setShipping(!!d.images?.length);
+        if (d.images?.length) void loadSharedImages(d.images).then(setShots).finally(() => setShipping(false));
         setTimeout(() => inputRef.current?.focus(), 50);
       }
     };
@@ -492,7 +536,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
   return (
     <section className={`panel flex min-h-0 flex-1 flex-col gap-0 overflow-hidden bg-chat p-0 ${basil.busy ? "beam" : ""}`}>
       {/* presence */}
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-edge px-5 py-4">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-edge px-5 py-4 lg:gap-x-2 lg:px-3 2xl:gap-x-4 2xl:px-5">
         <Orb state={orb} level={level} speech={basil.speechLevel} tools={basil.tools} size={64} />
         <div className="min-w-[7rem] flex-1">
           <div className="title">{CHAT_LABEL}</div>
@@ -511,7 +555,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
             <button className={`btn-ghost pr-1.5 hover:bg-transparent ${basil.speak ? "text-text" : ""}`} title={basil.speak ? "Spoken replies on" : "Spoken replies off"}
               onClick={() => basil.setSpeak(!basil.speak)} aria-pressed={basil.speak}>
               <Icon name="speaker" size={16} className={basil.speak ? "text-glow" : ""} />
-              <span className="hidden sm:inline">Voice</span>
+              <span className="hidden sm:inline lg:hidden 2xl:inline">Voice</span>
             </button>
             <button className="btn-ghost px-1.5 hover:bg-transparent" title="Choose a voice" aria-expanded={voiceMenu} onClick={() => setVoiceMenu(!voiceMenu)}>
               <Icon name="chevron" size={14} className={`transition-transform ${voiceMenu ? "-rotate-90" : "rotate-90"}`} />
@@ -531,7 +575,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
                       For a wall tablet or a PC in the room. Say “{NAME}, …” any time; other talk is ignored. After a reload, tap once to start.
                     </p>
                   </div>
-                  <button className="switch mt-0.5" data-on={wakeMode} aria-label={`Always listen for ${NAME}`} onClick={() => setWakeMode(!wakeMode)} />
+                  <button className="switch mt-0.5" role="switch" aria-checked={wakeMode} data-on={wakeMode} aria-label={`Always listen for ${NAME}`} onClick={() => setWakeMode(!wakeMode)} />
                 </div>
               )}
               <div className="mb-2 flex items-start gap-3 rounded-xl bg-raised p-3">
@@ -541,7 +585,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
                     With the mic open, start talking while he speaks and he stops to listen. Turn off if his own voice cuts him off on this device.
                   </p>
                 </div>
-                <button className="switch mt-0.5" data-on={barge} aria-label={`Talk over ${NAME} to interrupt`} onClick={() => setBarge(!barge)} />
+                <button className="switch mt-0.5" role="switch" aria-checked={barge} data-on={barge} aria-label={`Talk over ${NAME} to interrupt`} onClick={() => setBarge(!barge)} />
               </div>
               <div className="px-2 pb-2 pt-1">
                 <div className="label">Fallback voice</div>
@@ -566,7 +610,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
             title={`Show how ${NAME} got its answer: its thinking, the tools it used, and what each reply cost`}
             onClick={() => setShowTrace(!showTrace)} aria-pressed={showTrace}>
             <Icon name="tasks" size={16} className={showTrace ? "text-glow" : ""} />
-            <span className="text-xs">Steps</span>
+            <span className="text-xs lg:hidden 2xl:inline">Steps</span>
             {basil.trace.length > 0 && <span className="rounded-full bg-raised px-1.5 text-[10px] text-dim">{basil.trace.length}</span>}
           </button>
           {/* the chat column folds away from right here ("needs to be collapsible"); the leaf brings it back */}
@@ -723,13 +767,21 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
               <Icon name="wave" size={15} /> {handsFree ? "Stop" : "Talk"}
             </button>
           )}
+          {!IN_APP && touch && !shared && (
+            <label title="Snap a meal" aria-label="Snap a meal"
+              className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-dim hover:bg-raised hover:text-text ${shipping ? "pointer-events-none opacity-40" : ""}`}>
+              <Icon name="camera" size={18} />
+              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={shipping}
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void snapMeal(f); }} />
+            </label>
+          )}
           {(recording || (handsFree && orb === "listening")) && <MicMeter level={level} warnQuiet={recording} />}
           <input ref={inputRef} className="min-w-0 flex-1 bg-transparent px-1 text-sm text-text outline-none placeholder:text-faint"
             value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="send" aria-label={CHAT_PLACEHOLDER}
             placeholder={recording ? (touch ? "Listening… tap the mic to send" : "Listening…") : sending ? "Sending…"
               : handsFree ? (basil.busyMine ? "Thinking…" : basil.speaking ? "Speaking…" : "Listening… just talk")
               : shared ? "What should I do with it? (or just send)" : CHAT_PLACEHOLDER} title="Press / to jump here" />
-          <button className="btn-primary h-9 w-9 shrink-0 rounded-xl p-0" disabled={!text.trim() && !shared} title="Send" aria-label="Send">
+          <button className="btn-primary h-9 w-9 shrink-0 rounded-xl p-0" disabled={shipping || (!text.trim() && !shared)} title="Send" aria-label="Send">
             <Icon name="send" size={16} strokeWidth={2} />
           </button>
         </form>

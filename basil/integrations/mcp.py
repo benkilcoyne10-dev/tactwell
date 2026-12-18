@@ -26,9 +26,11 @@ import json
 import logging
 import os
 import re
+import subprocess
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from .. import procpipe
 from ..claude_runner import clean_env
 from ..hal.ha_mcp import PROTOCOL_VERSION, MCPClient, MCPError, mcp_result_text
 from ..skills.registry import Tool, ToolContext, ToolRegistry
@@ -116,6 +118,10 @@ def is_read_only(spec: dict[str, Any]) -> bool:
     return bool(READ_NAME.search(name))
 
 
+CONNECT_S = 30.0  # a server gets this long to say hello and list its tools
+RETRY_S = 60.0
+
+
 class StdioMCPClient:
     """MCP over stdio: newline-delimited JSON-RPC to a local subprocess."""
 
@@ -126,23 +132,24 @@ class StdioMCPClient:
         self.env = env or {}
         self.cwd = cwd
         self.timeout_s = timeout_s
-        self.proc: asyncio.subprocess.Process | None = None
+        self.proc: procpipe.PipedProcess | None = None
         self._id = 0
         self._pending: dict[int, asyncio.Future[dict[str, Any]]] = {}
         self._reader: asyncio.Task[Any] | None = None
+        self._stderr: asyncio.Task[Any] | None = None
         self._write_lock = asyncio.Lock()
+        self._revive_lock = asyncio.Lock()
         self.server_info: dict[str, Any] = {}
         self.stderr_tail: list[str] = []
 
     async def start(self) -> None:
-        self.proc = await asyncio.create_subprocess_exec(
-            self.command, *self.args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE, cwd=self.cwd,
+        self.proc = await procpipe.spawn(
+            [self.command, *self.args], stderr=subprocess.PIPE, cwd=self.cwd,
             # the Windows basics plus what the server's config declares: never Basil's keys (security review, SR22)
             env={**clean_env(), **self.env},
             limit=LINE_LIMIT)  # asyncio's 64 KiB default ends the read loop on one long reply
         self._reader = asyncio.get_running_loop().create_task(self._read_loop())
-        asyncio.get_running_loop().create_task(self._drain_stderr())
+        self._stderr = asyncio.get_running_loop().create_task(self._drain_stderr())
 
     async def _drain_stderr(self) -> None:
         assert self.proc and self.proc.stderr
@@ -177,8 +184,12 @@ class StdioMCPClient:
         self._id += 1
         future: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
         self._pending[self._id] = future
-        await self._send({"jsonrpc": "2.0", "id": self._id, "method": method, "params": params or {}})
-        message = await asyncio.wait_for(future, self.timeout_s)
+        number = self._id  # another request moves self._id while this one waits
+        try:
+            await self._send({"jsonrpc": "2.0", "id": number, "method": method, "params": params or {}})
+            message = await asyncio.wait_for(future, self.timeout_s)
+        finally:
+            self._pending.pop(number, None)
         if "error" in message:
             raise MCPError(f"{method}: {message['error'].get('message', message['error'])}")
         return message.get("result")
@@ -206,6 +217,11 @@ class StdioMCPClient:
                 return tools
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        async with self._revive_lock:  # a server that exited is started again; a failed call is never re-sent
+            if self.proc is not None and (self.proc.returncode is not None or (self._reader and self._reader.done())):
+                await self.close()
+                self.proc = None
+                await self.initialize()
         return await self.request("tools/call", {"name": name, "arguments": arguments})
 
     async def close(self) -> None:
@@ -235,6 +251,7 @@ class MCPHub:
         self.bus = bus
         self.clients: dict[str, Any] = {}
         self.status: dict[str, dict[str, Any]] = {}
+        self._retry: asyncio.Task[None] | None = None
 
     @staticmethod
     def _default_client(name: str, cfg: dict[str, Any]) -> Any:
@@ -256,15 +273,37 @@ class MCPHub:
                                      "read_tools": [], "write_tools": [], "skipped_writes": [], "blocked_money": [],
                                      "writes": cfg.get("writes", "off"),
                                      "transport": "http" if "url" in cfg else "stdio"}
+        await self._publish()
+        if any(not s["connected"] for s in self.status.values()):
+            self._retry = asyncio.get_running_loop().create_task(self._retry_failed(), name="mcp-retry")
+        return self.status
+
+    async def _publish(self) -> None:
         if self.bus is not None:
             await self.bus.publish("mcp.status", {"servers": list(self.status.values())})
-        return self.status
+
+    async def _retry_failed(self) -> None:
+        """A server that wasn't up when Basil started is tried again: after a minute, then less often, up to hourly."""
+        delay = RETRY_S
+        while failed := [n for n, s in self.status.items() if not s["connected"]]:
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 3600.0)
+            for name in failed:
+                try:
+                    await self._connect(name, self.config[name])
+                except Exception as exc:  # noqa: BLE001
+                    log.info("MCP server %s still failing: %s", name, exc)
+                else:
+                    await self._publish()
 
     async def _connect(self, name: str, cfg: dict[str, Any]) -> None:
         client = self.client_factory(name, cfg)
-        try:
+        async def hello() -> list[dict[str, Any]]:
             await client.initialize()
-            specs = await client.list_tools()
+            return await client.list_tools()
+
+        try:
+            specs = await asyncio.wait_for(hello(), CONNECT_S)
         except BaseException:  # a server that didn't start is closed, never left running (it holds its settings)
             with contextlib.suppress(Exception):
                 await client.close()
@@ -327,6 +366,10 @@ class MCPHub:
         return list(self.status.values())
 
     async def stop(self) -> None:
+        if self._retry is not None:
+            self._retry.cancel()
+            await asyncio.gather(self._retry, return_exceptions=True)
+            self._retry = None
         for name, client in list(self.clients.items()):
             try:
                 await client.close()

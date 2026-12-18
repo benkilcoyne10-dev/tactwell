@@ -55,7 +55,7 @@ async def test_a_service_has_every_member_and_signed_out_does_nothing(name: str,
         change = next(t for t in registry.list() if t.name == "spotify")
         answer = await change.handler({"action": "pause"}, ToolContext(source="agent"))
         assert answer["status"] == "refused"
-    service.stop()
+    await service.stop()
     db.close()
 
 

@@ -8,8 +8,6 @@ him, or not heard from yet. That last one is information he can't easily see; it
 """
 from __future__ import annotations
 
-from ..localpack import L
-
 import asyncio
 import json
 import logging
@@ -17,6 +15,8 @@ import re
 from datetime import date, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
+
+from ..localpack import L, own
 
 log = logging.getLogger(__name__)
 KEY = "movein.utilities"
@@ -27,8 +27,8 @@ SERVICES: dict[str, tuple[str, re.Pattern[str]]] = {
     "power": ("Power & gas", re.compile(L(r"acme public service|\bacmeps\b|acme energies|acme energy group|northpower|eastpower"), re.I)),
     "internet": ("Internet", re.compile(L(r"spectrum|charter|xfinity|comcast|at&t|\batt\b|t-mobile|verizon|starlink|"
                                         r"frontier|acme wireless|acmecell|tds telecom"), re.I)),
-    "water": ("Water & sewer", re.compile(r"(metropolitan )?sewerage|sanitary district|"
-                                          r"water utility", re.I)),
+    "water": ("Water & sewer", re.compile(own("utilities.water", r"(metropolitan )?sewerage|sanitary district|"
+                                                              r"water utility"), re.I)),
     "trash": ("Trash", re.compile(L(r"waste management|\bwm\.com|acmehauler'?s|gfl environmental|republic services"), re.I)),
 }
 NEEDS = re.compile(r"action (required|needed)|verify|complete your|finish (setting|your)|missing|"

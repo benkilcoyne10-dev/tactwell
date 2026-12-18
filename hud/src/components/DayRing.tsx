@@ -50,7 +50,7 @@ export default function DayRing({ events, sunrise, sunset, demo = false, unread 
       onClick={wall ? (e) => e.stopPropagation() : undefined}>
       <div className="flex items-baseline gap-2">
         <span className={wall ? "text-[13px] font-semibold text-faint" : "deck-eyebrow"}>Your day</span>
-        {demo && <span className="chip px-2 py-0.5 text-[10.5px]">demo calendar</span>}
+        {demo && <span className="chip px-2 py-0.5 text-[11px]">demo calendar</span>}
         <span className="ml-auto text-[12px] text-faint">
           {unread ? "" : ring.free.length ? `${dur(ring.free.reduce((n, f) => n + f.minutes, 0))} free` : `${ring.arcs.length} on today`}
         </span>
@@ -90,7 +90,7 @@ export default function DayRing({ events, sunrise, sunset, demo = false, unread 
           {/* quarter labels */}
           {["12a", "6a", "12p", "6p"].map((l, i) => {
             const [x, y] = at(i * 90, fit.labelR);
-            return <text key={l} x={x} y={y + 3.5} textAnchor="middle" fontSize={9.5} fill="rgba(255,255,255,0.3)">{l}</text>;
+            return <text key={l} x={x} y={y + 3.5} textAnchor="middle" fontSize={11} fill="rgba(255,255,255,0.3)">{l}</text>;
           })}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
@@ -106,7 +106,7 @@ export default function DayRing({ events, sunrise, sunset, demo = false, unread 
         const mid = t >= r && t <= s ? `${dur(left)} of daylight left` : t < r ? `sunrise at ${fmt(r)}` : "after sunset";
         return (
           // the words wrap to their own line: three across is wider than the wall's panel
-          <div className="mt-1 flex flex-wrap justify-between font-mono text-[10.5px] text-faint">
+          <div className="mt-1 flex flex-wrap justify-between font-mono text-[11px] text-faint">
             <span>↑ {fmt(r)}</span><span>↓ {fmt(s)}</span><span className="w-full text-center text-dim">{mid}</span>
           </div>
         );

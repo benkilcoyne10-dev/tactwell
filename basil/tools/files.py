@@ -1,6 +1,7 @@
 """Local files and notes, sandboxed to one workspace folder (``BASIL_WORKSPACE_DIR``)."""
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 import shutil
@@ -150,10 +151,10 @@ def register_file_tools(registry: ToolRegistry, workspace: Workspace) -> None:
     ws = workspace
 
     async def list_files(a: dict[str, Any], c: ToolContext) -> Any:
-        return ws.list(a.get("path", ""), bool(a.get("recursive", False)))
+        return await asyncio.to_thread(ws.list, a.get("path", ""), bool(a.get("recursive", False)))
 
     async def read_file(a: dict[str, Any], c: ToolContext) -> Any:
-        return ws.read(a["path"], int(a.get("max_chars", 20000)))
+        return await asyncio.to_thread(ws.read, a["path"], int(a.get("max_chars", 20000)))
 
     async def write_note(a: dict[str, Any], c: ToolContext) -> Any:
         path = a.get("path")
@@ -171,10 +172,10 @@ def register_file_tools(registry: ToolRegistry, workspace: Workspace) -> None:
         return ws.move(a["src"], a["dst"])
 
     async def search_files(a: dict[str, Any], c: ToolContext) -> Any:
-        return ws.search(a["query"], a.get("path", ""))
+        return await asyncio.to_thread(ws.search, a["query"], a.get("path", ""))
 
     async def organize_folder(a: dict[str, Any], c: ToolContext) -> Any:
-        return ws.organize(a.get("path", ""), bool(a.get("dry_run", True)))
+        return await asyncio.to_thread(ws.organize, a.get("path", ""), bool(a.get("dry_run", True)))
 
     specs = [
         ("list_files", "List files in the Basil workspace (or a sub-folder).",

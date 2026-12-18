@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -19,6 +20,22 @@ PARKED_KEY = "focus.parked"  # thoughts parked mid-block, filed through the brai
 MAX_PARKED = 30
 DEFAULT_MIN = 45
 MAX_MIN = 240
+
+# "focus for 45 minutes", "be quiet for an hour", "don't disturb me until 3". A bare "be quiet" or "stop talking"
+# is the voice pipeline's stop word, so those need a length here
+_HUSH = r"(?:be quiet|stay quiet|stop talking|(?:don'?t|do not) disturb(?: me)?)"
+_SPAN = r"(?:for (?P<n>\d{1,3}|an?|half an) (?P<unit>minutes?|hours?)|for a (?:while|bit)|until (?P<h>1[0-2]|[1-9])(?::(?P<m>[0-5]\d))? ?(?P<ap>[ap]\.?m\.?)?)"
+_START = re.compile(rf"^(?:(?:start )?focus(?: mode)?(?: {_SPAN})?|start (?:a )?focus (?:block|session)(?: {_SPAN.replace('?P<', '?P<x')})?"
+                    rf"|{_HUSH} {_SPAN.replace('?P<', '?P<y')}"
+                    r"|start (?:a |an )?(?P<zn>\d{1,3}|an?)[- ](?P<zunit>min(?:ute)?|hour) focus (?:block|session))$", re.I)
+_STOP = re.compile(r"^(?:(?:end|stop|cancel|exit|leave) (?:the |my )?focus(?: mode| block| session)?|you can talk (?:now|again))$", re.I)
+_STATUS = re.compile(r"^(?:am i (?:in focus(?: mode)?|focusing)|is focus(?: mode)? on"
+                     r"|how (?:long|much time) is (?:left (?:on|in)|in) (?:my |the )?focus(?: block| session| mode)?)$", re.I)
+_QUIET = r"(?:quiet mode|do not disturb|dnd)"  # the same hold, by its other names
+_QUIET_ASK = re.compile(rf"^(?:is {_QUIET} (?:still )?on|are you holding (?:my )?(?:notices|notifications))$", re.I)
+_QUIET_OFF = re.compile(rf"^(?:(?:turn off|end|stop|cancel) {_QUIET}|turn {_QUIET} off)$", re.I)
+_ELAPSED = re.compile(r"^how long (?:have i been (?:focusing|in focus(?: mode)?)|has focus(?: mode)? been on)$", re.I)
+_WEEK = re.compile(r"^how (?:much|long) (?:focus time|have i focused|did i focus)(?: (?:have i had|did i get))?(?: this week)?$", re.I)
 
 
 def _remaining_text(minutes: int) -> str:
@@ -70,6 +87,76 @@ class FocusMode:
             out["pick_up"] = block["pick_up"]
         out["parked"] = len(self.parked())
         return out
+
+    # ------------------------------------------------------------------ said out loud, no model call
+    def _minutes(self, g: dict[str, str | None]) -> int:
+        if g.get("n"):
+            n = g["n"].lower()
+            count = 0.5 if n == "half an" else 1 if n in ("a", "an") else int(n)
+            return int(count * (60 if g["unit"].lower().startswith("h") else 1))
+        if g.get("h"):  # "until 3": the next time the clock says it
+            now = self.clock.now()
+            hour, minute = int(g["h"]) % 12, int(g.get("m") or 0)
+            ap = (g.get("ap") or "").lower()[:1]
+            hours = [hour + 12] if ap == "p" else [hour] if ap == "a" else [hour, hour + 12]
+            waits = []
+            for h in hours:
+                end = now.replace(hour=h, minute=minute, second=0, microsecond=0)
+                if end <= now:
+                    end += timedelta(days=1)
+                waits.append((end - now).total_seconds())
+            return int(-(-min(waits) // 60))
+        return DEFAULT_MIN
+
+    async def instant(self, t: str, person: bool) -> tuple[str, str] | None:
+        t = " ".join(t.split()).rstrip(".?!").replace("\u2019", "'")
+        if m := _START.match(t):
+            if not person:
+                return None
+            # the three start wordings carry their own group names (x, y): fold them into one
+            g = {k.lstrip("xyz"): v for k, v in m.groupdict().items() if v}
+            out = await self.start(self._minutes(g))
+            until = datetime.fromisoformat(out["until"]).strftime("%I:%M %p").lstrip("0")
+            return f"Holding notices until {until}. Urgent ones still get through.", "focus"
+        if _STOP.match(t):
+            if not person or (not self.active() and t.lower().startswith("you ")):
+                return None  # "you can talk now" also ends discreet mode: leave it to that
+            if not self.active():
+                return "No focus block is running.", "focus"
+            await self.stop()
+            return "Focus is over.", "focus"
+        if _QUIET_ASK.match(t):
+            if self.active():
+                until = self._block()["_until"].strftime("%I:%M %p").lstrip("0")  # type: ignore[index]
+                return f"Yes, holding notices until {until}.", "focus"
+            if self._quiet_hours():
+                return "Quiet hours are on, so only urgent notices get through.", "focus"
+            return "No, I'm not holding notices.", "focus"
+        if _QUIET_OFF.match(t):
+            if not person:
+                return None
+            if self.active():
+                await self.stop()
+                return "Quiet mode is off.", "focus"
+            if self._quiet_hours():
+                return "That's quiet hours, which I leave on.", "focus"
+            return "It's already off.", "focus"
+        if _ELAPSED.match(t):
+            if not self.active():
+                return "No focus block is running.", "focus"
+            done = self.clock.now() - self._block()["_start"]  # type: ignore[index]
+            return f"{_remaining_text(int(done.total_seconds() // 60))} so far.", "focus"
+        if _STATUS.match(t):
+            status = self.status()
+            return (f"{status['text']}." if status["active"] else "No focus block is running."), "focus"
+        if _WEEK.match(t):
+            week = self.history()
+            if not week["blocks"]:
+                return "No focus blocks finished in the last 7 days.", "focus"
+            n = len(week["blocks"])
+            return (f"{_remaining_text(week['minutes']) if week['minutes'] else '0 min'} of focus over {n} "
+                    f"block{'s' if n != 1 else ''} in the last 7 days."), "focus"
+        return None
 
     # ------------------------------------------------------------------ the tunnel's "park a thought"
     def parked(self) -> list[dict[str, Any]]:
@@ -160,6 +247,14 @@ class FocusMode:
         # if quiet hours (or a flight) started meanwhile, the summary is held for that too, as it should be
         note = await self.notifier.notify("focus", f"While you were focused: {shown}")
         return note, len(texts)
+
+    def _quiet_hours(self) -> bool:
+        n = self.notifier
+        if n is None:
+            return False
+        from .checkins import in_quiet_hours
+
+        return in_quiet_hours(self.clock.now(), n.quiet_start, n.quiet_end)
 
     def _really_quiet(self) -> bool:
         """Quiet hours or a flight, not counting the focus block itself (which is why we're speaking)."""

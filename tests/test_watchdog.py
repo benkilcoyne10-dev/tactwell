@@ -104,9 +104,21 @@ async def test_lock_watchers_and_clean_endings_are_left_alone(db) -> None:  # ty
     assert lock.starts == 0 and done.starts == 0 and off.starts == 1 and "near the locks" in said[0]
 
 
-def test_app_wires_the_watchdog() -> None:
-    from pathlib import Path
+async def test_app_wires_the_watchdog(settings, clock) -> None:  # type: ignore[no-untyped-def]
+    from basil.app import BasilApp
+    from tests.conftest import FakeAnthropic
 
-    src = (Path(__file__).resolve().parents[1] / "basil" / "app.py").read_text(encoding="utf-8")
-    assert "self.watchdog = Watchdog(" in src and 'self.flags.is_on("23-self-healing")' in src
-    assert src.index("await self.watchdog.stop()") < src.index("for service in (self.reminders")
+    app = BasilApp(settings, FakeAnthropic(), clock=clock, background=False, mcp_config={})
+    await app.start()
+    order: list[str] = []
+    for name in ("watchdog", "reminders"):
+        service = getattr(app, name)
+
+        async def stop(name=name, real=service.stop) -> None:  # type: ignore[no-untyped-def]
+            order.append(name)
+            await real()
+
+        service.stop = stop
+    await app.stop()
+    # the watchdog goes first, so nothing being stopped gets restarted
+    assert order == ["watchdog", "reminders"]

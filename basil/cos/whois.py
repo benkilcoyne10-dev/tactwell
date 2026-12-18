@@ -6,12 +6,12 @@ name matches, not that the mail is really theirs. "VA" comes from the address al
 """
 from __future__ import annotations
 
-from ._extra import extra
-
 import logging
 import re
 from email.utils import parseaddr
 from typing import Any
+
+from ..localpack import own
 
 log = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ CLIENT_WORDS = {"lead": "coaching lead", "trial": "trial client", "paying": "coa
                 "alumni": "former client"}
 
 
-FAMILY_SURNAME = ""  # lowercase; set it if relatives share a surname, so a card holding only "Pat" matches "Pat Smith"
+FAMILY_SURNAME = own("whois.family_surname", "")  # lowercase; set it if relatives share a surname, so a card holding only "Pat" matches "Pat Smith"
 
 
 class WhoIs:
@@ -46,9 +46,6 @@ class WhoIs:
             row = self._one("SELECT stage FROM clients WHERE name=? COLLATE NOCASE", name)
             if row and row["stage"] in CLIENT_WORDS:
                 return CLIENT_WORDS[row["stage"]]
-            label = extra("whois.label", lambda one, name: "")(self._one, name)
-            if label:
-                return label
         domain = addr.rpartition("@")[2].lower()
         return "VA" if domain == "va.gov" or domain.endswith(".va.gov") else ""
 

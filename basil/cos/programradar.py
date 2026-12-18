@@ -18,8 +18,6 @@ A source that fails just waits for the next week. Plain code, no model call.
 """
 from __future__ import annotations
 
-from ..localpack import L
-
 import asyncio
 import hashlib
 import html as _html
@@ -30,6 +28,8 @@ import time
 from datetime import date, datetime
 from typing import Any, Awaitable, Callable
 from urllib.parse import urljoin
+
+from ..localpack import L
 
 log = logging.getLogger(__name__)
 
@@ -344,7 +344,7 @@ class ProgramRadar:
         for r in self._recent()[:2]:
             d = _deadline(r)
             soon = d is not None and (d - today).days <= 14
-            text = f"New for Acme Coaching: {r['line'].rstrip('.')}"
+            text = f"New for {L('Acme Coaching')}: {r['line'].rstrip('.')}"
             out.append({"key": f"program:{_id(r)}", "kind": "program", "icon": "spark", "tone": "",
                         "text": text, "short": text.split(", due")[0].split(", rolling")[0],
                         "urgent": False, "rank": 4 if soon else 7, "say": f"Heads up: {text}.", "url": r.get("url")})

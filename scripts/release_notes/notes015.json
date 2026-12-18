@@ -1,0 +1,33 @@
+{
+  "version": "0.1.5",
+  "date": "{DATE}",
+  "app_placeholder": "{APP}",
+  "pr_titles": {
+    "39": "an install updated from 0.1.4 asks once before the install count starts",
+    "40": "draft release notes and risk tests for feedback and the install count",
+    "41": "offline, a refused tool is said as refused",
+    "44": "an update reaches the old browser, local models ask when no time was said",
+    "45": "one-step install",
+    "46": "every open tab picks up an update",
+    "47": "offline, only offered tools run",
+    "48": "Uninstall {APP}.cmd returns the script's exit code"
+  },
+  "summary": {"text": "Install in one step, and every open tab picks up an update.", "from": ["45", "46"]},
+  "sections": [
+    {"title": "What's new", "lines": [
+      {"text": "Install is one step.", "from": ["45"]},
+      {"text": "Every open tab picks up an update.", "from": ["46"]},
+      {"text": "An update reaches the old browser too.", "from": ["44"]},
+      {"text": "If you updated from 0.1.4, the app asks you once before the install count starts.", "from": ["39"]}
+    ]},
+    {"title": "Changes", "lines": [
+      {"text": "Offline, only offered tools run.", "from": ["47"]},
+      {"text": "Offline, when a tool is refused, the assistant says it was refused.", "from": ["41"]},
+      {"text": "When no time was said, local models ask.", "from": ["44"]},
+      {"text": "Uninstall {APP}.cmd returns the script's exit code.", "from": ["48"]}
+    ]},
+    {"title": "Under the hood", "lines": [
+      {"text": "New tests for feedback and the install count.", "from": ["40"]}
+    ]}
+  ]
+}

@@ -152,3 +152,38 @@ async def test_selfcheck_api(settings, clock) -> None:  # type: ignore[no-untype
     finally:
         await client.close()
         await basil.stop()
+
+
+def test_a_worn_battery_is_said_once_and_again_only_after_it_recovers(db, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    notes: list = []
+    check = make(db, tmp_path, notes=notes)
+    check._battery = lambda: (48000, 30000)
+    asyncio.run(check.run_and_report())
+    asyncio.run(check.run_and_report())
+    assert len(notes) == 1 and "62% of what it did new" in notes[0][1]
+    check._battery = lambda: (48000, 47000)  # a new battery
+    asyncio.run(check.run_and_report())
+    check._battery = lambda: (48000, 30000)
+    asyncio.run(check.run_and_report())
+    assert len(notes) == 2
+
+
+def test_battery_report_is_read_and_a_blank_one_says_nothing() -> None:
+    from basil.cos.power import read_capacity
+
+    report = "<Battery><DesignCapacity>48000</DesignCapacity><FullChargeCapacity>48650</FullChargeCapacity></Battery>"
+    assert read_capacity(report) == (48000, 48650)
+    assert read_capacity("<BatteryReport/>") is None
+
+
+async def test_status_ask_reads_the_last_report_and_the_internet_line(db, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    check = make(db, tmp_path)
+    check = check[0] if isinstance(check, tuple) else check
+    assert await check.instant("what's your status", True) == ("I haven't run a self-check yet.", "status")
+    check.run()
+    check.netwatch = namedtuple("Net", "online summary")(True, lambda: "The internet is up.")
+    said = (await check.instant("What is your status?", True))[0]
+    assert said.startswith("Self-check today at ") and said.endswith("The internet is up.")
+    assert await check.instant("what's your status", False) is None
+    assert await check.instant("when was your last self check?", True)
+    assert await check.instant("what's my flight status", True) is None

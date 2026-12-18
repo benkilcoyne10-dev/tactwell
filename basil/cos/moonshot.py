@@ -15,6 +15,8 @@ import time
 from datetime import date
 from typing import Any
 
+from ..localpack import own
+
 log = logging.getLogger(__name__)
 
 KEY = "moonshot.drafts"
@@ -29,6 +31,7 @@ PROMPT = (
     '"metrics": [str] (1-3, things Basil can count), "first_moves": [str] (exactly 3, each doable this week), '
     '"risks": [str] (2-3), "competes_with": [mission names]}. No advice on investments or money. '
     "Never invent facts about the user; if the sentence has no date, deadline is null.")
+PROMPT = own("moonshot.prompt", PROMPT)  # the private build: who the owner is
 
 _ASK = re.compile(r"^(?:moonshot|new mission|start a mission|mission idea|big goal)\s*[:,-]?\s*(?P<goal>.{8,240})$",
                   re.I)

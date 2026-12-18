@@ -1,0 +1,142 @@
+[
+ {
+  "id": "8gb-intel-uhd",
+  "system": "\n\nTotalPhysicalMemory : 8471789568\n\n",
+  "video": "\n\nName                : Intel(R) UHD Graphics\nAdapterRAM          : 1073741824\n\n",
+  "nvidia": null,
+  "tier": 1
+ },
+ {
+  "id": "8gb-amd-vega",
+  "system": "\n\nTotalPhysicalMemory : 7941521408\n\n",
+  "video": "\n\nName                : AMD Radeon(TM) Vega 8 Graphics\nAdapterRAM          : 2147483648\n\n",
+  "nvidia": null,
+  "tier": 1
+ },
+ {
+  "id": "6gb-old-laptop",
+  "system": "\n\nTotalPhysicalMemory : 6442450944\n\n",
+  "video": "\n\nName                : Intel(R) HD Graphics 520\nAdapterRAM          : 1073741824\n\n",
+  "nvidia": null,
+  "tier": 1
+ },
+ {
+  "id": "16gb-iris",
+  "system": "\n\nTotalPhysicalMemory : 16952647680\n\n",
+  "video": "\n\nName                : Intel(R) Iris(R) Xe Graphics\nAdapterRAM          : 1073741824\n\n",
+  "nvidia": null,
+  "tier": 2
+ },
+ {
+  "id": "16gb-radeon-780m",
+  "system": "\n\nTotalPhysicalMemory : 16384000000\n\n",
+  "video": "\n\nName                : AMD Radeon 780M Graphics\nAdapterRAM          : 536870912\n\n",
+  "nvidia": null,
+  "tier": 2
+ },
+ {
+  "id": "16gb-gtx1650-4gb",
+  "system": "\n\nTotalPhysicalMemory : 17079209984\n\n",
+  "video": "\n\nName                : Intel(R) UHD Graphics 630\nAdapterRAM          : 1073741824\n\nName                : NVIDIA GeForce GTX 1650\nAdapterRAM          : 4293918720\n\n",
+  "nvidia": "NVIDIA GeForce GTX 1650, 4096 MiB\n",
+  "tier": 2
+ },
+ {
+  "id": "16gb-rtx3060-12gb",
+  "system": "\n\nTotalPhysicalMemory : 17096982528\n\n",
+  "video": "\n\nName                : NVIDIA GeForce RTX 3060\nAdapterRAM          : 4293918720\n\n",
+  "nvidia": "NVIDIA GeForce RTX 3060, 12288 MiB\n",
+  "tier": 3
+ },
+ {
+  "id": "32gb-rtx4060-8gb",
+  "system": "\n\nTotalPhysicalMemory : 34276392960\n\n",
+  "video": "\n\nName                : Intel(R) UHD Graphics 770\nAdapterRAM          : 1073741824\n\nName                : NVIDIA GeForce RTX 4060\nAdapterRAM          : 4293918720\n\n",
+  "nvidia": "NVIDIA GeForce RTX 4060, 8188 MiB\n",
+  "tier": 3
+ },
+ {
+  "id": "16gb-rtx3070-no-smi",
+  "system": "\n\nTotalPhysicalMemory : 17096982528\n\n",
+  "video": "\n\nName                : NVIDIA GeForce RTX 3070\nAdapterRAM          : 4293918720\n\n",
+  "nvidia": null,
+  "tier": 2
+ },
+ {
+  "id": "8gb-rtx3060-12gb",
+  "system": "\n\nTotalPhysicalMemory : 8471789568\n\n",
+  "video": "\n\nName                : NVIDIA GeForce RTX 3060\nAdapterRAM          : 4293918720\n\n",
+  "nvidia": "NVIDIA GeForce RTX 3060, 12288 MiB\n",
+  "tier": 1
+ },
+ {
+  "id": "two-gpus",
+  "system": "\n\nTotalPhysicalMemory : 34359738368\n\n",
+  "video": "\n\nName                : NVIDIA GeForce RTX 3080\nAdapterRAM          : 4293918720\n\nName                : NVIDIA GeForce GTX 1060 6GB\nAdapterRAM          : 4293918720\n\n",
+  "nvidia": "NVIDIA GeForce RTX 3080, 10240 MiB\nNVIDIA GeForce GTX 1060 6GB, 6144 MiB\n",
+  "tier": 3
+ },
+ {
+  "id": "64gb-rtx4090",
+  "system": "\n\nTotalPhysicalMemory : 68719476736\n\n",
+  "video": "\n\nName                : NVIDIA GeForce RTX 4090\nAdapterRAM          : 4293918720\n\n",
+  "nvidia": "NVIDIA GeForce RTX 4090, 24564 MiB\n",
+  "tier": 3
+ },
+ {
+  "id": "128gb-strix-halo",
+  "system": "\n\nTotalPhysicalMemory : 137438953472\n\n",
+  "video": "\n\nName                : AMD Radeon(TM) 8060S Graphics\nAdapterRAM          : 536870912\n\n",
+  "nvidia": null,
+  "tier": 4
+ },
+ {
+  "id": "64gb-strix-halo",
+  "system": "\n\nTotalPhysicalMemory : 68182605824\n\n",
+  "video": "\n\nName                : AMD Radeon(TM) 8060S Graphics\nAdapterRAM          : 536870912\n\n",
+  "nvidia": null,
+  "tier": 4
+ },
+ {
+  "id": "32gb-strix-halo-small",
+  "system": "\n\nTotalPhysicalMemory : 34359738368\n\n",
+  "video": "\n\nName                : AMD Radeon(TM) 8060S Graphics\nAdapterRAM          : 536870912\n\n",
+  "nvidia": null,
+  "tier": 2
+ },
+ {
+  "id": "64gb-cpu-only",
+  "system": "\n\nTotalPhysicalMemory : 68719476736\n\n",
+  "video": "\n\nName                : Microsoft Basic Display Adapter\nAdapterRAM          : \n\n",
+  "nvidia": null,
+  "tier": 2
+ },
+ {
+  "id": "no-gpu-lines",
+  "system": "\n\nTotalPhysicalMemory : 17179869184\n\n",
+  "video": "\n\n",
+  "nvidia": null,
+  "tier": 2
+ },
+ {
+  "id": "json-output",
+  "system": "{\"TotalPhysicalMemory\": 17179869184}",
+  "video": "[{\"Name\": \"AMD Radeon RX 6600\", \"AdapterRAM\": 4293918720}, {\"Name\": \"AMD Radeon(TM) Graphics\", \"AdapterRAM\": 536870912}]",
+  "nvidia": null,
+  "tier": 2
+ },
+ {
+  "id": "negative-adapterram",
+  "system": "\n\nTotalPhysicalMemory : 17179869184\n\n",
+  "video": "\n\nName                : NVIDIA GeForce RTX 2060\nAdapterRAM          : -2147483648\n\n",
+  "nvidia": "NVIDIA GeForce RTX 2060, 6144 MiB\n",
+  "tier": 2
+ },
+ {
+  "id": "16gb-arc-a770",
+  "system": "\n\nTotalPhysicalMemory : 17179869184\n\n",
+  "video": "\n\nName                : Intel(R) Arc(TM) A770 Graphics\nAdapterRAM          : 4293918720\n\n",
+  "nvidia": null,
+  "tier": 2
+ }
+]

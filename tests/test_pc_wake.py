@@ -81,7 +81,9 @@ async def test_a_phrase_vosk_finished_doesnt_need_whisper_to_repeat_it() -> None
     assert p.calls == [False] and p.checks == [True]
 
 
-def test_build_picks_the_gate_from_what_the_setting_points_at(tmp_path: Path) -> None:
+def test_build_picks_the_gate_from_what_the_setting_points_at(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(VoskWakeGate, "recognizer", object())
+    monkeypatch.setattr(WakeGate, "model", object())
     vosk = tmp_path / "vosk-small"
     (vosk / "am").mkdir(parents=True)
     onnx = tmp_path / "basil.onnx"
@@ -89,6 +91,19 @@ def test_build_picks_the_gate_from_what_the_setting_points_at(tmp_path: Path) ->
     assert isinstance(build_wake_gate(str(vosk)), VoskWakeGate)
     assert isinstance(build_wake_gate(str(onnx)), WakeGate)
     assert build_wake_gate(str(tmp_path / "missing")) is None and build_wake_gate("") is None
+
+
+def test_a_damaged_model_falls_back_to_transcript_matching(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(self: object) -> None:
+        raise RuntimeError("bad model file")
+
+    monkeypatch.setattr(VoskWakeGate, "recognizer", property(broken))
+    monkeypatch.setattr(WakeGate, "model", property(broken))
+    vosk = tmp_path / "vosk-small"
+    (vosk / "am").mkdir(parents=True)
+    onnx = tmp_path / "basil.onnx"
+    onnx.write_bytes(b"x")
+    assert build_wake_gate(str(vosk)) is None and build_wake_gate(str(onnx)) is None
 
 
 @pytest.fixture(autouse=True)
@@ -642,3 +657,38 @@ async def test_the_pc_speaker_says_how_long_it_will_be_talking() -> None:
     assert start + 2.3 <= spk.busy_until <= time.monotonic() + 2.4  # 2 s of clip + the Bluetooth speaker's delay
     await spk.stop()
     assert spk.busy_until <= time.monotonic()  # cut short: listening again at once
+
+
+def test_his_words_long_after_the_reply_or_by_push_to_talk_are_not_an_echo():
+    from basil.voice.pipeline import VoicePipeline
+
+    now = [1000.0]
+    vp = VoicePipeline(None, None, None, None, None, time_fn=lambda: now[0])
+    vp._last_reply["living_room"] = "Do you want me to turn off the porch light?"  # 10 words: 5 s + 8 s tail
+    assert vp.own_echo("Turn off the porch light.", "living_room")
+    now[0] += 12
+    assert vp.own_echo("Turn off the porch light.", "living_room")
+    now[0] += 2
+    assert not vp.own_echo("Turn off the porch light.", "living_room")
+
+
+@pytest.mark.asyncio
+async def test_a_phrase_reported_on_several_chunks_wakes_the_rest_of_basil_once() -> None:
+    """Wake refractory audit (Dec 15): the gate reports one "hey basil" on every chunk it holds; the tone and the
+    warm-up each count it once, and a new wake after a quiet gap counts again."""
+    class Fired(SureGate):
+        def feed(self, chunk: np.ndarray) -> bool:
+            return True
+
+    woke: list[int] = []
+    p = Pipeline()
+    p.speakers.chime = lambda: None  # type: ignore[attr-defined]
+    mic = LocalMicListener(p, vad=EveryChunkIsAnUtterance(), wake_gate=Fired())  # type: ignore[arg-type]
+    mic.on_wake = lambda: woke.append(1)
+    chunk = np.full(1600, 0.1, dtype=np.float32)
+    for _ in range(6):
+        await mic.feed(chunk)
+    assert woke == [1]
+    mic._woke_called_at -= mic.WAKE_AGAIN_S + 1  # a quiet gap later: a new wake
+    await mic.feed(chunk)
+    assert woke == [1, 1]

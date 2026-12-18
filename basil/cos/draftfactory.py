@@ -3,8 +3,8 @@
     "Basil, draft a coaching offer one-pager for veteran strength coaching"
     → workspace/drafts/<date>-offer-one-pager-veteran-strength-coaching.md
 
-Four kinds, each with the sections a finished piece needs: a coaching offer one-pager, flyer copy, a
-client onboarding packet and talking points. One model call per draft (the local brain first when the background
+Three kinds, each with the sections a finished piece needs: a coaching offer one-pager, a client onboarding
+packet and talking points. One model call per draft (the local brain first when the background
 switch says so, else Claude at medium effort), and the cost is shown. The model is told never to invent facts:
 prices, dates, phone numbers, stats and quotes it wasn't given become [brackets] for the user to fill. A draft missing
 any required section is completed with labelled placeholders rather than passed off as finished; with no model
@@ -12,12 +12,12 @@ reachable the user gets the labelled skeleton, never fake copy. It writes only i
 """
 from __future__ import annotations
 
-from ._extra import extra
-
 import logging
 import re
 from datetime import date
 from typing import Any
+
+from ..localpack import own
 
 log = logging.getLogger(__name__)
 
@@ -29,8 +29,6 @@ KINDS: dict[str, dict[str, Any]] = {
               "words": r"(coaching )?offer( one[- ]pager)?|one[- ]pager",
               "sections": ["Who it's for", "The promise", "What's included", "How it works", "Investment",
                            "Next step"]},
-    "flyer": {"title": "Flyer copy", "slug": "flyer", "words": r"flyer( copy)?",
-              "sections": ["Headline", "Why it matters", "Highlights", "About me", "Call to action"]},
     "onboarding": {"title": "Client onboarding packet", "slug": "onboarding-packet",
                    "words": r"(client )?onboarding( packet)?|welcome packet",
                    "sections": ["Welcome", "What to expect", "First two weeks", "Intake questions",
@@ -38,13 +36,13 @@ KINDS: dict[str, dict[str, Any]] = {
     "talking_points": {"title": "Talking points", "slug": "talking-points", "words": r"talking points",
                        "sections": ["Core message", "Three points", "Likely questions", "Close"]},
 }
-KINDS["flyer"].update(extra("draftfactory.flyer", {}))
 
 PROMPT = """You draft finished deliverables for the user. Their goals and projects are in the profile you are given.
 Write the piece in Markdown, in the user's plain, direct voice, ready for them to edit and use.
 Use exactly these level-2 headings, in this order: {sections}. Keep it tight: a one-pager fits one page.
 Never invent facts. Any price, date, phone number, email, address, statistic, credential, quote or name you were
 not given becomes a [bracketed placeholder] for the user. No financial or investment claims. Output only the Markdown."""
+PROMPT = own("draftfactory.prompt", PROMPT)  # the private build: who the owner is
 
 VOICE = re.compile(r"^\W*(?:hey\s+)?(?:basil\W+)?(?:please\s+)?(?:draft|write|make)(?:\s+me)?\s+(?:up\s+)?"
                    r"(?:(?:an|a|the|some|my)\s+)?(?P<what>[a-z' -]+?)\s+(?:for|about|on)\s+(?P<brief>.{3,})$", re.I)
@@ -59,7 +57,7 @@ def kind_from(words: str) -> str | None:
 
 
 def parse_request(text: str) -> tuple[str, str] | None:
-    """ "draft a flyer about safer school routes" → ("flyer", "safer school routes")."""
+    """ "draft talking points about veteran strength coaching" → ("talking_points", "veteran strength coaching")."""
     m = VOICE.match(str(text or "").strip().rstrip(".!?"))
     if not m:
         return None
@@ -180,7 +178,7 @@ def register_draft_tools(registry: Any, factory: DraftFactory) -> None:
 
     registry.register(Tool(
         "draft_factory", "Write one finished deliverable into the workspace's drafts folder, formatted and ready for "
-        "the user's edits: offer (coaching offer one-pager), flyer (flyer copy), onboarding (client onboarding "
+        "the user's edits: offer (coaching offer one-pager), onboarding (client onboarding "
         "packet) or talking_points. brief = what it's for. Unknown facts come back as [brackets]; nothing is sent.",
         obj_schema({"kind": {"type": "string", "enum": list(KINDS)}, "brief": {"type": "string"}}, ["kind", "brief"]),
         draft_factory, category="info", timeout_s=180))

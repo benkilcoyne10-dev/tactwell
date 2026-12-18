@@ -71,7 +71,7 @@ async def test_after_a_model_switch_choices_stay_and_a_local_turn_uses_the_new_m
                 return 100_000
 
             async def bench(model: str) -> dict[str, Any]:
-                return {"model": model, "write_tps": 5.0}
+                return {"model": model, "write_tps": 5.0, "sample": "Ready."}  # a run that wrote words (Dec 13 check)
 
             local = basil.local_mind
             local.models, local.context_length, local.bench = models, context_length, bench
@@ -228,6 +228,16 @@ class _TwoSizes(FakeModelServer):
             return web.Response(status=500, text="prompt too large")
         return await super().chat(request)
 
+    async def native_chat(self, request: web.Request) -> web.StreamResponse:
+        """Ollama's own endpoint, which the local mind uses: the same hook and inventory check as chat()."""
+        body = await request.json()
+        if self.on_first and not self.requests:
+            self.on_first()
+        if body["model"] not in self.listed:
+            self.requests.append(body)
+            return web.json_response({"error": "model not found"}, status=404)
+        return await super().native_chat(request)
+
 
 @pytest.mark.parametrize("b_small,fallback", [(True, True), (True, False), (False, True)])
 async def test_a_size_looked_up_for_the_old_model_is_never_applied_to_the_new_one(settings, bus, b_small, fallback) -> None:  # type: ignore[no-untyped-def]
@@ -244,30 +254,29 @@ async def test_a_size_looked_up_for_the_old_model_is_never_applied_to_the_new_on
         fake.release.set()
         assert (await turn).engine == "local"
         assert (await b.ask("again", session="s", source="chat")).engine == "local"
-        assert [(r["model"], "tools" in r) for r in fake.requests] == [("model-b", not b_small)] * 2
+        # the turn already under way keeps model-a (a switch waits for the next turn); each request carries its own
+        # model's size: num_ctx at or above 100k only for the 100k model
+        assert [(r["model"], r["options"]["num_ctx"] >= 100_000) for r in fake.requests] == [
+            ("model-a", b_small), ("model-b", not b_small)]
     assert claude.stream_calls == [] and claude.create_calls == []
 
 
 
 @pytest.mark.parametrize("fallback", [True, False])
-async def test_a_switch_while_a_plain_turn_reads_its_facts_waits_for_the_next_turn(settings, bus, fallback) -> None:  # type: ignore[no-untyped-def]
+async def test_a_switch_while_a_plain_turn_is_answered_waits_for_the_next_turn(settings, bus, fallback) -> None:  # type: ignore[no-untyped-def]
+    # 0.2.0 has no small tier that reads facts first: the switch lands while model-a is answering instead
     claude = FakeAnthropic(script=[text_message("Claude must not run.")], create_replies=[text_message("nor this")])
     async with _TwoSizes({"model-a": 4096, "model-b": 100_000}) as fake:
         fake.release.set()
         reg, _ = registry_with_calendar()
         local = LocalEngine(bus, reg, fake.url, "model-a", lambda: "S")
-
-        async def tasks(a: dict[str, Any], c: ToolContext) -> Any:
-            local.use("model-b")
-            return {"tasks": []}
-
-        reg.register(Tool("list_tasks", "Open tasks.", obj_schema(), tasks))
+        fake.on_first = lambda: local.use("model-b")
         b = make_brain(settings, bus, claude, local, "local")
         b.claude_fallback_fn = lambda: fallback
         assert (await b.ask("hi", session="s", source="chat")).engine == "local"
-        assert [(r["model"], "tools" in r) for r in fake.requests] == [("model-a", False)]
+        assert [(r["model"], r["options"]["num_ctx"] >= 100_000) for r in fake.requests] == [("model-a", False)]
         assert (await b.ask("again", session="s", source="chat")).engine == "local"
-        assert (fake.requests[-1]["model"], "tools" in fake.requests[-1]) == ("model-b", True)
+        assert (fake.requests[-1]["model"], fake.requests[-1]["options"]["num_ctx"] >= 100_000) == ("model-b", True)
     assert claude.stream_calls == [] and claude.create_calls == []
 
 
@@ -294,9 +303,9 @@ async def test_a_switch_between_tool_rounds_waits_for_the_next_turn(settings, bu
         b.claude_fallback_fn = lambda: fallback
         reply = await b.ask("when?", session="s", source="chat")
         assert (reply.engine, reply.text) == ("local", "Done.")
-        assert [(r["model"], "tools" in r) for r in fake.requests] == [("model-a", True)] * 2
+        assert [(r["model"], r["options"]["num_ctx"] >= 100_000) for r in fake.requests] == [("model-a", True)] * 2
         assert (await b.ask("again", session="s", source="chat")).engine == "local"
-        assert (fake.requests[-1]["model"], "tools" in fake.requests[-1]) == ("model-b", False)
+        assert (fake.requests[-1]["model"], fake.requests[-1]["options"]["num_ctx"] >= 100_000) == ("model-b", False)
     assert claude.stream_calls == [] and claude.create_calls == []
 
 
@@ -313,15 +322,19 @@ async def test_a_turn_never_pins_a_model_that_has_not_passed_its_own_readiness_c
         await asyncio.wait_for(fake.asked.wait(), 10)  # model-a passed ready(); its size is being looked up
         local.use("model-b")
         fake.release.set()
+        # 0.2.0 pins the turn's model when it starts: model-a, which passed its own check, answers this turn
+        assert (await turn).engine == "local"
+        assert len(fake.inventories) == 1 and [r["model"] for r in fake.requests] == ["model-a"]
+        # the next turn checks model-b itself before anything is sent to it
         if listed:
-            assert (await turn).engine == "local"
+            assert (await b.ask("again", session="s", source="chat")).engine == "local"
         elif fallback:  # not ready: the normal rules, so the allowed fallback answers
-            assert (await turn).engine == "claude"
+            assert (await b.ask("again", session="s", source="chat")).engine == "claude"
         else:
             with pytest.raises(ClaudeUnavailable):
-                await turn
-        assert len(fake.inventories) == 2  # model-a's check, then model-b's own
-        assert [r["model"] for r in fake.requests] == (["model-b"] if listed else [])
+                await b.ask("again", session="s", source="chat")
+        assert len(fake.inventories) == 2  # model-b's own check
+        assert [r["model"] for r in fake.requests] == ["model-a"] + (["model-b"] if listed else [])
     assert len(claude.stream_calls) == (1 if fallback and not listed else 0) and claude.create_calls == []
 
 

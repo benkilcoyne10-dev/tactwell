@@ -3,7 +3,7 @@
 A few commands never go to the model, so they work offline and can't be talked into by
 content the model reads:
 
-* "approve skill <name> [pin <digits>]"
+* "approve skill <name>", then "confirm pin <digits>"
 * "confirm [<id>] [pin <digits>]" for a pending unlock or open
 * "stop" / "cancel" / "never mind" to stop speech or drop pending actions
 * "say that again" replays the last answer; "shorter" re-says it in one sentence
@@ -13,6 +13,7 @@ from __future__ import annotations
 from .. import paid
 
 import asyncio
+import contextlib
 import io
 import logging
 import re
@@ -21,6 +22,8 @@ import wave
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
+
+from .. import measure as measuring
 
 # Which HUD (phone, PC tab, wall tablet) the current voice turn came from. Its reply is played
 # only there; with several HUDs open, every one playing it sounded like a layered, phasing echo.
@@ -32,8 +35,9 @@ DETACH_ANSWER: ContextVar[bool] = ContextVar("basil_detach_answer", default=Fals
 
 from ..brain import claims
 from ..timewords import bare_time, normalize_times
+from . import earcons, othervoice, voiceprint
 from ..events import EventBus
-from ..security import ConfirmationError, ConfirmationManager, verify_pin
+from ..security import ConfirmationError, ConfirmationManager, shown_text, verify_pin
 from .audio import is_wav
 from .stt import STTUnavailable
 from .tts import SpeechEngine
@@ -41,6 +45,13 @@ from .wakeword import WakeWordMatcher
 
 log = logging.getLogger(__name__)
 
+# Right after a bare-time alarm (Dec 8): these take that alarm back, for this long
+ALARM_TAKE_BACK = {"no", "nope", "no no", "cancel", "cancel that", "cancel it", "no cancel that", "no cancel it",
+                   "never mind", "nevermind", "no never mind", "undo", "undo that", "undo it", "wrong", "that's wrong",
+                   "thats wrong", "no that's wrong", "no thats wrong", "scratch that", "no scratch that", "no alarm",
+                   "not an alarm", "i didn't want an alarm", "i didnt want an alarm", "don't", "no don't", "dont",
+                   "cancel the alarm", "cancel that alarm", "no thanks", "no thank you"}
+ALARM_TAKE_BACK_S = 30.0
 STOP_WORDS = {"stop", "cancel", "never mind", "nevermind", "be quiet", "quiet", "shut up", "that's all", "thats all"}
 WORD_DIGITS = {"zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
                "six": "6", "seven": "7", "eight": "8", "nine": "9"}
@@ -188,10 +199,17 @@ SHORT_REQUESTS = {"pause", "play", "resume", "next", "skip", "previous", "back",
                   "volume down", "turn up", "turn down", "go on", "keep going", "start over", "what time",
                   "lights on", "lights off", "good night", "good morning", "thank you", "not now", "go ahead"}
 REPEAT = {"say that again", "say it again", "say again", "repeat that", "repeat", "repeat it", "come again",
-          "what did you say", "what was that", "one more time", "again", "pardon", "sorry what"}
+          "what did you say", "what was that", "one more time", "again", "pardon", "sorry what",
+          "what did you just say", "what'd you say", "say that one more time", "repeat that again", "sorry say that again",
+          "sorry what was that", "i didn't catch that", "i didn't hear you", "i didn't hear that", "i missed that"}
 SHORTER = {"shorter", "say that shorter", "say it shorter", "too long", "tldr", "tl dr", "in one sentence",
            "say that in one sentence", "say it in one sentence", "short version", "the short version",
            "give me the short version", "sum that up", "summarize that", "shorter version"}
+ASKED = {"what did i just ask", "what did i just ask you", "what did i ask", "what did i ask you",
+         "what did i just say", "what was my question", "what was my last question", "what was the question"}
+ASKED_KEPT_S = 120.0  # how long a room's last question can be read back
+NOTHING_SAID = "I haven't said anything yet."
+NOTHING_ASKED = "I haven't heard a question from you here in the last two minutes."
 _SENTENCE = re.compile(r"[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$")
 _FILLER = re.compile(r"^(?:sure|okay|ok|alright|all right|got it|right|so|well|yes|yeah|of course|good question)"
                      r"[,.!]?\s+", re.IGNORECASE)
@@ -243,6 +261,37 @@ def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' _-]", " ", text.lower())).strip()
 
 
+def spoken_outcome(result: Any, description: str) -> str:
+    """What Basil says after the user's "confirm": "Done." only when the action really was done."""
+    if isinstance(result, dict):
+        said = str(result.get("summary") or result.get("reason") or "")
+        if "exit" in result and result["exit"] != 0:  # a PC command: None means it was stopped for taking too long
+            how = "didn't finish" if result["exit"] is None else "ended with an error"
+            return f"That {how}: {description}."
+        if result.get("status") not in (None, "done"):
+            if said:  # e.g. a text that didn't go (the PC locked), or an admin change refused or still running
+                return said
+            if result.get("status") in ("failed", "refused", "unknown"):
+                return f"That didn't work: {description}."
+    return f"Done. {description[0].upper()}{description[1:]}."
+
+
+ECHO_WORDS_PER_S = 2.0  # slower than Basil talks, so the estimate never ends before his voice does
+ECHO_TAIL_S = 8.0  # a mic's clip of his last words, closed and transcribed
+
+
+class _Replies(dict):
+    """Basil's last reply per room, remembering when each was stored (own_echo only trusts a recent one)."""
+
+    def __init__(self, time_fn: Any) -> None:
+        super().__init__()
+        self._time, self.at = time_fn, {}
+
+    def __setitem__(self, room: str, reply: str) -> None:
+        super().__setitem__(room, reply)
+        self.at[room] = self._time()
+
+
 @dataclass
 class VoiceResult:
     heard: str
@@ -255,6 +304,9 @@ class VoiceResult:
 
 
 class VoicePipeline:
+    measure: Any = None  # request counting, set by the app
+    busy: Any = None  # the user's turns in progress (basil/busy.py), set by the app: a planned restart waits for them
+
     def __init__(self, bus: EventBus, brain: Any, stt: Any, tts: SpeechEngine, speakers: Any,
                  confirmations: ConfirmationManager | None = None, skills: Any = None,
                  wake: WakeWordMatcher | None = None, pin_hash: str = "", follow_up_s: float = 8.0,
@@ -272,7 +324,10 @@ class VoicePipeline:
         self._time = time_fn
         self._awake_until: dict[str, float] = {}
         self._invited: dict[str, float] = {}  # per room: until when Basil's "Yes?" is waiting for the user's question
-        self._last_reply: dict[str, str] = {}  # per room, for "say that again" and "shorter"
+        self._last_reply: dict[str, str] = _Replies(lambda: self._time())  # per room, for "say that again" and "shorter"
+        # app.py: async () -> {room: on} for the house's lights, so "turn off the light" with two on asks which first
+        self.lights_fn: Any = None
+        self._alarm_set: dict[str, float] = {}  # room -> until when "never mind" takes back the bare-time alarm
         self._last_heard: tuple[str, float] = ("", 0.0)  # what was last heard and when, from any mic
         self.night_fn: Any = None  # () -> True in quiet hours (set by the app): night voice
         self.night_volume: float = NIGHT_VOLUME  # Basil → Settings can change it
@@ -288,6 +343,14 @@ class VoicePipeline:
     async def handle_audio(self, audio: bytes, room: str = "living_room", require_wake: bool = False,
                            implicit: bool = False, hold_wake: bool = False, wake_check: bool = False,
                            sure_voice: bool = False) -> VoiceResult:
+        token = measuring.HEARD_AT.set(time.monotonic())  # the clip is in: the user has stopped talking
+        try:
+            return await self._handle_clip(audio, room, require_wake, implicit, hold_wake, wake_check, sure_voice)
+        finally:
+            measuring.HEARD_AT.reset(token)
+
+    async def _handle_clip(self, audio: bytes, room: str, require_wake: bool, implicit: bool, hold_wake: bool,
+                           wake_check: bool, sure_voice: bool) -> VoiceResult:
         """Push-to-talk passes require_wake=False; the always-listening mic passes True. ``implicit``: words said
         in a follow-up window with no wake word, which Basil answers only if they were meant for him. ``hold_wake``:
         a bare "Hey Basil." gets no "Yes?" yet (handled_by "wake_only"): the caller waits a moment for the question
@@ -311,16 +374,28 @@ class VoicePipeline:
             # no words at all (a song's hum, a cough): never the user's answer, and never a reason to cut Basil off. Two empty clips in the follow-up window were "meant for Basil" and stopped him mid-sentence.
             log.info("voice: no words in that clip from %s: ignored", room)
             return VoiceResult((text or "").strip(), "", "ignored")
-        if self.own_echo(text, room):
+        if is_wav(audio):  # log only: how much a follow-up sounds like the wake line it followed (threshold from data)
+            sc = self.__dict__.setdefault("_wake_prints", voiceprint.WakePrints()).note(
+                room, audio, self.wake.match(text)[0], implicit)
+            if sc is not None:
+                log.info("voice: follow-up in %s sounds %.2f like the wake line (log only)", room, sc)
+        # push-to-talk is the user's own press: what it hears is theirs, even when it repeats Basil's words
+        from ..hal.simulator import PC_MIC_CLIENT
+
+        mic = require_wake or implicit or wake_check or CURRENT_CLIENT.get() == PC_MIC_CLIENT
+        if mic and self.own_echo(text, room):
             log.info("voice: dropped my own reply, heard back through a mic in %s", room)
             return VoiceResult(text.strip(), "", "ignored")
         if self.duplicate(text):
-            log.info("voice: dropped a second copy of %r (two mics heard the same words)", text[:60])
+            log.info("voice: dropped a second copy of %d chars (two mics heard the same words)", len(text))
             return VoiceResult(text.strip(), "", "ignored")
         if self._stop_while_busy(text, room):
             # "Hey Basil, stop" with the name garbled ("Things will stop.", "Keep things will stop.": the stand-in) while he's answering in this room: that's a stop, not words to check for a wake or answer
             log.info("voice: %r while Basil is answering in %s: he stops", text[:60], room)
             await self.interrupt(room)
+            said = self.wake.match(text)[1] or text
+            if self.measure is not None and measuring.correction("", said):  # "cancel" over his answer
+                self.measure.heard(f"voice:{room}", said)
             dropped = self._cancel_pending(text)
             if dropped:  # "Cancel." over "…say confirm or cancel": the action goes too, not just his voice
                 reply = f"Cancelled {dropped} pending action{'s' if dropped != 1 else ''}."
@@ -332,7 +407,7 @@ class VoicePipeline:
         # PC cut Basil's answer off mid-sentence.
         if not self.answers(text, room, require_wake):
             # the words too (cut short): a missed wake can't be told from room talk by its length
-            log.info("voice: no wake word in those %d chars (%r): ignored", len(text), text[:60])
+            log.info("voice: no wake word in those %d chars: ignored", len(text))
             self._overheard(room)
             return VoiceResult(text.strip(), "", "ignored")
         if implicit and not await self.addressed(text, room, lenient=sure_voice):
@@ -348,7 +423,7 @@ class VoicePipeline:
                 text, room, fresh=True, lenient=sure_voice):
             return VoiceResult(text.strip(), "", "ignored")
         await self.speakers.stop(None)
-        await self.bus.publish("voice.transcript", {"room": room, "text": text})
+        await self.bus.publish("voice.transcript", {"room": room, "text": await self.shown(text)})
         return await self.handle_text(text, room=room, require_wake=require_wake, checked=True, hold_wake=hold_wake)
 
     RETRY_CUTS_S = (0.7, 1.4, 2.1, 2.8)
@@ -373,7 +448,7 @@ class VoicePipeline:
             except Exception:  # noqa: BLE001 - the first hearing stands
                 return text
             if self.wake.match(heard)[0]:
-                log.info("voice: heard again, unfiltered: %r", heard[:60])
+                log.info("voice: heard again, unfiltered: %d chars", len(heard))
                 return heard
         step = width * channels
         for cut in self.RETRY_CUTS_S:
@@ -391,7 +466,7 @@ class VoicePipeline:
             except Exception:  # noqa: BLE001 - the first hearing stands
                 return text
             if self.wake.match(heard)[0]:
-                log.info("voice: heard again from %.1f s in: %r", cut, heard[:60])
+                log.info("voice: heard again from %.1f s in: %d chars", cut, len(heard))
                 return heard
         return text
 
@@ -456,9 +531,16 @@ class VoicePipeline:
         unchecked = lenient or self._lenient(room)
         brain = self.brain
         if brain is None or not getattr(brain, "available", False):
-            log.info("voice: no check for who %r in %s was meant for; %s", text[:60], room,
-                     "answering it (right after a wake)" if unchecked else "not answered without \"hey basil\"")
-            return unchecked
+            # no key (the local-only product): one short line that reads like a follow-up (othervoice.follow_up) is
+            # still his, so real follow-ups aren't all dropped; a song or a run of unanswered lines still isn't. The
+            # window stays as long as it was, and what he's asked to do still waits for the same yes in the tools.
+            local = not fresh and not strict and othervoice.follow_up(text, local=True)
+            log.info("voice: no check for who %d chars in %s were meant for; %s", len(text), room,
+                     "answering it (right after a wake)" if unchecked else "answering it (reads as a follow-up)"
+                     if local else "not answered without \"hey basil\"")
+            if local and not unchecked:
+                run[room] = run.get(room, 0) + 1
+            return unchecked or local
         said = self._last_reply.get(room, "")
         if fresh:
             system = WAKE_CHECK_SONG if song else WAKE_CHECK_RULES
@@ -474,6 +556,10 @@ class VoicePipeline:
             else:
                 prompt += f"Basil just said: {said[:600]!r}\n"
             prompt += f"Then, within a few seconds, his microphone heard: {text[:400]!r}"
+        # nobody has said these words are Basil's yet: past today's cap, don't pay to find out, and don't answer
+        if getattr(brain, "over_budget", lambda: False)():
+            log.info("voice: today's cap is used up; not checking or answering words in %s", room)
+            return False
         try:
             # Low effort, and room to think: this model thinks first when a line is hard, and thinking counts toward
             # max_tokens. Under the old cap of 4 the hard lines came back with no word at all, and no word counted as
@@ -507,7 +593,7 @@ class VoicePipeline:
         if not answer.strip():
             # no word came back (cut short while thinking): the same as not having been able to ask
             meant = unchecked and not strict
-            log.info("voice: the check on %r in %s came back with no word; %s", text[:60], room,
+            log.info("voice: the check on %d chars in %s came back with no word; %s", len(text), room,
                      "answering it (right after a wake)" if meant else "not answered")
             return meant
         # the last "basil" or "other" is the verdict: now and then it explains first ("following the rules: … basil")
@@ -518,8 +604,8 @@ class VoicePipeline:
             self._overheard(room)
         elif not fresh:
             run[room] = run.get(room, 0) + 1
-        log.info("voice: %s in %s (%r)%s was %s", "a wake without \"hey basil\" in its words" if fresh else "a follow-up",
-                 room, text[:60], " with a song on" if song else "",
+        log.info("voice: %s in %s (%d chars)%s was %s", "a wake without \"hey basil\" in its words" if fresh else "a follow-up",
+                 room, len(text), " with a song on" if song else "",
                  "meant for Basil" if meant else "for someone else (or a song, a TV): not answered")
         return meant
 
@@ -539,16 +625,23 @@ class VoicePipeline:
 
     overheard_at = 0.0  # when a station mic last heard words that weren't for Basil (cos.alone reads it)
 
+    def _own_names(self) -> tuple[str, ...]:
+        """The names the assistant answers to, lower case: "Thanks, Basil." is said to it, "Thanks, Sarah." isn't."""
+        name = str(getattr(self.wake, "name", "") or "").lower()
+        return ("basil", name) if name and name != "basil" else ("basil",)
+
     def _overheard(self, room: str | None) -> None:
         """Speech at a house station that wasn't meant for Basil: a guest, a call, a TV. Not the phone app's mic."""
         if room != "phone":
             self.overheard_at = self._time()
 
     def own_echo(self, text: str, room: str) -> bool:
-        """Basil's last reply in this room, heard back through a mic there (the speakerphone on the PC heard the main speaker say "It's 8:47 PM", took it for the user and Basil answered himself three times). Most of what was heard
-        runs in the same order as something he just said: word pairs, not single words. By single words,
-        one of the user's tries was dropped as an echo of a long story full of the same little words. Words that start with
-        "hey basil" are the user's."""
+        """Basil's last reply in this room, heard back through a mic there (the speakerphone on the PC heard the main
+        speaker say "It's 8:47 PM", took it for the user and Basil answered himself three times). Most of what was heard
+        runs in the same order as something he just said: word pairs, not single words. By single words, one of the
+        user's tries was dropped as an echo of a long story full of the same little words. Words that start with
+        "hey basil" are the user's. Only while his voice could still be in the air: the reply's own length, said slowly,
+        plus ECHO_TAIL_S; after that the same words are the user's ("Turn off the porch light.")."""
         wake = getattr(self, "wake", None)
         if wake is not None and wake.match(text)[0]:
             return False
@@ -559,6 +652,9 @@ class VoicePipeline:
 
         heard, said = words(text), words(self._last_reply.get(room, ""))
         if len(heard) < 3 or not said:
+            return False
+        at = getattr(self._last_reply, "at", {}).get(room)
+        if at is not None and self._time() - at > len(said) / ECHO_WORDS_PER_S + ECHO_TAIL_S:
             return False
         pairs = set(zip(heard, heard[1:]))
         return len(pairs & set(zip(said, said[1:]))) / len(pairs) >= 0.6
@@ -739,14 +835,36 @@ class VoicePipeline:
         if not heard:
             return VoiceResult(heard, "", "ignored")
         if not checked and self.duplicate(heard):
-            log.info("voice: dropped a second copy of %r", heard[:60])
+            log.info("voice: dropped a second copy of %d chars", len(heard))
             return VoiceResult(heard, "", "ignored")
         matched, rest = self.wake.match(heard)
         if matched:
             self.__dict__.get("_unheard_run", {}).pop(room, None)
         awake = self._awake_until.get(room, 0) > self._time()
+        # wake by name doesn't wake on "Jack, yes.": the plain name rules still see the name in it
+        named, named_rest = (matched, rest) if matched or not hasattr(self.wake, "name") else \
+            WakeWordMatcher(self.wake.name).match(heard)
+        if named and not matched and (awake or not require_wake) and bare_answer(named_rest) \
+                and self.awaiting_yes(room) is not None:
+            matched, rest = True, named_rest  # a yes or no to a waiting text: the checks below see it as one
+        # "Jack, yes." said to someone called Jack: the name alone, with no "hey" and no window open, never confirms
+        self.__dict__.setdefault("_name_only", {})[room] = bool(named) and not awake and not re.match(
+            r"\W*(?:hey|hi)\b", heard, re.I)
         if require_wake and not matched and not awake:
             return VoiceResult(heard, "", "ignored")
+        if self.busy is not None:
+            self.busy.touch()  # he's talking to Basil
+        unsure = self.__dict__.setdefault("_unsure", {})
+        held = unsure.pop(room, None)  # the request behind "Was that for me?", while its window is open
+        if held is not None and held[1] > self._time():
+            answer = bare_answer(rest if matched else heard)
+            if answer == "yes":
+                matched, rest = True, held[0]  # it was: the request goes ahead as if said with the name
+            elif answer == "no":
+                reply = "Okay."
+                self._last_reply[room] = reply
+                spoken = await self.say(reply, room, speakers=out) if speak else {}
+                return VoiceResult(heard, reply, "command", spoken)
         command = normalize_times(rest if matched else heard)  # "330 pm" is 3:30 PM before anything reads it (Dec 7)
         if matched and not command and hold_wake:
             # the PC mic waits a moment for the question itself ("Yes?" played over the user's question, which
@@ -768,19 +886,69 @@ class VoicePipeline:
                 self._hold_music(window, room)
             return VoiceResult(heard, reply, "command", spoken)
 
+        # a TV, a song or a request to another person in the transcript: theirs gets no action (0.2.0 exam)
+        verdict, kept = othervoice.sort(command, woke=bool(matched), names=self._own_names())
+        # inside the follow-up window no name is needed, so a TV, a radio or two people talking get here too: with no
+        # name said and no question of his open, only what reads like a follow-up to him goes on (Duet D26-3). Words
+        # from the mic (``checked``) were already judged by addressed(), which knows the talk so far: not again here
+        if (verdict != "other" and not checked and not matched and awake and require_wake
+                and not str(self._last_reply.get(room, "")).rstrip().endswith("?")
+                and self.awaiting_yes(room) is None and not othervoice.follow_up(kept)):
+            log.info("voice: %d chars in the follow-up window didn't read as a follow-up: no action", len(heard))
+            self._overheard(room)
+            return VoiceResult(heard, "", "ignored")
+        if verdict == "other":
+            log.info("voice: %d chars were someone else's (a TV, a song, a person): no action", len(heard))
+            self._overheard(room)
+            return VoiceResult(heard, "", "ignored")
+        if verdict == "unsure":
+            # a request among TV words and no name said: one short question, nothing done until a yes
+            reply = othervoice.ASK
+            unsure[room] = (kept, self._time() + self.follow_up_s + INVITED_EXTRA_S)
+            self._last_reply[room] = reply
+            spoken = await self.say(reply, room, speakers=out) if speak else {}
+            window = self._speaking_left(out) + self.follow_up_s + INVITED_EXTRA_S
+            self._awake_until[room] = self._invited[room] = self._time() + window
+            unsure[room] = (kept, self._awake_until[room])
+            return VoiceResult(heard, reply, "command", spoken)
+        command = kept
+        which = self.__dict__.setdefault("_which", {})
+        waiting = which.pop(room, None)  # "Turn off the light." behind "Which light: ...?", while its window is open
+        if waiting is not None and waiting[1] > self._time():
+            command = f"{waiting[0]} {command}"  # "Turn off the light. The kitchen one."
+        elif getattr(self, "lights_fn", None) is not None:
+            try:
+                ask = othervoice.which_light(command, await self.lights_fn())
+            except Exception:  # noqa: BLE001 - no house state: the request goes on as it was said
+                ask = ""
+            if ask:
+                self._last_reply[room] = ask
+                spoken = await self.say(ask, room, speakers=out) if speak else {}
+                window = self._speaking_left(out) + self.follow_up_s + INVITED_EXTRA_S
+                self._awake_until[room] = self._invited[room] = self._time() + window
+                which[room] = (command, self._awake_until[room])
+                return VoiceResult(heard, ask, "command", spoken)
         if self._stop_after_cut_off(command, room):
-            log.info("voice: %r right after Basil was cut off: he stays quiet", heard[:60])
+            log.info("voice: %d chars right after Basil was cut off: he stays quiet", len(heard))
             return VoiceResult(heard, "", "command")
-        again = await self._again(command, room)
-        if again is not None:  # "say that again" / "shorter": the last answer, no new question
-            reply, handled = again
-            self._awake_until[room] = self._time() + self.follow_up_s
-            self._last_reply[room] = reply if reply != "I haven't said anything yet." else ""
-            spoken = await self.say(reply, room, speakers=out) if speak and reply else {}
-            if spoken:
-                self._listen_after(room, reply, out)
-            return VoiceResult(heard, reply, handled, spoken)
+        if DETACH_ANSWER.get() and self._shortening_takes_the_model(command, room):
+            # the model rewrites it on the side: the mic goes on hearing "hey basil, stop" meanwhile
+            self._on_the_side(room, self._say_again_on_the_side(heard, command, room, out, speak))
+            return VoiceResult(heard, "", "brain", {"detached": True})
+        repeated = await self._say_again(heard, command, room, out, speak)
+        if repeated is not None:
+            return repeated
 
+        alarm_set = self.__dict__.setdefault("_alarm_set", {})
+        if alarm_set.get(room, 0.0) > self._time() and _normalize(command) in ALARM_TAKE_BACK:
+            # "never mind" right after "Alarm set for 3:30 PM": that alarm goes, with no model call (Dec 8)
+            alarm_set.pop(room, None)
+            reply = await self.take_back_alarm_fn() if callable(getattr(self, "take_back_alarm_fn", None)) else ""
+            if reply:
+                self._awake_until[room] = self._time() + self.follow_up_s
+                self._last_reply[room] = reply
+                spoken = await self.say(reply, room, speakers=out) if speak else {}
+                return VoiceResult(heard, reply, "command", spoken)
         when = bare_time(command)
         if when:
             if awake and self._last_reply.get(room, "").rstrip().endswith("?"):
@@ -789,6 +957,8 @@ class VoicePipeline:
                 # a time out of the blue: an alarm, set now with no model call, and "undo" takes it back
                 reply = await self.alarm_fn(when)
                 self._awake_until[room] = self._time() + self.follow_up_s
+                if reply.startswith("Alarm set"):
+                    self.__dict__.setdefault("_alarm_set", {})[room] = self._time() + ALARM_TAKE_BACK_S
                 self._last_reply[room] = reply
                 spoken = await self.say(reply, room, speakers=out) if speak else {}
                 if spoken:
@@ -796,6 +966,7 @@ class VoicePipeline:
                 return VoiceResult(heard, reply, "command", spoken)
         self.__dict__.setdefault("_asked", {})[room] = command  # for the next follow-up check
         waiting = self._pending_count()
+        turn = self.measure.heard(f"voice:{room}", command, audible=speak) if self.measure is not None else None
         result = await self._command(command, room)
         if result is not None:
             # a command's words (a spoken PIN among them) don't go to the follow-up check's model
@@ -803,26 +974,80 @@ class VoicePipeline:
             if self._pending_count() < waiting and self._drop_older_answer(room):
                 await self.speakers.stop(room)
         if result is None and self._garbled_after_cut_off(command, room):
-            log.info("voice: %r right after Basil was cut off is no request: he stays quiet", heard[:60])
+            log.info("voice: %d chars right after Basil was cut off are no request: he stays quiet", len(heard))
             return VoiceResult(heard, "", "command")
         if result is None and DETACH_ANSWER.get():
             await self._overtake(heard, room)
             # the PC mic's turn: Basil answers on the side and the mic goes on listening (the asking client goes
             # with the task: contextvars are copied into it)
-            task =asyncio.get_running_loop().create_task(self._answer_on_the_side(heard, command, room, out, speak),
-                                                          name=f"voice-answer-{room}")
-            answering = self.__dict__.setdefault("_answering", set())
-            answering.add(task)
-            task.add_done_callback(answering.discard)
-            self.__dict__.setdefault("_answering_since", {})[room] = time.monotonic()
+            self._on_the_side(room, self._answer_on_the_side(turn, heard, command, room, out, speak))
             return VoiceResult(heard, "", "brain", {"detached": True})
-        return await self._answer(heard, command, room, out, speak, result)
+        return await self._answered(turn, heard, command, room, out, speak, result)
 
-    async def _answer_on_the_side(self, heard: str, command: str, room: str, out: Any, speak: bool) -> None:
+    def _on_the_side(self, room: str, work: Any) -> None:
+        """Runs ``work`` as ``room``'s answer in progress: "stop" reaches it, and close() cancels it."""
+        task = asyncio.get_running_loop().create_task(work, name=f"voice-answer-{room}")
+        answering = self.__dict__.setdefault("_answering", set())
+        answering.add(task)
+        task.add_done_callback(answering.discard)
+        self.__dict__.setdefault("_answering_since", {})[room] = time.monotonic()
+
+    async def _say_again(self, heard: str, command: str, room: str, out: Any, speak: bool) -> VoiceResult | None:
+        """"Say that again" / "shorter": the last answer, no new question; None when ``command`` is neither."""
+        started = self._time()
+        again = await self._again(command, room)
+        if again is None:
+            return None
+        reply, handled = again
+        self._awake_until[room] = self._time() + self.follow_up_s
+        self._last_reply[room] = reply if reply not in (NOTHING_SAID, NOTHING_ASKED) else ""
+        if handled == "brain" and self._cut_off_since(room, started):  # stopped while the model was rewriting it
+            return VoiceResult(heard, reply, handled, {"stopped": True})
+        spoken = await self.say(reply, room, speakers=out) if speak and reply else {}
+        if spoken:
+            self._listen_after(room, reply, out)
+        return VoiceResult(heard, reply, handled, spoken)
+
+    async def _say_again_on_the_side(self, heard: str, command: str, room: str, out: Any, speak: bool) -> None:
         try:
-            await self._answer(heard, command, room, out, speak, None)
-        except Exception:  # noqa: BLE001 - nobody is waiting on this task to hear about it
+            await self._say_again(heard, command, room, out, speak)
+        except Exception as exc:  # noqa: BLE001 - nobody is waiting on this task to hear about it
+            log.exception("saying the last answer shorter on the side failed")
+            await self._say_snag(room, exc, out if speak else None)
+
+    async def _answered(self, turn: Any, *args: Any) -> VoiceResult:
+        """``_answer``, then the request is counted (not one that turned out not to be for him)."""
+        _, command, room, _, _, made = args
+        asked = self.__dict__.setdefault("_questions", {})  # per room, for "what did I just ask?"
+        before = asked.get(room)
+        if made is None:  # a question for the brain, never a command's words (a spoken PIN among them)
+            asked[room] = (command, self._time())
+        with self.busy.turn() if self.busy is not None else contextlib.nullcontext():
+            result = await self._answer(*args)
+        if made is None and result.handled_by == "ignored":  # not for him: room talk isn't read back
+            asked[room] = before or ("", 0.0)
+        if self.measure is not None and result.handled_by != "ignored":
+            self.measure.finish(turn, answered=bool(result.reply))
+        return result
+
+    async def _answer_on_the_side(self, turn: Any, heard: str, command: str, room: str, out: Any,
+                                  speak: bool) -> None:
+        try:
+            await self._answered(turn, heard, command, room, out, speak, None)
+        except Exception as exc:  # noqa: BLE001 - nobody is waiting on this task to hear about it
             log.exception("a voice answer on the side failed")
+            await self._say_snag(room, exc, out if speak else None)
+
+    SNAG = "I hit a snag with that."
+
+    async def _say_snag(self, room: str, exc: BaseException, out: Any = None) -> None:
+        """A turn that died outside the brain's own error handling: on the service map, and said once. Never silence."""
+        try:
+            await self.bus.publish("voice.error", {"room": room, "error": f"{type(exc).__name__}: {exc}"})
+            if out is not None:
+                await self.say(self.SNAG, room, speakers=out)
+        except Exception:  # noqa: BLE001 - the fallback itself must never raise
+            log.exception("saying a voice turn failed didn't work either")
 
     async def _answer(self, heard: str, command: str, room: str, out: Any, speak: bool,
                       result: str | None) -> VoiceResult:
@@ -838,32 +1063,38 @@ class VoicePipeline:
                 streamer.volume = self.night_volume if self.soft() else 1.0
                 streamer.duck = self.duck if self._music_here(room) else None
                 # an earlier (stopped) answer still writing in this session isn't spoken by this turn's streamer
-                streamer.await_turn = self._older_answer_running(room)
+                streamer.await_turn = True  # any caller: a station's turn isn't a voice-answer task
                 streamer.turn_text = command
                 streamer.start()
             try:
-                reply_obj = await self.brain.ask(command, session=f"voice:{room}", source="voice", room=room)
+                ask = getattr(self, "ask_fn", None) or self.brain.ask  # the app's puts learned lessons in first
+                reply_obj = await ask(command, session=f"voice:{room}", source="voice", room=room)
                 ran = getattr(reply_obj, "tool_calls", None) or []
                 # "Done." only when something was done: an empty answer with no tool behind it isn't (Dec 7)
                 reply = reply_obj.text or ("Done." if claims.backed(ran) else claims.EMPTY_REPLY)
+                reply = othervoice.one_ask(reply, claims.backed(ran))  # one question at most; none after it's done
                 handled = "brain"
+                measuring.note_brain(reply_obj, getattr(self.brain, "registry", None))
                 if SILENT_REPLY.fullmatch(reply.strip()):
                     # not for him: nothing said. He said "That sounded like you talking to someone else, so I
                     # didn't reply." out loud 20 times in a morning of TV and game audio
                     if streamer is not None:
                         streamer.cancelled = True
                         await streamer.finish()
-                    log.info("voice: %r wasn't for Basil: no reply", command[:60])
+                    log.info("voice: %d chars weren't for Basil: no reply", len(command))
                     return VoiceResult(heard, "", "ignored")
                 if streamer is not None:
                     await streamer.finish()
                     if streamer.played:
                         if streamer.blocked:  # a claimed action with no tool behind it: that isn't what he heard
                             reply = claims.UNBACKED_REPLY
+                        if streamer.missed:  # sentences whose clip never played: said now, not dropped mid-answer
+                            await self.say(" ".join(streamer.missed), room, speakers=out)
                         self._listen_after(room, reply, out, streamer)
                         self._last_reply[room] = reply
                         info = {"room": room, "text": reply, "spoken_text": reply, "has_audio": True,
                                 "tts": self.tts.name, "streamed": streamer.played, "spoken": True,
+                                "left_s": round(self._speaking_left(out, streamer), 1),  # the screens stay up till then
                                 "client": CURRENT_CLIENT.get()}
                         await self.bus.publish("voice.say", info)
                         return VoiceResult(heard, reply, handled, info)
@@ -880,6 +1111,7 @@ class VoicePipeline:
                     streamer.cancelled = True
                     await streamer.finish()
                 log.exception("brain failed on a voice turn")
+                measuring.note("chat", "failure")
                 reply = "I hit a snag with that. Check the console for details." if self.brain.available \
                     else ("I can't answer that without a working AI model. Timers, reminders, tasks and the time "
                           "still work. On the PC, add an API key under Assistant, then Settings, or see the setup guide for a free local model.")
@@ -902,7 +1134,10 @@ class VoicePipeline:
         self._awake_until[room] = self._time() + self.follow_up_s
         if reply and handled != "error":
             self._last_reply[room] = reply
-        spoken = await self.say(reply, room, speakers=out) if speak and reply else {}
+        if speak and handled == "command" and earcons.enabled() and earcons.is_toggle_reply(reply):
+            spoken = await self.earcon(reply, room, out)  # a light or plug switched: a tone, not "Lights on" (Dec 8)
+        else:
+            spoken = await self.say(reply, room, speakers=out) if speak and reply else {}
         if spoken:
             self._listen_after(room, reply, out)
         elif reply and not speak:  # the phone plays this one itself: The user heard it
@@ -927,6 +1162,15 @@ class VoicePipeline:
         compete with a song ("It's landed a little bit. Let's skid claw to work" was heard over Spotify)."""
         self.__dict__.get("_unheard_run", {}).pop(room, None)  # he spoke: the next follow-up is an everyday one
         left = self._speaking_left(out, streamer)
+        from ..cos.captainslog import DROPPED, GO_AHEAD, LOGGED, PENDING_S  # imports this package
+
+        if reply == GO_AHEAD:  # a dictated entry: whatever he says next is for Basil, however long he takes
+            until = self._time() + left + PENDING_S
+            self._awake_until[room] = self._invited[room] = until
+            self._hold_music(left + 20.0, room)
+            return
+        if reply in (LOGGED, DROPPED):
+            self._invited.pop(room, None)
         asked = reply.rstrip().endswith("?")
         window = left + self.follow_up_s + (INVITED_EXTRA_S if asked else 0.0)
         self._awake_until[room] = max(self._awake_until.get(room, 0.0), self._time() + window)
@@ -975,20 +1219,35 @@ class VoicePipeline:
 
         self._music_task = asyncio.get_running_loop().create_task(hold(), name="voice-hold-music")
 
+    @staticmethod
+    def _again_words(text: str) -> str:
+        norm = re.sub(r"\s+", " ", re.sub(r"[^a-z' ]+", " ", text.lower())).strip()
+        return re.sub(r"^(?:basil |can you |could you |please )+|(?: please| basil)+$", "", norm).strip()
+
+    def _shortening_takes_the_model(self, text: str, room: str) -> bool:
+        return (self._again_words(text) in SHORTER and len(_SENTENCE.findall(self._last_reply.get(room, ""))) >= 3
+                and self.brain is not None and bool(getattr(self.brain, "available", False)))
+
     async def _again(self, text: str, room: str) -> tuple[str, str] | None:
         """'Say that again' replays the last answer word for word (no model call). 'Shorter' re-says it in one
         sentence: the model condenses a long answer when it's available, otherwise the first real sentence."""
-        norm = re.sub(r"\s+", " ", re.sub(r"[^a-z' ]+", " ", text.lower())).strip()
-        norm = re.sub(r"^(?:basil |can you |could you |please )+|(?: please| basil)+$", "", norm).strip()
+        norm = self._again_words(text)
+        if norm in ASKED:
+            question, at = self.__dict__.get("_questions", {}).get(room, ("", 0.0))
+            if not question or self._time() - at > ASKED_KEPT_S:
+                return NOTHING_ASKED, "command"
+            # ends in a period: a reply ending "?" reads as Basil asking the user something
+            asked = question.strip().rstrip(".?!, ")  # no same quotes inside f-string braces before 3.12
+            return f'You asked, "{asked}".', "command"
         if norm not in REPEAT and norm not in SHORTER:
             return None
         last = self._last_reply.get(room, "")
         if not last:
-            return "I haven't said anything yet.", "command"
+            return NOTHING_SAID, "command"
         if norm in REPEAT:
             return last, "command"
         short = one_sentence(last)
-        if len(_SENTENCE.findall(last)) >= 3 and self.brain is not None and getattr(self.brain, "available", False):
+        if self._shortening_takes_the_model(text, room):
             try:
                 reply = await self.brain.ask(
                     "Say your last answer again in one short spoken sentence, keeping only what matters most. "
@@ -1001,15 +1260,22 @@ class VoicePipeline:
 
     async def _command(self, text: str, room: str) -> str | None:
         norm = _normalize(text)
+        shows = getattr(self, "light_show_runner", None)
+        if shows is not None:  # "light show 2": the song starts and Basil says nothing ("")
+            said = await shows(text)
+            if said is not None:
+                return said
         runner = getattr(self, "protocol_runner", None)
         if runner is not None:  # "goodnight protocol": instant, offline, no model call
-            from ..cos.hold import REQUEST_SOURCE
+            from ..cos.hold import ASKED_ROOM, REQUEST_SOURCE
 
             token = REQUEST_SOURCE.set("voice")  # a person at the mic
+            where = ASKED_ROOM.set(room)
             try:
                 said = await runner(text)
             finally:
                 REQUEST_SOURCE.reset(token)
+                ASKED_ROOM.reset(where)
             if said:
                 return said
         asked = self.awaiting_yes(room)
@@ -1018,10 +1284,14 @@ class VoicePipeline:
         if bare == "yes" and cut is not None and self._time() - cut < STOPPED_S and "basil" not in text.lower():
             # "Hey Basil, stop" comes back as "Yeah.": never send or call on that (review)
             bare = ""
+        if bare == "yes" and self.__dict__.get("_name_only", {}).pop(room, False):
+            return "Was that yes for me? Say yes again to go ahead."  # nothing is sent on it
         if bare:  # one call or text waiting, asked here: a plain "yes" confirms, a plain "no" drops it
             norm = "confirm" if bare == "yes" else "cancel"
         if norm in STOP_WORDS:
             await self.speakers.stop(None)
+            # an answer still being written has nothing playing to stop: _answer checks this and leaves it unsaid
+            self.__dict__.setdefault("_cut_off", {})[room] = self._time()
             dropped = 0
             if self.confirmations is not None and norm.startswith(("cancel", "never")):
                 for action in self.confirmations.list_pending():
@@ -1031,22 +1301,7 @@ class VoicePipeline:
 
         approve = re.match(r"^approve (?:the )?skill (?:called |named )?([a-z0-9_ -]+?)(?: (?:pin|code) .*)?$", norm)
         if approve and self.skills is not None:
-            name = approve.group(1).strip().replace(" ", "_").replace("-", "_")
-            if not self.pin_hash:
-                # an approved skill runs code, and a voice in the room isn't proof it's the user: with no
-                # PIN to check, spoken approval is refused
-                return "Approving a skill by voice needs a PIN, and none is set. Approve it on the Skills page instead."
-            if not verify_pin(extract_pin(text), self.pin_hash):
-                return "Approving a skill needs your PIN. Say: approve skill, the name, then pin and the digits."
-            try:
-                outcome = await self.skills.approve(name, approver="voice")
-            except KeyError:
-                return f"I don't have a skill called {name.replace('_', ' ')}."
-            except ValueError as exc:
-                return f"I can't approve that one: {exc}"
-            if outcome.get("error"):
-                return f"Approved {name.replace('_', ' ')}, but its test run failed: {outcome['error']}"
-            return f"Approved {name.replace('_', ' ')}. It's live."
+            return self._ask_skill_approval(approve.group(1).strip().replace(" ", "_").replace("-", "_"), room)
 
         confirm = re.match(r"^(?:yes )?(?:confirm|confirmed|go ahead|do it)\b(.*)$", norm)
         if confirm and not _only_confirm_words(confirm.group(1), self.confirmations):
@@ -1077,12 +1332,44 @@ class VoicePipeline:
                 return str(exc)
             await self.bus.publish("confirmation.done", {"id": action.id, "description": action.description,
                                                          "source": "voice"})
-            if isinstance(result, dict) and result.get("status") in ("failed", "started", "unsure") and result.get("summary"):
-                # a text or call that didn't go (this PC locked) reports so instead of raising: say that, not "Done."
-                
-                return str(result["summary"])
-            return f"Done. {action.description[0].upper()}{action.description[1:]}."
+            return spoken_outcome(result, action.description)
         return None
+
+    async def shown(self, text: str) -> str:
+        """Words heard, as every screen gets them: a spoken PIN becomes dots (the confirmation still hears it)."""
+        return await shown_text(text, self.pin_hash)
+
+    def _ask_skill_approval(self, name: str, room: str) -> str:
+        """A spoken approval only asks: it waits for a later "confirm" with the PIN, and approves only the code on
+        disk at the time of asking (security review SR15)."""
+        if not self.pin_hash or self.confirmations is None:
+            # an approved skill runs code, and a voice in the room isn't proof it's the user: with no
+            # PIN to check, spoken approval is refused
+            return "Approving a skill by voice needs a PIN, and none is set. Approve it on the Skills page instead."
+        said = name.replace("_", " ")
+        self.skills.scan()
+        info = self.skills.skills.get(name)
+        if info is None:
+            return f"I don't have a skill called {said}."
+        if info.status == "invalid":
+            return f"I can't approve {said}: it fails the safety checks."
+        reviewed = info.sha256
+
+        async def run() -> dict[str, Any]:
+            try:
+                outcome = await self.skills.approve(name, approver="voice", reviewed=reviewed)
+            except (KeyError, ValueError) as exc:
+                return {"status": "refused", "summary": f"I can't approve that one: {exc}"}
+            if outcome.get("error"):
+                return {"status": "test_failed",
+                        "summary": f"Approved {said}, but its test run failed: {outcome['error']}"}
+            return {"status": "approved", "summary": f"Approved {said}. It's live."}
+
+        session = f"voice:{room}"
+        turn = self.brain.current_turn(session) if self.brain is not None else 0
+        self.confirmations.request("skill_approve", f"approve the skill {said}", {"name": name, "sha256": reviewed},
+                                   run, turn_id=turn, session=session)
+        return f"To approve {said}, say confirm and your PIN."
 
     # ------------------------------------------------------------------ output
     def soft(self) -> bool:
@@ -1112,6 +1399,7 @@ class VoicePipeline:
         if here:
             await self._duck_music(warm, speech.audio, speech.spoken_text or speech.text)
         volume = 1.0 if urgent or not self.soft() else self.night_volume
+        measuring.mark(audible=True)
         extra: dict[str, Any] = {}
         if getattr(out, "supports_queue", False):
             extra = {"client": CURRENT_CLIENT.get(), **({"volume": volume} if volume < 1 else {})}
@@ -1122,8 +1410,27 @@ class VoicePipeline:
             log.warning("speaker in %s unavailable: %s", room, exc)
             result = {"spoken": False, "error": str(exc)}
         info = {"room": room, "text": speech.text, "spoken_text": speech.spoken_text, "mime": speech.mime,
-                "has_audio": speech.audio is not None, "tts": self.tts.name, "client": CURRENT_CLIENT.get(),
+                # a clip no speaker took counts as no clip: the screen's own voice reads the words instead
+                "has_audio": speech.audio is not None and "error" not in result,
+                "tts": self.tts.name, "client": CURRENT_CLIENT.get(),
                 "volume": volume, **result}
+        await self.bus.publish("voice.say", info)
+        return info
+
+    async def earcon(self, text: str, room: str | None, out: Any = None) -> dict[str, Any]:
+        """The "done" tone where the user asked, instead of saying ``text``; the HUD still shows the words."""
+        out = out or self.speakers
+        volume = self.night_volume if self.soft() else 1.0
+        extra: dict[str, Any] = {}
+        if getattr(out, "supports_queue", False):
+            extra = {"client": CURRENT_CLIENT.get(), **({"volume": volume} if volume < 1 else {})}
+        try:
+            result = await out.speak(room, text, earcons.done_tone(), "audio/wav", **extra)
+        except Exception as exc:  # noqa: BLE001  (no speaker there: the HUD still shows the reply)
+            log.warning("speaker in %s unavailable: %s", room, exc)
+            result = {"spoken": False, "error": str(exc)}
+        info = {"room": room, "text": text, "spoken_text": "", "mime": "audio/wav", "has_audio": True,
+                "tts": "earcon", "client": CURRENT_CLIENT.get(), "volume": volume, **result, "earcon": True}
         await self.bus.publish("voice.say", info)
         return info
 

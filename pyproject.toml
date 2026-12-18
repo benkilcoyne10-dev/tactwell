@@ -74,5 +74,7 @@ basil = ["data/*.json"]
 asyncio_mode = "auto"
 markers = ["real_powershell: this test starts the real PowerShell (parse and dry-run checks)"]
 asyncio_default_fixture_loop_scope = "function"
-testpaths = ["tests"]
+testpaths = ["tests", "scripts/install_layout/tests", "evals/health_import/tests", "evals/local_e2e/tests",
+             "scripts/privacy_page/tests", "scripts/release_notes/tests",
+             "scripts/settings_migrate/tests", "scripts/release_check/tests", "scripts/crash_groups/tests"]
 filterwarnings = ["ignore::DeprecationWarning"]

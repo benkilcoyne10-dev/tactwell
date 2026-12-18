@@ -21,11 +21,12 @@ import json
 import logging
 import re
 import shutil
-import subprocess
 import sys
 import time
 from datetime import datetime, timezone
 from typing import Any
+
+from .presence import output_of
 
 log = logging.getLogger(__name__)
 
@@ -109,6 +110,9 @@ _NAME_KINDS = [
 ]
 
 
+_NOT_FOR_MUSIC = re.compile(r"headset|headphones?|buds?|pods|emeet|luna|\bg\d{3}\b", re.I)  # G321: the user's gaming headset
+
+
 def kind_of(name: str, cod: Any = None) -> str:
     """phone | audio | input | wearable | car | computer | health | other, from the class of device when Windows has
     it (classic Bluetooth), else from the name (Bluetooth LE devices carry no class)."""
@@ -181,6 +185,8 @@ def _ago(ts: float | None, now: float) -> str:
 class Bluetooth:
     """The PC's Bluetooth, scanned every two minutes in the background (and on demand)."""
 
+    _exe: str | None = None  # found once: searching PATH on the loop stalled it 115-130 ms (Dec 12)
+
     def __init__(self, db: Any = None, bus: Any = None, clock: Any = None, runner: Any = None, platform: str = sys.platform,
                  time_fn: Any = time.time) -> None:
         self.db, self.bus, self.clock = db, bus, clock
@@ -202,20 +208,16 @@ class Bluetooth:
     async def _ps(self, script: str, timeout: float = 25) -> str:
         if self._runner is not None:
             return await self._runner(script)
-        exe = shutil.which("powershell") or shutil.which("pwsh")
+        if self._exe is None:  # searching PATH is slow: off the event loop
+            self._exe = await asyncio.to_thread(lambda: shutil.which("powershell") or shutil.which("pwsh"))
+        exe = self._exe
         if exe is None:
             raise RuntimeError("PowerShell isn't available")
         encoded = base64.b64encode(script.encode("utf-16-le")).decode()
-        proc = await asyncio.create_subprocess_exec(exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                                                    "-EncodedCommand", encoded, stdout=asyncio.subprocess.PIPE,
-                                                    stderr=asyncio.subprocess.DEVNULL,
-                                                    # no console flash on the user's screen for each scan
-                                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        try:
-            out, _ = await asyncio.wait_for(proc.communicate(), timeout)
-        except asyncio.TimeoutError:
-            proc.kill()
-            raise
+        # started on a worker thread (presence.output_of): creating a process on the loop stalls the voice. A scan that
+        # overruns is killed, and there's no console flash.
+        out = await output_of([exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                               "-EncodedCommand", encoded], timeout)
         return out.decode("utf-8", errors="replace").strip()
 
     async def scan(self) -> dict[str, Any]:
@@ -229,7 +231,9 @@ class Bluetooth:
             speaker_before = (self.speaker() or {}).get("name")  # what sound played through until now
             try:
                 out = await self._ps(_SCAN_PS)
-                self.snap = parse(json.loads(out[out.find("{"):]) if "{" in out else {})
+                if "{" not in out:  # nothing came back: keep the last good one, or a speaker's return goes unseen
+                    raise ValueError("the scan returned nothing")
+                self.snap = parse(json.loads(out[out.find("{"):]))
                 self.scanned_at, self.error = self._time(), ""
             except Exception as exc:  # noqa: BLE001 - a failed scan keeps the last good one
                 self.error = f"couldn't read Bluetooth: {exc}"[:160]
@@ -263,6 +267,12 @@ class Bluetooth:
         if spk is not None:
             self._last_speaker = (str(spk["name"]), self._time())
         return spk
+
+    def music_speaker(self) -> dict[str, Any] | None:
+        """The speaker music belongs on (the Edifier D12), while it's connected to this PC's Bluetooth, whether or not
+        Windows plays through it right now: Dec 14, the LG monitor had become Windows' default and Spotify played there
+        while the Edifier sat connected. Never a headset or earbuds, never the EMEET Basil talks through."""
+        return next((d for d in self.connected() if d["kind"] == "audio" and not _NOT_FOR_MUSIC.search(d["name"])), None)
 
     _last_speaker: tuple[str, float] = ("", 0.0)  # the last speaker sound played through, and when it was seen
 

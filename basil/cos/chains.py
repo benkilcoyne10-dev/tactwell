@@ -12,24 +12,24 @@ What the current step is waiting on comes from data Basil already has, never a g
 """
 from __future__ import annotations
 
-from ..localpack import L
-
 import json
 import re
 import time
 from typing import Any
+
+from ..localpack import L, own
 
 STATE_KEY = "chains.state"
 
 CHAINS: list[dict[str, Any]] = [
     {"key": "license", "title": L("Franklin license"), "steps": [
         {"key": L("jf_letter"), "title": L("Jefferson clearance letter"), "plan_key": L("jf_clearance"),
-         "first_action": "Call the state DVS office if the letter hasn't come.",
+         "first_action": own("chains.dvs_call", "Call the state DVS office if the letter hasn't come."),
          "match": L(r"\bDVS\b|driver and vehicle services|clearance|reinstat|jefferson")},
         {"key": L("fr_check"), "title": L("Re-run Franklin's eligibility check"),
          "first_action": L("Run StateDOT's online Reinstatement Eligibility Inquiry; it should now say eligible."),
          "match": L(r"statedot|franklin dmv|eligib")},
-        {"key": "dmv", "title": "Springfield DMV visit", "plan_key": L("fr_license"),
+        {"key": "dmv", "title": L("Springfield DMV visit"), "plan_key": L("fr_license"),
          "first_action": L("One envelope: the JF letter, your ID, a Maple Ave closing document."), "match": ""},
     ]},
 ]
@@ -57,12 +57,19 @@ class Chains:
                 return item["status"], item.get("updated_at")
         return "", None
 
+    def _save(self, chain: str, step: str, done: bool, at: Any = None) -> None:
+        state = self._state()
+        state[f"{chain}.{step}"] = {"done": bool(done), "at": at or time.time()}
+        self.db.set_setting(STATE_KEY, json.dumps(state))
+
     def _done(self, chain: str, step: dict[str, Any]) -> tuple[bool, Any]:
+        own = self._state().get(f"{chain}.{step['key']}") or {}
         if step.get("plan_key"):
             status, at = self._plan_status(step["plan_key"])
             if status:
+                if bool(own.get("done")) != (status == "done"):  # kept, so a retired plan never undoes a step
+                    self._save(chain, step["key"], status == "done", at)
                 return status == "done", at
-        own = self._state().get(f"{chain}.{step['key']}") or {}
         return bool(own.get("done")), own.get("at")
 
     def _waiting_on(self, step: dict[str, Any]) -> list[str]:
@@ -122,12 +129,9 @@ class Chains:
         step = next((s for s in (chain or {}).get("steps", []) if s["key"] == step_key), None)
         if chain is None or step is None:
             raise KeyError(f"no step {step_key!r} in {chain_key!r}")
-        if step.get("plan_key") and self.fresh is not None and getattr(self.fresh, "available", False):
+        if step.get("plan_key") and self._plan_status(step["plan_key"])[0]:
             await self.fresh.mark(step["plan_key"], "done" if done else "todo")
-        else:
-            state = self._state()
-            state[f"{chain_key}.{step_key}"] = {"done": bool(done), "at": time.time()}
-            self.db.set_setting(STATE_KEY, json.dumps(state))
+        self._save(chain_key, step_key, done)  # the chain's own record too, for when the plan is gone
         return next(c for c in self.view() if c["key"] == chain_key)
 
 

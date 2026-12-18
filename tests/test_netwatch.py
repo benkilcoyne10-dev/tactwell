@@ -70,6 +70,9 @@ async def test_is_the_internet_down_is_answered_in_code(db) -> None:  # type: ig
     reply = await nw.instant("Is the internet down?", True)
     assert reply == ("The internet is up.", "netwatch")  # checked on the spot: nothing was known yet
     assert (await nw.instant("how's the wifi", False))[1] == "netwatch"  # reading is open to anyone
+    for ask in ("are you online?", "are you connected to the internet", "are we still connected"):
+        assert (await nw.instant(ask, True))[1] == "netwatch", ask
+    assert await nw.instant("are you connected to the speaker", True) is None
 
 
 async def test_offline_mode_says_what_still_works_only_while_down(db) -> None:  # type: ignore[no-untyped-def]

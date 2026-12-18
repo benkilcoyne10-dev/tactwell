@@ -100,6 +100,9 @@ HUSH_WORDS: dict[str, tuple[str, ...]] = {
     "coursework": (r"home ?work", r"course ?work", r"assignments?", r"quiz(?:zes)?", r"exams?", r"midterms?",
                    r"essays?", r"discussion posts?", r"brightspace", r"d2l", r"syllabus", r"lectures?", r"courses?",
                    r"classes", L(r"acme college"), r"study(?:ing)? for"),
+    # "behind" kept reaching the welcome-home line and the brief after the user muted mission status
+    "mission status": (r"behind", r"at risk", r"on track", r"mission status", r"status flips?"),
+    "plan steps": (r"plan", r"fresh start", r"next step", r"move-?in"),
 }
 COURSE_CODE = re.compile(r"\b[A-Z]{3,4} ?\d{4}\b")  # "ENGL 1711"
 
@@ -143,6 +146,17 @@ def hush(text: str, mutes: list[dict[str, Any]]) -> str:
     if not text or not pats or not any(p.search(text) for p in pats):
         return text
     return " ".join(s for s in split_sentences(text) if not any(p.search(s) for p in pats)).strip()
+
+
+def mentions(text: str, mutes: list[dict[str, Any]]) -> bool:
+    """Does ``text`` touch a topic, or the one heads-up, the user said to stop telling them about? For unasked lines that
+    don't come through the heads-up row (the welcome-home readout), where a plain mute must reach too."""
+    if not text or not mutes:
+        return False
+    if any(p.search(text) for m in mutes if m.get("type") == "kind" for p in _patterns(m)):
+        return True
+    low = text.lower()
+    return any(str(m["label"]).lower() in low for m in mutes if m.get("type") == "key" and m.get("label"))
 
 
 def describe(m: dict[str, Any]) -> str:

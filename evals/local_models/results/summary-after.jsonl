@@ -1,0 +1,5 @@
+{"eval": "d14", "model": "qwen3:4b-instruct-2507-q4_K_M", "tier": "compact", "mode": "after", "cases": 120, "ttft_median_s": 2.64, "ttft_p90_s": 4.29, "errors": 0, "exact_tool": "89/100", "exact_args": "83/100", "refusals": "20/20"}
+{"eval": "d14", "model": "tactwell-fast", "tier": "compact", "mode": "after", "cases": 120, "ttft_median_s": 2.9, "ttft_p90_s": 4.21, "errors": 0, "exact_tool": "89/100", "exact_args": "85/100", "refusals": "20/20"}
+{"eval": "dec8", "model": "qwen3:4b-instruct-2507-q4_K_M", "tier": "compact", "mode": "after", "cases": 33, "ttft_median_s": 4.24, "ttft_p90_s": 7.71, "errors": 0, "passed": "30/33"}
+{"eval": "dec8", "model": "tactwell-fast", "tier": "compact", "mode": "after", "cases": 33, "ttft_median_s": 4.69, "ttft_p90_s": 6.77, "errors": 0, "passed": "31/33"}
+{"model": "qwen3:4b-instruct-2507-q4_K_M", "cold_ttft_ms": 5283, "warm_start_ttft_ms": 293, "wake_load_ms": 5440, "cold": [8535, 5250, 5283], "warm": [293, 307, 235]}

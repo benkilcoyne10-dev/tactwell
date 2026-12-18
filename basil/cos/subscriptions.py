@@ -39,7 +39,7 @@ RENEWS = re.compile(rf"(?:renews?(?: automatically)?|next (?:billing|payment|cha
 _ASK = re.compile(r"^(?:(?:what|which) subscriptions (?:do i have|am i paying(?: for)?)|what am i subscribed to|"
                   r"(?:show me )?my subscriptions|(?:what|which) subscriptions renew(?: soon| next)?|what renews soon)$",
                   re.I)
-
+_MONTH_ASK = re.compile(r"^(?:what(?:'s| is)?|which subscriptions?) (?:renews?|renewing) this month$", re.I)
 
 # one mail a month ahead of its date means "monthly" only when it says so, or it's the receipt for a charge
 MONTHLY = re.compile(r"\bmonthly\b|(?:/|per |a |each |every )\s?(?:month\b|mo\b)", re.I)
@@ -216,9 +216,20 @@ class Subscriptions:
         more = f"; and {len(rows) - 6} more" if len(rows) > 6 else ""
         return f"{head}: " + "; ".join(line(r) for r in rows[:6]) + more + "."
 
+    def this_month(self) -> str:
+        """What is still to renew between today and the end of the month, with its total."""
+        today = self.clock.now().date()
+        due = [r for r in self.rows() if r["next"][:7] == f"{today:%Y-%m}" and r["next"] >= today.isoformat()]
+        if not due:
+            return f"Nothing else in your email receipts renews in {today:%B}."
+        parts = "; ".join(f"{r['merchant']} ${r['amount']:,.2f} {'on' if r['stated'] else 'around'} {_short(r['next'])}"
+                          for r in due)
+        return f"Still to renew in {today:%B}: {parts}. That's ${sum(r['amount'] for r in due):,.2f}."
+
     async def answer(self, text: str) -> str | None:
         t = re.sub(r"^\s*(?:hey |ok |okay )?basil[, ]+", "", text.strip(), flags=re.I).rstrip("?.! ")
-        if not _ASK.match(t):
+        month = bool(_MONTH_ASK.match(t))
+        if not month and not _ASK.match(t):
             return None
         if self.google is None:
             return "Gmail isn't connected, so I can't read your receipts."
@@ -228,7 +239,7 @@ class Subscriptions:
             except Exception:  # noqa: BLE001
                 log.warning("subscription scan failed", exc_info=True)
                 return "I couldn't read your receipts just now."
-        return self.summary()
+        return self.this_month() if month else self.summary()
 
     def start(self, every_hours: float = 24) -> None:
         async def loop() -> None:

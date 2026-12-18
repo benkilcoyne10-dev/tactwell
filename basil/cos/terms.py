@@ -63,6 +63,7 @@ NEW_TERM_DAYS = 60  # a start moved further than this is another term under a re
 class Terms:
     def __init__(self, db: Any, clock: Any, courses: Any = None, google: Any = None) -> None:
         self.db = db
+        self.undo: Any = None  # set by the app
         self.clock = clock
         self.courses = courses
         self.google = google  # real Gmail only (the app passes None for the simulator)
@@ -172,8 +173,11 @@ class Terms:
         t = text.strip().rstrip("?.! ")
         if _LIST.match(t):
             return await self.line(), "terms"
-        if _BOOKS.match(t) and self.next() is not None:
-            return f"Noted: books done for {self.set(books=True)['name']}.", "terms"
+        if _BOOKS.match(t) and (term := self.next()) is not None:
+            name = self.set(books=True)["name"]
+            if self.undo is not None and not term["books"]:
+                await self.undo.record("term_books", f"books done: {name}", {"name": name}, source="voice")
+            return f"Noted: books done for {name}.", "terms"
         return None
 
 

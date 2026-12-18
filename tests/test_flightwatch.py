@@ -100,6 +100,24 @@ async def test_the_tool(db, clock) -> None:  # type: ignore[no-untyped-def]
     assert out["flights"] == []
 
 
+async def test_asking_finds_tomorrows_flight(db, clock) -> None:  # type: ignore[no-untyped-def]
+    clock.freeze(datetime(2026, 11, 27, 8, 0, tzinfo=CHI))  # 15 hours before departure
+
+    async def legs() -> list[dict[str, Any]]:
+        return [{"code": "AA 3527", "dep": datetime(2026, 11, 27, 23, 0, tzinfo=CHI),
+                 "arr": datetime(2026, 11, 28, 0, 16, tzinfo=CHI)}]
+
+    async def fetch(url: str) -> str:
+        return page()
+
+    watch = fw.FlightWatch(db, clock, legs, None, fetch)
+    assert await watch.check() == []  # the timed pass still waits for the 4-hour window
+    reg = ToolRegistry()
+    fw.register_flightwatch_tools(reg, watch)
+    out = json.loads((await reg.execute("flight_status", {}, ToolContext(source="chat"))).content)
+    assert [f["dep_gate"] for f in out["flights"]] == ["L27"]
+
+
 def test_a_first_look_still_tells_a_cancellation_or_a_posted_delay() -> None:
     gone = fw.parse_flight(fw.next_data(page(status="Cancelled", canceled=True)))
     assert fw.changes("AA 3527", None, gone) == ["AA 3527 is canceled."]

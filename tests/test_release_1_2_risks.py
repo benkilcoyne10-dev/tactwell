@@ -77,7 +77,11 @@ async def test_switching_models_twice_mid_turn_with_fallback_on_never_pays_claud
         brain.claude_fallback_fn = lambda: True
         reply = await brain.ask("hi", session="s", source="chat")
         assert reply.engine == "local"
-        assert [r["model"] for r in fake.requests] == [local.model]  # the model selected last answered
+        # 0.2.0 pins the turn's model when it starts: one request, to an installed model; the last pick answers next
+        assert len(fake.requests) == 1 and fake.requests[0]["model"] in fake.listed
+        fake.plan = []  # no more switches: any left over would land in the next turn
+        assert (await brain.ask("again", session="s", source="chat")).engine == "local"
+        assert fake.requests[-1]["model"] == local.model  # the model selected last answers the next turn
     assert claude.stream_calls == [] and claude.create_calls == []
 
 

@@ -61,6 +61,22 @@ function Get-BundledProblems([string]$Root) {
     return ,$bad
 }
 
+# Windows stops most programs, and Explorer's Extract All, at 259 characters for a full file path unless long
+# paths are turned on. A deep folder such as OneDrive - Company\Desktop\<zip name>\release can pass that for the
+# deepest files in runtime\python\Lib\site-packages. Returns how long the longest release file's path is here.
+$MaxPath = 259
+function Get-LongestReleasePath([string]$Root) {
+    $list = Join-Path $Root $ManifestName
+    if (-not (Test-Path -LiteralPath $list -PathType Leaf)) { return 0 }
+    $longest = 0
+    foreach ($line in [IO.File]::ReadAllLines($list)) {
+        $m = [regex]::Match($line, '^[0-9a-f]{64}  ([^\x00-\x1f]+)$')
+        if ($m.Success -and $m.Groups[1].Value.Length -gt $longest) { $longest = $m.Groups[1].Value.Length }
+    }
+    if ($longest -eq 0) { return 0 }
+    return $Root.Length + 1 + $longest
+}
+
 # ---- Free local chat with Ollama --------------------------------------------------------------------------------
 $OllamaPage = 'https://ollama.com/download'
 $OllamaUrl = 'http://127.0.0.1:11434'
@@ -328,6 +344,20 @@ function Invoke-Change([string]$What, [scriptblock]$Do) {
     & $Do
 }
 
+# Opens a page, and always says its address. A PC with no default browser (a fresh Windows Server, say) can't open
+# one, and Start-Process then throws ("The operation attempted is not supported"): that is said and the caller goes
+# on. Every page the installer or the launcher opens goes through here. Returns whether it opened.
+function Open-Page([string]$Page, [string]$Label = 'Download link') {
+    Say "  ${Label}: $Page"
+    try {
+        Invoke-Change "open $Page" { Start-Process $Page -ErrorAction Stop }
+        return $true
+    } catch {
+        Say "  This PC couldn't open it ($($_.Exception.Message)). Copy the address into a browser."
+        return $false
+    }
+}
+
 # Runs a program and returns its output and exit code without stopping on text it writes to stderr
 # (Windows PowerShell 5.1 turns that text into a stopping error when $ErrorActionPreference is Stop).
 function Get-ProgramOutput([string]$Exe, [string[]]$Arguments) {
@@ -424,7 +454,7 @@ function Get-NodePlan {
 function Test-AppRunning {
     try {
         $r = Invoke-RestMethod -Uri ($AppUrl + '/api/ping') -TimeoutSec 3 -UseBasicParsing
-        return [bool]($r.ok -eq $true)
+        return [bool]($r.ok -eq $true -and $null -ne $r.hardware -and $null -ne $r.brain)  # Tactwell's own ping, 0.1.6 on
     } catch {
         return $false
     }

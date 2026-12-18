@@ -1,0 +1,26 @@
+{
+  "about": "One settings file for the router, the tool guard, the watchdog and the eval runner. Every model tag is Not verified: check each on the Ollama library page and with 'ollama show <tag>' before relying on it. approx_gb is a rough guess of the memory the model needs at the context size given, also Not verified.",
+  "verified": false,
+  "ollama_url": "http://127.0.0.1:11434",
+  "tiers": [
+    {"ram_gb": 8,
+     "small": {"tag": "llama3.2:1b", "approx_gb": 2, "context": 8192, "max_tools": 4},
+     "large": {"tag": "llama3.2:3b", "approx_gb": 4, "context": 8192, "max_tools": 8}},
+    {"ram_gb": 16,
+     "small": {"tag": "llama3.2:3b", "approx_gb": 4, "context": 8192, "max_tools": 8},
+     "large": {"tag": "qwen2.5:7b", "approx_gb": 7, "context": 16384, "max_tools": 16}},
+    {"ram_gb": 32,
+     "small": {"tag": "llama3.2:3b", "approx_gb": 4, "context": 8192, "max_tools": 8},
+     "large": {"tag": "qwen2.5:14b", "approx_gb": 13, "context": 32768, "max_tools": 24}},
+    {"ram_gb": 64,
+     "small": {"tag": "qwen2.5:7b", "approx_gb": 7, "context": 16384, "max_tools": 16},
+     "large": {"tag": "qwen2.5:32b", "approx_gb": 28, "context": 32768, "max_tools": 32}},
+    {"ram_gb": 128,
+     "small": {"tag": "qwen2.5:14b", "approx_gb": 13, "context": 32768, "max_tools": 24},
+     "large": {"tag": "llama3.3:70b", "approx_gb": 55, "context": 65536, "max_tools": 32}}
+  ],
+  "rules": {"many_tools": 8, "long_context_share": 0.6, "short_words": 12, "follow_up_words": 4},
+  "guard": {"max_tools": 10, "max_steps": 8, "max_repeats": 2, "fails_to_trip": 5, "trip_seconds": 60},
+  "watchdog": {"every_s": 15, "load_timeout_s": 300},
+  "evals": {"timeout_s": 120, "temperature": 0, "seed": 7}
+}

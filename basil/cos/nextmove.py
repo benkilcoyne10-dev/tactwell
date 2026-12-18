@@ -9,8 +9,6 @@ move names its time. The missions engine passes it from a cached read of today's
 """
 from __future__ import annotations
 
-from ._extra import extra
-
 from datetime import date, datetime
 from typing import Any
 
@@ -37,7 +35,7 @@ def candidates(row: dict[str, Any], today: date, facts: dict[str, Any] | None = 
     name, unit = row.get("name", ""), row.get("unit", "")
     value, target = row.get("value"), row.get("target")
 
-    # a dated step coming up (filing papers, move-in day)
+    # a dated step coming up (move-in day, a filing)
     for d in row.get("dates") or []:
         try:
             when = date.fromisoformat(str(d.get("date")))
@@ -101,7 +99,7 @@ def candidates(row: dict[str, Any], today: date, facts: dict[str, Any] | None = 
     # no target: the mission can't be judged until it has one
     if value is not None and not target:
         note = str(row.get("target_note") or "")
-        move = extra("nextmove.moves", {}).get(row.get("metric"), f"Set a target for {name}")
+        move = f"Set a target for {name}"
         out.append((70, {"move": move,
                          "why": f"At {value:g} {unit} with no target, Basil can't tell if it's on track"
                                 + (f" ({note})." if note else "."),
@@ -128,13 +126,17 @@ def candidates(row: dict[str, Any], today: date, facts: dict[str, Any] | None = 
     if row.get("kind") != "rate" and target and value is not None and value < target and need:
         behind = row.get("status") in ("behind", "at_risk")
         per = pace.get("per_day")
-        rate = f" vs {per:g} a day lately" if per is not None else ""
+        # a count that went down has no daily rate worth saying ("-0.464 a day lately", Dec 12)
+        rate = f" vs {per:g} a day lately" if per is not None and per > 0.001 else ""
+        from .missions import _need_text  # here: missions imports this module
+
+        needs = f"about {need:g} a day" if need >= 0.95 else _need_text(need)  # not "0.05 a day"
         n = max(1, round(need)) if need >= 1 else 1
         move = (f"Finish {n} {unit[:-1] if n == 1 else unit} today" if unit in ("list items", "steps")
                 else f"Add {n:g} {unit} today")  # those two count what's finished, not what's added
         out.append((75 if behind else 40,
                     {"move": move,
-                     "why": f"{value:g} of {target:g}; the deadline needs about {need:g} a day{rate}.",
+                     "why": f"{value:g} of {target:g}; the deadline needs {needs}{rate}.",
                      "source": row.get("source") or "missions"}))
 
     # a weekly habit short this week

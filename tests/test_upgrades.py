@@ -54,6 +54,16 @@ def test_findings(tmp_path: Path) -> None:
     assert "order more creatine" in kinds["cant"]["evidence"]
 
 
+def test_repeats_no_fast_path_could_answer_are_left_out(tmp_path: Path) -> None:
+    db = Database(tmp_path / "u.db")
+    for d in (1, 2, 3):
+        ep(db, d, "voice", "user", "explain in four sentences why the sky is blue.")  # no tool: only a model can
+        ep(db, d, "voice", "assistant", "Sunlight scatters...", {"tools": [], "failed": []})
+        ep(db, d, "console", "user", "About 'GitHub scout: 4 ideas': let's try idea 4")  # a reply to one card
+        ep(db, d, "console", "assistant", "Added.", {"tools": ["update_task"], "failed": []})
+    assert UpgradeScout(db, Clock(), None).findings() == []
+
+
 def test_suggest_appends_unstarred_items_once(tmp_path: Path) -> None:
     db = Database(tmp_path / "u.db")
     week(db)
@@ -93,3 +103,14 @@ async def test_once_a_week(tmp_path: Path) -> None:
     clock.t = NOW + timedelta(days=7)
     assert await scout.weekly() == []  # a new week, nothing new to suggest
     assert db.get_setting("upgrades.week") == "2026-W49"
+
+
+def test_a_lapsed_sign_in_or_an_unlinked_room_is_not_a_broken_tool(tmp_path: Path) -> None:
+    db = Database(tmp_path / "b.db")
+    for d in (1, 2, 3):
+        ep(db, d, "console", "assistant", "The Google sign-in has expired, so I can\u2019t read it.",
+           {"failed": ["calendar_events"]})
+        ep(db, d, "console", "assistant", "They aren\u2019t linked to any lights yet.", {"failed": ["set_light"]})
+        ep(db, d, "console", "assistant", "That didn't work.", {"failed": ["flight_status"]})
+    names = [f["name"] for f in UpgradeScout(db, Clock(), None).findings() if f["kind"] == "tool_error"]
+    assert names == ["Fix the flight_status tool"]

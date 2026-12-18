@@ -116,7 +116,7 @@ class CalendarDefense:
         if self.weekplan is None:
             return None
         try:
-            return self.weekplan.cached(self.clock.now().date())
+            return self.weekplan.current(self.clock.now().date())
         except Exception:  # noqa: BLE001
             return None
 
@@ -200,9 +200,12 @@ class CalendarDefense:
         for c in rep["clashes"]:
             if (_dt(c["end"], now.tzinfo) or now) <= now:
                 continue
+            start = _dt(c["start"], now.tzinfo)
             out.append({"key": f"caldefense:{c['start']}:{'|'.join(c['by'])}", "kind": "conflict", "icon": "calendar",
-                        "tone": "warn", "text": c["line"].rstrip("."), "short": f"Something landed on your {c['block']} block",
-                        "rank": 2, "urgent": False, "say": "Heads up: " + c["line"]})
+                        "tone": "warn", "text": c["line"].rstrip("."),
+                        # the morning card reads only "short", and the block can be a week out: name the day
+                        "short": f"Something landed on your {c['block']} block" + (f" {_day(start, now)}" if start else ""),
+                        "rank": 2, "urgent": False, "say": "Heads up: " + c["line"], "ends": c["end"]})
         return out
 
     async def answer(self, text: str) -> str | None:

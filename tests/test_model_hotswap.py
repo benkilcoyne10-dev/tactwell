@@ -39,7 +39,7 @@ class FakeOllama:
         if body["model"] in self.broken:
             return web.json_response({"error": "model requires more system memory (64 GiB) than is available"},
                                      status=500)
-        return web.json_response({"response": "I'm Basil.  I help the user\nwith his day.", "load_duration": 2_500_000_000,
+        return web.json_response({"response": "I'm Basil.  I help the user\nwith their day.", "load_duration": 2_500_000_000,
                                   "prompt_eval_count": 40, "prompt_eval_duration": 2_000_000_000,
                                   "eval_count": 48, "eval_duration": 12_000_000_000})
 
@@ -64,8 +64,8 @@ async def test_models_bench_and_switch(bus) -> None:  # type: ignore[no-untyped-
         assert engine.is_current("basil:latest") and not engine.is_current("gpt-oss:120b")
         result = await engine.bench("gpt-oss:120b")
         assert result["load_s"] == 2.5 and result["read_tps"] == 20.0 and result["write_tps"] == 4.0
-        assert result["sample"] == "I'm Basil. I help the user with his day."
-        assert fake.generated[-1]["options"] == {"num_predict": 48} and fake.generated[-1]["stream"] is False
+        assert result["sample"] == "I'm Basil. I help the user with their day."
+        assert fake.generated[-1]["options"] == {"num_predict": 48, "num_ctx": 32768} and fake.generated[-1]["stream"] is False
         engine.use("gpt-oss:120b")
         assert engine.model == "gpt-oss:120b" and engine.is_current("gpt-oss:120b")
 

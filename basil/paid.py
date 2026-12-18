@@ -22,6 +22,17 @@ class Refused(RuntimeError):
     pass
 
 
+def quiet_refusal(record: Any) -> bool:
+    """A log filter: an unattended job stopped by the switch above is the user's choice, not a fault. Its line goes
+    in as one INFO line without the traceback, so basil.log and the HUD's error count don't fill with it nightly."""
+    exc = record.exc_info[1] if isinstance(getattr(record, "exc_info", None), tuple) else None
+    if isinstance(exc, Refused) and record.levelno > 20:
+        record.levelno, record.levelname = 20, "INFO"
+        record.msg = f"{record.msg} ({str(exc).replace('%', '%%')})" if isinstance(record.msg, str) else record.msg
+        record.exc_info, record.exc_text = None, None
+    return True
+
+
 @contextmanager
 def _mark(value: bool) -> Iterator[None]:
     token = ASKED.set(value)

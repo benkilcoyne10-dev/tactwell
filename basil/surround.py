@@ -54,6 +54,9 @@ START_WAIT_S = 12.0             # opening and calibrating every speaker takes ab
 MEASURE_S = 8.0                 # four 2 s parts that have to agree (the relay listens 8 s at least)
 SPEAKER_S = 6.0                 # each speaker timed on its own: three 2 s parts
 RESTARTS = 3                    # the relay died this many times in RESTART_WINDOW_S: stop trying until asked
+RETRY_PAUSES_S = (3, 10, 30)  # before each try at bringing a dead relay back
+SILENT_S = 30.0                 # it reports every 5 s; this long without a line and it's wedged
+NO_SOURCE = "the desk speaker isn't connected to this PC"
 
 # speaker kinds: whether surround uses one by default, its level, its own delay after Windows (hw), and Windows'
 # processing before calibration has measured it (engine)
@@ -302,6 +305,8 @@ class Surround:
         self._lock = asyncio.Lock()
         self._stopping = False
         self._deaths: list[float] = []
+        self._quitting = False           # Basil is stopping: nothing relaunches
+        self.notify: Any = None          # async (text) -> None: says once that the speakers couldn't be brought back
         # the tablet station downstairs (basil/surround_tablet.py): the relay's feed, and Basil's view of the station
         self.tablets = TabletLink(time_fn)
         self.feed_secret = ""            # fresh on every launch: only this Basil can open that relay's feed
@@ -443,7 +448,12 @@ class Surround:
     async def _read(self, proc: Any) -> None:
         try:
             while True:
-                line = await proc.stdout.readline()
+                try:
+                    line = await asyncio.wait_for(proc.stdout.readline(), SILENT_S)
+                except asyncio.TimeoutError:  # alive but saying nothing: end it, and _ended brings it back
+                    log.warning("surround: the relay has said nothing for %.0f s; ending it", SILENT_S)
+                    proc.kill()
+                    break
                 if not line:
                     break
                 try:
@@ -524,13 +534,26 @@ class Surround:
         if len(self._deaths) > RESTARTS:
             self.error = "the relay kept stopping, so I've left it off; say \"surround sound on\" to try again"
             log.warning("surround: %s", self.error)
+            await self._give_up()
             return
         log.warning("surround: the relay stopped (exit %s); starting it again", getattr(proc, "returncode", "?"))
-        await self._sleep(3)
-        if self.on and self._proc is None and not self._stopping:
-            async with self._lock:
-                if self._proc is None:
-                    await self._launch()
+        for pause in RETRY_PAUSES_S:
+            await self._sleep(pause)
+            async with self._lock:  # "surround off", "surround on" or Basil stopping during the pause ends this
+                if not self.on or self._proc is not None or self._quitting or await self._launch():
+                    return
+            if self._why() == NO_SOURCE:  # switched off or out of range: on_bluetooth brings surround back
+                return
+        await self._give_up()
+
+    async def _give_up(self) -> None:
+        if self.notify is None:
+            return
+        try:
+            await self.notify("Surround stopped and I couldn't bring it back, so the other speakers are silent. "
+                              'Say "surround sound on" to try again.')
+        except Exception:  # noqa: BLE001 - telling the user must never take the relay's reader down
+            log.warning("surround: couldn't say it stopped", exc_info=True)
 
     async def _send(self, cmd: dict[str, Any]) -> bool:
         if not self.running:
@@ -825,8 +848,8 @@ the desk while the user plays. The speakerphone stays out until its delay is
     # ------------------------------------------------------------------ what Basil says about it
     def _why(self) -> str:
         err = (self.error or "").lower()
-        if "desk speaker" in err and ("no a speaker" in err or "not connected" in err or "has no" in err or "can't hear" in err):
-            return "the desk speaker isn't connected to this PC"
+        if ("edifier" in err or "desk speaker" in err) and ("no a speaker" in err or "not connected" in err or "has no" in err or "can't hear" in err):
+            return NO_SOURCE
         return self.error or "the relay didn't start"
 
     def _joined(self) -> str:
@@ -868,6 +891,16 @@ the desk while the user plays. The speakerphone stays out until its delay is
                 "lag_ms": lag["ms"], "lag_measured_at": lag["measured_at"], "tune": self.tune(),
                 "playing": bool(self.state.get("playing")), "source": self.state.get("source", ""),
                 "outputs": self._outputs(), "gone": self.state.get("gone") or {}, "tablet": self.tablets.status()}
+
+    def card(self) -> dict[str, Any]:
+        """The HUD's Surround tile: the switch, the speakers playing and how far out each one is."""
+        lag = self.lag()
+        speakers = [{"key": o.get("key"), "name": o.get("name"), "muted": bool(o.get("muted")),
+                     "off_ms": o.get("off_ms"), "behind_ms": o.get("behind_ms")}
+                    for o in (self._outputs() if self.running else [])]
+        return {"available": self.available, "on": self.on, "running": self.running,
+                "error": self._why() if self.error else "", "lag_ms": lag["ms"],
+                "lag_measured_at": lag["measured_at"], "speakers": speakers}
 
     def summary(self) -> str:
         if not self.on:
@@ -953,6 +986,7 @@ the desk while the user plays. The speakerphone stays out until its delay is
 
     async def stop(self) -> None:
         """Basil is stopping: the relay fades out with him; the switch stays where the user left it."""
+        self._quitting = True
         resume, self._resume = self._resume, None
         if resume is not None and not resume.done():  # a relay still starting never starts after Basil stopped
             resume.cancel()
@@ -970,6 +1004,9 @@ def _python() -> str:
 async def _spawn(argv: list[str], cwd: str, log_path: Path | None) -> Any:
     import subprocess
 
+    from . import procpipe
+    from .claude_runner import clean_env
+
     err: Any = subprocess.DEVNULL
     if log_path is not None:
         try:
@@ -981,8 +1018,7 @@ async def _spawn(argv: list[str], cwd: str, log_path: Path | None) -> Any:
             err = subprocess.DEVNULL
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
-        return await asyncio.create_subprocess_exec(*argv, cwd=cwd, stdin=asyncio.subprocess.PIPE,
-                                                    stdout=asyncio.subprocess.PIPE, stderr=err, creationflags=flags)
+        return await procpipe.spawn(argv, cwd=cwd, stderr=err, creationflags=flags, env=clean_env())
     finally:
         if hasattr(err, "close"):
             err.close()

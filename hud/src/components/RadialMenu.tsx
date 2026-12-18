@@ -1,5 +1,5 @@
 import { NAME } from "../brand";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { post } from "../api";
 import type { Basil } from "../useBasil";
 import { LONG_PRESS_MS, radialSpots } from "../lib";
@@ -8,7 +8,7 @@ import Icon from "./Icon";
 import { useData } from "./useData";
 import FocusRing from "./FocusRing";
 import { toast } from "./Toasts";
-import { openBrainDump } from "./BrainDump";
+import { openBrainDump } from "../braindump";
 
 type QuickAction = { key: string; icon: string; label: string; run: (basil: Basil) => Promise<string | Said> };
 export type FocusState = { active: boolean; text?: string; label?: string; start?: string; until?: string; minutes_left?: number;
@@ -89,6 +89,10 @@ export default function RadialMenu({ basil, children, arc = [200, 340] }: {
   const spots = radialSpots(actions.length, 92, arc[0], arc[1]);
   const start = () => { timer.current = window.setTimeout(() => { setOpen(true); navigator.vibrate?.(15); }, LONG_PRESS_MS); };
   const cancel = () => window.clearTimeout(timer.current);
+  // keyboard: the "Quick actions" button opens the fan, focus moves to the first one, Escape closes and goes back
+  const trigger = useRef<HTMLButtonElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open) first.current?.focus(); }, [open]);
   const run = async (a: QuickAction) => {
     setBusy(a.key);
     try {
@@ -102,14 +106,19 @@ export default function RadialMenu({ basil, children, arc = [200, 340] }: {
   return (
     <div className="relative" onPointerDown={start} onPointerUp={cancel} onPointerLeave={cancel}
       onContextMenu={(e) => { e.preventDefault(); setOpen(true); }}
+      onKeyDown={(e) => { if (open && e.key === "Escape") { e.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}
       title={focus?.active && focus.text ? `${focus.text} · hold to end` : "Hold for quick actions"}>
       {children}
+      <button ref={trigger} type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        className="chip sr-only focus:not-sr-only focus:absolute focus:left-1/2 focus:top-full focus:z-40 focus:-translate-x-1/2 focus:whitespace-nowrap">
+        Quick actions
+      </button>
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
           {actions.map((a, i) => (
-            <button key={a.key} disabled={!!busy} onClick={() => void run(a)}
-              className="absolute left-1/2 top-1/2 z-40 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border border-glow/30 bg-panel/95 text-[9.5px] text-dim shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur animate-rise hover:text-glow disabled:opacity-60"
+            <button key={a.key} ref={i === 0 ? first : undefined} disabled={!!busy} onClick={() => void run(a)}
+              className="absolute left-1/2 top-1/2 z-40 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border border-glow/30 bg-panel/95 text-[11px] text-dim shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur animate-rise hover:text-glow disabled:opacity-60"
               style={{ marginLeft: spots[i].x, marginTop: spots[i].y }}>
               <Icon name={a.icon} size={17} className="text-glow" />
               {a.label}

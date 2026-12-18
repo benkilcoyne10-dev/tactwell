@@ -72,7 +72,7 @@ async def test_every_signal_clear_is_alone_and_the_reason_is_only_logged(clock, 
 
 
 @pytest.mark.parametrize("signal, over", [
-    ("presence", {"presence": SimpleNamespace(state="away")}),  # a voice at home while they're out isn't their
+    ("presence", {"presence": SimpleNamespace(state="away")}),  # a voice at home while they're out isn't theirs
     ("guest", {"guest": SimpleNamespace(status=lambda: {"on": True})}),
     ("people", {"home": Home(people=("home", "home", "not_home"))}),
     ("motion", {"home": Home(rooms={"office": {"motion": True}, "kitchen": {"motion": True}})}),
@@ -117,7 +117,7 @@ async def test_motion_goes_by_the_room_he_is_talking_in(clock) -> None:  # type:
     one = Home(rooms={"office": {"motion": False, "last_motion": "x"}, "kitchen": {"motion": True}})
     assert (await house(clock, home=one).read("kitchen"))["alone"] is True  # their own room
     assert (await house(clock, home=one).read("office"))["alone"] is False  # someone in the kitchen
-    assert (await house(clock, home=one).read("tablet"))["alone"] is True  # no sensor there: one busy room is their
+    assert (await house(clock, home=one).read("tablet"))["alone"] is True  # no sensor there: one busy room is theirs
     assert (await house(clock, home=two).read("tablet"))["alone"] is False
     none = Home(rooms={"office": {"motion": False, "last_motion": None}})
     assert (await house(clock, home=none).read("office"))["signals"]["motion"] == "n/a"  # no sensors: left out
@@ -157,7 +157,7 @@ async def test_a_station_is_personal_only_while_he_is_alone(db, clock) -> None: 
     assert db.get_setting("closeness.checkin_day", "") == ""  # nothing personal was spent out loud
 
     alone = Closeness(db, clock, mood=Mood(), alone=house(clock))
-    lines = await alone.context("what time is it", "voice", "office")
+    lines = await alone.context("long day at work", "voice", "office")  # talking: a time check is an errand
     assert lines[0] == channel_line("alone") and "you noticed today" in lines[1]
     assert "personal:" not in "\n".join(lines) and "discreet" not in "\n".join(lines)  # the reason is never spoken
     assert await alone.context("and tomorrow?", "voice", "office") == [channel_line("alone")]  # no question out loud

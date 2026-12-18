@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 
 # who asked: chat and the voice pipeline set it per request; anything else is "unknown" and never books
 REQUEST_SOURCE: ContextVar[str] = ContextVar("basil_request_source", default="unknown")
+ASKED_ROOM: ContextVar[str | None] = ContextVar("basil_asked_room", default=None)  # which station or screen
 PERSON = {"chat", "voice", "hud", "cli", "user"}
 
 

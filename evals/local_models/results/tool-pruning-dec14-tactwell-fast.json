@@ -1,0 +1,379 @@
+{
+  "recall": {
+    "tools": 302,
+    "all_schemas_tokens": 41845,
+    "prompts": {
+      "n": 49,
+      "recall": 1.0,
+      "hits": 49,
+      "tokens_max": 1200,
+      "tokens_mean": 1141,
+      "chars4_max": 1049,
+      "chars4_mean": 998,
+      "missed": []
+    },
+    "held_out": {
+      "n": 24,
+      "recall": 0.958,
+      "hits": 23,
+      "tokens_max": 1192,
+      "tokens_mean": 1125,
+      "chars4_max": 1042,
+      "chars4_mean": 984,
+      "missed": [
+        "I did my stretching"
+      ]
+    },
+    "held_out_2": {
+      "n": 28,
+      "recall": 0.857,
+      "hits": 24,
+      "tokens_max": 1197,
+      "tokens_mean": 1128,
+      "chars4_max": 1047,
+      "chars4_mean": 986,
+      "missed": [
+        "what am I paying for Netflix",
+        "what do I have going on Friday",
+        "I finished the passport renewal, check it off",
+        "what's still on my plate"
+      ]
+    }
+  },
+  "live": {
+    "model": "tactwell-fast",
+    "tier": "compact",
+    "num_ctx": 4096,
+    "n": 10,
+    "right_first_call": {
+      "pruned": 9,
+      "pruned_after_search": 0,
+      "fixed": 3,
+      "all": 0
+    },
+    "shortlist_tokens_by_model_tokenizer": 1159,
+    "shortlist_tokens_by_estimate": 1122,
+    "rows": [
+      {
+        "area": "home",
+        "said": "turn off the kitchen lights",
+        "want": [
+          "set_light"
+        ],
+        "pruned": {
+          "called": [
+            "set_light"
+          ],
+          "error": "",
+          "s": 12.0,
+          "tokens": 1122,
+          "on_shortlist": true
+        },
+        "fixed": {
+          "called": [
+            "set_light"
+          ],
+          "error": "",
+          "s": 3.7,
+          "tokens": 585,
+          "reachable": true
+        },
+        "all": {
+          "called": [],
+          "error": "RuntimeError: local model answered 400: {\"error\":{\"message\":\"request (38526 tokens) exceeds the available context size (4096 tokens), try increasing it\",\"type\":",
+          "s": 0.4,
+          "tokens": 41845
+        }
+      },
+      {
+        "area": "home",
+        "said": "set the heat to 68",
+        "want": [
+          "set_thermostat"
+        ],
+        "pruned": {
+          "called": [
+            "set_thermostat"
+          ],
+          "error": "",
+          "s": 4.8,
+          "tokens": 1135,
+          "on_shortlist": true
+        },
+        "fixed": {
+          "called": [],
+          "error": "",
+          "s": 4.1,
+          "tokens": 595,
+          "reachable": false
+        },
+        "all": {
+          "called": [],
+          "error": "RuntimeError: local model answered 400: {\"error\":{\"message\":\"request (38528 tokens) exceeds the available context size (4096 tokens), try increasing it\",\"type\":",
+          "s": 0.4,
+          "tokens": 41845
+        }
+      },
+      {
+        "area": "home",
+        "said": "put the house in away mode",
+        "want": [
+          "set_house_mode"
+        ],
+        "pruned": {
+          "called": [
+            "set_house_mode"
+          ],
+          "error": "",
+          "s": 4.0,
+          "tokens": 1169,
+          "on_shortlist": true
+        },
+        "fixed": {
+          "called": [
+            "set_house_mode"
+          ],
+          "error": "",
+          "s": 3.1,
+          "tokens": 743,
+          "reachable": true
+        },
+        "all": {
+          "called": [],
+          "error": "RuntimeError: local model answered 400: {\"error\":{\"message\":\"request (38527 tokens) exceeds the available context size (4096 tokens), try increasing it\",\"type\":",
+          "s": 0.4,
+          "tokens": 41845
+        }
+      },
+      {
+        "area": "home",
+        "said": "when did I last change the furnace filter",
+        "want": [
+          "home_maintenance"
+        ],
+        "pruned": {
+          "called": [
+            "house_manual"
+          ],
+          "error": "",
+          "s": 5.2,
+          "tokens": 1191,
+          "on_shortlist": true
+        },
+        "fixed": {
+          "called": [],
+          "error": "",
+          "s": 9.1,
+          "tokens": 585,
+          "reachable": false
+        },
+        "all": {
+          "called": [],
+          "error": "RuntimeError: local model answered 400: {\"error\":{\"message\":\"request (38529 tokens) exceeds the available context size (4096 tokens), try increasing it\",\"type\":",
+          "s": 0.4,
+          "tokens": 41845
+        }
+      },
+      {
+        "area": "mail",
+        "said": "check my inbox and sort anything new",
+        "want": [
+          "inbox_scan"
+        ],
+        "pruned": {
+          "called": [
+            "inbox_scan"
+          ],
+          "error": "",
+          "s": 3.3,
+          "tokens": 1120,
+          "on_shortlist": true
+        },
+        "fixed": {
+          "called": [],
+          "error": "",
+          "s": 6.6,
+          "tokens": 585,
+          "reachable": false
+        },
+        "all": {
+          "called": [],
+          "error": "RuntimeError: local model answered 400: {\"error\":{\"message\":\"request (38528 tokens) exceeds the available context size (4096 tokens), try increasing it\",\"type\":",
+          "s": 0.4,
+          "tokens": 41845
+        }
+      },
+      {
+        "area": "calendar",
+        "said": "what's on my calendar tomorrow",
+        "want": [
+          "calendar_events"
+        ],
+        "pruned": {
+          "called": [
+            "calendar_events"
+          ],
+          "error": "",
+          "s": 3.7,
+          "tokens": 1128,
+          "on_shortlist": true
+        },
+        "fixed": {
+          "called": [
+            "list_reminders"
+          ],
+          "error": "",
+          "s": 2.1,
+          "tokens": 585,
+          "reachable": false
+        },
+        "all": {
+          "called": [],
+          "error": "RuntimeError: local model answered 400: {\"error\":{\"message\":\"request (38527 tokens) exceeds the available context size (4096 tokens), try increasing it\",\"type\":",
+          "s": 0.4,
+          "tokens": 41845
+        }
+      },
+      {
+        "area": "calendar",
+        "said": "set a 15 minute timer",
+        "want": [
+          "set_timer"
+        ],
+        "pruned": {
+          "called": [
+            "set_timer"
+          ],
+          "error": "",
+          "s": 5.5,
+          "tokens": 1180,
+          "on_shortlist": true
+        },
+        "fixed": {
+          "called": [
+            "set_timer"
+          ],
+          "error": "",
+          "s": 3.9,
+          "tokens": 663,
+          "reachable": true
+        },
+        "all": {
+          "called": [],
+          "error": "RuntimeError: local model answered 400: {\"error\":{\"message\":\"request (38528 tokens) exceeds the available context size (4096 tokens), try increasing it\",\"type\":",
+          "s": 0.4,
+          "tokens": 41845
+        }
+      },
+      {
+        "area": "tasks",
+        "said": "the car registration is due March 3rd, count it down",
+        "want": [
+          "key_date_add"
+        ],
+        "pruned": {
+          "called": [
+            "key_date_add"
+          ],
+          "error": "",
+          "s": 6.6,
+          "tokens": 1166,
+          "on_shortlist": true
+        },
+        "fixed": {
+          "called": [
+            "set_timer"
+          ],
+          "error": "",
+          "s": 4.1,
+          "tokens": 728,
+          "reachable": false
+        },
+        "all": {
+          "called": [],
+          "error": "RuntimeError: local model answered 400: {\"error\":{\"message\":\"request (38534 tokens) exceeds the available context size (4096 tokens), try increasing it\",\"type\":",
+          "s": 0.4,
+          "tokens": 41845
+        }
+      },
+      {
+        "area": "documents",
+        "said": "read my notes file on the kitchen remodel",
+        "want": [
+          "read_file"
+        ],
+        "pruned": {
+          "called": [
+            "read_file"
+          ],
+          "error": "",
+          "s": 4.6,
+          "tokens": 1154,
+          "on_shortlist": true
+        },
+        "fixed": {
+          "called": [
+            "write_note"
+          ],
+          "error": "",
+          "s": 8.7,
+          "tokens": 613,
+          "reachable": false
+        },
+        "all": {
+          "called": [],
+          "error": "RuntimeError: local model answered 400: {\"error\":{\"message\":\"request (38529 tokens) exceeds the available context size (4096 tokens), try increasing it\",\"type\":",
+          "s": 0.7,
+          "tokens": 41845
+        }
+      },
+      {
+        "area": "fitness",
+        "said": "bench 185 for 5",
+        "want": [
+          "log_set",
+          "log_workout"
+        ],
+        "pruned": {
+          "called": [
+            "log_set"
+          ],
+          "error": "",
+          "s": 6.1,
+          "tokens": 1056,
+          "on_shortlist": true
+        },
+        "fixed": {
+          "called": [],
+          "error": "",
+          "s": 5.4,
+          "tokens": 585,
+          "reachable": false
+        },
+        "all": {
+          "called": [],
+          "error": "RuntimeError: local model answered 400: {\"error\":{\"message\":\"request (38529 tokens) exceeds the available context size (4096 tokens), try increasing it\",\"type\":",
+          "s": 0.8,
+          "tokens": 41845
+        }
+      }
+    ],
+    "tokenizer_samples": {
+      "turn off the kitchen lights": {
+        "tokenizer": 1159,
+        "estimate": 1122,
+        "chars4": 981
+      },
+      "bench 185 for 5": {
+        "tokenizer": 1105,
+        "estimate": 1056,
+        "chars4": 923
+      },
+      "check my inbox and sort anything new": {
+        "tokenizer": 1125,
+        "estimate": 1120,
+        "chars4": 979
+      }
+    }
+  }
+}

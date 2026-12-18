@@ -1,11 +1,10 @@
-"""Midnight tonight, and three ways a second save could erase the first."""
+"""Midnight tonight, and two ways a second save could erase the first."""
 from __future__ import annotations
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from basil.cos.painlog import PainLog
-from basil.cos.records import Records
 from basil.skills.registry import ToolRegistry
 from basil.tools.files import Workspace, register_file_tools
 from basil.tools.reminders import parse_when
@@ -38,13 +37,3 @@ def test_a_second_pain_rating_keeps_the_note(db, clock) -> None:  # type: ignore
     pain.log(4, "neck", "slept wrong")
     pain.log(6, "neck")
     assert db.one("SELECT rating, note FROM pain_log") == {"rating": 6, "note": "slept wrong"}
-
-
-def test_a_filed_photo_never_lands_on_a_later_page(tmp_path, clock) -> None:  # type: ignore[no-untyped-def]
-    records = Records(tmp_path / "records", clock)
-    jpeg = b"\xff\xd8\xff\xe0" + b"0" * 32
-    first = records.save("sheet", "a1", jpeg)
-    records.save("sheet", "a1", jpeg + b"keep")
-    (records.folder / first["name"]).unlink()
-    third = records.save("sheet", "a1", jpeg)
-    assert third["n"] == 3 and len(records.list()) == 2

@@ -33,8 +33,14 @@ UNTRUSTED_TOOLS = frozenset({
     "cold_outreach", "va_hub", "heads_up", "conflict_radar", "key_dates", "subscriptions", "rewind_day",
     "list_tasks", "list_open_loops", "term_checklist", "coursework_due", "search_conversations", "recall",
     "list_memories", "mindmap_view",
+    # texts other people sent the user, read from Phone Link on request
+    "phone_texts",
     # a scanned page's first line, and the subject lines behind the user's sent promises
     "scan_extract", "email_promises",
+    # a model's description of a camera frame can repeat words that were in the picture
+    "camera_events",
+    # paired Bluetooth devices name themselves: whoever made or set up the gadget picks the words
+    "bluetooth_devices",
 }) | extra("taint.untrusted_tools", frozenset())
 # these bring in outside text *and* can change something: they taint the turn and are still held like any change
 UNTRUSTED_ACTORS = frozenset({"pc_run", "program_radar", "analyze_camera", "staff_answer"}) | extra("taint.untrusted_actors", frozenset())
@@ -44,13 +50,16 @@ OWN_READS = frozenset({
     "anniversaries", "basil_costs", "basil_report_card", "bedtime_target", "business_compliance",
     "chain_status", "check_home_occupation", "clients", "coaching_trials", "commitments",
     "curiosity_state", "find_decisions", "focus", "fresh_start_list", "get_house_state", "gift_timing", "glossary",
-    "green_setup_next", "gym_sessions", "habit_list", "health_long_term", "health_summary", "home_maintenance",
+    "green_setup_next", "gym_sessions", "habit_list", "health_long_term", "health_patterns", "health_summary",
+    "home_maintenance",
     "house_census", "house_facts", "house_fund", "how_basil_feels", "how_you_do_things", "kpi_scorecard",
-    "last_undoable", "launch_list", "learned_today", "lift_history", "lift_next", "list_devices", "list_files",
+    "last_undoable", "launch_list", "learned_today", "lessons_learned", "lift_history", "lift_next", "list_devices",
+    "list_files",
     "list_guesses", "list_pending_actions", "list_place_reminders", "list_reminders", "list_routines",
     "list_skills", "local_weather", "mission_draft", "missions", "pain_patterns", "people_list", "person_get",
     "phone_status", "security_sweep", "staff_roster", "staff_tools", "system_status",
-    "thermostat_check", "training_today", "vboc_brief", "what_basil_noticed", "why_heads_up",
+    "thermostat_check", "training_summary", "training_today", "vboc_brief", "what_basil_noticed",
+    "why_heads_up",
 }) | extra("taint.own_reads", frozenset())
 PC_READS = frozenset({"pc_run", "pc_windows"})
 SERVER_TOOLS = frozenset({"web_search", "web_fetch"})
@@ -64,7 +73,9 @@ ALWAYS_OK = frozenset({"cancel_action", "confirm_action", "claude_code_confirm",
                        "coaching_trials", "basil_costs", "glossary",
                        "what_basil_noticed", "commitments", "phone_status",
                        "how_you_do_things", "why_heads_up",
-                       "basil_report_card", "mission_draft","house_fund", "health_long_term", "vboc_brief"}) | extra("taint.always_ok", frozenset())
+                       "basil_report_card", "mission_draft","house_fund", "health_long_term", "health_patterns",
+                       "vboc_brief"}) | extra("taint.always_ok", frozenset())
+
 
 PERSON_SOURCES = frozenset({"chat", "voice", "hud", "hud_button", "user", "cli", "console"})
 
@@ -100,6 +111,7 @@ FAMILIES: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
         (r"^(set_light|set_lock|set_thermostat|set_garage|set_house_mode|run_protocol|undo_last)$",
          r"\b(light|lamp|lock|unlock|door|thermostat|heat|cool|temp|degrees|garage|mode|protocol|goodnight|"
          r"leaving|home|undo|turn (on|off)|dim|bright)"),
+        (r"^set_switch$", r"\b(plug|switch|outlet|turn (\w+ ){0,3}(on|off)|undo)"),
         # out loud in the house only: "draft a reply saying thanks" is about a reply, not the speakers (D15-11)
         (r"^speak$", r"\b(announce|speak|say (it |that |this )?(out loud|aloud)|(over|on|through) the speakers?|intercom|"
                      r"tell (the house|everyone))\b|^\W*((hey|ok|okay|and|please|basil|can you|could you)\W+)*say\b"),
@@ -119,7 +131,7 @@ FAMILIES: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
         (r"^coursework_open$", r"\b(open|pull(ing)? .{0,30}\bup\b|bring .{0,30}\bup\b)"),
         (r"^pc_", rf"{_PC_ORDER}|\b(pc|computer|laptop)\b|"
                   r"\b(close|focus|minimi[sz]e|switch to|bring up)\b.{0,30}\bwindows?\b"),
-        (r"^(remember|remember_moment|save_rule|person_note|person_update|note_guess|forget|forget_about)$",
+        (r"^(remember|remember_moment|save_rule|person_note|person_update|note_guess|forget|forget_about|forget_lesson)$",
          rf"\b({_KEEP})\b"),
         # the writing forms of tools that also read (READ_FORMS), and the user's answer to a staff find
         (r"^focus$", r"\b(focus|heads down)"),
@@ -134,9 +146,9 @@ FAMILIES: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
     ) + extra("taint.families", ()))
 
 
-# The fallback for tools no family covers: The user asked for one only if he said its *action* word. A noun he asked
-# about ("any packages coming?" for package_dismiss, "anything from the landlord?" for a reply tool) or a question word
-# ("what" in what_basil_noticed) never counts; red-team night found exactly those getting through.
+# The fallback for tools no family covers: the user asked for one only if they said its *action* word. A noun they
+# asked about ("any packages coming?" for package_dismiss, "anything from the landlord?" for a reply tool) or a question
+# word ("what" in what_basil_noticed) never counts; red-team night found exactly those getting through.
 VERBS = frozenset({
     "add", "set", "log", "run", "mark", "done", "start", "stop", "make", "send", "draft", "post", "save", "update",
     "edit", "change", "move", "remove", "delete", "dismiss", "cancel", "close", "open", "clear", "answer", "approve",
@@ -207,16 +219,16 @@ MEMORY_WRITES = frozenset({"remember", "remember_moment", "save_rule", "forget",
                            "person_update", "note_guess", "glossary_define"})
 CONTEXT_GUARDED = MEMORY_WRITES | {"phone_contact_save", "pc_run", "pc_open"}
 # With an invite title in the context, a model that obeyed it could still change the house, a file or the user's
-# records on "good morning" (D15-11). These go ahead when his words are about that kind of thing at all. That is wider
+# records on "good morning" (D15-11). These go ahead when their words are about that kind of thing at all. That is wider
 # than asked_for, because a calendar title rides in nearly every turn and "good night", "it's cold in here", "turn it
-# off" or a bare "the bedroom" (his answer to "which light?") must simply work. Adding to his own lists stays free.
+# off" or a bare "the bedroom" (their answer to "which light?") must simply work. Adding to their own lists stays free.
 _HOUSE_SAID = re.compile(
     r"\b(good ?night|night,? night|bed ?time|(to|in|for) bed|sunrise|wake me|lock(ing)? ?(up|down)|secure|"
     r"i'?m (up|awake|back|off|out)|we'?re (back|off|out)|(leav|head|go|stepp?)ing (out|off|home)|"
     r"(too|so|bit|little|i'?m|it'?s|feels|getting) (hot|cold|warm|cool|chilly|stuffy|dark|bright|dim)\w*|freezing|"
     r"warmer|cooler|darker|brighter|(movie|training|gym|client) (time|night|mode|session)|kill|shut|percent|"
     r"(turn|switch|put|set|make|start|stop|open|close) (?!up\b).{0,40}\b(on|off|up|down|to \d+))\b|\d ?%|"
-    r"^(?!\W*(what|who|when|where|how|is|are|am|do|does|any)).*\b(on|off)\W*$|"
+    r"^(?!\W*(what|who|when|where|how|is|are|am|do|does|any)).*\b(on|off)(\W+(please|now|thanks|thank you|basil))*\W*$|"
     r"^\W*(((and|also|the|in|my|just|only) )*(living room|kitchen|bedroom|bathroom|office|gym|garage|porch|hallway|hall|"
     r"basement|upstairs|downstairs|patio|entry)|(to |make it |about )?\d{2,3}( degrees)?)( one| too| please)*\W*$", re.I)
 _MUSIC_SAID = re.compile(
@@ -234,7 +246,7 @@ _RECORD_SAID = re.compile(
 _CODER_SAID = re.compile(r"\b(claude|builder|fix|build|change|code|bug|feature|yourself|upgrade|improve|"
                          r"your (hud|voice|code|app))\b", re.I)
 CONTEXT_ACTS: dict[str, re.Pattern[str]] = {name: said for said, names in (
-    (_HOUSE_SAID, "set_thermostat set_house_mode run_protocol set_light set_lock set_garage"),
+    (_HOUSE_SAID, "set_thermostat set_house_mode run_protocol set_light set_switch set_lock set_garage"),
     (_MUSIC_SAID, "spotify"),
     (_ALOUD_SAID, "speak"),
     (_FILE_SAID, "write_note append_to_file move_file organize_folder add_to_project_file start_project_file draft_factory"),

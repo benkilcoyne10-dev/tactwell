@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from . import brand
-from .voice.wakeword import WakeWordMatcher
+from .voice.wakeword import for_name
 
 # drawn by the HUD (hud/src/components/Avatar.tsx); "mark" is the product's own
 AVATARS = ("mark", "leaf", "orbit", "house", "wave", "sprout", "lantern", "owl", "moon", "kite", "pebble", "acorn")
@@ -32,7 +32,7 @@ def save(app: Any, data: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Send a name, an avatar, or skip.")
     if name is not None:
         app.db.set_setting("assistant.name", brand.set_assistant(name))
-        app.voice.wake = WakeWordMatcher(brand.assistant())
+        app.voice.wake = for_name(brand.assistant(), bool(getattr(app.settings, "wake_by_name", False)))
     if avatar is not None:
         app.db.set_setting("assistant.avatar", avatar)
     app.db.set_setting("assistant.asked", "1")

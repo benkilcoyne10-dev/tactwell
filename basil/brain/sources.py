@@ -55,7 +55,7 @@ BY_NAME: dict[str, str] = {
     "packages": "packages",
     "local_weather": "weather",
     "recall": "memory", "list_memories": "memory", "list_routines": "memory", "search_conversations": "memory",
-    "what_basil_noticed": "memory", "learned_today": "memory", "find_decisions": "memory", "list_guesses": "memory",
+    "what_basil_noticed": "memory", "learned_today": "memory", "lessons_learned": "memory", "find_decisions": "memory", "list_guesses": "memory",
     "people_list": "people", "person_get": "people",
     "get_house_state": "house", "list_devices": "house", "list_pending_actions": "house", "house_facts": "house",
     "fresh_start_list": "plan", "missions": "plan", "mission_update": "plan",

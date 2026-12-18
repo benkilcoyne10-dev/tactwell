@@ -182,10 +182,14 @@ def _room_for(state: dict[str, Any]) -> str | None:
 
 def draft_entity_map(states: list[dict[str, Any]]) -> dict[str, Any]:
     """Best-guess entity map from Home Assistant's states. Unmatched entities are listed for review."""
-    rooms: dict[str, dict[str, str]] = {}
+    from .hal.homeassistant import is_plug
+
+    rooms: dict[str, dict[str, Any]] = {}
     locks: dict[str, str] = {}
     draft: dict[str, Any] = {"rooms": rooms, "locks": locks}
     unmatched: list[str] = []
+    cameras: dict[str, str] = {}
+    switches: dict[str, str] = {}
     for s in states:
         eid = str(s.get("entity_id", ""))
         domain = eid.split(".", 1)[0]
@@ -193,14 +197,22 @@ def draft_entity_map(states: list[dict[str, Any]]) -> dict[str, Any]:
         text = _label(s)
         if domain == "light":
             room = _room_for(s)
-            if room and "light" not in rooms.get(room, {}):
-                rooms.setdefault(room, {})["light"] = eid
+            if room:
+                rooms.setdefault(room, {}).setdefault("light", []).append(eid)
             else:
                 unmatched.append(eid)
+        elif domain == "binary_sensor" and eid.endswith("_person"):  # a camera that spots people (Reolink)
+            cameras[eid.split(".", 1)[1].removesuffix("_person")] = eid
         elif domain == "binary_sensor" and attrs.get("device_class") in ("motion", "occupancy", "presence"):
             room = _room_for(s)
             if room and "motion" not in rooms.get(room, {}):
                 rooms.setdefault(room, {})["motion"] = eid
+            else:
+                unmatched.append(eid)
+        elif domain == "switch" and (attrs.get("device_class") == "outlet" or re.search(r"plug|outlet", text)):
+            name = re.sub(r"_(plug|outlet|switch)$", "", eid.split(".", 1)[1])
+            if is_plug(text, eid) and name not in switches:
+                switches[name] = eid
             else:
                 unmatched.append(eid)
         elif domain == "lock":
@@ -218,6 +230,13 @@ def draft_entity_map(states: list[dict[str, Any]]) -> dict[str, Any]:
             draft.setdefault("thermostat", eid)
         elif domain == "input_select" and "mode" in text:
             draft.setdefault("house_mode", eid)
+    for entry in rooms.values():
+        if len(entry.get("light", [])) == 1:
+            entry["light"] = entry["light"][0]
+    if cameras:
+        draft["cameras"] = cameras
+    if switches:
+        draft["switches"] = switches
     draft["_unmatched"] = sorted(unmatched)
     draft["_about"] = ("Draft made by Basil from Home Assistant's devices. Check each mapping, fix any that are "
                        "wrong, delete this _about and _unmatched, then save as config/ha_entities.json.")
@@ -279,10 +298,12 @@ async def checklist(app: Any) -> dict[str, Any]:
         steps.extend(day_one_steps(None))  # the playbook is visible before the Green arrives
 
     map_path = Path(s.ha_entity_map)
+    ha_cams = 0
     if map_path.is_file():
         try:
             entity_map = json.loads(map_path.read_text(encoding="utf-8"))
             mapped = len(entity_map.get("rooms", {})) + len(entity_map.get("locks", {}))
+            ha_cams = len(entity_map.get("camera_images", {}))
             steps.append(_step("entity_map", "Basil's device map", "done", f"{map_path} ({mapped} rooms and locks)"))
         except ValueError as exc:
             steps.append(_step("entity_map", "Basil's device map", "warn", f"{map_path} is not valid JSON: {exc}"))
@@ -298,10 +319,12 @@ async def checklist(app: Any) -> dict[str, Any]:
                        "done" if s.effective_autonomy != "act" or s.hardware_mode != "live" else "warn",
                        f"BASIL_AUTONOMY={s.autonomy} (with real hardware: {'suggest' if s.autonomy == 'auto' else s.autonomy})",
                        "'auto' suggests instead of acting once HARDWARE_MODE=live, which is the safe default."))
-    cams = len(s.rtsp_cameras) + (1 if s.frigate_url else 0)
+    cams = len(s.rtsp_cameras) + (1 if s.frigate_url else 0) + ha_cams
     steps.append(_step("cameras", "Cameras", "done" if cams else "todo",
-                       f"{len(s.rtsp_cameras)} RTSP streams" + (", Frigate" if s.frigate_url else ""),
-                       "Reolink: set RTSP_CAMERAS=porch=rtsp://user:pass@camera-ip:554/Preview_01_sub in .env "
+                       f"{len(s.rtsp_cameras)} RTSP streams" + (", Frigate" if s.frigate_url else "")
+                       + (f", {ha_cams} from Home Assistant" if ha_cams else ""),
+                       "Reolink: add Home Assistant's Reolink integration and list each camera under camera_images "
+                       "in config/ha_entities.json. Or set RTSP_CAMERAS=porch=rtsp://user:pass@camera-ip:554/Preview_01_sub in .env "
                        "(Preview_01_main is the full-resolution stream) and pip install opencv-python, or run "
                        "Frigate."))
     live = s.hardware_mode == "live"

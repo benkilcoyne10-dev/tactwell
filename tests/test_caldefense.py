@@ -39,6 +39,8 @@ class Plan:
     def cached(self, today: Any = None) -> dict[str, Any]:
         return self.p
 
+    current = cached
+
 
 HOLD = {"id": "mission-garden-club-2026-12-02", "kind": "mission", "title": "Signature outing",
         "start": at(2, 9), "end": at(2, 11), "state": "accepted"}
@@ -97,6 +99,10 @@ async def test_heads_up_reads_the_cached_scan() -> None:
     items = d.heads_up(NOW)
     assert len(items) == 1 and items[0]["kind"] == "conflict" and items[0]["tone"] == "warn"
     assert items[0]["key"].startswith("caldefense:")
+    # the morning card drops the line once the block is over
+    assert items[0]["ends"] == d._last["clashes"][0]["end"] and datetime.fromisoformat(items[0]["ends"]).tzinfo
+    assert items[0]["short"].startswith("Something landed on your ")
+    assert not items[0]["short"].endswith(" block")  # it names the day
     for word in ("stale", "broken", "neglected"):
         assert word not in items[0]["text"].lower()
 

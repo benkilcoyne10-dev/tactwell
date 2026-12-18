@@ -11,6 +11,7 @@ from basil.app import BasilApp
 from basil.brain.persona import WIT_SETTING
 from basil.server import create_app
 from basil.switchboard import DEVICE, PREFIX, SERVER
+from basil.voice.tts import ElevenLabsTTS, KokoroLocalTTS
 from tests.conftest import FakeAnthropic
 
 
@@ -161,3 +162,87 @@ def test_nothing_on_the_page_can_open_or_unlock() -> None:
     text: Any = json.dumps(SERVER).lower() + json.dumps(DEVICE).lower()
     assert "never opens it" in text and "always waits for your yes" in text
     assert not any(k in SERVER for k in ("unlock", "disarm", "open_garage"))
+
+
+async def test_house_sensor_switches_apply_live(app) -> None:  # type: ignore[no-untyped-def]
+    app.switchboard.set("door_open_alert", 20)
+    assert app.rules.door_open_minutes == 20
+    app.switchboard.set("sensor_lights", "off")
+    assert app.motion_lights.enabled is False and app.switchboard.values()["sensor_lights"] == "off"
+    app.hardware.home.map = {"light_default": {"brightness_pct": 30, "color_temp_kelvin": 2400}}
+    app.switchboard.set("glow", 45)
+    assert app.hardware.home.map["light_default"] == {"brightness_pct": 45, "color_temp_kelvin": 2400}
+
+
+async def test_telling_basil_where_the_edifier_went_sets_its_room(app) -> None:  # type: ignore[no-untyped-def]
+    from basil.switchboard import mic_for_room
+
+    assert [mic_for_room(r) for r in ("the kitchen", "Living_Room", "my office", "garage gym", "attic")] == \
+        ["tablet", "tablet", "pc", "none", None]
+    out = await app.registry.execute("speaker_room", {"room": "kitchen"})
+    assert not out.is_error and app.switchboard.values()["music_near"] == "tablet"
+    out = await app.registry.execute("speaker_room", {"room": "attic"})
+    assert "can't place" in out.content and app.switchboard.values()["music_near"] == "tablet"
+
+
+async def test_backup_voice_applies_to_the_local_voice_and_survives_a_restart(app) -> None:  # type: ignore[no-untyped-def]
+    local = KokoroLocalTTS("model.onnx", "voices.bin")  # never loaded: only its voice name is set
+    app.tts.fallback = local
+    assert app.switchboard.values()["backup_voice"] == "george"
+    app.switchboard.set("backup_voice", "Lewis")
+    assert local.voice == "bm_lewis" and app.switchboard.values()["backup_voice"] == "lewis"
+    local.voice = "bm_george"
+    assert "backup_voice" in app.switchboard.apply_saved()
+    assert local.voice == "bm_lewis"
+    with pytest.raises(ValueError):
+        app.switchboard.set("backup_voice", "emma")
+
+
+async def test_cloud_voice_lists_the_accounts_voices_switches_and_survives_a_restart(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    cloud = ElevenLabsTTS("k", "id-fred")
+    app.tts.backend = cloud
+
+    async def voices() -> dict[str, str]:
+        return {"frederick": "id-fred", "george": "id-george"}
+
+    monkeypatch.setattr(cloud, "voices", voices)
+    assert not any(r["key"] == "cloud_voice" for r in app.switchboard.page()["server"])  # not listed yet
+    await app.switchboard.load_cloud_voices()
+    row = app.switchboard.page()["server"][0]
+    assert (row["key"], row["value"], row["choices"]) == ("cloud_voice", "frederick", ["frederick", "george"])
+    app.switchboard.set("cloud_voice", "George")
+    assert cloud.voice_id == "id-george" and app.tts.lines is None
+    cloud.voice_id = "id-fred"
+    assert "cloud_voice" in app.switchboard.apply_saved() and cloud.voice_id == "id-george"
+    with pytest.raises(ValueError):
+        app.switchboard.set("cloud_voice", "nobody")
+
+
+async def test_cloud_voice_list_failing_leaves_settings_without_the_row(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    cloud = ElevenLabsTTS("k", "id-fred")
+    app.tts.backend = cloud
+
+    async def voices() -> dict[str, str]:
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(cloud, "voices", voices)
+    await app.switchboard.load_cloud_voices()
+    assert not any(r["key"] == "cloud_voice" for r in app.switchboard.page()["server"])
+
+
+async def test_voice_sample_is_returned_to_the_screen_and_a_failure_says_so(app, api, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    cloud = ElevenLabsTTS("k", "id-fred")
+    app.tts.backend = cloud
+
+    async def good(text: str) -> tuple[bytes, str]:
+        return b"wav", "audio/wav"
+
+    monkeypatch.setattr(cloud, "synthesize", good)
+    res = await api.post("/api/settings/voice-sample", json={})
+    assert res.status == 200 and (await res.json()) == {"audio_b64": "d2F2", "mime": "audio/wav"}
+
+    async def bad(text: str) -> tuple[bytes, str]:
+        raise RuntimeError("out of credits")
+
+    monkeypatch.setattr(cloud, "synthesize", bad)
+    assert (await api.post("/api/settings/voice-sample", json={})).status == 400

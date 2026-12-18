@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from ..events import Event
+from ..localpack import own
 from .store import MindMapStore
 
 log = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ log = logging.getLogger(__name__)
 OTHER = "Other"
 STOPWORDS = {"about", "after", "before", "first", "their", "there", "these", "where", "which", "while", "would",
              "asked", "email", "reply", "sent", "until", "check", "waiting", "still", "today", "calendar"}
-DEFAULT_KEYWORDS: dict[str, tuple[str, ...]] = {
+DEFAULT_KEYWORDS: dict[str, tuple[str, ...]] = own("mindmap.keywords", None) or {
     "home": ("house", "mortgage", "rent", "landlord", "repair", "furniture", "appliance", "moving", "garden"),
     "work": ("job", "interview", "meeting", "client", "invoice", "project plan", "recruiter", "resume", "hiring"),
     "learning": ("class", "course", "essay", "module", "exam", "assignment", "homework", "study", "lecture"),

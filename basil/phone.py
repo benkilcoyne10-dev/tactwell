@@ -12,11 +12,12 @@ import io
 import json
 import secrets
 import shutil
+import subprocess
 from typing import Any
 from urllib.parse import quote
 
+from .claude_runner import clean_env
 from . import vault
-from .presence import communicate
 
 SAVED_SETTING = "auth.api_token"  # a token made by "Connect a phone", sealed (basil/vault.py); .env's own one wins
 DOWNLOAD = "https://tailscale.com/download"
@@ -32,12 +33,12 @@ async def _run(*args: str, timeout: float = 6.0) -> tuple[int, str]:
     exe = find_tailscale()
     if exe is None:
         return 127, "tailscale is not installed"
-    try:
-        proc = await asyncio.create_subprocess_exec(exe, *args, stdin=asyncio.subprocess.DEVNULL,
-                                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
-        out = await communicate(proc, timeout)
-        return proc.returncode or 0, out.decode("utf-8", "replace")
-    except asyncio.TimeoutError:
+    try:  # started on a worker thread: Windows can take a second to start a program, and the loop must not wait
+        done = await asyncio.to_thread(subprocess.run, [exe, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT, timeout=timeout,
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=clean_env())
+        return done.returncode, done.stdout.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
         return 124, "timed out"
     except OSError as exc:
         return 1, str(exc)
