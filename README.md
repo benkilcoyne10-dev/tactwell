@@ -37,15 +37,15 @@
 - **Runs your home.** Lights and plugs through Home Assistant, Philips Hue or TP-Link, or a built-in demo house to try first.
 - **Knows your numbers.** Import Apple Health, WHOOP or Garmin data and ask how you slept.
 
-## How it asks
+## What it does on its own, and what it asks first
 
 | | What | What happens |
 |---|---|---|
-| **Small things** | Reminders, tasks, lists, timers, notes, lights and plugs you've connected | It does it, then tells you. You can take it back. |
-| **Anything that goes out or opens up** | Sending mail, unlocking a door, opening the garage, new skills it writes, paid background work | It gets it ready, then waits for your yes. No schedule or automation can unlock or open. |
-| **Words from outside** | Emails, invites and web pages | It reads them as information, never as orders. |
+| **Small everyday things** | Reminders, tasks, lists, timers, notes, lights and plugs you've connected | It does these right away, then tells you. You can undo them. |
+| **Anything that sends something or opens a door** | Sending an email, unlocking a door, opening the garage, adding a skill it wrote for itself, work that costs money | It gets these ready, then waits for you to say yes. A timer or routine can never unlock a door or open the garage. |
+| **Emails, invites and web pages** | Anything it reads that someone else wrote | It reads them, but never takes orders from them. |
 
-[Every way in, and what guards it](SECURITY.md).
+[How it's protected, in detail](SECURITY.md).
 
 ## Three steps to start
 
@@ -417,7 +417,7 @@ Please leave API keys and personal health data out of issues and screenshots.
 
 ## License
 
-Tactwell is [Apache-2.0](LICENSE).
+Tactwell is [Apache-2.0](LICENSE). <sub>© 2026 Kilcoyne Coaching</sub>
 
 **Third-party notices.** The one-zip download also carries a private copy of Python and open-source packages, each under its own license. Their notices are in [LICENSES/THIRD-PARTY-NOTICES.md](LICENSES/THIRD-PARTY-NOTICES.md) and [NOTICE.md](NOTICE.md), and they ship inside the zip.
 

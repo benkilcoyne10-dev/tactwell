@@ -1,5 +1,7 @@
 # Notices
 
+Copyright 2026 Kilcoyne Coaching
+
 Tactwell's own code (code name Basil) is licensed under the Apache License 2.0 (see `LICENSE`).
 
 The one-zip Windows download also carries Python, Python packages and the built dashboard. Their notices are in
