@@ -91,7 +91,7 @@ There's no Mac version yet. There's no phone app in a store: you open Tactwell i
 ## What's in the beta
 
 **Tactwell's builder has beta tested it every day since day one, on a real Windows PC.** On top of that, each release's clean install is run by script in a Windows Sandbox, and it's tested on Linux and in demo mode.
-Voice was tried with computer voices and recordings of one speaker. Some devices, like Hue, TP-Link and Garmin, have only been tested with stand-ins so far. That's what the beta is for. See [what has and hasn't been checked](INSTALL.md#whats-been-checked-and-what-hasnt).
+Voice was tried with computer voices and recordings of one speaker. Some devices, like Hue, TP-Link and Garmin, have only been tested with stand-ins so far. That's what the beta is for. See [what has and hasn't been checked](docs/INSTALL.md#whats-been-checked-and-what-hasnt).
 
 <table>
   <tr>
@@ -159,7 +159,7 @@ Voice was tried with computer voices and recordings of one speaker. Some devices
 
 No Python or Node.js needed for this zip. With no API key, the app shows **Claude** selected: choose **Local** for free chat.
 
-**Already on an earlier beta?** Close Tactwell, extract the new zip over the same folder (replace files), then run **Install Tactwell.cmd** again. Your name, look, tasks, reminders and health data stay. Extracting into a new folder gives an empty install. The upgrade from 0.1.2 was tested by script in a clean Windows Sandbox. From 0.1.3 on, the one-click install checks for a newer version once a day and installs it the next time Tactwell starts, only if its signature checks out; see [Updates](INSTALL.md#updates). That was tested by script in a clean Windows Sandbox with stand-in versions, not with a real release yet.
+**Already on an earlier beta?** Close Tactwell, extract the new zip over the same folder (replace files), then run **Install Tactwell.cmd** again. Your name, look, tasks, reminders and health data stay. Extracting into a new folder gives an empty install. The upgrade from 0.1.2 was tested by script in a clean Windows Sandbox. From 0.1.3 on, the one-click install checks for a newer version once a day and installs it the next time Tactwell starts, only if its signature checks out; see [Updates](docs/INSTALL.md#updates). That was tested by script in a clean Windows Sandbox with stand-in versions, not with a real release yet.
 
 <details>
 <summary><b>The PowerShell way</b></summary>
@@ -176,14 +176,14 @@ Download **tactwell-beta-test-728b4b11.zip** from the [release page](https://git
    If Windows blocks the script, run `powershell -ExecutionPolicy Bypass -File .\start.ps1` once instead. That applies to this one command only and changes no setting on your PC.
 3. Open **http://127.0.0.1:8765** in your browser.
 
-The full steps are in [INSTALL.md](INSTALL.md#windows-setup).
+The full steps are in [INSTALL.md](docs/INSTALL.md#windows-setup).
 
 </details>
 
 <details>
 <summary><b>From source, for developers</b></summary>
 
-Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.ps1` in PowerShell. This route was tried on one clean Windows 11 PC, with Python 3.14 and Node 26. The full guide, settings and optional extras are in [INSTALL.md](INSTALL.md).
+Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.ps1` in PowerShell. This route was tried on one clean Windows 11 PC, with Python 3.14 and Node 26. The full guide, settings and optional extras are in [INSTALL.md](docs/INSTALL.md).
 
 </details>
 
@@ -409,7 +409,7 @@ On the [v0.2.2.1-beta.1 release page](https://github.com/benkilcoyne10-dev/tactw
 
 ## Contributing
 
-The most useful help right now is beta feedback. [Open an issue](../../issues/new/choose) with what you did, what you expected and what happened. For code changes, see [CONTRIBUTING.md](CONTRIBUTING.md).
+The most useful help right now is beta feedback. [Open an issue](../../issues/new/choose) with what you did, what you expected and what happened. For code changes, see [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 Please leave API keys and personal health data out of issues and screenshots.
 
@@ -421,4 +421,4 @@ Tactwell is [Apache-2.0](LICENSE).
 
 **Third-party notices.** The one-zip download also carries a private copy of Python and open-source packages, each under its own license. Their notices are in [LICENSES/THIRD-PARTY-NOTICES.md](LICENSES/THIRD-PARTY-NOTICES.md) and [NOTICE.md](NOTICE.md), and they ship inside the zip.
 
-More docs: [INSTALL.md](INSTALL.md) (full guide) · [PRIVACY.md](PRIVACY.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md)
+More docs: [INSTALL.md](docs/INSTALL.md) (full guide) · [PRIVACY.md](PRIVACY.md) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md)
