@@ -74,7 +74,7 @@ export function Clock({ now, night }: { now: Date; night: boolean }) {
   const ampm = now.getHours() < 12 ? "AM" : "PM";
   return (
     <div className={night ? "text-night/60" : ""}>
-      <div className="deck-display text-[clamp(80px,min(14vw,22vh),196px)] leading-[0.85] tracking-[-0.04em]">
+      <div data-clock className="deck-display text-[clamp(80px,min(14vw,22vh),196px)] leading-[0.85] tracking-[-0.04em]">
         {hm}<span className="ml-3 align-top text-[0.2em] font-medium tracking-normal opacity-60">{ampm}</span>
       </div>
       <div className={`mt-3 text-[clamp(16px,1.8vw,24px)] ${night ? "opacity-60" : "text-dim"}`}>

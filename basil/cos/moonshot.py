@@ -187,7 +187,7 @@ def spoken(d: dict[str, Any]) -> str:
     by = f" by {date.fromisoformat(d['deadline']):%b} {date.fromisoformat(d['deadline']).day}" if d["deadline"] else ""
     vs = f" It competes with {', '.join(d['competes_with'])}." if d["competes_with"] else ""
     return (f"Draft mission: {d['name']}{by}. {d['outcome']} First three moves: {moves}.{vs} "
-            "Say yes on the Missions page to take it on.")
+            "Say yes and it goes on the Missions page.")
 
 
 def register_moonshot_tools(registry: Any, shot: Moonshot) -> None:

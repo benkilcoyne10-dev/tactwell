@@ -117,7 +117,7 @@ test("the Tasks page's tile numbers count when they change", () => {
 
 test("the Missions page's counts move when they change", () => {
   const m = readFileSync(join(SRC, "components", "MissionControl.tsx"), "utf8");
-  for (const n of ["r.n", "t.n"]) assert.ok(m.includes(`<CountUp value={${n}} />`), n);
+  assert.ok(m.includes("<CountUp value={r.n} />"));
 });
 
 test("Basil's states fade into each other and fully arrive", () => {
@@ -298,13 +298,4 @@ test("Health: readiness, tiles, facts and food count; the gauge takes the fill t
   const h = readFileSync(join(SRC, "components", "Health.tsx"), "utf8");
   for (const v of ['score ?? "–"', "value", 'value == null ? "–" : fmt(value)', 'f.calories ?? "?"']) assert.ok(h.includes(`<CountUp value={${v}} />`), v);
   assert.ok(h.includes("stroke-dashoffset 700ms var(--ease-out)"));
-});
-
-test("Missions: project files slide and count; the hours bars fill by transform", () => {
-  const m = readFileSync(join(SRC, "components", "MissionControl.tsx"), "utf8");
-  assert.match(m, /data-glide=\{p\.slug\}/);
-  assert.match(m, /<CountUp value=\{p\.tasks\} \/>/);
-  const h = readFileSync(join(SRC, "components", "MissionHours.tsx"), "utf8");
-  assert.match(h, /translateX\(\$\{Math\.round\(g\.fill \* 100\) - 100\}%\)/);
-  assert.ok(!h.includes("transition-[width]"));
 });

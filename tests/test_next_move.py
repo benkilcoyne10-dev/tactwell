@@ -127,3 +127,10 @@ def test_the_engine_puts_a_next_move_on_every_open_mission(db):
     assert coaching["next_move"]["source"] == "the coaching CRM"
     for r in board["missions"]:
         assert "next_move" in r
+
+
+def test_a_slow_goal_is_not_asked_for_today():
+    slow = _row(status="on_track", value=1, target=24, unit="books", pace={"need_per_day": 0.06})
+    fast = _row(status="on_track", value=18, target=120, unit="miles", pace={"need_per_day": 0.7})
+    assert next_move(slow, TODAY)["move"] == "1 more book, on the way to 24"
+    assert next_move(fast, TODAY)["move"] == "1 more mile today, on the way to 120"

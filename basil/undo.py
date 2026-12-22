@@ -40,7 +40,7 @@ KEEP = 50                    # journal rows kept
 ROWS = {"player_notes": ("id",), "indicator_log": ("id",), "pain_tags": ("day", "tag"),
         "testimonials": ("client_id", "name", "permission", "words"), "referral_asks": ("client_id", "name")}
 KINDS = ("house", "reminder_cancel", "reminder_restore", "reminder_move", "reminder_move_many", "reminder_pause", "reminder_rename", "loop_reopen", "loop_drop", "task_reopen", "task_park", "task_rename", "task_due",
-         "setting", "term_books", "bookmark", "row", "birthday", "blocked")
+         "setting", "term_books", "bookmark", "row", "birthday", "calendar", "blocked")
 _UNDO_PHRASES = {"undo", "undo that", "undo it", "undo the last thing", "undo last", "undo the last one",
                  "undo what you just did", "take that back", "reverse that", "put it back", "put it back how it was",
                  "never mind undo that", "nevermind undo that", "scratch that undo it"}
@@ -160,6 +160,7 @@ class UndoJournal:
         self.reminders = reminders
         self.loops = loops
         self.board: Any = None  # set by the app
+        self.google: Any = None  # set by the app: takes back a calendar event
         self.after_undo: Callable[[int], str | None] | None = None  # may add one line (the autonomy ladder)
         self._time = time_fn
         self.db.conn.executescript(SCHEMA)
@@ -281,6 +282,11 @@ class UndoJournal:
         return {"undone": True, "id": entry["id"], "label": entry["label"], "text": text}
 
     async def _run(self, kind: str, inv: dict[str, Any], label: str) -> str:
+        if kind == "calendar":  # an event it added: cancelled, so it goes to Google's bin
+            if self.google is None:
+                raise RuntimeError("the calendar isn't connected")
+            await self.google.update_event(inv["event_id"], {"status": "cancelled"})
+            return f"Done. I took {label} off again."
         if kind == "house":
             return await self._run_house(inv)
         if kind == "reminder_cancel":

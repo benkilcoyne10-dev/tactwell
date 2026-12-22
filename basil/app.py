@@ -969,6 +969,7 @@ class BasilApp:
         # "undo": every reversible thing Basil does leaves its way back here (never an unlock or an open)
         self.undo = UndoJournal(self.db, self.bus, self.hardware.home, self.reminders, self.loops)
         self.undo.board = self.board
+        self.undo.google = self.google
         self.undo.after_undo = self.ladder.undone  # two undos of something unasked: ask first from then on
         self.camera_memory = CameraMemory(self.db, self.clock, bool(getattr(self.hardware, "simulated", False)),
                                           Path(self.settings.data_dir) / "camera_thumbs",
@@ -1557,6 +1558,15 @@ class BasilApp:
         self.sinceslept = SinceYouSlept(self.db, self.clock, self.missions, getattr(self, "nightshift", None))
         self.headsup.sinceslept = self.sinceslept  # type: ignore[attr-defined]  # heads-up rounds take the 10 PM baseline
         from .cos.people import SEED as SAMPLE_PEOPLE
+        from .cos.handled import Handled, register_handled_tools
+
+        # work finished before the user asks (replies written, prep notes, follow-ups) and the one thing left; never sends
+        self.handled = Handled(self.db, self.clock, bus=self.bus, google=self.google, inbox=self.inbox,
+                               watch=self.awaiting, loops=self.loops, prep=self.meetingprep, missions=self.missions,
+                               board=self.board, ladder=self.ladder, brain=self.brain, notifier=self.notifier,
+                               flags=self.flags, sign=lambda: self.settings.display_name)
+        self.briefing.__dict__.setdefault("extra_facts", {})["handled_for_you"] = self.handled.brief_fact
+        register_handled_tools(self.registry, self.handled)
         from .cos.people import People, register_people_tools
 
         self.people = People(self.db, self.clock, seed=SAMPLE_PEOPLE if self.settings.sample_data else ())  # birthdays, gift ideas, last talked; nudges only if asked
@@ -2210,6 +2220,11 @@ class BasilApp:
                 said = missions.answer(text)
                 if said:
                     return said
+            handled = getattr(self, "handled", None)
+            if handled is not None:  # "what did you handle?", "what's left for me?": instant
+                handled_said = handled.answer(text)
+                if handled_said:
+                    return handled_said
             slept = getattr(self, "sinceslept", None)
             if slept is not None and self.flags.is_on("23-since-you-slept"):  # "what moved overnight?": instant
                 slept_said = slept.answer(text)
@@ -2515,7 +2530,10 @@ class BasilApp:
                 from .integrations.google import register_google_write_tools
 
                 register_google_write_tools(self.registry, self.google, self._gate_google_write,
-                                            tz=self.clock.tz.key if hasattr(self.clock.tz, "key") else "")
+                                            tz=self.clock.tz.key if hasattr(self.clock.tz, "key") else "",
+                                            at_once=lambda: self.ladder.may_act("calendar_adds")
+                                            and not self.confirmations.pin_required,
+                                            journal=lambda: getattr(self, "undo", None))
         self.skills.register_tools()
 
     def _lift_readiness(self) -> float | None:
@@ -3643,6 +3661,7 @@ class BasilApp:
             self._startup_task = asyncio.get_running_loop().create_task(self._startup_check(), name="startup-check")
             self._begin(self.packages.start)
             self._begin(self.awaiting.start)
+            self._begin(self.handled.start)  # every 10 min: finishes small work, never sends
             self._begin(self.utilities.start)
             self._begin(self.utilitybills.start)
             self._begin(self.subscriptions.start)
@@ -3877,7 +3896,7 @@ class BasilApp:
                         self.station_health, self.power, self.screens, self.milestones, self.leaveby, self.travelcard, self.staff,
                         self.pricewatch, self.pagewatch, self.missionteams, self.programradar, self.namegrowth, self.nightshift, self.flightwatch, self.conditional,
                         self.bluetooth, self.garmin_sync, self.receipts, self.netwatch, self.claude_watch, self.surround,
-                        self.localeval, self.jobradar, self.skillwriter, self.silent):
+                        self.localeval, self.jobradar, self.skillwriter, self.silent, self.handled):
             try:
                 if service is not None:
                     await service.stop()

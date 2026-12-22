@@ -1779,6 +1779,14 @@ def create_app(basil: BasilApp) -> web.Application:
             return _error("month is YYYY-MM")
         return _json(basil.letters.view(month or None))
 
+    async def handled_get(request: web.Request) -> web.Response:
+        return _json(basil.handled.view())
+
+    async def handled_done(request: web.Request) -> web.Response:
+        if not basil.handled.close(int(request.match_info["id"])):
+            return _error("That one is already off the list.", 404)
+        return _json(basil.handled.view())
+
     async def since_slept_seen(request: web.Request) -> web.Response:
         basil.sinceslept.mark_seen()
         return _json(basil.sinceslept.band())
@@ -2382,6 +2390,8 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_get("/api/horizon", horizon_get)
     r.add_get("/api/since-slept", since_slept_get)
     r.add_post("/api/since-slept/seen", since_slept_seen)
+    r.add_get("/api/handled", handled_get)
+    r.add_post("/api/handled/{id:\\d+}/done", handled_done)
     r.add_get("/api/mission-hours", mission_hours_get)
     r.add_get("/api/mission-hours/trade", hour_trade_get)
     r.add_post("/api/mission-hours/trade", hour_trade_post)

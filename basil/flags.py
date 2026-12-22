@@ -42,8 +42,8 @@ SWITCHES: dict[str, dict[str, Any]] = {
     "23-package-check": {"label": "Package vulnerability check (optional)", "off": "When on, once a week the name and version of every installed Python package and of the screen's npm packages is sent to api.osv.dev. Off: nothing is sent. New installs start with this off.", "routes": []},
     "23-watch-any-page": {"label": "Page watches", "off": "Basil stops checking the pages you asked him to watch. "
                           "The watches are kept and pick up again when it's back on.", "routes": ["/api/page-watches"]},
-    "23-project-files": {"label": "Project files", "off": "Hides the Project files card. The folders and Basil's "
-                         "project tools stay.", "routes": ["/api/projects"]},
+    "23-project-files": {"label": "Project files", "off": "Turns off the project files page data. The folders and "
+                         "Basil's project tools stay.", "routes": ["/api/projects"]},
     "23-one-conversation-everywhere": {"label": "One conversation", "off": "Phone voice, chat and the wall tablets "
                                        "go back to separate conversations, and a chat opens empty. Nothing is "
                                        "deleted.", "routes": ["/api/thread"]},
@@ -58,8 +58,7 @@ SWITCHES: dict[str, dict[str, Any]] = {
                                    "routes": ["/api/client-report"]},
     "23-skill-writer": {"label": "Skill writer", "off": "Basil stops writing skills from what you do by hand. Skills already written stay.",
                         "routes": []},
-    "23-network-map-for-the-missions": {"label": "Network map", "off": "Hides the network card on Missions and "
-                                        "\"who can help with…\" goes back to the brain. Nobody's record changes.",
+    "23-network-map-for-the-missions": {"label": "Network map", "off": "\"Who can help with…\" goes back to the brain. Nobody's record changes.",
                                         "routes": ["/api/network"]},
     "23-wakes-when-you-walk-up": {"label": "Wakes when you walk up", "off": "The station tablet stops using its "
                                   "front camera; the screen stays at full brightness and wakes on touch and house "
@@ -67,8 +66,7 @@ SWITCHES: dict[str, dict[str, Any]] = {
     "23-since-you-slept": {"label": "Since you slept", "off": "Hides the morning band of what moved overnight and "
                            "\"what moved overnight?\" goes back to the brain. The 10 PM readings stay.",
                            "routes": ["/api/since-slept"]},
-    "23-hours-into-missions": {"label": "Hours into missions", "off": "Hides the hours-this-week card on Missions "
-                               "and \"where did my hours go?\" goes back to the brain.",
+    "23-hours-into-missions": {"label": "Hours into missions", "off": "\"Where did my hours go?\" goes back to the brain.",
                                "routes": ["/api/mission-hours"]},
     "23-captain-s-log": {"label": "Captain's log", "off": "Hides the captain's log on Memory, stops dictation, "
                          "and \"what did I do last Tuesday?\" goes back to the brain. Entries already written stay.",
@@ -79,6 +77,9 @@ SWITCHES: dict[str, dict[str, Any]] = {
                                 "summary in one go; bets you already took stay taken.", "routes": []},
     "21-what-i-keep": {"label": "What I keep", "off": "Hides What I keep and refuses its export and delete.",
                        "routes": ["/api/keep"]},
+    "24-handled-for-you": {"label": "Handled for you", "off": "Hides the card on Today and stops writing replies, "
+                           "follow-ups and prep notes ahead of time. What is already written stays.",
+                           "routes": ["/api/handled"]},
     "23-guest-protocol": {"label": "Guest mode", "off": "Takes the guest curtain down and \"guest mode\" goes "
                           "back to the brain.", "routes": ["/api/guest"]},
 }

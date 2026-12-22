@@ -49,7 +49,7 @@ KINDS: dict[str, tuple[str, str, str]] = {
 # Exact tool names first (the category alone is too coarse for these)...
 BY_NAME: dict[str, str] = {
     "calendar_events": "calendar", "conflict_radar": "calendar", "coursework_due": "calendar",
-    "email_summary": "email", "awaiting_replies": "email", "follow_up_drafts": "email", "cold_outreach": "email",
+    "email_summary": "email", "awaiting_replies": "email", "follow_up_drafts": "email", "handled_for_you": "email", "cold_outreach": "email",
     "inbox_actions": "email", "inbox_scan": "email", "move_in_utilities": "email", "utility_bills": "email", "search_email": "email",
     "read_email": "email", "gmail_search": "email",
     "packages": "packages",

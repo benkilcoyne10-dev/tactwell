@@ -49,7 +49,7 @@ test("reduced motion stops loops: one CSS pass, and no SVG animate", () => {
 
 test("cards put calendar titles and locations through the street-address scrub", () => {
   const raw: [string, RegExp][] = [
-    ["MeetingPrepCard", /\{m\.title\}|\$\{m\.title\}/],
+    ["HandledCard", /\{(first|i)\.title\}/],
     ["LeaveByChip", /\{(p\.event|n\.event|r\.label)\}/],
     ["VAHubCard", /\{a\.(title|location)\}/],
     ["TravelCard", /tripSteps\(events,/],

@@ -177,6 +177,7 @@ Animate only `transform`, `opacity` and SVG stroke offsets. Nothing runs while t
 | settle | 280 ms, one 1.03 scale and back | new, or just done | a delivery, a finished habit, a fresh result |
 | breathe | 4 s loop, only on Basil's leaf while idle and visible | he's here | the orb |
 | listen / think / speak | follows the mic level / a slow turn / follows his voice level | what he's doing now | the orb |
+| become | springs of 0.45 to 1.55 stiffness per point, about 1 s to settle; an interruption bends the path, never cuts it | the same matter, in a new state | the living core |
 
 Basil is one leaf: a page change moves him from his place to his place on the next page (`transit(apply, true)`,
 `move` timing), and he gives one small wobble when he goes quiet.
@@ -197,11 +198,18 @@ Stagger at most four items, 40 ms apart. First paint shows final values: nothing
   1024 px the rest of Today is always there below the first screen, and the chip scrolls to it. Every visit to Today
   starts at rest. This morning, the one thing, the week, the health numbers and the health rings all live behind it.
 - **Spoken-to layer** (`SpokenLayer.tsx`, rules in `src/spoken.ts`): a solid surface in place of the screen
-  (`bg-ink`, no glass, no blur), the cyan core (`--color-arc`) and `HudRings` around Basil's leaf, his caption under
-  it. While it's up the page under it isn't drawn (`html[data-spoken] main { visibility: hidden }`), so nothing of
+  (`bg-ink`, no glass, no blur), the living core (`MindCore.tsx`, `src/core/`) with his caption under it. While it's up the page under it isn't drawn (`html[data-spoken] main { visibility: hidden }`), so nothing of
   Today reads through and no tap can land on a button nobody can see. From 1024 px up it covers the whole screen; on
   a phone it stops above the tab bar and the talk button. On Today, the wall or monitor display and the station
   tablet.
+- **The living core**: one draw call of points on the graphics chip, no library, in a file of its own that only loads
+  when somebody is being answered. The resting clock's digits come loose, become the avatar the user picked, and settle
+  back into the time afterwards. Every shape is a reading: listening is a globe that swells with the mic, thinking is
+  its mind with the areas its running tools belong to lit, speaking is the avatar inside a ring that carries the voice,
+  and a short answer that is a time or a number is spelled out. Shapes only change where the springs pull
+  (`core/shapes.ts`); the page's own thread does nothing between state changes. It draws at most 60 pictures a second,
+  with fewer points on a phone. Reduced motion, or a screen without WebGL2, gets `HudRings` and the drawn avatar in
+  `--color-arc` instead.
 - **When:** he's heard or speaking; a voice turn in that screen's room holds it until its speaker is done; thinking alone only keeps it up; it leaves 900 ms after he's done. Never for typed
   messages, over a waiting confirmation, or in quiet hours. It never takes a tap and stops above the phone's bottom controls.
 - Never permanent, and the rest layer never goes pastel.

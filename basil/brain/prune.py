@@ -65,6 +65,7 @@ _MORE_CUES: dict[tuple[str, ...], tuple[str, ...]] = {
     ("inbox", "triage"): ("inbox_scan", "inbox_actions"),
     ("promise", "promised"): ("email_promises",),
     ("nudge", "quiet"): ("follow_up_drafts",),
+    ("handled", "handle", "finished", "left"): ("handled_for_you",),
     ("bill", "bills", "utility", "utilities", "electric", "electricity", "water", "gas"): ("utility_bills",),
     ("subscription", "subscriptions", "renewal", "renewals", "recurring"): ("subscriptions",),
     ("tax", "taxes", "w2", "1099"): ("tax_documents",),

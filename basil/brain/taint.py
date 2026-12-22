@@ -23,7 +23,7 @@ from ..cos._extra import extra
 # tools whose results carry text someone other than the user wrote
 UNTRUSTED_TOOLS = frozenset({
     "email_summary", "unopened_newsletters", "what_did_i_miss", "daily_briefing", "how_is_my_day",
-    "calendar_events", "move_in_utilities", "utility_bills", "packages", "tax_documents", "awaiting_replies", "follow_up_drafts",
+    "calendar_events", "move_in_utilities", "utility_bills", "packages", "tax_documents", "awaiting_replies", "follow_up_drafts", "handled_for_you",
     "inbox_actions", "inbox_scan", "github_scout_report", "github_scout_run",
     "staff_reports", "read_file", "search_files", "flight_status", "price_watch",
     "web_search", "web_fetch", "dossier", "spotify_now", "mission_news", "search_documents",

@@ -26,3 +26,18 @@ export function restLine(s: { alert?: string; one?: string; fact?: string;
   if (s.next) return { text: s.next.title, sub: s.next.live ? `Now · ${s.next.chip}` : `${s.next.when} · ${s.next.chip}`, warn: false };
   return s.fact ? { text: s.fact.charAt(0).toUpperCase() + s.fact.slice(1), sub: "", warn: false } : null;
 }
+
+const CHARS_PER_S = 15; // about the speed of speech; the desk speaker doesn't report where it is
+
+/** The sentence reached `elapsedS` seconds into a reply that plays outside this browser (the desk
+ *  speaker sends no captions). Stays on the last one until the reply is over. */
+export function sentenceAt(text: string, elapsedS: number): string {
+  const parts = text.match(/[^.!?…]+(?:[.!?…]+(?=\s|$)["”’)]*|[.!?…](?=\S)|$)/g)?.reduce<string[]>((out, p) => {
+    // "41.5" and "a.m." aren't ends: a piece that doesn't start after a space belongs to the one before
+    if (out.length && !/^\s/.test(p)) out[out.length - 1] += p; else out.push(p);
+    return out;
+  }, []).map((p) => p.trim()).filter(Boolean) ?? [];
+  let left = elapsedS * CHARS_PER_S;
+  for (const p of parts) { if (left < p.length) return p; left -= p.length; }
+  return parts.at(-1) ?? "";
+}

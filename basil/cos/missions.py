@@ -30,7 +30,7 @@ KEY = "missions.list"
 STATES = ("proposed", "active", "paused", "done", "dropped")
 STATUSES = ("on_track", "behind", "at_risk", "done", "unknown")
 LABEL = {"on_track": "on track", "behind": "behind", "at_risk": "at risk", "done": "done", "unknown": "no data yet"}
-EDITABLE = ("name", "outcome", "target", "deadline", "why", "people", "places", "dates", "state")
+EDITABLE = ("name", "outcome", "unit", "target", "deadline", "why", "people", "places", "dates", "state")
 # how far progress may trail the clock before a total mission is behind, then at risk
 BEHIND_GAP, RISK_GAP = 0.10, 0.25
 
@@ -51,6 +51,7 @@ NAME_SEED: dict[str, Any] = {
     "people": [], "places": [], "dates": [], "target_note": "the owner sets one when they want one"}
 NAME_ADDED = "missions.name_added"
 
+STEP_KEY = "missions.step_tasks"
 _ID = re.compile(r"[^a-z0-9]+")
 
 
@@ -80,6 +81,7 @@ def judge_rate(value: float, target: float) -> str:
 HIST_KEY = "missions.history"
 HIST_DAYS = 90        # daily readings kept per mission
 PACE_WINDOW = 21      # the trend is fitted over the last three weeks of readings
+STEADY_DAYS = 7       # a pace measured over a week or more can call a mission behind
 MIN_SPAN = 3          # a projection needs readings at least this many days apart; less is too early to say
 TREND_DAYS = 14       # the trend line the HUD draws
 CAL_TTL_S = 600       # today's calendar is re-read at most every 10 minutes
@@ -96,6 +98,22 @@ def _need_text(per_day: float) -> str:
     if per_day * 7 >= 0.95:
         return f"about {max(1, round(per_day * 7)):g} more a week"
     return f"about 1 every {max(2, round(1 / per_day))} days" if per_day > 0 else "nothing more"
+
+
+def since_recount(samples: list[tuple[date, float]]) -> list[tuple[date, float]]:
+    """The readings since the count last went down. A count of finished things only drops when the list itself was
+    rebuilt, so what came before measures a different list ("no movement" beside 7 of 8 done)."""
+    cut = 0
+    for i in range(1, len(samples)):
+        if samples[i][1] < samples[i - 1][1]:
+            cut = i
+    return samples[cut:]
+
+
+def plan_steps(m: dict[str, Any]) -> list[str]:
+    """The steps of a hand-logged mission whose target counts its plan's milestones; [] for any other mission."""
+    steps = [str(s.get("what") or "") for s in (m.get("plan") or {}).get("milestones") or [] if isinstance(s, dict)]
+    return steps if m.get("metric") == "manual" and steps and m.get("target") == len(steps) else []
 
 
 def fit_pace(samples: list[tuple[date, float]], today: date, window: int = PACE_WINDOW) -> tuple[float, int] | None:
@@ -365,6 +383,28 @@ class Missions:
         self._save(missions)
         return self.status(m)
 
+    async def sync_steps(self, tasks: Any) -> None:
+        """Keep a step mission's next step on the task board, and count a step when its task is done
+        (on the board or by voice), so nobody logs it by hand."""
+        try:
+            links = json.loads(self.db.get_setting(STEP_KEY, "") or "{}")
+        except ValueError:
+            links = {}
+        for m in self._load():
+            steps = plan_steps(m)
+            if not steps or m.get("state") != "active":
+                continue
+            done = int(m.get("value") or 0)
+            link = links.get(m["id"])  # [task id, how many steps are done once it is]
+            task = tasks.get(int(link[0])) if link else None
+            if task and task["state"] == "done" and link[1] > done:
+                done = int(link[1])
+                self.log_value(m["id"], done)
+            if done < len(steps) and (link is None or link[1] <= done):
+                task = await tasks.add(steps[done][:140], note=f"Step {done + 1} of {len(steps)}: {m['name']}")
+                links[m["id"]] = [task["id"], done + 1]
+        self.db.set_setting(STEP_KEY, json.dumps(links))
+
     # ------------------------------------------------------------------ metrics from real data
     def _today(self) -> date:
         return self.clock.now().date()
@@ -537,6 +577,10 @@ class Missions:
     def status(self, m: dict[str, Any]) -> dict[str, Any]:
         today = self._today()
         out = {k: v for k, v in m.items()}
+        steps = plan_steps(m)
+        if steps:
+            m = {**m, "unit": "steps"}
+            out["unit"] = "steps"
         reading: dict[str, Any] | None
         if m.get("metric") == "manual":
             reading = {"value": m.get("value", 0), "target": None, "detail": "logged by hand", "source": "The user"}
@@ -575,7 +619,7 @@ class Missions:
                     out["pace"] = {"per_week": avg, "basis_days": 28,
                                    "line": f"averaging {avg:g} {m['unit']} over the last 4 weeks; the target is {target:g}"}
             elif target:
-                out["pace"] = project(samples, float(value), float(target), deadline, today, str(m["unit"]))
+                out["pace"] = project(since_recount(samples), float(value), float(target), deadline, today, str(m["unit"]))
             if not target:
                 out["line"] = f"{m['name']}: {value:g} {m['unit']}; no target yet."
             elif m.get("kind") == "rate":
@@ -590,6 +634,10 @@ class Missions:
                     out["status"], out["time_used"] = judge_total(float(value), float(target), start, deadline, today)
                 if reading.get("overdue") and out["status"] == "on_track":
                     out["status"] = "behind"  # nothing late is allowed to pass as on track
+                heading = (out["pace"] or {}).get("projected")
+                if (out["status"] == "on_track" and heading is not None and heading < target
+                        and out["pace"]["basis_days"] >= STEADY_DAYS):
+                    out["status"] = "behind"  # early by the calendar, but this pace lands short
                 out["progress"] = round(min(1.0, float(value) / float(target)), 3)
                 left = f", {out['days_left']} days left" if out["days_left"] is not None and out["days_left"] >= 0 else ""
                 out["line"] = f"{m['name']}: {value:g} of {target:g} {m['unit']}{left}, {LABEL[out['status']]}."
@@ -609,6 +657,9 @@ class Missions:
         for k in ("va_next_appt", "va_next_task", "va_late", "va_evidence"):
             if (reading or {}).get(k):
                 facts[k] = reading[k]  # type: ignore[index]
+        steps = plan_steps(m)
+        if steps:
+            facts["steps"] = steps
         if m.get("kind") == "rate":
             try:
                 block = self.free_block()

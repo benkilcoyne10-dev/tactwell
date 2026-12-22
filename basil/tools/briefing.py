@@ -326,6 +326,9 @@ class BriefingService:
         now = datetime.fromisoformat(data["now"])
         greeting = "Good morning" if now.hour < 12 else "Good afternoon" if now.hour < 18 else "Good evening"
         parts = [f"{greeting}, {self.user_name}. It's {now.strftime('%A')}, {now.strftime('%I:%M %p').lstrip('0')}."]
+        handled = data.get("handled_for_you")
+        if handled:
+            parts.append(f"Already done for you: {'; '.join(handled['finished'][:2])}.")
         moves = data.get("missions_today") or []
         if moves:  # the missions lead: one move each, the most urgent first
             said = "; ".join(f"{m['mission']}, {m['move'][:1].lower()}{m['move'][1:].rstrip('.')}"
@@ -552,9 +555,11 @@ class BriefingService:
         text = ""
         if self.brain is not None and self.brain.available:
             prompt = (
-                "Give me my daily briefing out loud, in about 6 short sentences. If missions_today is present, OPEN "
-                "with it: the one move per mission that matters today, mission name first, most urgent first, with "
-                "its reason in a few words (at most three missions, one short sentence each). A mission with "
+                "Give me my daily briefing out loud, in about 6 short sentences. If handled_for_you is "
+                "present, OPEN with what is finished, in one sentence, and the one thing left for me. "
+                "If missions_today is present, give "
+                "the one move that matters most today, mission name first, with "
+                "its reason in a few words (one mission only; the rest are on the screen). A mission with "
                 "momentum_turned changed direction today: add that in one short sentence. Don't recap the "
                 "schedule item by item: mention a calendar item only when it changes what I do today. "
                 "If owner_usually_acts_on is present, "

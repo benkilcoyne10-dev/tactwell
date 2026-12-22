@@ -120,6 +120,12 @@ def candidates(row: dict[str, Any], today: date, facts: dict[str, Any] | None = 
                              "why": f"No one is in trial; {short:g} paying client{'s' if short != 1 else ''} still needed.",
                              "source": "the coaching CRM"}))
 
+    # a mission made of named steps: the next one, by name
+    steps = facts.get("steps") or []
+    if steps and value is not None and value < len(steps):
+        n = int(value)
+        out.append((76, {"move": steps[n], "why": f"Step {n + 1} of {len(steps)}.", "source": "the plan"}))
+
     # the pace says more is needed per day than is happening
     pace = row.get("pace") or {}
     need = pace.get("need_per_day")
@@ -132,8 +138,10 @@ def candidates(row: dict[str, Any], today: date, facts: dict[str, Any] | None = 
 
         needs = f"about {need:g} a day" if need >= 0.95 else _need_text(need)  # not "0.05 a day"
         n = max(1, round(need)) if need >= 1 else 1
-        move = (f"Finish {n} {unit[:-1] if n == 1 else unit} today" if unit in ("list items", "steps")
-                else f"Add {n:g} {unit} today")  # those two count what's finished, not what's added
+        one = unit[:-1] if n == 1 and unit.endswith("s") else unit
+        day = " today" if need >= 0.5 else ""  # a goal of 24 books a year doesn't ask for one today
+        move = (f"Finish {n} {one}{day}" if unit in ("list items", "steps")
+                else f"{n} more {one}{day}, on the way to {target:g}")
         out.append((75 if behind else 40,
                     {"move": move,
                      "why": f"{value:g} of {target:g}; the deadline needs {needs}{rate}.",
