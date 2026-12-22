@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tactwell: a personal assistant that runs on your own PC</title>
-<meta name="description" content="A free, open source personal assistant that runs on your own Windows PC. Ask it for something on this page and see how it gets things ready and waits for your yes. Early beta.">
+<meta name="description" content="Tactwell is a free personal assistant that runs on your own Windows PC. It sets reminders, drafts replies and switches your lights, and it asks you before it sends anything or unlocks a door. Try it on this page.">
 <link rel="canonical" href="https://tactwell.amplify.app/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://tactwell.amplify.app/">
 <meta property="og:title" content="Tactwell: a personal assistant that runs on your own PC">
-<meta property="og:description" content="Free and open source. It drafts the reply, sets the reminder and switches the lights, and waits for your yes before anything goes out or a door opens.">
+<meta property="og:description" content="Free and open source. It drafts the reply, sets the reminder and switches the lights. Before it sends anything or unlocks a door, it asks you.">
 <meta property="og:image" content="https://tactwell.amplify.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -86,6 +86,16 @@ nav .btn{min-height:44px;padding:0 20px;font-size:16px;color:var(--text)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;max-width:660px}
 .chips button{flex:none;min-height:44px;padding:0 17px;border-radius:999px;border:1px solid var(--edge);background:var(--field);color:var(--text);font:400 16px/1.2 Geist,"Segoe UI",system-ui,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
 .chips button:hover{border-color:var(--text)}
+.note{max-width:660px;margin-top:14px}
+.more{display:grid;justify-items:center;gap:8px;margin-top:8px;max-width:560px;animation:in .45s .16s both}
+.more .fine{margin:0}
+.more .chips{justify-content:center;margin:0}
+#said:focus{outline:0}
+.tell[hidden]+.fine{text-align:center}
+.tell>*+*{margin-top:12px}
+.tell ul{padding-left:1.1em;display:grid;gap:6px}
+.tell li::marker{color:var(--leaf)}
+.tell{font-size:17px;line-height:1.5}
 .go{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin-top:clamp(26px,4.4vh,52px)}
 
 /* the answer: the light, what it said, what it got ready, and the question back to you */
@@ -93,6 +103,7 @@ nav .btn{min-height:44px;padding:0 20px;font-size:16px;color:var(--text)}
 .tag{font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
 #core{width:min(86%,50vh);aspect-ratio:1;transition:width .55s cubic-bezier(.3,.7,.2,1)}
 .turn[data-k] #core{width:min(34%,19vh)}
+.turn[data-k=tell] #core{width:min(30%,14vh)}
 :is(html:not(.js),.nogl) #core{border-radius:50%;background:radial-gradient(circle at 50% 54%,var(--amber) 0,transparent 26%),radial-gradient(circle,transparent 58%,var(--leaf) 66%,transparent 71%);opacity:.8}
 .tag,.you{background:var(--ink);padding:3px 12px;border-radius:99px;border:1px solid var(--line)}
 .you{font-size:16px;color:var(--dim);max-width:30em;overflow-wrap:anywhere}
@@ -105,7 +116,7 @@ nav .btn{min-height:44px;padding:0 20px;font-size:16px;color:var(--text)}
 .fine{font-size:14px;line-height:1.45;color:var(--dim);margin-top:12px}
 .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px}
 .acts:empty{display:none}
-html:not(.js) :is(.ask,.chips,.tag,#said,.you){display:none}
+html:not(.js) :is(.ask,.chips,.note,.tag,#said,.you){display:none}
 html:not(.js) #core{width:min(40%,24vh)}
 
 .mail{position:relative;background:var(--sheet);color:#17211f;border-radius:6px 6px 26px 6px;padding:22px 26px 24px;font-size:18px;box-shadow:0 0 0 1px var(--line),0 24px 60px rgb(0 0 0/.28)}
@@ -196,6 +207,7 @@ footer{padding-block:30px 40px;border-top:1px solid var(--line)}
 footer .w{display:flex;flex-wrap:wrap;gap:4px 28px;font-size:16px}
 footer a{padding-block:8px}
 footer span{padding-block:8px;margin-right:auto}
+footer small{flex-basis:100%;font-size:12px;color:var(--dim)}
 #still{position:absolute;right:0;bottom:6px;background:none;border:0;color:var(--dim);font:400 14px/1 Geist,"Segoe UI",system-ui,sans-serif;cursor:pointer;padding:12px 0;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:.22em}
 #still:hover{color:var(--text)}
 html:not(.js) #still,.nogl #still{display:none}
@@ -210,9 +222,8 @@ html:not(.js) #still,.nogl #still{display:none}
   .ask{margin-top:18px}
   .ask input{height:60px;padding:0 66px 0 22px}
   .ask button{width:46px;height:46px;top:7px;right:7px}
-  .chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(-1*var(--gut));padding:3px var(--gut);scrollbar-width:none;scroll-snap-type:x proximity}
-  .chips::-webkit-scrollbar{display:none}
-  .chips button{scroll-snap-align:center}
+  .chips button{padding:0 12px;font-size:15px}
+  .asked .pitch>:is(.chips,.note){display:none}
   .go{margin-top:20px}
   .go .btn{flex:1 1 240px}
   .pitch{display:contents}
@@ -223,6 +234,7 @@ html:not(.js) #still,.nogl #still{display:none}
   .ask{scroll-margin-top:12px}
   #core{width:min(62vw,30svh)}
   .turn[data-k] #core{width:92px}
+  .turn[data-k=tell] #core{width:76px}
   .mail{padding:18px 18px 20px;font-size:17px}
   .slip{padding:18px 20px}
   .tiers,.facts>div,.fb,.get .cols{grid-template-columns:minmax(0,1fr)}
@@ -238,17 +250,17 @@ html:not(.js) #still,.nogl #still{display:none}
 </style>
 </head>
 <body>
-<a class="skip" href="#asks">Skip to the facts</a>
+<a class="skip" href="#asks">Skip to what it does</a>
 
 <div class="stage" id="top">
   <div class="behind" aria-hidden="true"><canvas id="light"></canvas></div>
 
   <nav class="w" aria-label="Main">
     <a class="brand" href="#top"><img src="favicon.svg" alt="" width="36" height="36">Tactwell</a>
-    <a href="#asks">How it asks</a>
-    <a href="#facts">The facts</a>
+    <a href="#asks">What it can do</a>
+    <a href="#facts">The fine print</a>
     <a href="#try">The real app</a>
-    <a class="star" href="https://github.com/benkilcoyne10-dev/tactwell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>Star on GitHub</a>
+    <a class="star" href="https://github.com/benkilcoyne10-dev/tactwell#readme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>Star on GitHub</a>
     <a class="btn quiet" href="#install">Install</a>
   </nav>
 
@@ -257,19 +269,21 @@ html:not(.js) #still,.nogl #still{display:none}
       <p class="what">Tactwell is a free, open source personal assistant that runs on your own Windows PC.</p>
       <h1><label for="q">Ask it for something.</label></h1>
       <form class="ask" id="ask" autocomplete="off">
-        <input id="q" name="q" type="text" maxlength="120" enterkeyhint="send" placeholder="Remind me at 6 to stretch">
+        <input id="q" name="q" type="text" maxlength="120" enterkeyhint="send" placeholder="What’s next for Tactwell?" aria-describedby="note">
         <button class="btn" type="submit" aria-label="Ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
-      <div class="chips" role="group" aria-label="Example requests">
-        <button type="button">Reply to Sam about Thursday</button>
+      <div class="chips" role="group" aria-label="Examples to try">
+        <button type="button">What can it do?</button>
+        <button type="button">What’s next for Tactwell?</button>
         <button type="button">Unlock the front door</button>
-        <button type="button">Turn off the living room lights</button>
-        <button type="button">Remind me at 6 to call the plumber</button>
         <button type="button">What’s on today?</button>
+        <button type="button">What does it cost?</button>
+        <button type="button">Good night</button>
       </div>
+      <p class="fine note" id="note">This box is a demo. Its answers were written ahead of time, not made by AI, and nothing you type leaves your browser.</p>
       <div class="go">
         <a class="btn" href="/download/">Download for Windows</a>
-        <span class="small dim">Early beta for Windows 10 and 11. No sign-up.</span>
+        <span class="small dim">Early test version for Windows 10 and 11. No sign-up.</span>
       </div>
     </div>
 
@@ -277,8 +291,8 @@ html:not(.js) #still,.nogl #still{display:none}
       <p class="tag">Demo with sample data</p>
       <div id="core"></div>
       <p class="you" id="you"></p>
-      <p class="said" id="said" role="status">Ready when you are.</p>
-      <noscript><p class="said">You ask. It gets the thing ready. It waits for your yes before anything goes out or a door opens. The live example on this page needs JavaScript; the rest reads the same without it.</p></noscript>
+      <p class="said" id="said" role="status" tabindex="-1">Ready when you are.</p>
+      <noscript><p class="said">You ask, and it gets things ready. Before it sends anything or unlocks a door, it waits for you to say yes. The live example on this page needs JavaScript. The rest of the page works without it.</p></noscript>
 
       <div class="card" id="c-mail" hidden>
         <div class="mail">
@@ -287,12 +301,12 @@ html:not(.js) #still,.nogl #still{display:none}
           <p>Thursday works. Could you come after 2? The side gate will be open.</p>
           <p class="stamp y">Sent</p><p class="stamp n">Draft, not sent</p>
         </div>
-        <p class="fine">In the app, sending mail is off until you switch it on. After that it still asks every time.</p>
+        <p class="fine">In the real app, sending email is off until you turn it on. Even then, it asks before every email.</p>
       </div>
 
       <div class="card" id="c-rem" hidden>
         <div class="slip rem"><p class="when" id="rem-when">6:00 PM today</p><p class="task" id="rem-task">Call the plumber</p></div>
-        <p class="fine">Small things like this just happen. It tells you, and you can take them back.</p>
+        <p class="fine">It does small things like this right away. It tells you, and you can undo them.</p>
       </div>
 
       <div class="card" id="c-day" hidden>
@@ -303,7 +317,7 @@ html:not(.js) #still,.nogl #still{display:none}
           </ul>
           <p class="wait"><b>Waiting on you:</b> Sam asked about Thursday’s delivery.</p>
         </div>
-        <p class="fine">Reading mail and calendar needs your Google account. Written replies also need your own API key.</p>
+        <p class="fine">To read your email and calendar, the real app needs your Google account connected. To write replies, it also needs the paid AI option.</p>
       </div>
 
       <div class="card" id="c-room" hidden>
@@ -348,11 +362,13 @@ html:not(.js) #still,.nogl #still{display:none}
         <p class="fine" id="room-fine"></p>
       </div>
 
-      <div class="card" id="c-none" hidden>
-        <p class="fine">This page knows a handful of written scenes: a reminder, the lights, the front door, a reply and your day. <a href="/demo/">The real app with a sample house</a> answers more.</p>
+      <div class="card" id="c-tell" hidden>
+        <div class="slip tell" id="tell"></div>
+        <p class="fine" id="tell-fine"></p>
       </div>
 
       <div class="acts" id="acts"></div>
+      <div class="more" id="more" hidden><p class="fine" id="more-label"></p><div class="chips" role="group" aria-labelledby="more-label"></div></div>
     </div>
     <button type="button" id="still" aria-pressed="false">Pause motion</button>
   </header>
@@ -361,60 +377,60 @@ html:not(.js) #still,.nogl #still{display:none}
 <main>
 <section id="asks">
   <div class="w">
-    <h2>What it can touch, and how it asks</h2>
+    <h2>What it does on its own, and what it asks you first</h2>
     <div class="tiers">
       <div>
-        <p class="how">Does it, then tells you</p>
-        <h3>Small things</h3>
-        <ul><li>Reminders, tasks, lists, timers and notes</li><li>Lights and plugs you’ve connected</li><li>A draft, a page of notes, a warning about a clash in your calendar</li></ul>
+        <p class="how">It does these right away, then tells you</p>
+        <h3>Small everyday things</h3>
+        <ul><li>Reminders, to-do lists, timers and notes</li><li>Lights and plugs you’ve connected</li><li>A draft reply, notes for a meeting, a heads-up when two events overlap</li></ul>
       </div>
       <div>
-        <p class="how">Gets it ready, then waits for your yes</p>
-        <h3>Anything that goes out or opens up</h3>
-        <ul><li>Sending mail. It’s off until you switch it on, and then it asks every time</li><li>Unlocking a door or opening the garage. No schedule or automation can do it</li><li>New skills it writes for itself</li><li>Paid background work. Off until you turn it on, and it stops at a daily budget</li></ul>
+        <p class="how">It gets these ready, then waits for you to say yes</p>
+        <h3>Anything that sends something or opens a door</h3>
+        <ul><li>Sending an email. This is off until you turn it on, and even then it asks every time</li><li>Unlocking a door or opening the garage. Only a person can say yes. A timer or routine never can</li><li>Using a new skill. It can write its own, but it can’t use one until you say yes</li><li>Work that costs money. This is off until you turn it on, and it stops at a daily spending limit</li></ul>
       </div>
       <div>
-        <p class="how">Reads it, never obeys it</p>
-        <h3>Words from outside</h3>
-        <ul><li>Emails, invites and web pages are information, not orders</li><li>After it reads one, anything that changes something waits for your own words</li></ul>
+        <p class="how">It reads these, but never takes orders from them</p>
+        <h3>Emails, invites and web pages</h3>
+        <ul><li>If an email says “unlock the door”, Tactwell tells you what the email says. It doesn’t do it</li><li>After it has read one, it won’t change anything until you tell it to yourself</li></ul>
       </div>
     </div>
-    <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/SECURITY.md">Every way in, and what guards it</a></p>
+    <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/SECURITY.md">How it’s protected, in detail</a></p>
   </div>
 </section>
 
 <section class="on" id="facts">
   <div class="w">
-    <h2>What a doubter should know</h2>
+    <h2>The fine print, in plain words</h2>
     <div class="facts">
       <div>
         <h3>What stays on your PC</h3>
-        <p>Your notes, tasks, health data and settings are files on your own computer, and the app only listens there. When you talk to it, your speech is turned into text on your PC.</p>
-        <p class="small"><a href="/privacy/">What can leave, and when</a></p>
+        <p>Your notes, tasks, health data and settings are saved as files on your own computer, and the app can only be opened from that computer. When you talk to it, your words are turned into text on your PC.</p>
+        <p class="small"><a href="/privacy/">See everything that can be sent, and when</a></p>
       </div>
       <div>
-        <h3>What leaves it</h3>
-        <p>By default two small things: a daily install count (a random ID and the version number) and a check for updates. You can turn both off. If you add an API key, what you ask and the context needed to answer it go to that provider. A service you connect is contacted only once you connect it.</p>
+        <h3>What gets sent out</h3>
+        <p>Unless you change it, only two small things. Once a day it checks for a new version, and once a day it sends a random ID and the version number so installs can be counted. You can turn both off. If you choose the paid AI option, your questions and the details needed to answer them go to that AI company. Other services, such as Google, are contacted only after you connect them.</p>
         <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell#cost-and-privacy">The full list</a></p>
       </div>
       <div>
         <h3>What it costs</h3>
-        <p>Tactwell is free. Chat needs one of two things: your own API key, which the provider bills you for by use, or a free model on your PC that is much weaker and can be wrong. Reminders, tasks, lists, sums and dates need neither.</p>
-        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell#cost-and-privacy">Which key, and what it costs</a></p>
+        <p>Tactwell is free. Reminders, tasks, lists, math and dates work with nothing else. For open conversation it needs an AI program, and you have two choices. The paid one: you get a key (like a password) from the AI company, and they bill you for what you use. The free one runs on your PC, but it is much weaker and makes mistakes.</p>
+        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell#cost-and-privacy">What the paid option costs</a></p>
       </div>
       <div>
         <h3>What it needs</h3>
-        <p>Windows 10 or 11, about 140 MB, no admin account and no sign-up. The free local model is about 2.5 GB more if you want it. Mail and calendar need your Google account. A home needs Home Assistant, Philips Hue or TP-Link devices.</p>
+        <p>A PC with Windows 10 or 11 and about 140 MB of space. You don’t need to sign up, and you don’t need to be the administrator of your PC. The free AI program takes about 2.5 GB more if you want it. Email and calendar need your Google account. Lights and locks need Home Assistant, a smart-home hub you run yourself. Philips Hue works for lights only.</p>
         <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell#install">The install guide</a></p>
       </div>
       <div>
-        <h3>What’s rough</h3>
-        <p>It’s an early beta from one developer. It isn’t code-signed, so Windows warns you when you install it. Nobody outside the project has reviewed its security. It’s been beta tested daily on a real Windows PC since day one, but many real devices are still untested. Your data files aren’t encrypted, so use a Windows password.</p>
+        <h3>What isn’t finished</h3>
+        <p>This is an early test version made by one developer. Windows doesn’t recognize its publisher yet, so it warns you when you install it. No outside expert has checked its security. Its developer has tested it every day on a real Windows PC since day one, but most smart-home devices haven’t been tested with it. Your files aren’t encrypted (scrambled so nobody else can read them), so protect your PC with a Windows password.</p>
         <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell#beta-limits">What hasn’t been tested</a></p>
       </div>
       <div>
         <h3>Mac, Linux and phone</h3>
-        <p>There’s no Mac version yet. Linux and Docker work from source. There’s no phone app in a store: you open Tactwell in your phone’s browser over your own private Tailscale link, and that hasn’t been tried on a real phone yet.</p>
+        <p id="f-mac">There’s no Mac version yet. Linux works, but only for technical users: you build it from the source code or run it in Docker. There’s no phone app in the app stores. Instead you open Tactwell in your phone’s browser through Tailscale, an app that makes a private link between your phone and your PC. That hasn’t been tried on a real phone yet.</p>
         <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/PHONE.md">How the phone link works</a></p>
       </div>
     </div>
@@ -423,8 +439,8 @@ html:not(.js) #still,.nogl #still{display:none}
 
 <section class="on" id="try">
   <div class="w">
-    <h2>The real app, before you install it</h2>
-    <p class="sub">The first screen was a small written example. This is the app itself with a sample house and a sample calendar. Nothing you do is saved.</p>
+    <h2>Try the real app right here</h2>
+    <p class="sub">The box at the top of this page only gives written answers. This is the actual app, running with a made-up house and calendar. Nothing you do here is saved.</p>
     <div class="app" id="app">
       <picture><source media="(max-width:860px)" srcset="demo-phone.png" width="780" height="1040"><img src="demo-today.png" alt="The Today screen of the app: a large clock, a warning that two events overlap, the week and what's next" loading="lazy" width="1440" height="900"></picture>
       <div class="over-it">
@@ -439,44 +455,45 @@ html:not(.js) #still,.nogl #still{display:none}
 <section class="get on" id="install">
   <div class="w cols">
     <div>
-      <h2>Three steps, no admin account</h2>
+      <h2>Install it in three steps</h2>
       <a class="btn" href="/download/">Download for Windows</a>
     </div>
     <div>
       <ol class="steps">
-        <li>Download the zip, about 140 MB. Everything Tactwell itself needs is inside.</li>
-        <li>Right-click it, choose Extract All, and pick a folder inside your user folder.</li>
-        <li>Double-click Install Tactwell.cmd and answer the questions. It opens in your browser.</li>
+        <li>Download the zip file, about 140 MB. Everything Tactwell needs is inside.</li>
+        <li>Right-click the zip, choose Extract All, and put it in a folder inside your user folder (the one with your name on it).</li>
+        <li>Double-click the file named Install Tactwell.cmd and answer a few questions. When it’s done, Tactwell opens in your browser.</li>
       </ol>
-      <p class="warn small">The beta isn’t code-signed, so Windows may show “Windows protected your PC”. Continue only with the zip from here or the <a href="https://github.com/benkilcoyne10-dev/tactwell/releases">release page</a>, where its checksum is listed. From 0.1.3 on it updates itself. The <a href="https://github.com/benkilcoyne10-dev/tactwell#install">full guide</a> has every step.</p>
+      <p class="warn small">Windows may show “Windows protected your PC”, because Windows doesn’t recognize Tactwell’s publisher yet. Only continue if you got the zip from this page or from the <a href="https://github.com/benkilcoyne10-dev/tactwell/releases">release page</a>. That page lists a security code you can compare, to be sure the file is the real one. Once installed, Tactwell keeps itself up to date. The <a href="https://github.com/benkilcoyne10-dev/tactwell#install">full guide</a> covers every step.</p>
     </div>
   </div>
 </section>
 
 <section class="fb w on" id="feedback">
   <div>
-    <h2>Tell us what broke</h2>
-    <p class="sub">Bugs, wishes, anything.</p>
+    <h2>Tell us what you think</h2>
+    <p class="sub">Something broke? Something missing? Tell us here.</p>
   </div>
   <form class="send" id="fb" novalidate>
     <label for="fb-msg">Your feedback</label>
     <textarea id="fb-msg" name="message" maxlength="2000"></textarea>
-    <label for="fb-email">Email, optional, only for news of new versions</label>
+    <label for="fb-email">Your email (optional). We only use it to tell you about new versions</label>
     <input id="fb-email" name="email" type="email" maxlength="254" autocomplete="email">
     <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
     <button class="btn" type="submit">Send feedback</button>
     <p class="msg" id="fb-out" role="status" aria-live="polite"></p>
-    <p class="small dim">Stored on Amazon Web Services in the US. To have it deleted, ask in an issue.</p>
+    <p class="small dim">Your message is stored on Amazon’s servers in the US. To have it deleted, ask on <a href="https://github.com/benkilcoyne10-dev/tactwell/issues">our public project page</a>.</p>
   </form>
 </section>
 </main>
 <footer>
   <div class="w">
-    <span>Tactwell, early beta, Apache-2.0</span>
+    <span>Tactwell, early test version. Free and open source (Apache-2.0)</span>
     <a href="/privacy/">Privacy</a>
-    <a href="https://github.com/benkilcoyne10-dev/tactwell">GitHub</a>
+    <a href="https://github.com/benkilcoyne10-dev/tactwell#readme">GitHub</a>
     <a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/CHANGELOG.md">What’s new</a>
     <a href="https://github.com/benkilcoyne10-dev/tactwell/issues">Report a problem</a>
+    <small>© 2026 Kilcoyne Coaching</small>
   </div>
 </footer>
 <script>
@@ -759,7 +776,7 @@ html:not(.js) #still,.nogl #still{display:none}
 
   // what the rest of the page may ask of the light
   window.light = {
-    show: function (k, a) { showing = DRAW[k] ? k : "orb"; air = a || "rest"; beat = 1; if (gl && still) settle(); },
+    show: function (k, a) { showing = DRAW[k] ? k : "orb"; air = a || "rest"; beat = 1; if (gl && still) requestAnimationFrame(settle); }, // next frame: the answer may still be moving the layout
     tick: function () { beat = Math.min(1, beat + .3); },
     think: function () { think = T + .5; }
   };
@@ -795,15 +812,17 @@ html:not(.js) #still,.nogl #still{display:none}
   }
 })();
 </script>
+<script src="chat.js"></script>
 <script>
-/* The example on the first screen: a few written scenes with made-up people, run in this page. Nothing is sent, fetched or stored.
+/* The chat on the first screen: written answers (chat.js picks one) and a few scenes with made-up people, run in this page. Nothing is sent, fetched or stored.
    It follows the app's own rule: small things happen and can be taken back; anything that goes out or opens a door waits for a yes. */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var turn = $("turn"), you = $("you"), said = $("said"), acts = $("acts"), q = $("q"), room = $("room");
   var light = window.light || { show: function () {}, tick: function () {}, think: function () {} };
-  var calm = matchMedia("(prefers-reduced-motion:reduce)"), narrow = matchMedia("(max-width:860px)"), home = { lit: true, open: false }, timer = 0;
+  var calm = matchMedia("(prefers-reduced-motion:reduce)"), narrow = matchMedia("(max-width:860px)"), home = { lit: true, open: false }, list = ["Bread", "Coffee"], timer = 0;
+  var chat = window.chat || { topics: {}, jobs: {}, match: function () { return { id: "", close: [] }; } }, more = $("more");
 
   function say(text) { said.textContent = text; said.classList.remove("in"); void said.offsetWidth; said.classList.add("in"); }
   function buttons(list) {
@@ -821,6 +840,22 @@ html:not(.js) #still,.nogl #still{display:none}
     turn.dataset.k = card; turn.dataset.st = st;
     [].forEach.call(turn.querySelectorAll(".card"), function (c) { c.hidden = c.id !== "c-" + card; });
     say(text); light.show(shape);
+  }
+  // a plain card: a string is a paragraph, an array is a list, link is [text, address]
+  function tell(shape, text, parts, link, fine, st) {
+    var box = $("tell"); box.replaceChildren();
+    parts.forEach(function (part) {
+      var el = document.createElement(Array.isArray(part) ? "ul" : "p");
+      if (Array.isArray(part)) part.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; el.append(li); }); else el.textContent = part;
+      box.append(el);
+    });
+    if (link) { var p = document.createElement("p"), a = document.createElement("a"); a.textContent = link[0]; a.href = link[1]; p.className = "small"; p.append(a); box.append(p); }
+    box.hidden = !box.firstChild; $("tell-fine").textContent = fine || "";
+    show("tell", shape, text, st || "did"); buttons([]);
+  }
+  function offer(label, examples) {
+    more.hidden = !examples.length; $("more-label").textContent = label;
+    more.lastChild.replaceChildren.apply(more.lastChild, examples.map(function (t) { var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.addEventListener("click", function () { put(t); }); return b; }));
   }
   // it did the thing; one button takes it back
   function did(card, shape, text, back, backSaid, undo) {
@@ -855,17 +890,17 @@ html:not(.js) #still,.nogl #still{display:none}
   window.light_reminder = reminder; // read by the page checks
 
   var SCENES = {
-    mail: function () {
-      ask("mail", "mail", "Here’s a reply to Sam. Send it?", ["Send it", "Sent to Sam.", "plane"], ["Keep it as a draft", "Kept as a draft. Nothing went out."]);
+    mail: function (text) {
+      ask("mail", "mail", (/sam|thursday|show me/i.test(text) ? "Here’s a reply to Sam." : "This page has one sample reply, to Sam.") + " Send it?", ["Send it", "Sent to Sam.", "plane"], ["Keep it as a draft", "Kept as a draft. Nothing went out."]);
     },
     unlock: function () {
-      house("In the app, unlocking and opening always wait for a person. A schedule can’t do it.");
-      ask("room", "lock", "Doors wait for your yes. Unlock the front door?", ["Unlock it", "The front door is unlocked.", "open"], ["Keep it locked", "Still locked."], function (ok) { home.open = ok; house(); });
+      house("In the real app, a door only unlocks when a person says yes. A timer or routine can’t do it.");
+      ask("room", "lock", "I always ask before unlocking a door. Unlock the front door?", ["Unlock it", "The front door is unlocked.", "open"], ["Keep it locked", "Still locked."], function (ok) { home.open = ok; house(); });
     },
-    lock: function () { home.open = false; house("Locking never needs a yes."); did("room", "lock", "The front door is locked."); },
-    lights: function (on) {
-      var was = home.lit; home.lit = on; house("Lights and plugs just switch. No question needed.");
-      did("room", on ? "bulb" : "moon", "The living room lights are " + (on ? "on." : "off."), was === on ? "" : on ? "Turn them back off" : "Turn them back on", on ? "Off again." : "Back on.", function () { home.lit = !on; house(); });
+    lock: function () { home.open = false; house("Locking is always allowed, so it doesn’t ask."); did("room", "lock", "The front door is locked."); },
+    lights: function (on, other) {
+      var was = home.lit; home.lit = on; house("Lights and plugs switch right away. It doesn’t need to ask.");
+      did("room", on ? "bulb" : "moon", (other ? "This page only has a living room. Its lights are " : "The living room lights are ") + (on ? "on." : "off."), was === on ? "" : on ? "Turn them back off" : "Turn them back on", on ? "Off again." : "Back on.", function () { home.lit = !on; house(); });
     },
     remind: function (text) {
       var r = reminder(text); $("rem-when").textContent = r[0]; $("rem-task").textContent = r[1];
@@ -873,33 +908,78 @@ html:not(.js) #still,.nogl #still{display:none}
     },
     day: function () {
       show("day", "cal", "A call with Dana at 10:30, then the gym at 5:30. Sam needs an answer about Thursday, so I wrote one for you to check.", "did");
-      buttons([["Show me the reply", function () { you.textContent = "“Show me the reply”"; SCENES.mail(); }]]);
+      buttons([["Show me the reply", function () { you.textContent = "“Show me the reply”"; answer("Show me the reply"); }]]);
     },
-    none: function () { show("none", "orb", "That one isn’t written into this page.", "did"); buttons([]); }
+    list: function (text) {
+      var m = /\b(?:add|put|buy|need|out of)\s+(?:some |more |a |an )*(.+?)(?:\s+(?:to|on|in|onto)\s+.*)?$/i.exec(text.replace(/[.!?]+$/, "")), item = m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : "";
+      if (!item) return tell("orb", "Here’s your shopping list.", [list], null, "Lists work without AI and without internet.");
+      list = list.filter(function (x) { return x !== item; }).concat(item).slice(-5);
+      tell("orb", item + " is on your shopping list.", [list], null, "Lists work without AI and without internet.");
+      buttons([["Take it off", function () { list = list.filter(function (x) { return x !== item; }); tell("orb", item + " is off the list again.", list.length ? [list] : [], null, "", "back"); acts.replaceChildren(); }, 1]]);
+    },
+    timer: function (text) {
+      var m = /(\d+|\ban?\b|\bhalf an\b)[\s-]*(sec|min|hour|hr)/i.exec(text), n = m ? m[1].toLowerCase() : "10", unit = !m || /min/i.test(m[2]) ? "minute" : /sec/i.test(m[2]) ? "second" : "hour";
+      var length = n === "half an" ? "half an hour" : (/^an?$/.test(n) ? "1" : n) + " " + unit + (/^(1|an?)$/.test(n) ? "" : "s");
+      tell("clock", "Timer set: " + length + ".", ["In the app it rings when the time is up. You can ask how long is left, or cancel it."], null, m ? "" : "You gave no length, so this page picked one.");
+      buttons([["Cancel it", function () { tell("clock", "Cancelled. No timer is running.", [], null, "", "back"); }, 1]]);
+    },
+    night: function () {
+      home.lit = home.open = false; house("Lights off and doors locked in one go. It never asks before locking. It always asks before unlocking.");
+      did("room", "moon", "Good night. The doors are locked and the living room is dark.", "Turn the lights back on", "Lights back on. The doors stay locked.", function () { home.lit = true; house(); });
+    },
+    garage: function () {
+      ask("tell", "lock", "I always ask before opening the garage too. Open it?", ["Open it", "The garage door is open.", "open"], ["Keep it shut", "Still shut."], function (ok) {
+        $("tell").hidden = false; $("tell").textContent = "Garage door: " + (ok ? "open" : "shut"); $("tell-fine").textContent = "Only a person can open it. A timer or routine can’t.";
+      });
+    },
+    sleep: function () { tell("moon", "7 hours 12 minutes, a bit more than your usual.", [["In bed at 10:48, up at 6:20", "Awake twice, 20 minutes in all"]], null, "These are sample numbers. In the real app they come from your own Garmin, WHOOP or Apple Health data."); },
+    notes: function () { tell("cal", "Dana’s call is at 10:30. Here’s what I have.", [["Last time: Dana asked for the new dates", "Open: the delivery on Thursday isn’t confirmed", "To ask: who signs off the plan?"]], null, "These are sample notes. In the real app this needs your Google account and an AI program."); },
+    sum: function (text, plain) { tell("tee", chat.sum(plain), ["The app does math, dates and kitchen measurements itself, without AI."]); },
+    hello: function () { tell("orb", "Hello. Ask me about Tactwell, or ask me to do something.", []); },
+    crisis: function () { tell("orb", "This page can’t help with that, but a person can, right now.", ["In the US, call or text 988, day or night. If you’re in danger, call 911 or your local emergency number."], ["Find a helpline in your country", "https://findahelpline.com/"]); }
   };
-  function pick(text) {
-    var t = text.toLowerCase();
-    if (/\bremind/.test(t)) return function () { SCENES.remind(text); };
-    if (/\bunlock|open (the |my )?(front )?door|let .+ in\b/.test(t)) return SCENES.unlock;
-    if (/\block\b/.test(t)) return SCENES.lock;
-    if (/\blights?\b|\blamps?\b/.test(t)) return function () { SCENES.lights(!/\b(off|out|dark)\b/.test(t)); };
-    if (/\b(reply|mail|email|sam|draft|send|write)\b/.test(t)) return SCENES.mail;
-    if (/\b(today|calendar|schedule|my day|handled)\b|what.?s on/.test(t)) return SCENES.day;
-    return SCENES.none;
+  var SHAPE = { next: "cal", "new": "tee", privacy: "lock", leaves: "lock", security: "lock", approvals: "lock", tricked: "mail", google: "mail", ahead: "mail", home: "bulb", reminders: "clock", updates: "clock", health: "moon", what: "tee", who: "tee", opensource: "tee" };
+  var START = ["What can it do?", "What’s next for Tactwell?", "Unlock the front door", "What does it cost?"];
+  function topic(id) {
+    var t = chat.topics[id], text = t[1], parts = t[2];
+    if (id === "mac") { parts = $("f-mac").textContent.match(/[^.]+\.\s*/g); text = parts.shift().trim(); parts = [parts.join("")]; } // the page's own words, so the two can't disagree
+    tell(SHAPE[id] || "orb", text, parts, t[3]); offer("Ask next", t[4]);
   }
+  function answer(text) {
+    var m = chat.match(text);
+    turn.querySelector(".tag").textContent = m.sure && !chat.jobs[m.id] ? "Written answer" : "Demo with sample data"; // facts are not samples
+    if (chat.topics[m.id] && m.sure) return topic(m.id);
+    if (!m.sure) {
+      tell("orb", "I’m not sure about that one.", [], null, "This box can only answer questions about Tactwell and do a few sample tasks."); // no guess: the nearest answers, one tap away
+      return offer(m.score ? "The closest things I can answer" : "Things I can answer", m.score ? m.close.map(function (id) { return chat.topics[id][0]; }).concat("Unlock the front door") : START);
+    }
+    var t = m.text;
+    if (m.id === "s-lights") SCENES.lights(/\bdark\b/.test(t) && /^its/.test(t) || !/\b(off|out|dark|dim|kill|shut)\b/.test(t), /\b(kitchen|bedroom|bathroom|office|hall|porch|upstairs|downstairs|garage)\b/.test(t));
+    else SCENES[m.id.replace("s-", "")](text, t);
+    offer("Try next", m.id === "crisis" ? [] : (chat.jobs[m.id] || [0, START])[1]);
+  }
+  function put(text) { q.value = text; run(text); }
   function run(text) {
-    clearTimeout(timer); you.textContent = "“" + text + "”"; delete turn.dataset.k;
-    [].forEach.call(turn.querySelectorAll(".card"), function (c) { c.hidden = true; });
+    clearTimeout(timer); clearInterval(hints); you.textContent = "“" + text + "”"; delete turn.dataset.k; q.form.parentNode.parentNode.classList.add("asked");
+    [].forEach.call(turn.querySelectorAll(".card"), function (c) { c.hidden = true; }); more.hidden = true;
     buttons([]); said.textContent = ""; turn.classList.add("busy"); light.show("orb"); light.think();
     timer = setTimeout(function () {
-      turn.classList.remove("busy"); pick(text)();
+      turn.classList.remove("busy"); answer(text);
+      if (document.activeElement === document.body) said.focus({ preventScroll: true }); // the button that was pressed is gone
       if (narrow.matches) q.form.scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
     }, calm.matches ? 0 : 560);
   }
 
+  // the hint in the empty box changes a few times, then rests; it stays put when motion is off or paused
+  var HINTS = ["Remind me at 6 to stretch", "Where does my data stay?", "Good night", "Is there a Mac version?", "What’s 15% of 80?", "What’s next for Tactwell?"], hint = 0;
+  var hints = setInterval(function () {
+    if (calm.matches || $("still").getAttribute("aria-pressed") === "true" || document.activeElement === q || q.value) return;
+    q.placeholder = HINTS[hint++]; if (hint === HINTS.length) clearInterval(hints);
+  }, 3500);
+
   $("ask").addEventListener("submit", function (e) { e.preventDefault(); var t = q.value.trim(); if (t) run(t); });
   q.addEventListener("input", light.tick);
-  [].forEach.call(document.querySelectorAll(".chips button"), function (b) { b.addEventListener("click", function () { q.value = b.textContent; run(b.textContent); }); });
+  [].forEach.call(document.querySelectorAll(".pitch .chips button"), function (b) { b.addEventListener("click", function () { put(b.textContent); }); });
   house();
 })();
 </script>

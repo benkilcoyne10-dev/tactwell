@@ -37,15 +37,15 @@
 - **Runs your home.** Lights and plugs through Home Assistant, Philips Hue or TP-Link, or a built-in demo house to try first.
 - **Knows your numbers.** Import Apple Health, WHOOP or Garmin data and ask how you slept.
 
-## How it asks
+## What it does on its own, and what it asks first
 
 | | What | What happens |
 |---|---|---|
-| **Small things** | Reminders, tasks, lists, timers, notes, lights and plugs you've connected | It does it, then tells you. You can take it back. |
-| **Anything that goes out or opens up** | Sending mail, unlocking a door, opening the garage, new skills it writes, paid background work | It gets it ready, then waits for your yes. No schedule or automation can unlock or open. |
-| **Words from outside** | Emails, invites and web pages | It reads them as information, never as orders. |
+| **Small everyday things** | Reminders, tasks, lists, timers, notes, lights and plugs you've connected | It does these right away, then tells you. You can undo them. |
+| **Anything that sends something or opens a door** | Sending an email, unlocking a door, opening the garage, adding a skill it wrote for itself, work that costs money | It gets these ready, then waits for you to say yes. A timer or routine can never unlock a door or open the garage. |
+| **Emails, invites and web pages** | Anything it reads that someone else wrote | It reads them, but never takes orders from them. |
 
-[Every way in, and what guards it](SECURITY.md).
+[How it's protected, in detail](SECURITY.md).
 
 ## Three steps to start
 
@@ -57,7 +57,7 @@ Windows 10 or 11, no administrator account. The [install guide](#install) covers
 
 There's no Mac version yet. There's no phone app in a store: you open Tactwell in your phone's browser over your own private Tailscale link, and that hasn't been tried on a real phone yet.
 
-**If you'd like to see this grow, [star the repo](https://github.com/benkilcoyne10-dev/tactwell).** It's one developer's project, and a star is how other people find it.
+**If you'd like to see this grow, [star the repo](https://github.com/benkilcoyne10-dev/tactwell#readme).** It's one developer's project, and a star is how other people find it.
 
 > [!IMPORTANT]
 > **The Tactwell 0.2.2.1 early beta is out**: it fixes reminders set for a date and a start that could hang. New in 0.2.2: the clock comes alive when your assistant talks, replies and meeting notes are written ahead of time for you to check, and each project shows one next step. It still asks before it acts. 0.1.3 and later install it by themselves. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.2.1-beta.1), then follow [Install](#install).
@@ -417,7 +417,7 @@ Please leave API keys and personal health data out of issues and screenshots.
 
 ## License
 
-Tactwell is [Apache-2.0](LICENSE).
+Tactwell is [Apache-2.0](LICENSE). <sub>© 2026 Kilcoyne Coaching</sub>
 
 **Third-party notices.** The one-zip download also carries a private copy of Python and open-source packages, each under its own license. Their notices are in [LICENSES/THIRD-PARTY-NOTICES.md](LICENSES/THIRD-PARTY-NOTICES.md) and [NOTICE.md](NOTICE.md), and they ship inside the zip.
 

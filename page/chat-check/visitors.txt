@@ -1,0 +1,213 @@
+so what does this thing actually do all day | what
+can it do my taxes or just simple stuff | what
+whats coming next for it | next
+any plans for a mobile version or more features soon | next,phone
+whats different in this release compared to the last one | new
+is it really free or is there a catch | cost
+do i have to pay for anything after the beta ends | cost
+where does my stuff get stored | privacy
+who can see my conversations | privacy
+does anything get uploaded to a server somewhere when i use it | leaves
+what leaves my computer when i ask it a question | leaves
+which ai does it run on | models
+can i use chatgpt or claude with it | models
+do i need my own api key | key
+where do i put my openai key | key
+is there a macbook version | mac
+does it work on my m2 mac | mac
+can i run it on ubuntu or in a docker container | linux
+anything for linux | linux
+is there an android app | phone
+can i use it from my iphone while im out | phone
+how do i set it up | install
+installing | install
+what specs do i need, my laptop is kinda old | needs
+how much ram does it use | needs
+windows defender flagged the installer as unknown publisher, is that normal | warning
+smartscreen blocked it | warning
+is this safe to run on my pc | security
+can it mess up my files or get hacked | security
+does it work with my smart bulbs and thermostat | home
+can it turn off my lamps by voice | home
+can it read my gmail and calendar | google
+hook up my outlook email? | google
+will it send emails or buy stuff without asking me first | approvals
+does it do things on its own or ask permission | approvals
+what if a webpage has hidden instructions that try to boss it around | tricked
+how does it deal with prompt injection | tricked
+how is it different from alexa or siri or copilot | compare
+why use this over chatgpt | compare
+is the code public on github | opensource
+whos behind this | who
+found a bug where do i report it | bug
+it crashed when i opened settings, who do i tell | bug
+how do i remove it completely | uninstall
+does it update itself | updates
+can i just talk to it out loud, and does it speak spanish | voice
+whats the wake word | voice
+can i rename it and pick a face | look
+play some jazz on spotify | music,s-lights
+can it read my garmin or whoop sleep numbers | health
+does it work without internet | offline
+will it remember what i told it yesterday | memory
+how do reminders work, can it nag me | reminders
+is it finished or still rough around the edges | status
+is this chat box a real ai or just canned answers | demo
+can i try it before downloading anything | demo
+will it tell me stuff before i even ask | ahead
+turn on the lights in the living room please | s-lights
+what is the best mac and cheese recipe | none
+my phone screen is cracked what should i do | none
+how much does a gaming key cap set cost | none
+the lights at my school gym are too bright | none
+who won the game last night | none
+price of bitcoin right now | none
+asdf qwerty zzz | none
+my sisters mac and cheese is better than mine | none
+can you help me find my car keys | none
+what is the weather on mars | none
+tell me a joke about phones | none
+how do i change a lightbulb in my garage ceiling | none
+is a mac truck heavier than a school bus | none
+what does the word install mean in a gym membership | none
+hello | hello
+whats the deal with this app, like what is it for | what
+roadmap anywhere? curious whats being worked on | next
+just updated, what did i get | new
+cost? | cost
+im paranoid about my data, where is it kept exactly | privacy
+when i send a message does the text get shipped to some company | leaves
+which llms are supported, can i plug in local ones | models
+where do i get the api key from and where does it go | key
+my claude key wont work in the box, help | key
+mac os version when | mac
+im on a mackbook air, can i use this | mac
+is there an apk | phone
+download link and steps please | install
+ran the setup file and nothing happened | install
+minimum windows version | needs
+my antivirus says its a threat!! should i worry | warning
+windows says "protected your pc" whats that | warning
+can i trust it not to steal my passwords | security
+works with philips hue? | home
+can it lock my doors and run the heating | home
+connect my google account for mail and meetings | google
+can it see my calendar | google
+will it ever delete files without my ok | approvals
+someone could put malicious text in an email to hijack it right | tricked
+open claw vs this, whats better | compare
+license? can i fork it | opensource
+is a company behind this or just one guy | who
+got an error message on startup, where to send details | bug
+how do i get rid of it and my data | uninstall
+new versions install automatically? | updates
+say hey and it answers? what languages | voice
+can i change what its called and how it looks | look
+can it control my music, skip songs | music
+pulls data from my fitbit ring or oura? | health
+no wifi on the plane, will it still work | offline
+does it forget me every time i close it | memory
+how does the reminder thing work, does it ping me | reminders
+is it done yet or still a work in progress | status
+r u a real ai or a scripted bot, can i test it here without installing | demo
+does it warn me about stuff on its own like traffic before work | ahead
+check my email and tell me if anything urgent came in | s-mail
+unlock the front door | s-unlock
+dim the bedroom lights to 30 | s-lights
+whats on my schedule today | s-day
+add eggs and oat milk to the shopping list | s-list
+timer for 12 minutes | s-timer
+gnight | s-night
+is the garage door closed? close it | s-garage
+howd i sleep last night | s-sleep
+whats 348 times 17 | s-sum
+take notes for my 2pm meeting | s-notes
+lock up the house | s-lock
+my keys are stuck in the ignition lol, locksmith? | none
+how do i update my resume | none
+best home workout for beginners | none
+turn the music down at my neighbors party, any legal tips | none
+google maps wont load on my phone | none
+is the price of milk going up | none
+how to uninstall a bad habit | none
+apple mac pro vs dell for video editing | none
+who invented the telephone | none
+what is a security deposit on an apartment | none
+offline mode on netflix? | none
+translate good morning to french | none
+why is my cat up all night | none
+how do i reset my router password | none
+capital of australia | none
+install a ceiling fan wiring | none
+voice acting jobs hiring near me | none
+calendar template for a wedding budget printable | none
+what is tactwell | what
+whats on the to-do list for future versions | next
+anything new this week | new
+how much | cost
+does my data stay on my machine | privacy
+what gets sent to the internet when i use it | leaves
+openai or local models? | models
+do i need an api key to start | key
+mac? | mac
+any chance of a version for apple silicon macs, ive got a mini | mac
+linux build? | linux
+can i self host it on my nas with docker | linux
+does it have a phone app | phone
+how do i install this thing | install
+what are the pc requirements | needs
+chrome says the download is not commonly downloaded, is it a virus | warning
+is it safe | security
+does it work with alexa lights or tp-link plugs | home
+can it read my gmail | google
+does it do stuff without me clicking yes first | approvals
+what stops a rogue website from giving it orders | tricked
+how is this better than just using chatgpt | compare
+is it open source | opensource
+who made this | who
+i think theres a bug, the window goes blank after login. where do i report it | bug
+how do i delete everything | uninstall
+how do updates work | updates
+can i talk to it with my mic | voice
+can i change the wake word to something else | voice
+can i give it a different name and picture | look
+can it play spotify | music
+does it read my apple watch sleep stuff | health
+works without internet? | offline
+does it remember my name and stuff between sessions | memory
+how do reminders work | reminders
+how far along is the project, is it stable | status
+is this a real ai answering me right now or a script | demo
+can i try it online first | demo
+will it nudge me about things without me asking | ahead
+look through my inbox for anything from the bank | s-mail
+open the lock on the back door | s-unlock
+turn the kitchen lights off | s-lights
+remind me to call mom at 6 | s-remind
+whats happening today | s-day
+put batteries on my list | s-list
+set a 5 min timer | s-timer
+im going to bed | s-night
+shut the garage | s-garage
+how was my sleep | s-sleep
+what is 15 percent of 240 | s-sum
+write up notes from my standup | s-notes
+lock the doors | s-lock
+how do i pick a lock for a school escape room game | none
+my keyboard key is sticking, how to clean it | none
+who sings the song about a phone call at midnight | none
+how many calories in a bagel | none
+what time zone is texas in | none
+how do i stop a mac and cheese from drying out | none
+the lights in my car dashboard keep blinking | none
+best price on running shoes | none
+how long to boil an egg | none
+why does my phone battery die so fast | none
+update on the election results | none
+can i install a bidet myself | none
+is it ok to sleep with the tv on | none
+where can i watch the new season offline | none
+what does a calendar year mean in leap years | none
+mac and cheese pizza is that a thing | none
+spell necessary | none
+who is the tallest person ever | none

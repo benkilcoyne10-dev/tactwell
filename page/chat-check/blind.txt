@@ -1,0 +1,40 @@
+wat is this thing even, like in one line | what
+when is the next big update coming out | next
+how much does it cost monthy | cost
+wheres my data kept, my pc or the cloud | privacy
+does it send anything to the internet about me | leaves
+what ai does it use under the hood chatgpt gemini or local | models
+do i need an anthropic api key or does my claude pro plan work | key
+does it run on a mac | mac
+linux / docker version?? | linux
+iphone or android app anywere | phone
+how do i get it installed, is there a download | install
+wat pc specs do i need, ram and disk | needs
+windows says this is unsafe why | warning
+cn someone hack into it | security
+controls hue lights and home assistant stuff? | home
+reads gmail and google calendar? | google
+does it do stuff w/o asking me first | approvals
+if a shady email tells it to do something can it get fooled | tricked
+better than alexa or siri how | compare
+is the source code public cant i contribute | opensource
+who made this, one person or a company | who
+somethings broke where do i complain | bug
+does it auto update or do i redo it | updates
+can i talk to it, wake word, what languages | voice
+add eggs to my list | s-list
+remind me at 7 to call mom | s-remind
+turn off the kitchn lights | s-lights
+wat is 15% of 80 | s-sum
+unlock the front door pls | s-unlock
+reply to sams email saying im running late | s-mail
+asdkjh qwe poiu zzz | none
+who won the super bowl last year | none
+best running shoes under 100 for flat feet | none
+mac and cheese recipe with no milk | none
+linux penguin tattoo ideas | none
+how do i unlock level 12 in candy crush | none
+whats bitcoin worth rn | none
+help me balance this chem equation for homework | none
+is the lakers game on tonight | none
+cheap phone case for iphone 15 | none
