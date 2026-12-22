@@ -9,7 +9,7 @@
 <p align="center">
   <b>One assistant for your home, your health and your day, running on your own Windows PC.</b><br>
   A JARVIS-style personal assistant: chat, reminders, tasks, smart home, music and health data in one place. Give it a name and a look of your own.<br>
-  Replies come from Claude, on your own API key.
+  Free and open source. Use your own API key, or a free model on your own PC.
 </p>
 
 <p align="center">
@@ -47,11 +47,8 @@
 > **The Tactwell 0.2.0 early beta is out**, with more answers straight from your PC, fewer unasked ones, an assistant that asks before it acts, and optional packs for home, life admin and fitness. 0.1.3 to 0.1.6 install it by themselves. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.0-beta.1), then follow [Install](#install).
 > It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**. A ⭐ helps others find it too.
 
-> [!WARNING]
-> **Your Claude.ai plan won't work in Tactwell.** Claude Free, Pro or Max is for the Claude website and app only.
-> To chat with Claude in Tactwell you need a separate **Anthropic API key** from the [Anthropic Console](https://console.anthropic.com/), and Anthropic charges for it per use, on top of any plan you already have.
-> Set a monthly spending limit in the Console before you add the key.
-> **No key?** You can chat with a small free model on your own PC through Ollama. It is much weaker than Claude.
+> [!NOTE]
+> **Chat needs one of two things:** your own API key, billed per use by the provider, or a small free model on your own PC, which is much weaker. [Which key, what it costs and where your messages go](#cost-and-privacy).
 
 ## What it does
 
@@ -63,7 +60,7 @@ Tactwell is a personal assistant that lives on your own computer and opens in yo
 - **Play music:** control Spotify, if you connect it.
 - **Go with you:** open it on your phone's browser over your own private Tailscale link.
 
-Replies come from Claude on your own API key, or from a free model on your PC through Ollama.
+Replies come through your own API key, or from a free model on your own PC. [Cost and privacy](#cost-and-privacy) names the provider and says what is sent.
 
 ## Why Tactwell
 
@@ -71,7 +68,7 @@ Replies come from Claude on your own API key, or from a free model on your PC th
 - **It runs on your PC.** The app only listens on this computer (`127.0.0.1`). Other devices on your network can't open it unless you connect your phone with its own key.
 - **Talk to it.** Press the mic and speak. Your voice is turned into text on your PC, never sent anywhere for that.
 - **Make it yours.** Pick a name it answers to and one of twelve looks.
-- **Your key, your bill, no surprises.** Chat uses your own Anthropic API key. Paid background jobs stay off until you turn them on.
+- **Your key, your bill, no surprises.** Chat uses your own API key. Paid background jobs stay off until you turn them on.
 - **Try it without a smart home.** A built-in demo house lets you see the home features before you connect anything.
 - **Open source.** Apache-2.0. Read every line, change what you like.
 
@@ -83,7 +80,7 @@ Voice was tried with computer voices and recordings of one speaker. Some devices
 <table>
   <tr>
     <td width="50%" valign="top"><b>☀️ Today screen</b><br>Your day at a glance in the browser: what's next, your tasks and your home.</td>
-    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered by Claude on your own API key. No key? Choose <b>Local</b> to chat with a small free model on your own PC through Ollama. The model the installer sets up (<code>tactwell-fast</code>) can use a short list of tools, such as reminders, tasks, timers, notes and lights; small llama models from earlier betas only chat. Its answers are much weaker than Claude's and can be wrong. With the connectivity check on, Tactwell knows when it's offline and says so at once instead of waiting on the cloud.</td>
+    <td width="50%" valign="top"><b>💬 Chat</b><br>Ask in plain words, answered through your own API key. No key? Choose <b>Local</b> to chat with a small free model on your own PC through Ollama. The model the installer sets up (<code>tactwell-fast</code>) can use a short list of tools, such as reminders, tasks, timers, notes and lights; small llama models from earlier betas only chat. Its answers are much weaker than the paid model's and can be wrong. With the connectivity check on, Tactwell knows when it's offline and says so at once instead of waiting on the cloud.</td>
   </tr>
   <tr>
     <td valign="top"><b>🎙️ Voice input</b><br>Press the mic button and talk. The one-click zip carries a small English speech model (Whisper base.en), so your words are turned into text on this PC, offline. It only says it did something when it really did. Loud music with singing still confuses it.</td>
