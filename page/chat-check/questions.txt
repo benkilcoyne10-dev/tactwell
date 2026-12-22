@@ -1,0 +1,105 @@
+whats next for tactwell? | next
+what are you working on right now | next
+any roadmap or upcoming featurs | next
+when does the next verison come out | next
+what is this thing | what
+wat can it do for me | what
+what do people use tactwell for | what
+how much does it cost | cost
+is it realy free or is there a catch | cost
+do i need a subscribtion | cost
+where is my data stored | privacy
+who can see my notes and tasks | privacy
+does it upload my files to the cloud | privacy,leaves
+what does it send home | leaves
+do you collect telemetry | leaves
+which ai model does it use | models
+can i use chatgpt or gemini insted of claude | models
+does it run a local llm like ollama | models
+where do i get an api key | key
+i already pay for claude pro does that work | key
+does it work on my macbook | mac
+mac version when | mac
+can i run this in docker on ubuntu | linux
+is there an android app | phone
+does it work on iphone | phone
+is it in the app store | phone
+how do i instal it | install
+where is the download link | install
+how much ram do i need | needs
+will it run on windows 10 | needs
+how big is the downlaod | needs,install
+windows says it protected my pc is this a virus | warning
+my antivirus blocked it | warning
+is it safe | security
+has anyone audited the securty | security
+are my files encrypted | security
+does it work with philips hue | home
+can it control my smart plugs and lights | home
+do i need home assistant | home
+does it support security cameras | home
+can it read my gmail | google
+does it work with outlook | google
+conect my google calender | google
+will it send emails without asking me | approvals
+can it unlock my door by itself | approvals
+what does it do on its own | approvals
+what if an email tells it to do something bad | tricked
+prompt injection? | tricked
+how is this better than alexa | compare
+difference between this and chatgpt | compare
+is it like jarvis | compare
+is the code open source | opensource
+what licence is it under | opensource
+who made this | who
+is there a company behind tactwell | who
+how do i report a bug | bug
+i want to give feedback | bug
+how do i get rid of it | uninstall
+uninstalling tactwell | uninstall
+does it update itself | updates
+whats new in the latest version | new
+can i talk to it | voice
+is the mic always listning | voice
+does it speak spanish | voice
+can i change its name | look
+does it play spotify | music
+does it work with my garmin watch | health
+does it work without internet | offline
+will it remember things about me | memory
+do reminders work if my pc is asleep | reminders
+is it finished or still buggy | status
+are you a real ai | demo
+can i try it without installing | demo
+does it write replies before i ask | ahead
+remind me at 6 to call the plumber | s-remind
+can you remind me tomorow to pay rent | s-remind
+turn off the lights | s-lights
+lites on please | s-lights
+unlock the front door | s-unlock
+lock the door | s-lock
+reply to sam about thursday | s-mail
+whats on today | s-day
+add milk to my list | s-list
+set a timer for 10 minutes | s-timer
+good night | s-night
+open the garage | s-garage
+how did i sleep | s-sleep
+whats 15% of 80 | s-sum
+asdfgh qwerty | none
+who won the super bowl in 1998 | none
+what is the capital of mongolia | none
+best pizza near me | none
+write me a poem about frogs | none
+purple monkey dishwasher | none
+how tall is the eiffel tower | none
+do you sell running shoes | none
+is my cat pregnant | none
+what time is my flight to denver | none
+how do i fix my kitchen sink | none
+should i buy bitcoin | none
+translate hello to japanese | none
+who is the president of france | none
+how long do i boil an egg | none
+download free movies | none
+what is the meaning of life | none
