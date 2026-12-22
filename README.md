@@ -1,15 +1,26 @@
+<h1 align="center">Tactwell</h1>
+
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.svg">
-    <img alt="Tactwell: one assistant for your home, health and day, on your own Windows PC" src=".github/assets/banner-light.svg" width="100%">
-  </picture>
+  <b>The personal assistant that lives on your own PC.</b><br>
+  It keeps your day, your mail, your home and your health numbers in one place, and does the small jobs before you ask.<br>
+  Free and open source. Use your own API key, or a free model on your PC.
 </p>
 
 <p align="center">
-  <b>One assistant for your home, your health and your day, running on your own Windows PC.</b><br>
-  A JARVIS-style personal assistant: chat, reminders, tasks, smart home, music and health data in one place. Give it a name and a look of your own.<br>
-  Free and open source. Use your own API key, or a free model on your own PC.
+  <a href="https://tactwell.amplify.app/download/"><b>Download for Windows</b></a> ·
+  <a href="https://tactwell.amplify.app/demo/"><b>Try it in your browser</b></a> ·
+  <a href="https://tactwell.amplify.app"><b>Website</b></a> ·
+  <a href="#install"><b>Install guide</b></a>
+</p>
+
+<p align="center">
+  <a href="https://tactwell.amplify.app/demo/">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset=".github/assets/demo-still.png">
+      <img alt="Tactwell answers what's on today, then locks up for the night: the doors lock, and every light but the bedroom goes off" src=".github/assets/demo.webp" width="960">
+    </picture>
+  </a>
+  <br><sub>The real app in demo mode, with sample data and sample replies. Click it to try the same thing.</sub>
 </p>
 
 <p align="center">
@@ -19,48 +30,40 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/benkilcoyne10-dev/tactwell?style=flat-square&labelColor=101d1b&color=9db59a"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.2-beta.1">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/cta-dark.svg">
-      <source media="(prefers-color-scheme: light)" srcset=".github/assets/cta-light.svg">
-      <img alt="Download the Tactwell beta for Windows" src=".github/assets/cta-light.svg" width="420">
-    </picture>
-  </a>
-</p>
+## What it does
 
-<p align="center">
-  <a href="https://tactwell.amplify.app"><b>Website</b></a> ·
-  <a href="https://tactwell.amplify.app/demo/"><b>Try it in your browser</b></a> ·
-  <a href="#what-it-does"><b>What it does</b></a> ·
-  <a href="#whats-in-the-beta"><b>What's in it</b></a> ·
-  <a href="#install"><b>Install</b></a> ·
-  <a href="#beta-limits"><b>Beta limits</b></a> ·
-  <a href="#troubleshooting"><b>Help</b></a> ·
-  <a href="#cost-and-privacy"><b>Cost and privacy</b></a> ·
-  <a href="#security"><b>Security</b></a> ·
-  <a href="#whats-next"><b>What's next</b></a> ·
-  <a href="#faq"><b>FAQ</b></a>
-</p>
+- **Handles small jobs early.** It looks through your mail and calendar, writes the reply, gathers notes for the next call and points out the clash. You check it and press send. Needs your Google account, and your own API key for written replies.
+- **Runs your day.** "Remind me at 6pm to call the plumber", "add milk to my list", "what's on today?"
+- **Runs your home.** Lights and plugs through Home Assistant, Philips Hue or TP-Link, or a built-in demo house to try first.
+- **Knows your numbers.** Import Apple Health, WHOOP or Garmin data and ask how you slept.
+- **Asks first.** Mail stays a draft, doors stay locked and paid background work stays off until you say yes.
+
+## Three steps to start
+
+1. [Download the zip](https://tactwell.amplify.app/download/), about 140 MB.
+2. Right-click it, choose **Extract All**, and pick a folder inside your user folder.
+3. Double-click **Install Tactwell.cmd** and answer the questions. It opens in your browser.
+
+Windows 10 or 11, no administrator account. The [install guide](#install) covers warnings, updates, Linux and Docker.
+
+**If you'd like to see this grow, [star the repo](https://github.com/benkilcoyne10-dev/tactwell).** It's one developer's project, and a star is how other people find it.
 
 > [!IMPORTANT]
 > **The Tactwell 0.2.2 early beta is out**: the clock comes alive when your assistant talks, replies and meeting notes are written ahead of time for you to check, and each project shows one next step. It still asks before it acts. 0.1.3 and later install it by themselves. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.2-beta.1), then follow [Install](#install).
-> It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**. A ⭐ helps others find it too.
+> It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**.
 
 > [!NOTE]
 > **Chat needs one of two things:** your own API key, billed per use by the provider, or a small free model on your own PC, which is much weaker. [Which key, what it costs and where your messages go](#cost-and-privacy).
 
-## What it does
-
-Tactwell is a personal assistant that lives on your own computer and opens in your browser. You talk to it or type, and it can:
-
-- **Run your day:** "remind me at 6pm to call the plumber", "add milk to my list", "what's on today?"
-- **Run your home:** turn lights and plugs on or off through Home Assistant, Philips Hue or TP-Link Kasa and Tapo, or try it all on a built-in demo house first.
-- **Read your health numbers:** import Apple Health, WHOOP or Garmin data and ask about your sleep, steps or workouts.
-- **Play music:** control Spotify, if you connect it.
-- **Go with you:** open it on your phone's browser over your own private Tailscale link.
-
-Replies come through your own API key, or from a free model on your own PC. [Cost and privacy](#cost-and-privacy) names the provider and says what is sent.
+<p align="center">
+  <a href="#whats-in-the-beta">What's in it</a> ·
+  <a href="#beta-limits">Beta limits</a> ·
+  <a href="#troubleshooting">Help</a> ·
+  <a href="#cost-and-privacy">Cost and privacy</a> ·
+  <a href="#security">Security</a> ·
+  <a href="#whats-next">What's next</a> ·
+  <a href="#faq">FAQ</a>
+</p>
 
 ## Why Tactwell
 
@@ -70,6 +73,8 @@ Replies come through your own API key, or from a free model on your own PC. [Cos
 - **Make it yours.** Pick a name it answers to and one of twelve looks.
 - **Your key, your bill, no surprises.** Chat uses your own API key. Paid background jobs stay off until you turn them on.
 - **Try it without a smart home.** A built-in demo house lets you see the home features before you connect anything.
+- **Goes with you.** Open it on your phone's browser over your own private Tailscale link.
+- **Plays your music.** Control Spotify, if you connect it.
 - **Open source.** Apache-2.0. Read every line, change what you like.
 
 ## What's in the beta

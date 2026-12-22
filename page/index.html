@@ -3,239 +3,818 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tactwell: one assistant for your home, health and day</title>
-<meta name="description" content="A free, open-source, JARVIS-style assistant that runs on your own Windows PC. Chat, reminders, tasks, smart home, music and health data in one place. Early beta.">
-<meta property="og:title" content="Tactwell: one assistant for your home, health and day">
-<meta property="og:description" content="A free, open-source, JARVIS-style assistant that runs on your own Windows PC. Early beta.">
-<meta property="og:image" content="still-1-today.png">
-<meta name="theme-color" content="#060607">
+<title>Tactwell: a personal assistant that runs on your own PC</title>
+<meta name="description" content="A free, open source personal assistant that runs on your own Windows PC. Your calendar, mail, reminders, home and health numbers in one place. Early beta.">
+<link rel="canonical" href="https://tactwell.amplify.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tactwell.amplify.app/">
+<meta property="og:title" content="Tactwell: a personal assistant that runs on your own PC">
+<meta property="og:description" content="Free and open source. It drafts the reply, writes the notes and finds the clash, then leaves you the last step.">
+<meta property="og:image" content="https://tactwell.amplify.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A globe of light beside the words Handled before you asked">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#070d0c">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="/demo/fonts/geist-300-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.className = "js"</script>
 <style>
-:root{--bg:#060607;--panel:#0e1814;--panel2:#12221b;--line:#1f3129;--ink:#eef1f2;--mute:#a3b3ab;--sage:#86d6b0;--leaf:#9db59a;--gold:#d7a769;--blue:#7e9fd9}
+@font-face{font-family:Geist;src:url(/demo/fonts/geist-300-700-latin.woff2) format("woff2");font-weight:300 700;font-display:swap}
+:root{
+  --ink:#070d0c;--pine:#101d1b;--tile:#0e1716;--line:#24332f;--text:#eef1f2;--dim:#aab6b2;
+  --leaf:#86d6b0;--amber:#e3b679;--cobalt:#9db8ea;--on-leaf:#04120b;
+  --gut:clamp(20px,5vw,72px);--wide:1320px;
+}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
-a{color:var(--blue)}
-a:focus-visible,video:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
-.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
-nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
-.brand{font-weight:700;font-size:20px;letter-spacing:.02em;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:10px}
-.brand img{width:34px;height:34px;display:block}
-.new{border-color:rgba(134,214,176,.35)}
-nav .links a{color:var(--mute);text-decoration:none;margin-left:22px;font-size:15px}
-nav .links a:hover{color:var(--ink)}
+html{scroll-behavior:smooth;background:var(--ink);scroll-padding-top:24px}
+body{margin:0;color:var(--text);font:400 18px/1.55 Geist,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p,ul,ol,dl,dd,figure,blockquote{margin:0;padding:0}
+h1,h2{font-weight:300;letter-spacing:-.045em;text-wrap:balance}
+h1{font-size:clamp(52px,7.6vw,132px);line-height:.96}
+h2{font-size:clamp(38px,5vw,84px);line-height:1.02}
+a{color:var(--text);text-decoration-color:rgb(134 214 176/.6);text-decoration-thickness:1px;text-underline-offset:.22em}
+a:hover{text-decoration-color:var(--leaf);text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--amber);outline-offset:4px;border-radius:8px}
+.w{width:min(100% - 2*var(--gut),var(--wide));margin-inline:auto}
+.dim{color:var(--dim)}
+.small{font-size:15px;line-height:1.5}
+.skip{position:absolute;left:-9999px;z-index:9;background:var(--text);color:var(--ink);padding:10px 16px;border-radius:0 0 10px 0}
+.skip:focus{left:0;top:0}
+.btn{display:inline-flex;align-items:center;gap:.6em;min-height:54px;padding:0 28px;border:0;border-radius:999px;background:var(--leaf);color:var(--on-leaf);font:600 18px/1 Geist,"Segoe UI",system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:background .15s,scale .15s}
+.btn:hover{background:#a9e8ca}
+.btn:active{scale:.97}
+.btn:focus-visible{border-radius:999px}
+.btn[disabled]{opacity:.6;cursor:default}
+.btn.quiet{background:rgb(238 241 242/.1);color:var(--text)}
+.btn.quiet:hover{background:rgb(238 241 242/.18)}
 
-header.hero{position:relative;overflow:hidden;padding:56px 0 40px}
-.rings{position:absolute;right:-180px;top:-120px;width:720px;height:720px;pointer-events:none;opacity:.9}
-.rings circle{fill:none}
-.spin{transform-origin:360px 360px;animation:spin 60s linear infinite}
-.spin.r{animation-duration:90s;animation-direction:reverse}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
-.hero .copy{position:relative;max-width:660px}
-.pill{display:inline-block;border:1px solid var(--line);background:var(--panel);color:var(--gold);border-radius:999px;padding:5px 14px;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
-h1{font-size:clamp(38px,6vw,64px);line-height:1.05;margin:18px 0 18px;letter-spacing:-.02em;font-weight:700}
-h1 em{font-style:normal;color:var(--sage)}
-.lede{font-size:20px;color:var(--mute);margin:0 0 28px}
-.cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
-.btn{display:inline-block;padding:14px 24px;border-radius:12px;font-weight:600;text-decoration:none;font-size:17px}
-.btn.primary{background:var(--sage);color:#0c1615}
-.btn.primary:hover{background:#a6e3c6}
-.btn.ghost{border:1px solid var(--line);color:var(--ink);background:var(--panel)}
-.btn.ghost:hover{border-color:var(--blue)}
-.btn.try{position:relative;color:var(--ink);background:linear-gradient(var(--panel2),var(--panel2)) padding-box,linear-gradient(120deg,var(--sage),#7fb7ff) border-box;border:2px solid transparent;box-shadow:0 0 0 0 rgba(134,214,176,.5);animation:tryglow 2.4s ease-out infinite}
-.btn.try:hover{box-shadow:0 0 24px rgba(134,214,176,.45)}
-.btn.try .new{display:inline-block;margin-left:10px;padding:2px 8px;border-radius:999px;background:var(--sage);color:#0c1615;font-size:12px;font-weight:700;vertical-align:2px}
-@keyframes tryglow{0%{box-shadow:0 0 0 0 rgba(134,214,176,.45)}70%{box-shadow:0 0 0 12px rgba(134,214,176,0)}100%{box-shadow:0 0 0 0 rgba(134,214,176,0)}}
-@media (prefers-reduced-motion:reduce){.btn.try{animation:none}}
-.fine{font-size:14px;color:var(--mute);margin-top:14px}
+/* the stage: one canvas stays put while the first screen and the day scroll over it */
+.stage{position:relative}
+.behind{position:absolute!important;inset:0}
+#light{position:sticky;top:0;display:block;width:100%;height:100vh;height:100lvh;pointer-events:none}
+html:not(.js) #light,.nogl #light{display:none}
+.stage>*{position:relative}
+:is(html:not(.js),.nogl) .hero{background:url(orb.png) right 1vh/min(44vw,60vh) no-repeat}
 
-.frame{margin:44px 0 0;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--panel);box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 1px rgba(126,159,217,.08)}
-.frame video,.frame img{display:block;width:100%;height:auto}
-.cap{font-size:14px;color:var(--mute);text-align:center;margin:12px 0 0}
+nav{display:flex;align-items:center;gap:clamp(16px,2.4vw,36px);padding-block:22px;font-size:16px}
+nav a{text-decoration:none;color:var(--dim);padding-block:8px}
+nav a:hover{color:var(--text)}
+nav .brand{display:flex;align-items:center;gap:11px;margin-right:auto;color:var(--text);font-weight:600;font-size:20px;letter-spacing:-.02em}
+nav .star{display:inline-flex;align-items:center;gap:8px;color:var(--text)}
+nav .star svg{width:18px;height:18px;fill:var(--amber)}
 
-section{padding:72px 0;border-top:1px solid var(--line)}
-h2{font-size:clamp(26px,3.6vw,36px);line-height:1.15;margin:0 0 10px;letter-spacing:-.01em}
-.sub{color:var(--mute);margin:0 0 34px;max-width:680px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
-.card h3{margin:0 0 6px;font-size:18px}
-.card p{margin:0;color:var(--mute);font-size:16px}
-.card .k{color:var(--sage);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px;display:block}
-.quote{font-size:clamp(20px,2.6vw,26px);line-height:1.45;max-width:820px;margin:0;color:var(--ink)}
-.quote span{color:var(--gold)}
-.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
-.shots figure{margin:0}
-.shots img{width:100%;height:auto;border-radius:14px;border:1px solid var(--line);display:block}
-.shots figcaption{font-size:14px;color:var(--mute);margin-top:8px}
-ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px;max-width:760px}
-ol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px 16px 58px;position:relative}
-ol.steps li:before{content:counter(s);position:absolute;left:16px;top:14px;width:28px;height:28px;border-radius:50%;background:var(--panel2);border:1px solid var(--sage);color:var(--sage);font-weight:700;text-align:center;line-height:26px;font-size:15px}
-.note{border-left:3px solid var(--gold);background:var(--panel);padding:14px 18px;border-radius:0 12px 12px 0;color:var(--mute);max-width:760px;margin-top:20px;font-size:16px}
-.note b{color:var(--ink)}
-ul.plain{margin:0;padding-left:20px;color:var(--mute);max-width:760px}
-ul.plain li{margin-bottom:8px}
-ul.plain b{color:var(--ink)}
-footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--mute);font-size:14px}
-footer a{color:var(--mute)}
-@media (max-width:640px){nav .links a:not(.keep){display:none}.rings{right:-380px;opacity:.5}}
-.fb{display:grid;gap:12px;max-width:640px}
-.fb textarea,.fb input{width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;font-size:16px;padding:12px 14px}
-.fb textarea{min-height:120px;resize:vertical}
-.fb textarea:focus,.fb input:focus{outline:2px solid var(--blue);outline-offset:1px}
-.fb label{font-size:15px;color:var(--mute)}
-.fb .btn{border:0;cursor:pointer;justify-self:start}
-.fb .msg{min-height:1.4em;margin:0;color:var(--sage)}
-.fb .msg.err{color:var(--gold)}
+.hero{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);column-gap:3vw;min-height:calc(100vh - 86px);min-height:calc(100svh - 86px);align-items:center;padding-bottom:9vh}
+.hero h1{margin-bottom:30px;max-width:5em}
+.lede{font-size:clamp(19px,1.55vw,25px);line-height:1.45;max-width:33em;color:#d3dbd8;text-wrap:pretty}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin:34px 0 16px}
+.ask{align-self:end;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
+.said{min-height:3.1em;display:flex;align-items:flex-end;justify-content:center;font-size:clamp(20px,1.7vw,28px);line-height:1.35;letter-spacing:-.02em;max-width:23em;text-wrap:balance}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:620px}
+.chips button{min-height:44px;padding:0 17px;border-radius:999px;border:1px solid rgb(238 241 242/.24);background:rgb(7 13 12/.62);color:var(--text);font:400 16px/1.2 Geist,"Segoe UI",system-ui,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
+.chips button:hover{border-color:rgb(238 241 242/.6)}
+.chips button:focus-visible{border-radius:999px}
+.chips button[aria-pressed=true]{background:var(--text);color:var(--ink);border-color:var(--text)}
+html:not(.js) .ask{visibility:hidden}
+#still{position:absolute;right:0;bottom:10px;background:none;border:0;color:var(--dim);font:400 14px/1 Geist,"Segoe UI",system-ui,sans-serif;cursor:pointer;padding:15px 0}
+#still:hover{color:var(--text)}
+html:not(.js) #still,.nogl #still{display:none}
+
+/* the day */
+.open{padding-block:16vh 6vh}
+.open h2{max-width:13em}
+.open p{max-width:27em;margin-top:26px;font-size:clamp(18px,1.4vw,22px)}
+.beat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8vw;align-items:center;padding-block:9vh}
+.js:not(.nogl) .beat{min-height:112vh}
+.beat time{display:block;font-size:clamp(18px,1.4vw,23px);color:#c8d1ce;font-variant-numeric:tabular-nums;margin-bottom:10px}
+.beat h3,.after h3{font-weight:300;font-size:clamp(38px,4.7vw,84px);line-height:1.04;letter-spacing:-.04em;margin-bottom:16px;text-wrap:balance}
+.beat .why{color:#d3dbd8;max-width:27em;margin-bottom:34px;font-size:clamp(18px,1.4vw,24px)}
+.beat .left .dim{color:#c8d1ce}
+.left{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5em;margin-top:18px;font-size:17px}
+.left b{font-weight:500;color:var(--leaf)}
+
+.mail{background:#eef1f0;color:#17211f;border-radius:6px 6px 26px 6px;padding:24px 28px 26px;max-width:600px;font-size:19px}
+.mail p+p{margin-top:.8em}
+.mail .to{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:15px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid #c9d2cf}
+.mail .to dt{color:#55625e}
+.brief{max-width:540px;border-left:2px solid var(--cobalt);padding:2px 0 2px 26px;display:grid;gap:16px}
+.brief dt{font-size:15px;color:#c3d5f6}
+.brief dd{font-size:19px;line-height:1.4}
+.brief .q{font-size:24px;letter-spacing:-.02em;line-height:1.25}
+.plan{max-width:600px;position:relative;padding:34px 0 8px;font-size:16px}
+.hours{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);color:#e6ecea;font-size:14px}
+.hours span{border-left:1px solid rgb(238 241 242/.17);padding-left:8px}
+.bar{position:relative;border-radius:10px;padding:13px 14px;margin-top:10px;line-height:1.25;color:#07100f;font-weight:500;white-space:nowrap}
+.bar.a{width:50%;background:#96c8ff}
+.bar.b{margin-left:37.5%;width:25%;background:var(--amber)}
+.over{position:absolute;top:26px;bottom:0;left:37.5%;width:12.5%;border-inline:2px dashed #ff9f8d;background:rgb(255 159 141/.16)}
+.note{max-width:600px;background:rgb(20 33 31/.93);border-radius:24px;padding:22px 26px;display:grid;grid-template-columns:44px 1fr;gap:4px 16px}
+.note img{grid-row:span 2;width:44px;height:44px}
+.note b{font-weight:600}
+.after{padding-block:16vh 12vh}
+.after h3{max-width:9em}
+.after p{max-width:33em;color:#c8d1ce}
+.after .small{margin-top:9vh;color:var(--dim)}
+
+section{padding-block:clamp(88px,12vw,190px)}
+section.on{padding-top:0}
+.sub{max-width:36em;margin-top:24px;font-size:clamp(18px,1.4vw,22px);color:var(--dim)}
+
+/* proof: a claim, what it means, where to check it */
+.proof{margin-top:clamp(40px,5vw,80px);display:grid}
+.proof>div{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr) minmax(0,3fr);gap:12px 4vw;padding-block:32px;border-top:1px solid var(--line);align-items:baseline}
+.proof h3{font-weight:400;font-size:clamp(25px,2.2vw,36px);line-height:1.15;letter-spacing:-.03em}
+.proof p{color:#c8d1ce}
+
+/* the app itself */
+.app{margin-top:clamp(36px,4vw,64px);position:relative;border-radius:18px;overflow:hidden;background:var(--pine);aspect-ratio:16/10;box-shadow:0 0 0 1px var(--line),0 50px 120px rgb(0 0 0/.55)}
+.app img,.app iframe,.app video{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;object-fit:cover;object-position:top}
+.app.film{aspect-ratio:16/9}
+.app video{object-fit:contain;background:#000}
+.app .over-it{position:absolute;inset:auto 0 0;padding:120px 32px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;background:linear-gradient(transparent,rgb(7 13 12/.94) 72%)}
+.under{display:flex;flex-wrap:wrap;gap:8px 32px;margin-top:20px}
+
+.also,.qa,.fb{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,9fr);gap:40px 4vw}
+.also h2,.qa h2,.fb h2{font-size:clamp(34px,3.6vw,60px)}
+.also dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 4vw}
+.also dt{font-weight:500;font-size:21px;letter-spacing:-.02em;margin-bottom:6px}
+.also dd{color:var(--dim)}
+
+blockquote{font-weight:300;font-size:clamp(28px,3.5vw,58px);line-height:1.16;letter-spacing:-.035em;max-width:22em;text-wrap:pretty}
+.by{margin-top:26px}
+
+.get{padding-bottom:clamp(150px,21vw,380px);background:radial-gradient(75% 58% at 50% 100%,#f0b088 0,rgb(214 122 110/.85) 18%,rgb(128 78 138/.62) 42%,rgb(48 66 120/.36) 68%,transparent 100%)}
+.get .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 7vw;align-items:start}
+.get .btn{margin-top:34px}
+.steps{list-style:none;counter-reset:s;display:grid;gap:26px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:52px 1fr;font-size:clamp(19px,1.5vw,23px);line-height:1.42}
+.steps li:before{content:counter(s);font-weight:300;font-size:44px;line-height:.86;letter-spacing:-.04em;color:var(--leaf)}
+.warn{margin-top:32px;padding-left:52px;color:#d6dcda}
+
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:20px;padding:22px 0;font-size:21px;letter-spacing:-.02em;line-height:1.3}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";flex:none;width:12px;height:12px;margin:5px 6px 0 0;border:solid var(--leaf);border-width:0 2px 2px 0;rotate:45deg;transition:rotate .2s}
+details[open] summary:after{rotate:225deg;margin-top:11px}
+details p{padding:0 48px 26px 0;color:#c8d1ce;max-width:44em}
+
+form{display:grid;gap:10px;max-width:640px}
+label{font-size:16px;color:var(--dim)}
+textarea,input{width:100%;background:var(--tile);border:1px solid #5b716a;border-radius:12px;color:var(--text);font:inherit;padding:13px 15px;margin-bottom:10px}
+textarea{min-height:130px;resize:vertical}
+form .btn{justify-self:start}
 .hp{position:absolute;left:-9999px}
+.msg{min-height:1.5em;color:var(--leaf)}
+.msg.err{color:var(--amber)}
+footer{padding-block:34px 44px;background:#040807;box-shadow:0 -1px 0 #ffd9b8,0 -3px 26px rgb(255 196 150/.55)}
+footer .w{display:flex;flex-wrap:wrap;gap:4px 28px;font-size:16px;color:var(--text)}
+footer a{color:inherit;text-decoration-color:rgb(238 241 242/.5);padding-block:8px}
+footer a:hover{text-decoration-color:currentColor}
+footer span{padding-block:8px}
+footer span{margin-right:auto}
+
+@media (min-width:1900px){:root{--wide:1680px}body{font-size:20px}.small,.brief dt{font-size:17px}.brief dd{font-size:22px}.brief .q{font-size:28px}.mail{max-width:600px;font-size:19px}.plan,.note,.brief{max-width:640px}.chips{max-width:760px}.chips button{font-size:18px;min-height:50px}.steps li{grid-template-columns:64px 1fr}.warn{padding-left:64px}}
+@media (max-width:860px){
+  body{font-size:17px}
+  nav{gap:18px;padding-block:14px}
+  nav a:not(.brand,.star){display:none}
+  .hero{grid-template-columns:minmax(0,1fr);min-height:0;padding:calc(38svh - 20px) 0 40px;row-gap:44px}
+  :is(html:not(.js),.nogl) .hero{background:url(orb.png) center 0/min(88vw,40svh) no-repeat}
+  .hero h1{margin-bottom:18px;max-width:none}
+  .go{margin:26px 0 14px}
+  .go .btn{flex:1 1 240px;justify-content:center}
+  html:not(.js) .ask{display:none}
+  .ask{align-items:stretch;text-align:left;gap:14px}
+  .js:not(.nogl) .ask{padding-top:35svh}
+  .said{justify-content:flex-start;min-height:2.8em}
+  .chips{justify-content:flex-start}
+  #still{position:static;justify-self:start}
+  .open,.after{padding-block:10vh}
+  .js:not(.nogl) :is(.open,.after){padding-top:44svh}
+  .beat{grid-template-columns:minmax(0,1fr);padding-block:0 12vh;align-items:end}
+  .js:not(.nogl) .beat{min-height:120svh;padding-top:44svh}
+  .beat .spot{display:none}
+  .mail{padding:20px 20px 22px}
+  .proof>div,.also,.qa,.fb,.get .cols,.also dl{grid-template-columns:minmax(0,1fr)}
+  .proof>div{padding-block:26px}
+  .also dl{gap:24px}
+  .app:not(.film){aspect-ratio:3/4}
+  .app .over-it{padding:120px 20px 24px}
+  .app .over-it .btn{flex:1 1 240px;justify-content:center}
+  .steps li{grid-template-columns:40px 1fr}.steps li:before{font-size:36px}.warn{padding-left:0}
+  details p{padding-right:0}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}#still{display:none}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <nav aria-label="Main">
-    <a class="brand" href="#top"><img src="favicon.svg" alt="" width="34" height="34">Tactwell</a>
-    <div class="links">
-      <a href="#new">New</a>
-      <a href="#what">What it does</a>
-      <a href="#install">Install</a>
-      <a href="#privacy">Privacy</a>
-      <a href="#feedback">Feedback</a>
-      <a class="keep" href="https://github.com/benkilcoyne10-dev/tactwell">GitHub</a>
-    </div>
+<a class="skip" href="#proof">Skip to the facts</a>
+
+<div class="stage" id="top">
+  <div class="behind" aria-hidden="true"><canvas id="light"></canvas></div>
+
+  <nav class="w" aria-label="Main">
+    <a class="brand" href="#top"><img src="favicon.svg" alt="" width="36" height="36">Tactwell</a>
+    <a href="#day">A day with it</a>
+    <a href="#try">Try it</a>
+    <a href="#install">Install</a>
+    <a href="#questions">Questions</a>
+    <a class="star" href="https://github.com/benkilcoyne10-dev/tactwell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>Star on GitHub</a>
   </nav>
+
+  <header class="hero w" data-scene="hero">
+    <div>
+      <h1>Handled before you asked.</h1>
+      <p class="lede">Tactwell is a free, open source personal assistant that runs on your own Windows PC and keeps your calendar, mail, reminders, home and health numbers in one place.</p>
+      <div class="go">
+        <a class="btn" href="/download/">Download for Windows</a>
+        <a class="btn quiet" href="/demo/">Try it in your browser</a>
+      </div>
+      <p class="small dim">Early beta for Windows 10 and 11. No sign-up.</p>
+    </div>
+    <div class="ask" data-spot>
+      <p class="said" id="said" role="status">Ask it something.</p>
+      <div class="chips" role="group" aria-label="Example requests">
+        <button type="button" aria-pressed="false" data-k="clock" data-a="Done. At six: call the plumber.">Remind me at 6pm to call the plumber</button>
+        <button type="button" aria-pressed="false" data-k="bulb" data-a="The porch light is on.">Turn on the porch light</button>
+        <button type="button" aria-pressed="false" data-k="moon" data-a="7 hours 12 minutes, from the sleep data you imported.">How did I sleep?</button>
+        <button type="button" aria-pressed="false" data-k="cal" data-a="A call with Dana at 10:30, then the gym at 5:30.">What’s on today?</button>
+        <button type="button" aria-pressed="false" data-k="lock" data-a="That one waits for your yes. The door is still locked.">Unlock the front door</button>
+      </div>
+    </div>
+    <button type="button" id="still" aria-pressed="false">Pause motion</button>
+  </header>
+
+  <main id="day">
+    <div class="open w" data-scene="open">
+      <h2>A day where the work is already done</h2>
+      <p>Every ten minutes it looks through your mail and calendar, finishes what it can and leaves you the last step.</p>
+    </div>
+
+    <article class="beat w" data-scene="mail">
+      <div>
+        <time datetime="07:10">7:10 in the morning</time>
+        <h3>Your reply is written</h3>
+        <p class="why">Someone you already write to needs an answer. The draft is waiting in Gmail when you sit down.</p>
+        <div class="mail">
+          <dl class="to"><dt>To</dt><dd>Sam Ortiz</dd><dt>Subject</dt><dd>Re: Thursday’s delivery</dd></dl>
+          <p>Hi Sam,</p>
+          <p>Thursday works. Could you come after 2? The side gate will be open.</p>
+        </div>
+        <p class="left"><span class="dim">Left for you:</span><b>Read it and send</b></p>
+      </div>
+      <div class="spot" data-spot></div>
+    </article>
+
+    <article class="beat w" data-scene="page">
+      <div class="spot" data-spot></div>
+      <div>
+        <time datetime="09:40">9:40, before your 10:30 call</time>
+        <h3>The notes are ready</h3>
+        <p class="why">Pulled from your own mail, notes and open promises, so you walk in knowing where things stand.</p>
+        <dl class="brief">
+          <div><dt>Where it stands</dt><dd>Dana sent the second quote on Friday.</dd></div>
+          <div><dt>They want</dt><dd>An answer by Wednesday.</dd></div>
+          <div><dt>Ask</dt><dd class="q">Does the price include taking the old one away?</dd></div>
+        </dl>
+        <p class="left"><span class="dim">Left for you:</span><b>Read it, 30 seconds</b></p>
+      </div>
+    </article>
+
+    <article class="beat w" data-scene="clash">
+      <div>
+        <time datetime="13:20">1:20 in the afternoon</time>
+        <h3>Next Thursday has a clash</h3>
+        <p class="why">A work shift lands on something in your calendar. It looks two weeks ahead, while there’s still time to move one.</p>
+        <div class="plan" role="img" aria-label="Next Thursday: a work shift from noon to 4 and the dentist from 3 to 5. They overlap from 3 to 4.">
+          <div class="hours" aria-hidden="true"><span>12 PM</span><span>2 PM</span><span>4 PM</span><span>6 PM</span></div>
+          <div class="over" aria-hidden="true"></div>
+          <div class="bar a" aria-hidden="true">Work shift</div>
+          <div class="bar b" aria-hidden="true">Dentist</div>
+        </div>
+        <p class="left"><span class="dim">Left for you:</span><b>Pick the one that moves</b></p>
+      </div>
+      <div class="spot" data-spot></div>
+    </article>
+
+    <article class="beat w" data-scene="tee">
+      <div class="spot" data-spot></div>
+      <div>
+        <time datetime="18:00">6:00 in the evening</time>
+        <h3>One note, then quiet</h3>
+        <p class="why">What’s finished and what’s left, once. On its own it speaks up at most five times a day.</p>
+        <div class="note">
+          <img src="favicon.svg" alt="" width="44" height="44">
+          <b>Handled for you</b>
+          <p>Wrote your reply to Sam Ortiz. Left for you: read it and send. 2 more on the Today page.</p>
+        </div>
+      </div>
+    </article>
+
+    <div class="after w" data-scene="end">
+      <h3>Quiet until morning</h3>
+      <p>During the quiet hours you set, routine notices wait.</p>
+      <p class="small">The people and messages here are made up. This part needs your Google account connected; written replies also need your own API key, with background work and drafts switched on in Settings. Nothing is sent until you send it.</p>
+    </div>
+  </main>
 </div>
 
-<header class="hero" id="top">
-  <svg class="rings" viewBox="0 0 720 720" aria-hidden="true">
-    <circle cx="360" cy="360" r="340" stroke="#7e9fd9" stroke-width="2" opacity=".16"/>
-    <g class="spin"><circle cx="360" cy="360" r="285" stroke="#7e9fd9" stroke-width="3" opacity=".3" stroke-dasharray="4 18"/></g>
-    <circle cx="360" cy="360" r="225" stroke="#222936" stroke-width="12"/>
-    <g class="spin r"><path d="M360 135 A225 225 0 1 1 165 472" stroke="#86d6b0" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="165" cy="472" r="11" fill="#d7a769"/></g>
-    <circle cx="360" cy="360" r="165" stroke="#7e9fd9" stroke-width="2" opacity=".22"/>
-    <circle cx="360" cy="360" r="105" stroke="#7e9fd9" stroke-width="1.5" opacity=".18"/>
-  </svg>
-  <div class="wrap">
-    <div class="copy">
-      <span class="pill">New in 0.2.0 · more answers on your PC</span>
-      <h1>The assistant you wanted since <em>JARVIS</em>.</h1>
-      <p class="lede">Tactwell keeps track of the due dates, the schedule, the house and your health numbers, so you can stay in the moment. It runs on your own Windows PC, and you give it a name and a face.</p>
-      <div class="cta">
-        <a class="btn primary" href="/download/">Download for Windows</a>
-        <a class="btn ghost" href="#demo">Watch the 47-second demo</a>
-        <a class="btn try" href="/demo/">Try it in your browser<span class="new">No install</span></a>
+<section id="proof">
+  <div class="w">
+    <h2>Four plain facts, and where to check each one</h2>
+    <div class="proof">
+      <div>
+        <h3>It runs on your PC</h3>
+        <p>Your notes, tasks, health data and settings are files on your own computer, and the app only listens there. The services you connect are the exception, and each one is listed.</p>
+        <p class="small"><a href="/privacy/">What can leave, and when</a></p>
       </div>
-      <p class="fine">Version 0.2.0, early beta. Free and open source. Windows 10 or 11. No admin account needed.</p>
-    </div>
-
-    <div class="frame" id="demo">
-      <video controls preload="metadata" poster="still-1-today.png?v=25e85605" aria-label="Tactwell demo, 47 seconds, with narration and captions">
-        <source src="demo-voice.mp4?v=20f3c802" type="video/mp4">
-      </video>
-    </div>
-    <p class="cap">Sample data throughout. Captions are on screen, so it works with the sound off.</p>
-  </div>
-</header>
-
-<section>
-  <div class="wrap">
-    <p class="quote">"It started with wanting a JARVIS-like assistant. When I couldn't find one, I made one myself: someone who manages the due dates and scheduling, <span>so you can stay in the moment and focus on what matters.</span>"</p>
-    <p class="fine">From the person who built Tactwell</p>
-  </div>
-</section>
-
-<section id="new">
-  <div class="wrap">
-    <h2>New in 0.1.5</h2>
-    <p class="sub">Set up every part in one step, with a guide for your first day. Already on 0.1.3 or 0.1.4? It updates itself.</p>
-    <div class="grid">
-      <div class="card new"><span class="k">Setup</span><h3>One step sets up everything</h3><p>The installer lists the optional parts with their sizes: a natural voice, the hands-free mic, free local chat, phone access. Press Enter for all of them, or leave some out. It ends with a QR code for your phone.</p></div>
-      <div class="card new"><span class="k">Guide</span><h3>A short tour on day one</h3><p>Your assistant's face sits above the chat and shows you around once. Quiet tips after that, at most one a day, and you can turn them off.</p></div>
-      <div class="card new"><span class="k">Closeness</span><h3>Pick how close it gets</h3><p>Reserved, Warm or Close. Personal remarks only go where you alone see or hear them. See and edit what it knows about you.</p></div>
-      <div class="card new"><span class="k">Home</span><h3>A sample house that moves</h3><p>Before you connect yours, Home plays a made-up evening: doors, motion and lights that follow people from room to room.</p></div>
-    </div>
-    <p class="note"><b>What's next:</b> animated looks (try them in the browser demo). Later: Mac.</p>
-  </div>
-</section>
-
-<section id="what">
-  <div class="wrap">
-    <h2>One assistant. Your whole day.</h2>
-    <p class="sub">Ask about your tasks, your lights and last night's sleep in the same chat, because they all sit in one place.</p>
-    <div class="grid">
-      <div class="card"><span class="k">Today</span><h3>Your day at a glance</h3><p>What's next, your tasks and your home on one screen in your browser.</p></div>
-      <div class="card"><span class="k">Chat</span><h3>Ask in plain words</h3><p>Answers come from Claude on your own API key. No key? Pick a small free model that runs on your PC. It is much weaker than Claude.</p></div>
-      <div class="card"><span class="k">Reminders and tasks</span><h3>"Remind me tomorrow at 6"</h3><p>Say it or type it. "In 20 minutes" works too. These work with no AI key at all.</p></div>
-      <div class="card"><span class="k">Smart home</span><h3>Lights and plugs</h3><p>Through Home Assistant, or directly with Philips Hue and TP-Link Kasa and Tapo. A built-in demo house lets you try it first.</p></div>
-      <div class="card"><span class="k">Health</span><h3>Your numbers, on your PC</h3><p>Import Apple Health, WHOOP or Garmin data. You see what it found before anything is saved.</p></div>
-      <div class="card"><span class="k">Yours</span><h3>Name it. Pick its face.</h3><p>Choose the name it answers to and one of twelve looks. The name is also its wake word.</p></div>
-    </div>
-    <p style="margin:34px 0 0"><img src="avatars-dark.svg" alt="Five of the twelve built-in looks: Tact, Leaf, Orbit, House and Wave" style="width:100%;height:auto;border-radius:14px"></p>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <h2>See it</h2>
-    <p class="sub">Three screens from the demo. All sample data.</p>
-    <div class="shots">
-      <figure><img src="still-1-today.png" alt="Today screen: clock, week strip, the assistant panel and the day's schedule from a demo calendar" loading="lazy" width="1280" height="720"><figcaption>Today: your day at a glance.</figcaption></figure>
-      <figure><img src="still-2-home.png" alt="Home screen showing a simulated house with rooms and devices" loading="lazy" width="1280" height="720"><figcaption>Home: a demo house to try before you connect yours.</figcaption></figure>
-      <figure><img src="still-3-privacy.png" alt="A card listing what the assistant keeps on this PC, with counts for conversations, saved facts and health data" loading="lazy" width="1280" height="720"><figcaption>A screen shows what stays on your PC and what leaves it.</figcaption></figure>
+      <div>
+        <h3>It asks before it sends or spends</h3>
+        <p>Mail it writes stays a draft until you say yes. Unlocking a door waits for a person. Paid background work is off until you turn it on, and then it stops at a daily budget.</p>
+        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/SECURITY.md">Every way in, and what guards it</a></p>
+      </div>
+      <div>
+        <h3>It’s open source</h3>
+        <p>Apache-2.0, with more than 4,600 automated tests next to the code. Read it, change it, keep it.</p>
+        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell">Star it on GitHub</a></p>
+      </div>
+      <div>
+        <h3>It’s early</h3>
+        <p>One developer, a beta, not code-signed, and nobody outside the project has reviewed its security yet. It’s been beta tested daily on a real Windows PC since day one, but many real devices are still untested.</p>
+        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell#beta-limits">What hasn’t been tested</a></p>
+      </div>
     </div>
   </div>
 </section>
 
-<section id="install">
-  <div class="wrap">
-    <h2>Install</h2>
-    <p class="sub">One zip, about 142 MB. It carries its own copy of Python, so there is nothing else to install for Tactwell itself.</p>
-    <ol class="steps">
-      <li>Download the one-click zip from the <a href="https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.0-beta.1">release page</a>.</li>
-      <li>Right-click the zip, choose <b>Extract All</b>, and pick a folder inside your user folder.</li>
-      <li>Double-click <b>Install Tactwell.cmd</b> and answer the questions. Tactwell opens in your browser.</li>
-    </ol>
-    <p class="note"><b>On 0.1.2 or older?</b> Install 0.2.0 the same way, once. Your data stays. After that, updates arrive by themselves.</p>
-    <p class="note"><b>It's a beta, and it isn't code-signed.</b> Windows may show "Windows protected your PC". Only continue for the zip from the official release page. It's been beta tested daily on a real Windows PC since day one, but expect rough edges. The <a href="https://github.com/benkilcoyne10-dev/tactwell#install">full install guide</a> lists what has and hasn't been tested.</p>
+<section class="on" id="try">
+  <div class="w">
+    <h2>Use it before you install it</h2>
+    <p class="sub">This is the real app with a sample house and a sample calendar. Switch a light, lock up for the night, ask about today. Nothing you do is saved.</p>
+    <div class="app" id="app">
+      <picture><source media="(max-width:860px)" srcset="demo-phone.png" width="780" height="1040"><img src="demo-today.png" alt="The Today screen of the app: a large clock, a warning that two events overlap, the week and what's next" loading="lazy" width="1440" height="900"></picture>
+      <div class="over-it">
+        <a class="btn" id="start" href="/demo/">Start the demo</a>
+        <a class="btn quiet" id="film" href="demo-voice.mp4">Watch the 47-second video</a>
+      </div>
+    </div>
+    <p class="under small"><a href="/demo/">Open the demo full screen</a><span class="dim">Sample data throughout.</span></p>
   </div>
 </section>
 
-<section id="privacy">
-  <div class="wrap">
-    <h2>Cost and privacy, plainly</h2>
-    <p class="sub">What it costs and what leaves your PC.</p>
-    <ul class="plain">
-      <li><b>Tactwell is free</b> and open source under Apache-2.0. Read every line, change what you like.</li>
-      <li><b>It runs on your PC.</b> The app only listens on this computer, so other devices on your network can't open it.</li>
-      <li><b>What leaves your PC:</b> by default, the one-click install sends a daily install count (a random ID and the version number) and checks for updates. You can turn both off. Apart from those two, nothing leaves until you add a key or turn a feature on. With a key, the messages you send, plus the context Tactwell adds to answer them, go to Anthropic.</li>
-      <li><b>Chat with Claude costs money.</b> It needs your own Anthropic API key, billed per use by Anthropic. A Claude.ai Free, Pro or Max plan does not work here. Set a monthly spending limit before you add the key.</li>
-      <li><b>This page's feedback form</b> stores what you type, plus your email if you leave one, on Amazon Web Services in the US. The email is used only to tell you about new versions. Ask in an issue to have it deleted.</li>
-      <li><b>Security</b> notes and fixes are public in <a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/SECURITY.md">SECURITY.md</a>.</li>
-    </ul>
-    <div class="cta" style="margin-top:34px">
-      <a class="btn primary" href="/download/">Download for Windows</a>
-      <a class="btn ghost" href="https://github.com/benkilcoyne10-dev/tactwell">Read the source</a>
+<section class="on">
+  <div class="w also">
+    <h2>The rest of the day, in one place</h2>
+    <dl>
+      <div><dt>Reminders and tasks</dt><dd>“In 20 minutes” or “tomorrow at 6” is enough. These work with no AI key at all.</dd></div>
+      <div><dt>Your home</dt><dd>Lights and plugs through Home Assistant, Philips Hue or TP-Link Kasa and Tapo.</dd></div>
+      <div><dt>Your health numbers</dt><dd>Import Apple Health, WHOOP or Garmin data and ask about it. You see what was found before it’s saved.</dd></div>
+      <div><dt>Voice</dt><dd>Press the mic and talk. Your speech is turned into text on your PC.</dd></div>
+      <div><dt>Your phone</dt><dd>Open it from your phone over your own private Tailscale link.</dd></div>
+      <div><dt>A name and a face</dt><dd>Pick what it answers to and one of twelve looks.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="on">
+  <div class="w">
+    <blockquote>“It started with wanting a JARVIS-like assistant. When I couldn’t find one, I made one myself: someone who manages the due dates and scheduling, so you can stay in the moment and focus on what matters.”</blockquote>
+    <p class="by dim">The person who built Tactwell</p>
+  </div>
+</section>
+
+<section id="questions">
+  <div class="w qa">
+    <h2>Questions</h2>
+    <div>
+      <details><summary>What does it cost?</summary><p>Tactwell is free. For chat you choose: your own API key, which the provider bills you for by use, or a free model that runs on your PC and is much weaker. If you use a key, set a monthly limit with the provider first.</p></details>
+      <details><summary>Does it work without an API key?</summary><p>Yes, with less. Reminders, tasks, lists, sums and dates are worked out on your PC. For free chat, the installer can set up a small local model, about 2.5 GB. Written replies need a key.</p></details>
+      <details><summary>What leaves my PC?</summary><p>By default, two small things: a daily install count (a random ID and the version number) and a check for updates. You can turn both off. Nothing else leaves until you add a key or connect a service. With a key, what you ask and the context needed to answer it go to that provider. The <a href="/privacy/">privacy page</a> names each one.</p></details>
+      <details><summary>Will it do things without telling me?</summary><p>It prepares things on its own: a draft, a page of notes, a warning about a clash. Sending mail, unlocking a door and opening the garage wait for you.</p></details>
+      <details><summary>Does it run on a Mac or Linux?</summary><p>The download is for Windows 10 and 11. Linux and Docker work from source. There’s no Mac version yet.</p></details>
+      <details><summary>I already have an older version. What now?</summary><p>From 0.1.3 on, it updates itself. If yours is older, install the new one over it once. Your data stays.</p></details>
     </div>
   </div>
 </section>
 
-<section id="feedback">
-  <div class="wrap">
+<section class="fb w on" id="feedback">
+  <div>
     <h2>Tell us what broke</h2>
-    <p class="sub">Bugs, wishes, anything. Leave an email if you want a note when a new version is out.</p>
-    <form class="fb" id="fb" novalidate>
-      <label for="fb-msg">Your feedback</label>
-      <textarea id="fb-msg" name="message" maxlength="2000"></textarea>
-      <label for="fb-email">Email (optional, only for new-version news)</label>
-      <input id="fb-email" name="email" type="email" maxlength="254" autocomplete="email">
-      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <button class="btn primary" type="submit">Send</button>
-      <p class="msg" id="fb-out" role="status" aria-live="polite"></p>
-    </form>
+    <p class="sub">Bugs, wishes, anything.</p>
+  </div>
+  <form id="fb" novalidate>
+    <label for="fb-msg">Your feedback</label>
+    <textarea id="fb-msg" name="message" maxlength="2000"></textarea>
+    <label for="fb-email">Email, optional, only for news of new versions</label>
+    <input id="fb-email" name="email" type="email" maxlength="254" autocomplete="email">
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="btn" type="submit">Send feedback</button>
+    <p class="msg" id="fb-out" role="status" aria-live="polite"></p>
+    <p class="small dim">Stored on Amazon Web Services in the US. To have it deleted, ask in an issue.</p>
+  </form>
+</section>
+
+<section class="get" id="install">
+  <div class="w cols">
+    <div>
+      <h2>Three steps, no admin account</h2>
+      <a class="btn" href="/download/">Download for Windows</a>
+    </div>
+    <div>
+      <ol class="steps">
+        <li>Download the zip, about 140 MB. Everything Tactwell itself needs is inside.</li>
+        <li>Right-click it, choose Extract All, and pick a folder inside your user folder.</li>
+        <li>Double-click Install Tactwell.cmd and answer the questions. It opens in your browser.</li>
+      </ol>
+      <p class="warn small">The beta isn’t code-signed, so Windows may show “Windows protected your PC”. Continue only with the zip from here or the <a href="https://github.com/benkilcoyne10-dev/tactwell/releases">release page</a>, where its checksum is listed. The <a href="https://github.com/benkilcoyne10-dev/tactwell#install">full guide</a> has every step.</p>
+    </div>
   </div>
 </section>
+<footer>
+  <div class="w">
+    <span>Tactwell, early beta, Apache-2.0</span>
+    <a href="/privacy/">Privacy</a>
+    <a href="https://github.com/benkilcoyne10-dev/tactwell">GitHub</a>
+    <a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/CHANGELOG.md">What’s new</a>
+    <a href="https://github.com/benkilcoyne10-dev/tactwell/issues">Report a problem</a>
+  </div>
+</footer>
+
+<script>
+/* The light on this page: 40,000 points, each on its own spring, moved on the graphics chip (WebGL2, no library).
+   A new shape only changes where the springs pull. If any of this fails, the page reads the same without it. */
+(function () {
+  "use strict";
+  var root = document.documentElement, canvas = document.getElementById("light"), stage = document.getElementById("top");
+  var calm = matchMedia("(prefers-reduced-motion:reduce)"), narrow = matchMedia("(max-width:860px)");
+  var said = document.getElementById("said"), chips = [].slice.call(document.querySelectorAll(".chips button")), pause = document.getElementById("still");
+  var N = matchMedia("(pointer:coarse)").matches || (navigator.hardwareConcurrency || 8) < 6 ? 18000 : 40000;
+  var LEAST = 6000, TAU = Math.PI * 2, INK = [.027, .051, .047];
+
+  // ---- shapes: x, y, z in units of the radius, then heat and brightness packed into one number
+  var seed = 7;
+  function R() { seed = (seed + 0x6d2b79f5) >>> 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  function pack(heat, b) { return Math.round(Math.min(1, Math.max(0, heat)) * 15) + Math.min(.98, Math.max(.02, b)); }
+  function fill(put) { var out = new Float32Array(N * 4); for (var i = 0; i < N; i++) out.set(put(), i * 4); return out; }
+  function ball() { var y = 2 * R() - 1, a = R() * TAU, w = Math.sqrt(1 - y * y); return [Math.cos(a) * w, y, Math.sin(a) * w]; }
+  function bell() { return (R() + R() + R() - 1.5) / 1.5; }
+  // a ring in space: two directions at right angles
+  function ring() { var u = ball(), v = ball(), d = u[0] * v[0] + u[1] * v[1] + u[2] * v[2]; v = [v[0] - d * u[0], v[1] - d * u[1], v[2] - d * u[2]]; var l = Math.hypot(v[0], v[1], v[2]) || 1; return { u: u, v: [v[0] / l, v[1] / l, v[2] / l], from: R() * TAU, len: 2.2 + R() * 3.6 }; }
+  function on(g, a, k) { var c = Math.cos(a) * k, s = Math.sin(a) * k; return [g.u[0] * c + g.v[0] * s, g.u[1] * c + g.v[1] * s, g.u[2] * c + g.v[2] * s]; }
+
+  function orb() {
+    seed = 21;
+    var big = [], loops = [], inner = [], i;
+    for (i = 0; i < 15; i++) big.push(ring());
+    for (i = 0; i < 4; i++) loops.push({ g: ring(), at: ball(), r: .26 + R() * .22 });
+    for (i = 0; i < 7; i++) inner.push(ring());
+    return fill(function () {
+      var kind = R(), p, g, a, t, k;
+      if (kind < .36) { // the shell, lit in currents instead of evenly
+        p = ball();
+        t = Math.sin(p[0] * 5.1 + 2 * Math.sin(p[1] * 3.7 + p[2] * 2)) * Math.sin(p[2] * 4.3 + 1.7 * Math.sin(p[0] * 4.1 - p[1] * 2.2));
+        k = .985 + R() * .03;
+        return [p[0] * k, p[1] * k, p[2] * k, pack(.1 + .25 * R() * (p[1] > 0 ? .3 : 1), .1 + .62 * Math.pow(Math.abs(t), 1.6))];
+      }
+      if (kind < .61) { // bright threads wrapped round it
+        g = big[R() * big.length | 0]; t = R(); a = g.from + t * g.len;
+        p = on(g, a, 1 + .025 * Math.sin(a * 3 + g.from) + bell() * .009);
+        return [p[0], p[1], p[2], pack(g.from > 3.6 ? .75 : .05, .3 + .68 * Math.sin(t * Math.PI))];
+      }
+      if (kind < .67) { // small loops that leave the shell and come back
+        g = loops[R() * loops.length | 0]; a = R() * TAU; p = on(g.g, a, g.r + bell() * .008);
+        return [g.at[0] + p[0], g.at[1] + p[1], g.at[2] + p[2], pack(.05, .34 + .4 * R())];
+      }
+      if (kind < .74) { // slower currents inside
+        g = inner[R() * inner.length | 0]; t = R(); a = g.from + t * g.len; p = on(g, a, .5 + .16 * Math.sin(a * 2) + bell() * .03);
+        return [p[0], p[1], p[2], pack(.85, .2 + .45 * Math.sin(t * Math.PI))];
+      }
+      if (kind < .95) { // the warm middle
+        p = ball(); k = .66 * Math.pow(R(), 1.25); t = Math.sin(Math.atan2(p[2], p[0]) * 3 + k * 16 + p[1] * 3); // wound like a small galaxy
+        return [p[0] * k, p[1] * k, p[2] * k, pack(1, .1 + .5 * Math.pow(1 - k / .66, 1.5) + .3 * Math.max(0, t))];
+      }
+      p = ball(); k = 1.08 + 1.1 * R() * R(); // dust
+      return [p[0] * k, p[1] * k, p[2] * k, pack(R() * .6, .16 + .4 * R())];
+    });
+  }
+
+  // a drawing becomes points: opacity is how many and how bright, red is how warm
+  function drawn(paint) {
+    var S = 240, c = document.createElement("canvas"); c.width = c.height = S;
+    var x = c.getContext("2d", { willReadFrequently: true });
+    x.translate(S / 2, S / 2); x.scale(S / 2.2, S / 2.2); x.lineCap = x.lineJoin = "round"; x.lineWidth = .045;
+    paint(x, function (warm, alpha) { x.strokeStyle = x.fillStyle = "rgba(" + Math.round(warm * 255) + ",0,0," + alpha + ")"; });
+    var d = x.getImageData(0, 0, S, S).data, sum = [], total = 0, i;
+    for (i = 3; i < d.length; i += 4) { total += d[i] > 8 ? d[i] : 0; sum.push(total); }
+    seed = 53;
+    return fill(function () {
+      if (R() < .035) { var q = ball(), k = 1.05 + .8 * R(); return [q[0] * k, q[1] * k, q[2] * k * .6, pack(R(), .12 + .3 * R())]; }
+      var want = R() * total, lo = 0, hi = sum.length - 1;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (sum[m] < want) lo = m + 1; else hi = m; }
+      var a = d[lo * 4 + 3] / 255, l = R(), layer = l < .62 ? 0 : l < .84 ? 1 : 2; // a hologram: the drawing, and two fainter ones behind it
+      return [((lo % S) + R() - S / 2) / (S / 2.2), ((lo / S | 0) + R() - S / 2) / (S / 2.2), layer * .17 - .1 + (R() - .5) * .02, pack(d[lo * 4] / 255, (.16 + .6 * a) * [1, .42, .24][layer])];
+    });
+  }
+  function box(x, l, t, w, h, r) { x.beginPath(); x.roundRect(l, t, w, h, r); }
+  function line(x) { x.beginPath(); for (var i = 1; i < arguments.length; i += 2) x[i > 1 ? "lineTo" : "moveTo"](arguments[i], arguments[i + 1]); }
+  function round(x, cx, cy, r, a, b) { x.beginPath(); x.arc(cx, cy, r, a || 0, b === undefined ? TAU : b); }
+
+  var DRAW = {
+    clock: function (x, ink) {
+      ink(0, .1); round(x, 0, 0, .9); x.fill(); ink(0, 1); round(x, 0, 0, .92); x.stroke();
+      for (var i = 0; i < 12; i++) { var a = i * TAU / 12, k = i % 3 ? .8 : .72; line(x, Math.sin(a) * k, -Math.cos(a) * k, Math.sin(a) * .83, -Math.cos(a) * .83); x.stroke(); }
+      ink(1, 1); x.lineWidth = .07; line(x, 0, 0, 0, .46); x.stroke(); line(x, 0, 0, 0, -.66); x.stroke(); round(x, 0, 0, .07); x.fill();
+    },
+    bulb: function (x, ink) {
+      x.beginPath(); x.arc(0, -.24, .56, .75 * Math.PI, .25 * Math.PI); x.bezierCurveTo(.26, .3, .24, .36, .22, .5); x.lineTo(-.22, .5); x.bezierCurveTo(-.24, .36, -.26, .3, -.396, .156); x.closePath();
+      ink(1, .3); x.fill(); ink(.8, 1); x.stroke();
+      ink(0, 1); line(x, -.2, .62, .2, .62); x.stroke(); line(x, -.18, .74, .18, .74); x.stroke(); line(x, -.08, .86, .08, .86); x.stroke();
+      ink(1, 1); line(x, -.1, .46, -.16, -.12, -.05, -.24, .05, -.1, .16, -.24, .1, .46); x.stroke();
+      for (var i = 0; i < 7; i++) { var a = Math.PI + i * Math.PI / 6; line(x, Math.cos(a) * .72, -.24 + Math.sin(a) * .72, Math.cos(a) * .9, -.24 + Math.sin(a) * .82); x.stroke(); }
+    },
+    moon: function (x, ink) {
+// two circles; the crescent runs between the points where they cross
+      var r = .84, q = .7, cx = .3, cy = -.18, d = Math.hypot(cx, cy), m = Math.atan2(cy, cx), a = Math.acos((r * r + d * d - q * q) / (2 * r * d)), b = Math.PI - Math.acos((q * q + d * d - r * r) / (2 * q * d));
+      x.beginPath(); x.arc(-.1, .04, r, m + a, m - a); x.arc(cx - .1, cy + .04, q, m - b, m + b, true); x.closePath();
+      ink(.35, .42); x.fill(); ink(.6, 1); x.stroke(); ink(0, 1);
+      [[.42, -.3, .07], [.72, .12, .05], [.28, .28, .045], [.8, -.62, .04]].forEach(function (s) { line(x, s[0] - s[2], s[1], s[0] + s[2], s[1]); x.stroke(); line(x, s[0], s[1] - s[2], s[0], s[1] + s[2]); x.stroke(); });
+    },
+    cal: function (x, ink) {
+      ink(0, .09); box(x, -.8, -.68, 1.6, 1.5, .14); x.fill(); ink(0, 1); x.stroke(); line(x, -.8, -.32, .8, -.32); x.stroke();
+      x.lineWidth = .08; line(x, -.4, -.86, -.4, -.6); x.stroke(); line(x, .4, -.86, .4, -.6); x.stroke();
+      for (var r = 0; r < 3; r++) for (var c = 0; c < 5; c++) { var now = r === 1 && c === 2; ink(now ? 1 : 0, now ? 1 : .6); round(x, -.54 + c * .27, -.06 + r * .29, now ? .11 : .045); x.fill(); }
+    },
+    lock: function (x, ink) {
+      ink(0, .16); box(x, -.62, -.12, 1.24, .98, .16); x.fill(); ink(0, 1); x.stroke();
+      x.lineWidth = .1; x.beginPath(); x.moveTo(-.38, -.14); x.lineTo(-.38, -.44); x.arc(0, -.44, .38, Math.PI, 0); x.lineTo(.38, -.14); x.stroke();
+      ink(1, 1); round(x, 0, .28, .11); x.fill(); x.lineWidth = .09; line(x, 0, .3, 0, .55); x.stroke();
+    },
+    mail: function (x, ink) {
+      ink(0, .12); box(x, -.98, -.62, 1.96, 1.28, .1); x.fill(); ink(0, 1); x.stroke();
+      ink(1, 1); line(x, -.94, -.56, 0, .16, .94, -.56); x.stroke(); ink(0, .55); line(x, -.92, .6, -.3, -.02); x.stroke(); line(x, .92, .6, .3, -.02); x.stroke();
+    },
+    page: function (x, ink) {
+      x.beginPath(); x.moveTo(-.68, -.92); x.lineTo(.34, -.92); x.lineTo(.68, -.58); x.lineTo(.68, .92); x.lineTo(-.68, .92); x.closePath();
+      ink(0, .1); x.fill(); ink(0, 1); x.stroke(); line(x, .34, -.92, .34, -.58, .68, -.58); x.stroke();
+      ink(0, .7); [-.36, -.18, .1, .28].forEach(function (y, i) { line(x, -.46, y, i % 2 ? .2 : .46, y); x.stroke(); });
+      ink(1, 1); x.lineWidth = .07; line(x, -.46, .58, .4, .58); x.stroke();
+    },
+    clash: function (x, ink) {
+      ink(0, .2); box(x, -.98, -.66, 1.24, .74, .12); x.fill(); ink(0, 1); x.stroke();
+      ink(0, .2); box(x, -.26, -.1, 1.24, .74, .12); x.fill(); ink(0, 1); x.stroke();
+      x.clearRect(-.24, -.08, .48, .14); ink(1, 1); box(x, -.26, -.1, .52, .18, .04); x.fill(); x.stroke();
+    },
+    tee: function (x, ink) { // the mark on the app itself
+      ink(0, 1); x.lineWidth = .03; round(x, 0, 0, .96, -.5 * Math.PI, 1.06 * Math.PI); x.stroke();
+      x.scale(.057, .057); x.translate(-16, -16); ink(0, .8);
+      x.fill(new Path2D("M5.5 5.5h21v4.4h-1.6c-.4-1.4-1-2-2.3-2h-4.6v16.8c0 1.1.5 1.5 1.9 1.6v1.6h-7.8v-1.6c1.4-.1 1.9-.5 1.9-1.6V7.9H9.4c-1.3 0-1.9.6-2.3 2H5.5z"));
+      x.globalCompositeOperation = "destination-out"; x.lineWidth = 2; var vine = new Path2D("M12.6 27C10 24 19.6 21.6 16.4 17.6C13.8 14.6 18.2 12.3 20.2 10.9"); x.stroke(vine);
+      x.globalCompositeOperation = "source-over"; ink(1, 1); x.lineWidth = 1; x.stroke(vine); x.fill(new Path2D("M11.2 22.4c1.3-2.1 3.2-2.3 4.3-1.2-1.3 2-3.2 2.2-4.3 1.2zM17.4 15.3c.6-2.3 2.4-3 3.7-2.2-.6 2.3-2.4 3-3.7 2.2z"));
+    }
+  };
+  // the time of day in light, before it becomes the thing that was done at that time
+  function clock(s) { return function (x, ink) { ink(.25, .95); x.font = "300 .98px Geist,'Segoe UI',system-ui,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(s, 0, .02, 2.16); }; }
+  DRAW["t-mail"] = clock("7:10"); DRAW["t-page"] = clock("9:40"); DRAW["t-clash"] = clock("1:20"); DRAW["t-tee"] = clock("6:00");
+  var made = {};
+  function shape(k) { return made[k] || (made[k] = k === "orb" ? orb() : drawn(DRAW[k])); }
+
+  // ---- the sky behind it, from before dawn to night: top, horizon, how strong the horizon is, cool light, warm light
+  var TEAL = [.30, .74, .70], AMBER = [1, .62, .30];
+  var SKY = {
+    hero: [[.022, .043, .046], [.10, .30, .28], .30, TEAL, AMBER],
+    ask: [[.022, .043, .046], [.10, .30, .28], .34, TEAL, AMBER],
+    open: [[.030, .050, .085], [.80, .42, .26], .42, TEAL, AMBER],
+    mail: [[.050, .085, .150], [.93, .52, .33], .62, [.62, .80, .95], [1, .70, .42]],
+    page: [[.060, .140, .225], [.36, .60, .78], .42, [.66, .84, 1], [1, .80, .50]],
+    clash: [[.070, .165, .260], [.42, .62, .76], .46, [.62, .84, 1], [1, .58, .40]],
+    tee: [[.075, .060, .150], [.86, .40, .38], .58, [.86, .84, 1], [1, .70, .48]],
+    end: [INK, [.02, .04, .06], .0, [.72, .74, 1], [.8, .7, 1]]
+  };
+  function flat(s) { return [].concat(s[0], s[1], s[2], s[3], s[4]); }
+
+  var NOISE = "vec3 hash(vec3 p){p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));return fract(sin(p)*43758.5453)*2.-1.;}" +
+    "vec3 drift(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}";
+  var HEAD = "#version 300 es\nprecision highp float;";
+  var STEP = HEAD + "in vec3 aPos,aVel;in vec4 aTo;in float aSeed;out vec3 vPos,vVel;" +
+    "uniform float uT,uDt,uSpin,uStir,uR,uTight,uBeat;uniform vec2 uOff,uTilt;uniform vec4 uPtr;uniform vec3 uTap;" + NOISE +
+    "mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}" +
+    "void main(){vec3 to=aTo.xyz;float d=length(to);" +
+    "to.xz=rot(uSpin*(d<.7?-1.7:1.))*to.xz;to.yz=rot(uTilt.y)*to.yz;to.xz=rot(uTilt.x)*to.xz;" +
+    "to*=1.+.018*sin(uT*1.1+d*2.)+uBeat*.05*sin(d*7.-uT*9.);" +
+    "to+=drift(to*2.4+vec3(0,uT*.23,uT*.11))*uStir;" +
+    "to=to*uR+vec3(uOff,0);" +
+    "vec2 q=aPos.xy-uTap.xy;float w=uTap.z*uR*2.6,l=length(q);" + // a tap sends a ring outward
+    "to.xy+=q/max(l,1.)*uR*.2*exp(-pow((l-w)/(uR*.16),2.))*exp(-uTap.z*2.4);" +
+    "float k=uTight*(.45+aSeed*1.1);vec3 acc=(to-aPos)*k-aVel*1.75*sqrt(k);" +
+    "acc+=drift(aPos*.006+uT*.35)*min(length(to-aPos),260.)*uTight*.42;" +
+    "vec2 m=aPos.xy-uPtr.xy;float near=exp(-dot(m,m)/(uR*uR*.075));" + // the pointer parts them and drags them along
+    "acc.xy+=(normalize(m+.01)*uR*26.+vec2(-m.y,m.x)*16.+uPtr.zw*7.)*near*(.4+aSeed);" +
+    "vVel=aVel+acc*uDt;vPos=aPos+vVel*uDt;}";
+  var POINT = HEAD + "in vec3 aPos,aVel;in vec4 aTo;in float aSeed;uniform vec2 uHalf,uOff;uniform float uPx,uT,uR,uPoint,uHaze,uBeat,uOrb;uniform vec3 uTint,uHot;out vec3 vCol;" +
+    "void main(){float p=900./(900.+aPos.z);vec2 at=(aPos.xy-uOff)*p+uOff;gl_Position=vec4(at.x/uHalf.x,-at.y/uHalf.y,0,1);" +
+    "float heat=floor(aTo.w)/15.,b=fract(aTo.w),fast=min(length(aVel)/900.,1.);" +
+    "float near=clamp(.66-aPos.z/(uR*2.4),.2,1.),rim=length(at-uOff)/uR;near*=1.+1.1*smoothstep(.8,1.02,rim)*(1.-smoothstep(1.04,1.16,rim))*uOrb;float tw=.84+.16*sin(uT*(1.+aSeed*2.)+aSeed*40.);" +
+    "vCol=mix(uTint,uHot,heat)*(b*near*tw*(1.+uBeat*.5)+fast*.16);vCol+=vec3(.5)*b*b*b*near;" +
+    "gl_PointSize=max(1.4,uPoint*uPx*p*(.62+b*.8));if(uHaze>0.){vCol*=uHaze;gl_PointSize*=16.;}}";
+  var DOT = HEAD + "in vec3 vCol;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;o=vec4(vCol*(exp(-d*7.)+.14*(1.-d)*(1.-d)),1);}";
+  var WALL = HEAD + "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}";
+  var AIR = HEAD + "uniform vec2 uHalf,uOff;uniform float uPx,uR,uGlow;uniform vec3 uTop,uLow,uHot;out vec4 o;" +
+    "void main(){vec2 p=gl_FragCoord.xy/(uHalf*2.*uPx);float y=p.y,x=p.x-.5;" +
+    "vec3 c=uTop*(1.1-.35*y)+uLow*uGlow*(exp(-y*2.6)*.36+exp(-(y+x*x*.35)*9.)*.62);" +
+    "vec2 q=gl_FragCoord.xy/uPx-uHalf-vec2(uOff.x,-uOff.y);c+=uHot*.055*exp(-dot(q,q)/(uR*uR*2.4));" +
+    "c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.;o=vec4(c,1);}";
+
+  var gl, step, draw, air, vaos = [], bodies = [], aim, tf, side = 0, live = N, px = 1, W = 1, H = 1, most = 2;
+  function program(vs, fs, out) {
+    var p = gl.createProgram();
+    [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function (s) { var h = gl.createShader(s[0]); gl.shaderSource(h, s[1]); gl.compileShader(h); gl.attachShader(p, h); });
+    ["aPos", "aVel", "aTo", "aSeed"].forEach(function (a, i) { gl.bindAttribLocation(p, i, a); });
+    if (out) gl.transformFeedbackVaryings(p, out, gl.INTERLEAVED_ATTRIBS);
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "shader");
+    var at = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (var i = 0; i < n; i++) { var u = gl.getActiveUniform(p, i).name; at[u] = gl.getUniformLocation(p, u); }
+    return function (v) { gl.useProgram(p); for (var k in v) if (at[k]) { var x = v[k]; if (x.length) gl["uniform" + x.length + "fv"](at[k], x); else gl.uniform1f(at[k], x); } };
+  }
+  function setup() {
+    gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
+    if (!gl) throw new Error("no webgl2");
+    step = program(STEP, HEAD + "out vec4 o;void main(){o=vec4(0);}", ["vPos", "vVel"]);
+    draw = program(POINT, DOT); air = program(WALL, AIR);
+    aim = gl.createBuffer(); tf = gl.createTransformFeedback(); vaos = []; bodies = []; side = 0;
+    gl.bindBuffer(gl.ARRAY_BUFFER, aim); gl.bufferData(gl.ARRAY_BUFFER, N * 16, gl.DYNAMIC_DRAW);
+    var own = gl.createBuffer(), s = new Float32Array(N); for (var i = 0; i < N; i++) s[i] = Math.random();
+    gl.bindBuffer(gl.ARRAY_BUFFER, own); gl.bufferData(gl.ARRAY_BUFFER, s, gl.STATIC_DRAW);
+    for (i = 0; i < 2; i++) {
+      var v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v);
+      gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, N * 24, gl.DYNAMIC_COPY);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+      gl.bindBuffer(gl.ARRAY_BUFFER, aim); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, own); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0);
+      for (var a = 0; a < 4; a++) gl.enableVertexAttribArray(a);
+      vaos.push(v); bodies.push(b);
+    }
+    gl.bindVertexArray(null); gl.blendFunc(gl.ONE, gl.ONE);
+  }
+  function put(points, k) { // everything there at once, at rest
+    var body = new Float32Array(N * 6);
+    for (var i = 0; i < N; i++) { body[i * 6] = points[i * 4] * radius * k + off[0]; body[i * 6 + 1] = points[i * 4 + 1] * radius * k + off[1]; body[i * 6 + 2] = points[i * 4 + 2] * radius * k; }
+    bodies.forEach(function (b) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, body); });
+  }
+  function gather(points) { gl.bindBuffer(gl.ARRAY_BUFFER, aim); gl.bufferSubData(gl.ARRAY_BUFFER, 0, points); }
+
+  // ---- where the light is and what it is, from what's on screen
+  var scenes = [].slice.call(document.querySelectorAll("[data-scene]")).map(function (el) { return { el: el, k: el.dataset.scene, spot: el.querySelector("[data-spot]"), sky: flat(SKY[el.dataset.scene]) }; });
+  var ask = document.querySelector(".ask"), off = [0, 0], radius = 200, mood = scenes[0].sky.slice(), want = mood, being = "", at = "", since = 0, asked = "", askedTill = 0, pull = 1;
+  function look() {
+    var mid = H * .5, now = scenes[0], i, r, sky = null, small = narrow.matches;
+    for (i = 0; i < scenes.length; i++) {
+      r = scenes[i].box = scenes[i].el.getBoundingClientRect(); scenes[i].mid = r.top + r.height / 2;
+      if (r.top < H * (small ? .62 : .5)) now = scenes[i];
+    }
+    for (i = 0; i < scenes.length - 1 && scenes[i + 1].mid < mid; i++);
+    var a = scenes[i], b = scenes[Math.min(i + 1, scenes.length - 1)], f = b === a ? 0 : Math.min(1, Math.max(0, (mid - a.mid) / (b.mid - a.mid)));
+    f = f * f * (3 - 2 * f); sky = a.sky.map(function (v, j) { return v + (b.sky[j] - v) * f; });
+    want = sky;
+    var k = now.k, x, y, size, t = now.box; if (!now.spot || k === "hero") at = "";
+    if (k === "hero") {
+      var q = ask.getBoundingClientRect();
+      if (small) { x = W / 2; size = Math.min(W * .37, H * .165); y = q.top < H * .6 ? q.top + H * .17 : t.top + H * .185; }
+      else { var top = t.top + 6, low = said.getBoundingClientRect().top; x = q.left + q.width / 2; size = Math.min(q.width * .43, (low - top) * .45); y = top + (low - top) * .5; }
+      k = asked && performance.now() < askedTill ? asked : "orb";
+    } else if (k === "open" || k === "end") {
+      x = small ? W * .5 : W * .74; y = small ? t.top + H * .22 : k === "end" ? t.top + t.height * .45 : H * .52; size = small ? Math.min(W * .34, H * .16) : Math.min(W * .3, H * (k === "end" ? .2 : .3));
+      if (k === "open" && !small) y = Math.max(y, ask.getBoundingClientRect().bottom + size * 1.12); // clear of the buttons on their way out
+      k = k === "end" ? "moon" : "orb";
+    } else {
+      var s = now.spot.getBoundingClientRect(); x = small ? W / 2 : s.left + s.width / 2; size = small ? Math.min(W * .34, H * .16) : Math.min(s.width * .43, H * .3);
+      y = small ? t.top + H * .22 : H * .5;
+      if (k !== at) { at = k; since = T; }
+      if (!still && T - since < 2.1) k = "t-" + k;
+    }
+    off[0] = x - W / 2; off[1] = y - H / 2; radius = Math.max(60, size);
+    return k;
+  }
+  function become(k) { if (k !== being) { being = k; gather(shape(k)); pull = 0; } }
+
+  function fit() {
+    W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight;
+    px = Math.min(devicePixelRatio || 1, most, Math.sqrt(5.2e6 / (W * H))); // never more than about 5 million pixels
+    canvas.width = Math.round(W * px); canvas.height = Math.round(H * px);
+  }
+
+  var ptr = [-1e5, 0, 0, 0], ptrTo = null, tilt = [0, 0], tiltTo = [0, 0], tap = [0, 0, 9], beat = 0, spin = 0, stir = .022, T = 0;
+  function paint(dt) {
+    var o = [off[0], off[1]];
+    if (dt) {
+      step({ uT: T, uDt: dt, uSpin: spin, uStir: stir, uR: radius, uTight: 30 * (.35 + .65 * pull), uBeat: beat, uOff: o, uTilt: tilt, uPtr: ptr, uTap: tap });
+      gl.bindVertexArray(vaos[side]); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, bodies[1 - side]);
+      gl.enable(gl.RASTERIZER_DISCARD); gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, live); gl.endTransformFeedback(); gl.disable(gl.RASTERIZER_DISCARD);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+      side = 1 - side;
+    }
+    var half = [W / 2, H / 2], m = mood;
+    gl.viewport(0, 0, canvas.width, canvas.height); gl.bindVertexArray(vaos[side]);
+    air({ uHalf: half, uOff: o, uPx: px, uR: radius, uTop: m.slice(0, 3), uLow: m.slice(3, 6), uGlow: m[6], uHot: m.slice(10, 13) }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.BLEND);
+    var d = { uHalf: half, uOff: o, uPx: px, uT: T, uR: radius, uPoint: (1.5 + radius / 230) * Math.pow(40000 / live, .3), uTint: m.slice(7, 10), uHot: m.slice(10, 13), uBeat: beat, uHaze: .03, uOrb: being === "orb" ? pull : 0 };
+    draw(d); gl.drawArrays(gl.POINTS, 0, live >> 4); draw({ uHaze: 0 }); gl.drawArrays(gl.POINTS, 0, live);
+    gl.disable(gl.BLEND); gl.bindVertexArray(null);
+  }
+
+  var last = 0, busy = 0, still = false, seen = true, lastY = scrollY, slow = 0, veryslow = 0, frames = 0;
+  function ease(a, b, k, dt) { return a + (b - a) * (1 - Math.exp(-k * dt)); }
+  function watch(dt) { // a slow device gets fewer points, then fewer pixels, then a still picture
+    frames++; if (dt > 1 / 45) slow++; if (dt > 1 / 22) veryslow++;
+    if (frames < 40) return;
+    if (slow > 24) { if (live > LEAST) live = veryslow > 30 ? LEAST : Math.max(LEAST, Math.round(live * .6)); else if (most > 1) { most = 1; fit(); } else if (veryslow > 30) rest(true); }
+    frames = slow = veryslow = 0;
+  }
+  function frame(now) {
+    busy = 0; if (still || !seen || document.hidden) return;
+    var real = last ? (now - last) / 1000 : 1 / 60, dt = Math.min(real, 1 / 30); last = now;
+    if (real < .5) watch(real);
+    T += dt; become(look()); mood = mood.map(function (v, i) { return ease(v, want[i], 9, dt); });
+    var solid = being !== "orb", rush = Math.min(1, Math.abs(scrollY - lastY) / 60); lastY = scrollY;
+    pull = ease(pull, 1, 2.2, dt);
+    if (solid) spin = 0; else spin = (spin + dt * .2) % (TAU * 10); // 1.7 x 10 turns is whole, so it wraps unseen
+    stir = ease(stir, (solid ? .008 : .022) + rush * .22, 5, dt); beat = ease(beat, 0, 1.1, dt); tap[2] += dt;
+    var sway = solid ? (being === "tee" || being[1] === "-" ? .1 : .3) + Math.sin(T * .7) * .18 : 0;
+    tilt[0] = ease(tilt[0], tiltTo[0] + sway, 5, dt); tilt[1] = ease(tilt[1], tiltTo[1], 5, dt);
+    if (ptrTo) { ptr[2] = ease(ptr[2], (ptrTo[0] - ptr[0]) / dt * .25, 12, dt); ptr[3] = ease(ptr[3], (ptrTo[1] - ptr[1]) / dt * .25, 12, dt); ptr[0] = ptrTo[0]; ptr[1] = ptrTo[1]; }
+    if (asked && performance.now() > askedTill) forget();
+    paint(dt); busy = requestAnimationFrame(frame);
+  }
+  function go() { if (!busy && !still) { last = 0; busy = requestAnimationFrame(frame); } }
+  function settle() { // one finished picture, no motion
+    if (!still) return;
+    var k = look(); mood = want.slice(); being = k; gather(shape(k)); put(shape(k), 1); paint(0);
+  }
+  function rest(on) { still = on; pause.textContent = on ? "Play motion" : "Pause motion"; pause.setAttribute("aria-pressed", on); if (on) settle(); else go(); }
+  function forget() { asked = ""; chips.forEach(function (c) { c.setAttribute("aria-pressed", "false"); }); }
+
+  chips.forEach(function (c) {
+    c.addEventListener("click", function () {
+      forget(); asked = c.dataset.k; askedTill = performance.now() + 9000; c.setAttribute("aria-pressed", "true");
+      beat = 1; said.textContent = c.dataset.a;
+      if (gl && still) settle();
+    });
+  });
+  try { setup(); } catch (_) { root.classList.add("nogl"); gl = null; return; }
+
+  fit(); being = look(); gather(shape(being)); put(shape(being), .05); pull = .55; tap = [off[0], off[1], 0];
+  if (calm.matches) rest(true); else { paint(1 / 60); go(); }
+  // make the other shapes one at a time while nothing is happening, so none is made in the middle of a scroll
+  var todo = Object.keys(DRAW), later = window.requestIdleCallback || function (f) { return setTimeout(f, 120); };
+  setTimeout(function make() { if (todo.length) { shape(todo.shift()); later(make); } }, 1200);
+  calm.addEventListener("change", function () { rest(calm.matches); });
+  pause.addEventListener("click", function () { rest(!still); });
+  addEventListener("resize", function () { fit(); settle(); });
+  addEventListener("scroll", settle, { passive: true });
+  document.addEventListener("visibilitychange", go);
+  new IntersectionObserver(function (e) { seen = e[0].isIntersecting; if (seen) go(); }).observe(stage);
+  stage.addEventListener("pointermove", function (e) {
+    var x = e.clientX - W / 2, y = e.clientY - H / 2;
+    if (e.pointerType !== "touch") tiltTo = [(x - off[0]) / W * -.7, (y - off[1]) / H * .5];
+    if (!ptrTo) { ptr[0] = x; ptr[1] = y; } ptrTo = [x, y];
+  }, { passive: true });
+  ["pointerleave", "pointercancel"].forEach(function (n) { stage.addEventListener(n, function () { ptrTo = null; ptr = [-1e5, 0, 0, 0]; tiltTo = [0, 0]; }); });
+  stage.addEventListener("pointerup", function (e) { if (e.pointerType === "touch") { ptrTo = null; ptr = [-1e5, 0, 0, 0]; } });
+  stage.addEventListener("pointerdown", function (e) { if (!e.target.closest("a,button")) tap = [e.clientX - W / 2, e.clientY - H / 2, 0]; }, { passive: true });
+  canvas.addEventListener("webglcontextlost", function (e) { e.preventDefault(); cancelAnimationFrame(busy); busy = 0; root.classList.add("nogl"); });
+  canvas.addEventListener("webglcontextrestored", function () { try { setup(); } catch (_) { return; } root.classList.remove("nogl"); being = ""; fit(); put(shape("orb"), 1); go(); settle(); });
+  // read by the page checks
+  canvas.state = function () { return { being: being, live: live, still: still, px: px }; };
+})();
+</script>
 <script>
 (function () {
+  // The demo opens in place on a wide screen and the video plays in place; without script both are plain links.
+  var app = document.getElementById("app");
+  function fill(el, cls) { app.replaceChildren(el); if (cls) app.classList.add(cls); el.focus(); }
+  document.getElementById("start").addEventListener("click", function (e) {
+    if (innerWidth < 1000 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    var f = document.createElement("iframe");
+    f.title = "Tactwell demo"; f.src = "/demo/";
+    f.addEventListener("load", function () { // the demo's own "back to the site" bar would open this page inside itself
+      try { var s = f.contentDocument.createElement("style"); s.textContent = '[role=region][aria-label="Demo"]{display:none!important}'; f.contentDocument.head.append(s); } catch (_) {}
+    });
+    fill(f);
+  });
+  document.getElementById("film").addEventListener("click", function (e) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    var v = document.createElement("video");
+    v.src = "demo-voice.mp4"; v.controls = true; v.tabIndex = 0;
+    v.setAttribute("aria-label", "Tactwell demo, 47 seconds, with narration and captions");
+    fill(v, "film"); v.play().catch(function () {});
+  });
+
   var URL_ = "__BACKEND_URL__", KEY = "__BACKEND_KEY__";
   var f = document.getElementById("fb"), out = document.getElementById("fb-out");
   f.addEventListener("submit", function (e) {
@@ -260,14 +839,5 @@ footer a{color:var(--mute)}
   });
 })();
 </script>
-
-<footer>
-  <div class="wrap">
-    Tactwell 0.2.0 early beta · Apache-2.0 ·
-    <a href="https://github.com/benkilcoyne10-dev/tactwell">GitHub</a> ·
-    <a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/PRIVACY.md">Privacy</a> ·
-    <a href="https://github.com/benkilcoyne10-dev/tactwell/issues">Report a problem</a>
-  </div>
-</footer>
 </body>
 </html>
