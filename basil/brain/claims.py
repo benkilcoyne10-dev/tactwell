@@ -50,7 +50,7 @@ _NEGATED = re.compile(r"\b(?:can't|cannot|couldn't|won't|didn't|did not|not|unab
 
 def claims_action(text: str) -> bool:
     """Does ``text`` say, in any sentence, that Basil did (or is doing) something?"""
-    for sentence in re.split(r"(?<=[.!?])\s+", (text or "").strip()):
+    for sentence in re.split(r"(?<=[.!?])\s+", (text or "").replace("\u2019", "'").strip()):
         if not sentence or sentence.rstrip().endswith("?") or _NEGATED.search(sentence):
             continue
         if _CLAIM.search(sentence):

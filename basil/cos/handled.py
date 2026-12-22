@@ -207,11 +207,9 @@ class Handled:
         if self.prep is None or self.google is None or getattr(self.google, "name", "") == "fixture":
             return
         now = self.clock.now()
-        events, _ = split_calendar(raw := await self.google.events(now, now + timedelta(hours=26)), now.tzinfo,
-                                   lambda _t: False)
-        by_title = {str(e.get("title")): e for e in raw}
-        for ev in events:
-            full = by_title.get(ev["title"], {})
+        raw = await self.google.events(now, now + timedelta(hours=26))
+        # one at a time, so two meetings with the same title keep their own people
+        for ev, full in ((ev, e) for e in raw for ev in split_calendar([e], now.tzinfo, lambda _t: False)[0]):
             key = f"brief:{full.get('id') or ev['title']}:{ev['start'].isoformat(timespec='minutes')}"
             if ev["all_day"] or ev["start"] <= now or self._seen(key):
                 continue

@@ -29,7 +29,7 @@ VOICE_PROMPT = (
     "facts below as a warm, direct letter in plain prose (four to six short paragraphs, no headings, no bullets): what "
     "moved, the best week, what is behind or didn't move, and the three bets for the new month. Use only the numbers in the facts, "
     "exactly as written, and name every mission. Say what's true neutrally: never call anything stale, broken or "
-    "neglected, no guilt, no generic advice. Start with \"the user,\" and sign off \"Basil\".")
+    "neglected, no guilt, no generic advice. Open with the month, no greeting by name, and sign off \"Basil\".")
 
 
 def grounded(draft: str, letter: dict[str, Any]) -> bool:
@@ -116,7 +116,7 @@ def compose(rows: list[dict[str, Any]], history: dict[str, Any], year: int, mont
                    key=lambda m: (RANK.get(m.get("status"), 3), m["days_left"] if m.get("days_left") is not None else 9999))
     bets = [{"mission": m["id"], "name": m["name"], "move": m["next_move"]["move"],
              "why": m["next_move"].get("why", "")} for m in open_[:3]]
-    parts = [f"the user, here's {first:%B}."]
+    parts = [f"Here's {first:%B}."]
     parts += [r["line"] for r in moved]
     if best:
         parts.append(best["line"])
@@ -235,6 +235,8 @@ class MonthlyLetter:
         out = self.saved(month)
         if out is None and not month:
             out = self.letter(keep=False)  # a read never writes: the 1st's own letter and notice still come
+            if not any(r["delta"] is not None for r in out["moved"]):  # a new install: no letter about a month it never saw
+                out = None
         return {"letter": out, "months": self.months()}
 
     def _keep(self, out: dict[str, Any]) -> None:

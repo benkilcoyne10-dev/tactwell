@@ -17,7 +17,10 @@ IDENT = NAME.lower()
 _MISHEARD = ("tact well", "tact-well", "tacked well", "tackedwell", "tacked-well", "tackwell", "tack well", "tacwell")
 # The bare word. Not a value that is only the name in quotes (a page key), and not part of a link (/?tab=, #).
 _SAID = r'(?<![=#/])(?!(?<=")%s")(?:(?<=\\n)|\b)%s(?![A-Za-z_])' % (INTERNAL, INTERNAL)
-_SAID_TEXT, _SAID_BYTES = re.compile(_SAID), re.compile(_SAID.encode())
+_SAID_TEXT = re.compile(_SAID)
+# other people's names and words: a reply drafted to someone called Basil is sent as it is shown
+_THEIRS = ("draft", "from", "to", "reply_to", "sender", "subject", "snippet")
+_SAID_BYTES = re.compile((r'("(?:%s)": "(?:[^"\\]|\\.)*")|' % "|".join(_THEIRS) + _SAID).encode())
 
 NAME_MIN, NAME_MAX = 4, 24
 _SHAPE = re.compile(r"[A-Za-z]+(?:['-][A-Za-z]+)*(?: [A-Za-z]+(?:['-][A-Za-z]+)*)?")
@@ -114,11 +117,11 @@ def said(value: Any) -> Any:
     if isinstance(value, str):
         return value if value == INTERNAL else _SAID_TEXT.sub(lambda _m: _assistant, value)
     if isinstance(value, bytes):
-        return _SAID_BYTES.sub(lambda _m: _assistant.encode(), value)
+        return _SAID_BYTES.sub(lambda m: m[1] or _assistant.encode(), value)
     if isinstance(value, list):
         return [said(v) for v in value]
     if isinstance(value, dict):
-        return {k: said(v) for k, v in value.items()}
+        return {k: v if k in _THEIRS and isinstance(v, str) else said(v) for k, v in value.items()}
     return value
 
 

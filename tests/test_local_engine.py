@@ -498,3 +498,62 @@ async def test_tool_arguments_sent_as_an_object_still_run(bus) -> None:  # type:
         convo = Conversation("s", messages=[{"role": "user", "content": [{"type": "text", "text": "tomorrow?"}]}])
         await engine.turn(convo, ToolContext(session="s", source="chat", user_text="tomorrow?"))
     assert calls and calls[0][0] == {"offset_days": 1}
+
+
+@pytest.mark.parametrize("claim", ["I\u2019ve set a daily reminder for 9:00 AM.", "Yes. I\u2019ll remind you every day at 9:00 AM.",
+                                   "I'll remind you to take your pills at 9.", "Reminder set: take your pills every day at 9 AM."])
+async def test_a_reminder_it_never_set_is_not_claimed(bus, claim) -> None:  # type: ignore[no-untyped-def]
+    """The installer's own model answered "I\u2019ve set a daily reminder" with no tool run and nothing saved."""
+    reg, _ = registry_with_calendar()
+    ask = "remind me to take my pills every day at 9"
+    async with FakeModelServer([words(claim)]) as fake:
+        engine = LocalEngine(bus, reg, fake.url, "gpt-oss:20b", system_fn=lambda: "You are Basil.")
+        assert await engine.ready()
+        convo = Conversation("phone", messages=[{"role": "user", "content": [{"type": "text", "text": ask}]}])
+        out = await engine.turn(convo, ToolContext(session="phone", source="chat", user_text=ask))
+    assert out["text"] == local_engine.NOT_SET
+
+
+@pytest.mark.parametrize(("said", "stands"), [("I'll set a reminder for you to call the dentist on Tuesday at 10 AM.", False),
+                                              ("Done.", False), ("Okay, no reminder then.", True)])
+async def test_the_answer_to_its_own_question_is_not_claimed_either(bus, said, stands) -> None:  # type: ignore[no-untyped-def]
+    """"Which day next week?" "Tuesday." "I'll set a reminder ... Done." and nothing was saved."""
+    reg, _ = registry_with_calendar()
+    async with FakeModelServer([words(said)]) as fake:
+        engine = LocalEngine(bus, reg, fake.url, "gpt-oss:20b", system_fn=lambda: "You are Basil.")
+        assert await engine.ready()
+        convo = Conversation("phone", messages=[
+            {"role": "user", "content": [{"type": "text", "text": "remind me to call the dentist next week at 10 am"}]},
+            {"role": "assistant", "content": [{"type": "text", "text": "Which day next week?"}]},
+            {"role": "user", "content": [{"type": "text", "text": "tuesday"}]}])
+        out = await engine.turn(convo, ToolContext(session="phone", source="chat", user_text="tuesday"))
+    assert out["text"] == (said if stands else local_engine.NOT_SET)
+
+
+@pytest.mark.parametrize(("source", "right"), [("chat", local_engine.NOT_FOLLOWED), ("voice", "[silent]")])
+async def test_typed_words_are_never_answered_with_the_silent_marker(bus, source, right) -> None:  # type: ignore[no-untyped-def]
+    """"At 5 pm" typed in the chat was answered "[silent]", the word that keeps the speakers quiet about a TV."""
+    reg, _ = registry_with_calendar()
+    async with FakeModelServer([words("[silent]")]) as fake:
+        engine = LocalEngine(bus, reg, fake.url, "gpt-oss:20b", system_fn=lambda: "You are Basil.")
+        assert await engine.ready()
+        convo = Conversation("phone", messages=[{"role": "user", "content": [{"type": "text", "text": "at 5 pm"}]}])
+        out = await engine.turn(convo, ToolContext(session="phone", source=source, user_text="at 5 pm"))
+    assert out["text"] == right
+
+
+def test_a_curly_apostrophe_is_still_a_claim() -> None:
+    from basil.brain.claims import claims_action
+
+    assert claims_action("I\u2019ve sent the email.") and not claims_action("I can\u2019t open the door.")
+
+
+async def test_asking_back_about_a_reminder_stands(bus) -> None:  # type: ignore[no-untyped-def]
+    reg, _ = registry_with_calendar()
+    ask = "remind me to take my pills every day at 9"
+    async with FakeModelServer([words("Is that 9 in the morning or at night?")]) as fake:
+        engine = LocalEngine(bus, reg, fake.url, "gpt-oss:20b", system_fn=lambda: "You are Basil.")
+        assert await engine.ready()
+        convo = Conversation("phone", messages=[{"role": "user", "content": [{"type": "text", "text": ask}]}])
+        out = await engine.turn(convo, ToolContext(session="phone", source="chat", user_text=ask))
+    assert out["text"] == "Is that 9 in the morning or at night?"

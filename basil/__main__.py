@@ -122,7 +122,7 @@ def cmd_serve(settings: Settings, args: argparse.Namespace) -> int:
     lock_path = Path(settings.data_dir) / "logs" / "serve.lock"
     lock = hold(lock_path) or (time.sleep(0.5), hold(lock_path))[1]
     if lock is None:
-        print("Basil is already running from this folder: not starting a second copy.")
+        print(f"{NAME} is already running from this folder: not starting a second copy.")
         return 3
     try:  # a crash in native code (Dec 11: exit 0xC0000005, nothing in the log) leaves every thread's stack in the log
         faulthandler.enable()

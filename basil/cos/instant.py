@@ -106,6 +106,10 @@ def _norm(text: str) -> str:
         t = re.sub(rf"\btomorrow morning at {hour}$", r"tomorrow at \1\2 am", t, flags=re.I)
         t = re.sub(rf"\b{hour} tomorrow morning$", r"\1\2 am tomorrow", t, flags=re.I)
         t = re.sub(rf"\b{hour} in the morning\b", r"\1\2 am", t, flags=re.I)
+    # "remind me every morning at 8" has said AM, "every evening at 7" PM
+    if re.match(r"(?:remind me|set (?:a |another )?reminder)\b", t, re.I):
+        t = re.sub(r"\b(every morning at (?:1[01]|[1-9])(?::[0-5]\d)?)(?= to | that | about |$)", r"\1 am", t, flags=re.I)
+        t = re.sub(r"\b(every (?:evening|night) at (?:1[01]|[5-9])(?::[0-5]\d)?)(?= to | that | about |$)", r"\1 pm", t, flags=re.I)
     # "set a 6 am alarm" and "alarm for 6 am" are "set an alarm for 6 am"
     t = re.sub(rf"^(?:set (?:a |an )?(?=(?:{_CLOCK}) alarm$)|alarm for (?=(?:{_CLOCK})$))(.+?)(?: alarm)?$",
                r"set an alarm for \1", t, flags=re.I)
@@ -811,9 +815,10 @@ _REMIND_AT = (r"at (?=\d|noon|midnight|midday|(?:a )?(?:half past|quarter past|q
 _LATER_DAY = r"(?:the )?day after tomorrow(?: at [\w:. ]+"
 _PART = r"(?: (?:morning|afternoon|evening|night))?"
 # a day or date counts only right after "remind me": at the end it can belong to the task ("2 essays on Friday")
+_MONTH_DAY = (r"(?:january|february|march|april|may|june|july|august|september|october|november|december) "
+              r"\d{1,2}(?:st|nd|rd|th)?")
 _DAY_FIRST = (r"(?:on )?(?:(?:next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|the (?:first|\d{1,2}(?:st|nd|rd|th))(?: of [a-z]+)?"
-              r"|(?:january|february|march|april|may|june|july|august|september|october|november|december) "
-              r"\d{1,2}(?:st|nd|rd|th)?|" + _HOLIDAY + r")(?: (?:morning|afternoon|evening))?(?: at [\w:. ]+?)?")
+              r"|" + _MONTH_DAY + r"|" + _HOLIDAY + r")(?: (?:morning|afternoon|evening))?(?: at [\w:. ]+?)?")
 _REMIND = [
     _rx(r"^remind me (?P<when>" + _DAY_FIRST + r"|" + _REMIND_IN + r"[\w .]+?|" + _REMIND_AT + r"[\w:. ]+?"
                r"|" + _LATER_DAY + r"?)?|tomorrow" + _PART + r"(?: at [\w:. ]+?)?|tonight(?: at [\w:. ]+?)?"
@@ -821,13 +826,16 @@ _REMIND = [
     # "... to return the ladder Friday at 5 pm": a day with a clock time is the time, not part of the task
     _rx(r"^remind me (?:to |that |about )(?P<what>.{2,160}?) (?:this )?(?P<when>(?:on )?(?:next )?"
         r"(?:mon|tues|wednes|thurs|fri|satur|sun)day(?: (?:morning|afternoon|evening))? " + _REMIND_AT + r"[\w:. ]+)$"),
+    # "... to file the taxes on April 10 at 9 am": so is a date with a clock time
+    _rx(r"^remind me (?:to |that |about )(?P<what>.{2,160}?) (?P<when>(?:on )?(?:" + _MONTH_DAY + r"|the (?:first|\d{1,2}(?:st|nd|rd|th))"
+        r"(?: of [a-z]+)?|(?:1[0-2]|0?[1-9])/\d{1,2}|" + _HOLIDAY + r") " + _REMIND_AT + r"[\w:. ]+)$"),
     _rx(r"^remind me (?:to |that |about )(?P<what>(?!(?:this|that|it) (?:in|at|tomorrow|tonight|the day|day after)\b).{2,160}?) (?P<when>" + _REMIND_IN + r"[\w .]+|"
                + _REMIND_AT + r"[\w:. ]+|" + _LATER_DAY + r")?|tomorrow" + _PART + r"(?: at [\w:. ]+)?"
                r"|tonight(?: at [\w:. ]+)?)$"),
 ]
 # a repeating reminder needs am, pm, noon or midnight: "every day at 9" is a coin toss, so the model asks
 _NTH = r"(?:the )?(?:first|(?:2[0-8]|1\d|[1-9])(?:st|nd|rd|th))"  # past the 28th the model asks
-_EVERY = (r"(?P<every>every day|daily|every weekday|on weekdays|every weekend|on (?:the )?weekends"
+_EVERY = (r"(?P<every>every (?:single )?day|every (?:morning|evening|night)|daily|every weekday|on weekdays|every weekend|on (?:the )?weekends"
           r"|every (?:mon|tues|wednes|thurs|fri|satur|sun)day"
           r"|every (?:other|two) (?:days?|weeks?|(?:mon|tues|wednes|thurs|fri|satur|sun)day)"
           rf"|(?:on )?{_NTH} of (?:every|each) month|(?:every|each) month on {_NTH}|monthly on {_NTH})")
@@ -838,6 +846,27 @@ _REPEAT = [
     _rx(rf"^remind me (?:to |that |about )(?P<what>.{{2,160}}?) {_AT_CLOCK} {_EVERY}$"),
     _rx(rf"^remind me {_EVERY} (?:to |that |about )(?P<what>.{{2,160}}?) {_AT_CLOCK}$"),
 ]
+# "take out the bins every Monday" at 8: a repeat with no am or pm, so the model asks
+_EVERY_LEFT = re.compile(r"(?:\b(?:every|each)(?: \w+){0,2}|" + _EVERY + ")$", re.I)
+# "call the dentist next week" at 10 am: a day this can't read, said just before the time. Only the clock would be
+# kept, and it would ring today
+_DAY_LEFT = re.compile(r"\b(?:(?:this|next|the following|this coming) (?:week|weekend|month|year|spring|summer|fall|autumn|winter)"
+                       r"|(?:week|month)s? from \w+|on (?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)"
+                       r"|on (?:my|our|his|her|their|the|\w+'s) (?:\w+ )?(?:birthday|anniversary)"
+                       r"|(?:for|by|before|until|till|from|after)"
+                       r"|(?:for|by|before|until|till|from|after|on) (?:(?:next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|the \d{1,2}(?:st|nd|rd|th))"
+                       r"|" + _MONTH_DAY + r"(?:,? \d{4})?|\d{1,2}/\d{1,2}(?:/\d{2,4})?|\d{4}-\d\d-\d\d)$", re.I)
+
+
+def _reminder_in(t: str) -> re.Match[str] | None:
+    """A one-time reminder this can set for the day it was asked for."""
+    for rx in _REMIND:
+        m = rx.match(t)
+        if m and not _EVERY_LEFT.search(m["what"]) and (m.start("what") > m.start("when") or not _DAY_LEFT.search(m["what"])):
+            return m
+    return None
+
+
 # a clock alarm (a reminder named "Alarm"), never the house security alarm. Like repeats, it needs am, pm or noon
 _CLOCK = r"(?:(?:1[0-2]|[1-9])(?::[0-5]\d)? ?[ap]\.?m\.?|noon|midnight)"
 _ALARM_SET = _rx(r"^(?:set (?:an |the |my )?alarm (?:for |at |(?=in ))|wake me (?:up )?(?:at )?)(?P<when>in (?:\d{1,2}|an) (?:minutes?|hours?)|(?:tomorrow (?:at )?)?" + _CLOCK +
@@ -1539,10 +1568,9 @@ class Instant:
                     return said, "reminder_done"
             m = _UNTIL.search(t)
             if m and person:
-                for rx in _REMIND:
-                    asked_for = rx.match(t[:m.start()])
-                    if asked_for:
-                        return await self._remind(asked_for.group("what"), asked_for.group("when"), True), "reminder"
+                asked_for = _reminder_in(t[:m.start()])
+                if asked_for:
+                    return await self._remind(asked_for.group("what"), asked_for.group("when"), True), "reminder"
             m = _REMIND_THAT_CHANGE.match(t)
             if m and person and (row := self._newest_reminder()) \
                     and self.clock.now().timestamp() - row["created_at"] < 600 \
@@ -1614,11 +1642,9 @@ class Instant:
                 if m and person:
                     return await self._remind_every(m.group("what"), m.group("every").lower(), m.group("time")), \
                         "reminder_repeat"
-            for rx in _REMIND:
-                m = rx.match(t)
-                # "take out the bins every Monday at 8": a repeat with no am or pm, so the model asks
-                if m and person and not re.search(r"(?:\b(?:every|each)(?: other)?|" + _EVERY + ")$", m.group("what"), re.I):
-                    return await self._remind(m.group("what"), m.group("when")), "reminder"
+            m = _reminder_in(t)
+            if m and person:
+                return await self._remind(m.group("what"), m.group("when")), "reminder"
         if self.db is not None and person and (m := _COST.match(t)):
             today = self.clock.now().date()
             if m.group("today") or m.group("week"):

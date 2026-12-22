@@ -1774,7 +1774,8 @@ class Corrections:
             return []
         if turn.domain == "new" and last.domain not in ("new", "other"):
             return []
-        soon = turn.at - last.at <= RESAID_S and not turn.heard.rstrip().endswith("?") and turn.domain != "new"
+        asks = turn.heard.rstrip().endswith("?") or _QUESTION.match(turn.heard) and not _QUESTION.match(last.heard)
+        soon = turn.at - last.at <= RESAID_S and not asks and turn.domain != "new"  # speech carries no question mark
         if bad and (pair := await self._left_out(last, turn.heard)):
             return await self._keep(last, pair[0], pair[1], turn.heard, turn.heard)
         if bad:

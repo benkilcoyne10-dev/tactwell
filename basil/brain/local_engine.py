@@ -359,15 +359,32 @@ def to_native(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 # a claim that something was changed, in a reply that changed nothing (small models say "done" without the tool)
-_CLAIMED = re.compile(r"\b(?:is|are) now\b|\bnow (?:has|at|set)\b|\bset to\b|\bI(?:'ve| have)? (?:turned|set|dimmed|locked|added|saved|switched|started|"
-                      r"stopped|played|created|scheduled|sent|moved)\b|\b(?:done|all set)\b", re.I)
+# Many write a curly apostrophe: "I\u2019ve set a daily reminder" is the same claim
+_CLAIMED = re.compile(r"\b(?:is|are) now\b|\bnow (?:has|at|set)\b|\bset to\b|\bI(?:['\u2019]ve| have)? (?:turned|set|dimmed|locked|added|saved|switched|started|"
+                      r"stopped|played|created|scheduled|sent|moved)\b|\bI(?:['\u2019]ll| will) remind you (?:to|about|at|on|in|every|"
+                      r"each|daily|today|tomorrow|tonight)\b|\b(?:done|all set)\b", re.I)
 _ASKED_CHANGE = re.compile(r"\b(?:turn|dim|brighten|set|switch|lock|add|remind|play|pause|stop|start|create|schedule|"
                            r"send|move|change|make)\b", re.I)
+# asked for a reminder, timer or alarm: with no tool run, anything but a question back is a claim, however it's worded
+# ("Reminder set: water plants every day at 9 AM.")
+_ASKED_REMINDER = re.compile(r"^\W*(?:(?:hey|ok|okay|please|can you|could you|will you)\W+)*(?:remind me|(?:set|make|add|create) "
+                             r"(?:me )?(?:an?|the|my|another) (?:\S+ ){0,3}(?:reminder|timer|alarm))\b", re.I)
+_WILL_SET = re.compile(_CLAIMED.pattern + r"|\bI(?:['\u2019]ll| will) (?:set|remind)\b|\breminder set\b", re.I)
 _HOUSE = re.compile(r"\b(?:lock|locked|unlock|door|garage|alarm|camera|window|light|lights|thermostat|temperature)\b", re.I)
 FAILED = ("I couldn't do that: the local model's tool call didn't work, so I can't vouch for an answer. "
           "Try asking again in different words.")
 NOT_DONE = ("I didn't actually change anything: the local model answered without running the command. "
             "Try saying it again, a bit more plainly.")
+NOT_FOLLOWED = "I didn't follow that. Say it all in one go, please?"
+_SILENT = re.compile(r"\[(?:silent|no reply)\]\.?", re.I)
+NOT_SET = ("I didn't set that. Say it again with the time and AM or PM, like \"remind me every day at 9 AM to take my "
+           "pills\".")  # those words need no model
+
+
+def _reminder_question(messages: list[dict[str, Any]]) -> bool:
+    """The user's newest words answer a question asked back about a reminder ("Which day next week?" "Tuesday")."""
+    return any(_ASKED_REMINDER.match(before) and before.rstrip().endswith("?")
+               for before in (said_when.earlier(messages, last) for last in (2, 4)))
 
 
 # A reminder needs a time the user said: a 4B model copied "in 20 minutes" from the tool's own description when none
@@ -553,6 +570,23 @@ _LOOKUP = re.compile(r"(?:get|list|search|find|read|check|lookup|look_up|query|f
                      r"(?:_|\.|$)", re.I)
 
 
+# a reminder asked for on one day: a small model reads "next week" as every week
+_ONE_DAY = re.compile(r"\bremind\b(?=.*\b(?:next week|next month|this weekend|next weekend|tomorrow|tonight|today)\b)", re.I | re.S)
+_AGAIN = re.compile(r"\b(?:every|each|daily|nightly|(?:bi)?weekly|monthly|repeat\w*|recurring|always|once a|\w+days|weekends"
+                    r"|mornings|afternoons|evenings|nights)\b", re.I)
+
+
+_SOME_DAY = re.compile(r"\bremind me\b(?:.*?)\b((?:next|this) (?:week|weekend|month))(?= to\b| at\b|\W*$)", re.I | re.S)
+_A_DAY = re.compile(r"\b(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|in (?:an?|\d+|[a-z]+) \w+"
+                    r"|\d{1,2}(?:st|nd|rd|th)|\d{1,2}/\d{1,2}|christmas)\b", re.I)
+
+
+def unclear_day(call: dict[str, Any], said: str) -> str:
+    """The question to ask when a reminder is for "next week" and no day in it was said, or "". """
+    m = _SOME_DAY.search(said) if call["name"] == "set_reminder" else None
+    return f"Which day {m[1].lower()}?" if m and not _A_DAY.search(said) and not _AGAIN.search(said) else ""
+
+
 def trim_calls(calls: list[dict[str, Any]], said: str, ran: list[tuple[str, str]]) -> list[dict[str, Any]]:
     """``calls`` less a repeat of one already made this turn (``ran``, kept up to date) and, when ``said`` names one
     action, a first-round call to a tool other than the first action's and a later round's call to that tool again."""
@@ -562,6 +596,9 @@ def trim_calls(calls: list[dict[str, Any]], said: str, ran: list[tuple[str, str]
     before = list(ran)
     kept = []
     for c in calls:
+        if c["name"] == "set_reminder" and (c.get("arguments") or {}).get("repeat") and _ONE_DAY.search(said) \
+                and not _AGAIN.search(said):
+            c["arguments"] = {k: v for k, v in c["arguments"].items() if k != "repeat"}
         sig = (c["name"], json.dumps(c.get("arguments"), sort_keys=True, default=str))
         if _LOOKUP.match(c["name"]) and sig not in ran:
             ran.append(sig)
@@ -829,6 +866,7 @@ class LocalEngine:
                              if isinstance(b, dict) and str(b.get("text", "")).lstrip().startswith("<context>"))
             ask = next((q for c in calls if (q := unsaid_number(c, getattr(self.registry.get(c["name"]), "input_schema",
                                                                                 None), ctx.user_text or "")
+                                             or unclear_day(c, ctx.user_text or "")
                                              or unclear_target(c, said_all, home, known))), "")
             if ask:
                 log.info("local mind filled a number the user didn't say: asking %r", ask)
@@ -921,7 +959,7 @@ class LocalEngine:
             texts.append(f"\n\n{note}")
             if not quiet:  # quiet, the whole reply is published once, below
                 await self.bus.publish("brain.text", {"session": convo.session, "delta": f"\n\n{note}"})
-        asked = ctx.user_text or ""
+        asked, answered = ctx.user_text or "", False
         # a reminder refused for its missing time: the model's own question stands, unless it claims it was set
         asked_ok = asked_when and texts and not _CLAIMED.search("".join(texts))
         if (tool_calls and not held and not asked_ok and not any(c["ok"] for c in tool_calls)
@@ -934,10 +972,15 @@ class LocalEngine:
                 convo.messages[-1] = failed
             else:  # out of rounds: the last message holds tool results, and a tool call without its result
                 convo.messages.append(failed)  # makes Claude's API refuse this history on every later turn
-        elif not tool_calls and _ASKED_CHANGE.search(asked) and _CLAIMED.search("".join(texts)):
-            texts = [NOT_DONE]  # never report a change that didn't happen
-            convo.messages[-1] = {"role": "assistant", "content": [{"type": "text", "text": NOT_DONE}]}
+        elif not tool_calls and (_ASKED_CHANGE.search(asked) and _CLAIMED.search("".join(texts))
+                                 or _ASKED_REMINDER.match(asked) and texts and "?" not in "".join(texts)
+                                 or (answered := _reminder_question(convo.messages)) and _WILL_SET.search("".join(texts))):
+            texts = [NOT_SET if _ASKED_REMINDER.match(asked) or answered else NOT_DONE]  # never report a change that didn't happen
+            convo.messages[-1] = {"role": "assistant", "content": [{"type": "text", "text": texts[0]}]}
         final = _joined(texts).strip()
+        if ctx.source != "voice" and _SILENT.fullmatch(final):  # typed words are always for the assistant
+            final = NOT_FOLLOWED
+            convo.messages[-1] = {"role": "assistant", "content": [{"type": "text", "text": final}]}
         if ctx.links is not None:
             final = ctx.links.clean(final)  # after outside text, a link must be one it read (D15-12)
         if quiet:

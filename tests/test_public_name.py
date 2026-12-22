@@ -40,3 +40,27 @@ def test_speech_to_text_that_is_not_installed_reads_as_off(monkeypatch):
 def test_the_phone_stream_and_the_html_pages_say_the_public_name() -> None:
     src = (Path(__file__).resolve().parent.parent / "basil" / "server.py").read_text(encoding="utf-8")
     assert "json.dumps(said(obj))" in src and "text=said(page)" in src and "<h1>{NAME} is running</h1>" in src
+
+
+def test_the_program_says_no_old_name_that_nothing_renames() -> None:
+    import ast
+
+    import basil
+    from basil.companion import host
+
+    assert not hasattr(basil, "NAME") and not hasattr(basil, "PRONUNCIATION")  # brand.py is the one place
+    assert host.ASK.startswith(f"You are {NAME},") and INTERNAL not in host.EXPLAIN + host.REPLY
+    main = Path(basil.__file__).with_name("__main__.py").read_text(encoding="utf-8")
+    raw = [text.value for call in ast.walk(ast.parse(main)) if isinstance(call, ast.Call)
+           and getattr(call.func, "id", "") == "print" and not isinstance(call.args[0] if call.args else None, ast.Call)
+           for text in ast.walk(call) if isinstance(text, ast.Constant) and INTERNAL in str(text.value)]
+    assert raw == []  # a console line is not renamed on its way out
+
+
+def test_a_mail_to_someone_of_that_name_keeps_their_name() -> None:
+    """A reply drafted as "Hi Basil," showed "Hi Tactwell," and went out as shown."""
+    import json
+
+    mail = {"to": f"{INTERNAL} Hume <b@example.com>", "draft": f'Hi {INTERNAL},\n"Yes" to noon.', "note": f"{INTERNAL} wrote this."}
+    right = {**mail, "note": f"{NAME} wrote this."}
+    assert said(mail) == right and json.loads(said(json.dumps(mail).encode())) == right

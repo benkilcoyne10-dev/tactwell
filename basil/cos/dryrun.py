@@ -32,11 +32,9 @@ def describe(sentence: str) -> str | None:
         if m:
             label = (m.groupdict().get("label") or "").strip()
             return f"start a {m.group('dur').lower()} {label + ' ' if label else ''}timer".replace("  ", " ")
-    for rx in ins._REMIND:
-        m = rx.match(t)
-        if m:
-            when = (m.groupdict().get("when") or "").strip()
-            return f"set a reminder to {m.group('what').strip()}" + (f" for {when}" if when else "")
+    if m := ins._reminder_in(t):
+        when = (m.groupdict().get("when") or "").strip()
+        return f"set a reminder to {m.group('what').strip()}" + (f" for {when}" if when else "")
     if ins._ASKING.match(t) or ins._LATER.search(t):
         return None  # a question or a delay goes to the brain
     for rx in ins._LIGHTS:

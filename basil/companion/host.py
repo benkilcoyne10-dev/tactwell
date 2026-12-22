@@ -26,7 +26,8 @@ from typing import Any
 
 from aiohttp import web
 
-from .. import NAME, brand, procpipe
+from .. import brand, procpipe
+from ..brand import NAME
 from ..brain import jobs
 from ..brain.taint import fence
 from ..claude_runner import clean_env
