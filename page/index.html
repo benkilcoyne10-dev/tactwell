@@ -774,7 +774,7 @@ html:not(.js) #still,.nogl #still{display:none}
 
   // what the rest of the page may ask of the light
   window.light = {
-    show: function (k, a) { showing = DRAW[k] ? k : "orb"; air = a || "rest"; beat = 1; if (gl && still) settle(); },
+    show: function (k, a) { showing = DRAW[k] ? k : "orb"; air = a || "rest"; beat = 1; if (gl && still) requestAnimationFrame(settle); }, // next frame: the answer may still be moving the layout
     tick: function () { beat = Math.min(1, beat + .3); },
     think: function () { think = T + .5; }
   };
