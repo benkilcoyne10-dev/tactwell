@@ -96,6 +96,7 @@ nav .btn{min-height:44px;padding:0 20px;font-size:16px;color:var(--text)}
 :is(html:not(.js),.nogl) #core{border-radius:50%;background:radial-gradient(circle at 50% 54%,var(--amber) 0,transparent 26%),radial-gradient(circle,transparent 58%,var(--leaf) 66%,transparent 71%);opacity:.8}
 .tag,.you{background:var(--ink);padding:3px 12px;border-radius:99px;border:1px solid var(--line)}
 .you{font-size:16px;color:var(--dim);max-width:30em;overflow-wrap:anywhere}
+.you:empty{visibility:hidden}
 .said{font-size:clamp(20px,1.7vw,28px);line-height:1.32;letter-spacing:-.02em;max-width:21em;text-wrap:balance;min-height:1.4em}
 .said.in{animation:in .4s both}
 .busy .said:after{content:"…";color:var(--dim)}
