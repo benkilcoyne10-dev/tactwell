@@ -4,19 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tactwell: a personal assistant that runs on your own PC</title>
-<meta name="description" content="A free, open source personal assistant that runs on your own Windows PC. Your calendar, mail, reminders, home and health numbers in one place. Early beta.">
+<meta name="description" content="A free, open source personal assistant that runs on your own Windows PC. Ask it for something on this page and see how it gets things ready and waits for your yes. Early beta.">
 <link rel="canonical" href="https://tactwell.amplify.app/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://tactwell.amplify.app/">
 <meta property="og:title" content="Tactwell: a personal assistant that runs on your own PC">
-<meta property="og:description" content="Free and open source. It drafts the reply, writes the notes and finds the clash, then leaves you the last step.">
+<meta property="og:description" content="Free and open source. It drafts the reply, sets the reminder and switches the lights, and waits for your yes before anything goes out or a door opens.">
 <meta property="og:image" content="https://tactwell.amplify.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A globe of light beside the words Handled before you asked">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#070d0c">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#070d0c" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#f3f1ea" media="(prefers-color-scheme:light)">
+<meta name="color-scheme" content="dark light">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="/demo/fonts/geist-300-700-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -24,327 +25,396 @@
 <style>
 @font-face{font-family:Geist;src:url(/demo/fonts/geist-300-700-latin.woff2) format("woff2");font-weight:300 700;font-display:swap}
 :root{
-  --ink:#070d0c;--pine:#101d1b;--tile:#0e1716;--line:#24332f;--text:#eef1f2;--dim:#aab6b2;
-  --leaf:#86d6b0;--amber:#e3b679;--cobalt:#9db8ea;--on-leaf:#04120b;
+  color-scheme:dark light;
+  --ink:#070d0c;--tile:#0e1716;--card:rgb(13 23 21/.9);--line:#24332f;--text:#eef1f2;--soft:#d3dbd8;--dim:#aab6b2;
+  --leaf:#86d6b0;--amber:#e3b679;--cobalt:#9db8ea;--btn:#86d6b0;--btn-h:#a9e8ca;--on-btn:#04120b;
+  --quiet:rgb(238 241 242/.1);--quiet-h:rgb(238 241 242/.18);--field:rgb(7 13 12/.6);--edge:rgb(238 241 242/.34);--sheet:#eef1f0;
   --gut:clamp(20px,5vw,72px);--wide:1320px;
 }
+@media (prefers-color-scheme:light){:root{
+  --ink:#f3f1ea;--tile:#e9e6db;--card:rgb(255 255 255/.86);--line:#d0ccbe;--text:#0c1614;--soft:#25322e;--dim:#4a5753;
+  --leaf:#0a6a4e;--amber:#85510d;--cobalt:#2c4f9c;--btn:#0d5a43;--btn-h:#093f2f;--on-btn:#fff;
+  --quiet:rgb(12 22 20/.08);--quiet-h:rgb(12 22 20/.15);--field:rgb(255 255 255/.72);--edge:rgb(12 22 20/.42);--sheet:#fff;
+}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;background:var(--ink);scroll-padding-top:24px}
 body{margin:0;color:var(--text);font:400 18px/1.55 Geist,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
-h1,h2,h3,p,ul,ol,dl,dd,figure,blockquote{margin:0;padding:0}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}
 h1,h2{font-weight:300;letter-spacing:-.045em;text-wrap:balance}
-h1{font-size:clamp(52px,7.6vw,132px);line-height:.96}
-h2{font-size:clamp(38px,5vw,84px);line-height:1.02}
-a{color:var(--text);text-decoration-color:rgb(134 214 176/.6);text-decoration-thickness:1px;text-underline-offset:.22em}
+h1{font-size:clamp(46px,6.4vw,118px);line-height:.98}
+h2{font-size:clamp(36px,4.6vw,78px);line-height:1.03}
+a{color:var(--text);text-decoration-color:color-mix(in srgb,var(--leaf) 70%,transparent);text-decoration-thickness:1px;text-underline-offset:.22em}
 a:hover{text-decoration-color:var(--leaf);text-decoration-thickness:2px}
 :focus-visible{outline:3px solid var(--amber);outline-offset:4px;border-radius:8px}
+[hidden]{display:none!important}
 .w{width:min(100% - 2*var(--gut),var(--wide));margin-inline:auto}
 .dim{color:var(--dim)}
 .small{font-size:15px;line-height:1.5}
 .skip{position:absolute;left:-9999px;z-index:9;background:var(--text);color:var(--ink);padding:10px 16px;border-radius:0 0 10px 0}
 .skip:focus{left:0;top:0}
-.btn{display:inline-flex;align-items:center;gap:.6em;min-height:54px;padding:0 28px;border:0;border-radius:999px;background:var(--leaf);color:var(--on-leaf);font:600 18px/1 Geist,"Segoe UI",system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:background .15s,scale .15s}
-.btn:hover{background:#a9e8ca}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.6em;min-height:54px;padding:0 28px;border:0;border-radius:999px;background:var(--btn);color:var(--on-btn);font:600 18px/1 Geist,"Segoe UI",system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:background .15s,scale .15s}
+.btn:hover{background:var(--btn-h)}
 .btn:active{scale:.97}
-.btn:focus-visible{border-radius:999px}
+.btn:focus-visible,.chips button:focus-visible,.ask input:focus-visible{border-radius:999px}
 .btn[disabled]{opacity:.6;cursor:default}
-.btn.quiet{background:rgb(238 241 242/.1);color:var(--text)}
-.btn.quiet:hover{background:rgb(238 241 242/.18)}
+.btn.quiet{background:var(--quiet);color:var(--text)}
+.btn.quiet:hover{background:var(--quiet-h)}
 
-/* the stage: one canvas stays put while the first screen and the day scroll over it */
+/* the first screen: the light is one canvas that stays put behind it */
 .stage{position:relative}
-.behind{position:absolute!important;inset:0}
+.behind{position:absolute!important;inset:0;-webkit-mask:linear-gradient(#000 calc(100% - 180px),transparent);mask:linear-gradient(#000 calc(100% - 180px),transparent)}
 #light{position:sticky;top:0;display:block;width:100%;height:100vh;height:100lvh;pointer-events:none}
 html:not(.js) #light,.nogl #light{display:none}
 .stage>*{position:relative}
-:is(html:not(.js),.nogl) .hero{background:url(orb.png) right 1vh/min(44vw,60vh) no-repeat}
 
-nav{display:flex;align-items:center;gap:clamp(16px,2.4vw,36px);padding-block:22px;font-size:16px}
+nav{display:flex;align-items:center;gap:clamp(16px,2.4vw,36px);padding-block:20px;font-size:16px}
 nav a{text-decoration:none;color:var(--dim);padding-block:8px}
 nav a:hover{color:var(--text)}
 nav .brand{display:flex;align-items:center;gap:11px;margin-right:auto;color:var(--text);font-weight:600;font-size:20px;letter-spacing:-.02em}
 nav .star{display:inline-flex;align-items:center;gap:8px;color:var(--text)}
 nav .star svg{width:18px;height:18px;fill:var(--amber)}
+nav .btn{min-height:44px;padding:0 20px;font-size:16px;color:var(--text)}
 
-.hero{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);column-gap:3vw;min-height:calc(100vh - 86px);min-height:calc(100svh - 86px);align-items:center;padding-bottom:9vh}
-.hero h1{margin-bottom:30px;max-width:5em}
-.lede{font-size:clamp(19px,1.55vw,25px);line-height:1.45;max-width:33em;color:#d3dbd8;text-wrap:pretty}
-.go{display:flex;flex-wrap:wrap;gap:12px;margin:34px 0 16px}
-.ask{align-self:end;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
-.said{min-height:3.1em;display:flex;align-items:flex-end;justify-content:center;font-size:clamp(20px,1.7vw,28px);line-height:1.35;letter-spacing:-.02em;max-width:23em;text-wrap:balance}
-.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:620px}
-.chips button{min-height:44px;padding:0 17px;border-radius:999px;border:1px solid rgb(238 241 242/.24);background:rgb(7 13 12/.62);color:var(--text);font:400 16px/1.2 Geist,"Segoe UI",system-ui,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
-.chips button:hover{border-color:rgb(238 241 242/.6)}
-.chips button:focus-visible{border-radius:999px}
-.chips button[aria-pressed=true]{background:var(--text);color:var(--ink);border-color:var(--text)}
-html:not(.js) .ask{visibility:hidden}
-#still{position:absolute;right:0;bottom:10px;background:none;border:0;color:var(--dim);font:400 14px/1 Geist,"Segoe UI",system-ui,sans-serif;cursor:pointer;padding:15px 0}
-#still:hover{color:var(--text)}
-html:not(.js) #still,.nogl #still{display:none}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:5vw;min-height:calc(100vh - 84px);min-height:calc(100svh - 84px);align-items:center;padding-bottom:7vh}
+.what{font-size:clamp(17px,1.35vw,22px);line-height:1.45;max-width:27em;color:var(--soft);text-wrap:pretty;margin-bottom:clamp(18px,2.6vh,34px)}
+.ask{position:relative;margin-top:clamp(22px,3.4vh,40px);max-width:660px}
+.ask input{display:block;width:100%;height:68px;margin:0;padding:0 76px 0 28px;border-radius:999px;border:1.5px solid var(--edge);background:var(--field);color:var(--text);font:400 clamp(17px,1.5vw,22px)/1 Geist,"Segoe UI",system-ui,sans-serif;caret-color:var(--leaf);transition:border-color .15s}
+.ask input::placeholder{color:var(--dim);opacity:1}
+.ask input:hover,.ask input:focus{border-color:var(--text)}
+.ask button{position:absolute;right:8px;top:8px;width:52px;height:52px;min-height:0;padding:0;border-radius:50%}
+.ask button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;max-width:660px}
+.chips button{flex:none;min-height:44px;padding:0 17px;border-radius:999px;border:1px solid var(--edge);background:var(--field);color:var(--text);font:400 16px/1.2 Geist,"Segoe UI",system-ui,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
+.chips button:hover{border-color:var(--text)}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin-top:clamp(26px,4.4vh,52px)}
 
-/* the day */
-.open{padding-block:16vh 6vh}
-.open h2{max-width:13em}
-.open p{max-width:27em;margin-top:26px;font-size:clamp(18px,1.4vw,22px)}
-.beat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8vw;align-items:center;padding-block:9vh}
-.js:not(.nogl) .beat{min-height:112vh}
-.beat time{display:block;font-size:clamp(18px,1.4vw,23px);color:#c8d1ce;font-variant-numeric:tabular-nums;margin-bottom:10px}
-.beat h3,.after h3{font-weight:300;font-size:clamp(38px,4.7vw,84px);line-height:1.04;letter-spacing:-.04em;margin-bottom:16px;text-wrap:balance}
-.beat .why{color:#d3dbd8;max-width:27em;margin-bottom:34px;font-size:clamp(18px,1.4vw,24px)}
-.beat .left .dim{color:#c8d1ce}
-.left{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5em;margin-top:18px;font-size:17px}
-.left b{font-weight:500;color:var(--leaf)}
+/* the answer: the light, what it said, what it got ready, and the question back to you */
+.turn{display:grid;justify-items:center;align-content:center;text-align:center;gap:10px;min-height:min(78vh,800px)}
+.tag{font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+#core{width:min(86%,50vh);aspect-ratio:1;transition:width .55s cubic-bezier(.3,.7,.2,1)}
+.turn[data-k] #core{width:min(34%,19vh)}
+:is(html:not(.js),.nogl) #core{border-radius:50%;background:radial-gradient(circle at 50% 54%,var(--amber) 0,transparent 26%),radial-gradient(circle,transparent 58%,var(--leaf) 66%,transparent 71%);opacity:.8}
+.tag,.you{background:var(--ink);padding:3px 12px;border-radius:99px;border:1px solid var(--line)}
+.you{font-size:16px;color:var(--dim);max-width:30em;overflow-wrap:anywhere}
+.said{font-size:clamp(20px,1.7vw,28px);line-height:1.32;letter-spacing:-.02em;max-width:21em;text-wrap:balance;min-height:1.4em}
+.said.in{animation:in .4s both}
+.busy .said:after{content:"…";color:var(--dim)}
+@keyframes in{from{opacity:0;translate:0 8px}}
+.card{width:min(100%,500px);text-align:left;animation:in .45s .08s both}
+.fine{font-size:14px;line-height:1.45;color:var(--dim);margin-top:12px}
+.acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px}
+.acts:empty{display:none}
+html:not(.js) :is(.ask,.chips,.tag,#said,.you){display:none}
+html:not(.js) #core{width:min(40%,24vh)}
 
-.mail{background:#eef1f0;color:#17211f;border-radius:6px 6px 26px 6px;padding:24px 28px 26px;max-width:600px;font-size:19px}
-.mail p+p{margin-top:.8em}
-.mail .to{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:15px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid #c9d2cf}
+.mail{position:relative;background:var(--sheet);color:#17211f;border-radius:6px 6px 26px 6px;padding:22px 26px 24px;font-size:18px;box-shadow:0 0 0 1px var(--line),0 24px 60px rgb(0 0 0/.28)}
+.mail p+p{margin-top:.7em}
+.mail .to{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:15px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #c9d2cf}
 .mail .to dt{color:#55625e}
-.brief{max-width:540px;border-left:2px solid var(--cobalt);padding:2px 0 2px 26px;display:grid;gap:16px}
-.brief dt{font-size:15px;color:#c3d5f6}
-.brief dd{font-size:19px;line-height:1.4}
-.brief .q{font-size:24px;letter-spacing:-.02em;line-height:1.25}
-.plan{max-width:600px;position:relative;padding:34px 0 8px;font-size:16px}
-.hours{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);color:#e6ecea;font-size:14px}
-.hours span{border-left:1px solid rgb(238 241 242/.17);padding-left:8px}
-.bar{position:relative;border-radius:10px;padding:13px 14px;margin-top:10px;line-height:1.25;color:#07100f;font-weight:500;white-space:nowrap}
-.bar.a{width:50%;background:#96c8ff}
-.bar.b{margin-left:37.5%;width:25%;background:var(--amber)}
-.over{position:absolute;top:26px;bottom:0;left:37.5%;width:12.5%;border-inline:2px dashed #ff9f8d;background:rgb(255 159 141/.16)}
-.note{max-width:600px;background:rgb(20 33 31/.93);border-radius:24px;padding:22px 26px;display:grid;grid-template-columns:44px 1fr;gap:4px 16px}
-.note img{grid-row:span 2;width:44px;height:44px}
-.note b{font-weight:600}
-.after{padding-block:16vh 12vh}
-.after h3{max-width:9em}
-.after p{max-width:33em;color:#c8d1ce}
-.after .small{margin-top:9vh;color:var(--dim)}
+.stamp{display:none;position:absolute;right:18px;top:16px;margin:0!important;padding:5px 12px;border-radius:6px;font-weight:600;font-size:14px;letter-spacing:.04em;text-transform:uppercase;rotate:3deg;border:2px solid;animation:in .3s both}
+[data-st=yes] .stamp.y{display:block;color:#0a6a4e}
+[data-st=no] .stamp.n{display:block;color:#8a4b10}
+.slip{background:var(--card);border-radius:20px;padding:22px 26px;box-shadow:0 0 0 1px var(--line)}
+.rem{border-left:4px solid var(--amber)}
+.rem .when{font-size:16px;color:var(--amber);font-variant-numeric:tabular-nums}
+.rem .task{font-size:clamp(24px,2vw,30px);line-height:1.2;letter-spacing:-.025em;margin-top:4px;overflow-wrap:anywhere}
+[data-st=back] .rem{border-left-color:var(--line)}
+[data-st=back] .rem :is(.when,.task){text-decoration:line-through;color:var(--dim)}
+.day ul{list-style:none;display:grid;gap:10px}
+.day li{display:grid;grid-template-columns:4.2em 1fr;gap:12px;align-items:baseline}
+.day time{color:var(--dim);font-variant-numeric:tabular-nums}
+.day li b{font-weight:500}
+.day li span{display:block;font-size:15px;color:var(--leaf)}
+.day .wait{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.room{display:block;width:100%;height:auto;border-radius:18px 18px 0 0;background:#131f26}
+.room *{transition:opacity .7s,fill .7s,transform .8s cubic-bezier(.3,.7,.2,1)}
+.room .night,.room .spill{opacity:0}
+.room.dark .night{opacity:.66}
+.room.dark .glow{opacity:0}
+.room.dark .moonlight{opacity:.2}
+.room.dark .shade{fill:#46525a}
+.room.dark .bulb{fill:#5d686e}
+.room .leaf{transform-origin:540px 154px}
+.room.open .leaf{transform:scaleX(.17) skewY(-5deg)}
+.room.open .spill{opacity:.24}
+.room .pad{color:#e3b679}
+.room.open .pad{color:#86d6b0}
+.room.open .hasp{transform:translateY(-4px)}
+.plate{display:flex;flex-wrap:wrap;gap:4px 22px;padding:13px 20px;background:var(--card);border-radius:0 0 18px 18px;box-shadow:0 0 0 1px var(--line);font-size:15px;color:var(--dim)}
+.plate b{font-weight:500;color:var(--text)}
 
-section{padding-block:clamp(88px,12vw,190px)}
+section{padding-block:clamp(72px,10vw,160px)}
 section.on{padding-top:0}
-.sub{max-width:36em;margin-top:24px;font-size:clamp(18px,1.4vw,22px);color:var(--dim)}
+.sub{max-width:36em;margin-top:22px;font-size:clamp(18px,1.4vw,22px);color:var(--dim)}
 
-/* proof: a claim, what it means, where to check it */
-.proof{margin-top:clamp(40px,5vw,80px);display:grid}
-.proof>div{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr) minmax(0,3fr);gap:12px 4vw;padding-block:32px;border-top:1px solid var(--line);align-items:baseline}
-.proof h3{font-weight:400;font-size:clamp(25px,2.2vw,36px);line-height:1.15;letter-spacing:-.03em}
-.proof p{color:#c8d1ce}
+/* three steps up: what it does alone, what waits for you, what it only reads */
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 3vw;margin-top:clamp(40px,5vw,80px);align-items:start}
+.tiers>div{border-top:2px solid var(--c);padding-top:20px}
+.tiers>div:nth-child(1){--c:var(--leaf);margin-top:clamp(60px,8vw,128px)}
+.tiers>div:nth-child(2){--c:var(--amber);margin-top:clamp(30px,4vw,64px)}
+.tiers>div:nth-child(3){--c:var(--cobalt)}
+.tiers .how{font-size:15px;letter-spacing:.02em;color:var(--c);font-weight:500}
+.tiers h3{font-weight:300;font-size:clamp(28px,2.7vw,44px);line-height:1.08;letter-spacing:-.035em;margin:10px 0 14px;text-wrap:balance}
+.tiers ul{list-style:none;display:grid;gap:10px;color:var(--soft)}
+.tiers+p{margin-top:36px}
 
-/* the app itself */
-.app{margin-top:clamp(36px,4vw,64px);position:relative;border-radius:18px;overflow:hidden;background:var(--pine);aspect-ratio:16/10;box-shadow:0 0 0 1px var(--line),0 50px 120px rgb(0 0 0/.55)}
+/* the facts: a claim, what it means, where to check it */
+.facts{margin-top:clamp(36px,4.6vw,72px);display:grid}
+.facts>div{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr) minmax(0,3fr);gap:10px 4vw;padding-block:28px;border-top:1px solid var(--line);align-items:baseline}
+.facts h3{font-weight:400;font-size:clamp(24px,2.1vw,34px);line-height:1.15;letter-spacing:-.03em}
+.facts p{color:var(--soft)}
+
+.app{margin-top:clamp(36px,4vw,64px);position:relative;border-radius:18px;overflow:hidden;background:#101d1b;aspect-ratio:16/10;box-shadow:0 0 0 1px var(--line),0 50px 120px rgb(0 0 0/.4)}
 .app img,.app iframe,.app video{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;object-fit:cover;object-position:top}
 .app.film{aspect-ratio:16/9}
 .app video{object-fit:contain;background:#000}
 .app .over-it{position:absolute;inset:auto 0 0;padding:120px 32px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;background:linear-gradient(transparent,rgb(7 13 12/.94) 72%)}
+.app .btn{background:#86d6b0;color:#04120b}
+.app .btn.quiet{background:rgb(238 241 242/.16);color:#eef1f2}
 .under{display:flex;flex-wrap:wrap;gap:8px 32px;margin-top:20px}
 
-.also,.qa,.fb{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,9fr);gap:40px 4vw}
-.also h2,.qa h2,.fb h2{font-size:clamp(34px,3.6vw,60px)}
-.also dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 4vw}
-.also dt{font-weight:500;font-size:21px;letter-spacing:-.02em;margin-bottom:6px}
-.also dd{color:var(--dim)}
-
-blockquote{font-weight:300;font-size:clamp(28px,3.5vw,58px);line-height:1.16;letter-spacing:-.035em;max-width:22em;text-wrap:pretty}
-.by{margin-top:26px}
-
-.get{padding-bottom:clamp(150px,21vw,380px);background:radial-gradient(75% 58% at 50% 100%,#f0b088 0,rgb(214 122 110/.85) 18%,rgb(128 78 138/.62) 42%,rgb(48 66 120/.36) 68%,transparent 100%)}
+.fb{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,9fr);gap:40px 4vw}
+.fb h2{font-size:clamp(34px,3.6vw,60px)}
 .get .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 7vw;align-items:start}
 .get .btn{margin-top:34px}
 .steps{list-style:none;counter-reset:s;display:grid;gap:26px}
 .steps li{counter-increment:s;display:grid;grid-template-columns:52px 1fr;font-size:clamp(19px,1.5vw,23px);line-height:1.42}
 .steps li:before{content:counter(s);font-weight:300;font-size:44px;line-height:.86;letter-spacing:-.04em;color:var(--leaf)}
-.warn{margin-top:32px;padding-left:52px;color:#d6dcda}
+.warn{margin-top:32px;padding-left:52px;color:var(--soft)}
 
-details{border-top:1px solid var(--line)}
-details:last-of-type{border-bottom:1px solid var(--line)}
-summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:20px;padding:22px 0;font-size:21px;letter-spacing:-.02em;line-height:1.3}
-summary::-webkit-details-marker{display:none}
-summary:after{content:"";flex:none;width:12px;height:12px;margin:5px 6px 0 0;border:solid var(--leaf);border-width:0 2px 2px 0;rotate:45deg;transition:rotate .2s}
-details[open] summary:after{rotate:225deg;margin-top:11px}
-details p{padding:0 48px 26px 0;color:#c8d1ce;max-width:44em}
-
-form{display:grid;gap:10px;max-width:640px}
+form.send{display:grid;gap:10px;max-width:640px}
 label{font-size:16px;color:var(--dim)}
-textarea,input{width:100%;background:var(--tile);border:1px solid #5b716a;border-radius:12px;color:var(--text);font:inherit;padding:13px 15px;margin-bottom:10px}
-textarea{min-height:130px;resize:vertical}
-form .btn{justify-self:start}
+h1 label{font:inherit;color:inherit}
+textarea,.send input{width:100%;background:var(--tile);border:1px solid var(--edge);border-radius:12px;color:var(--text);font:inherit;padding:13px 15px;margin-bottom:10px}
+textarea{min-height:110px;resize:vertical}
+.send .btn{justify-self:start}
 .hp{position:absolute;left:-9999px}
 .msg{min-height:1.5em;color:var(--leaf)}
 .msg.err{color:var(--amber)}
-footer{padding-block:34px 44px;background:#040807;box-shadow:0 -1px 0 #ffd9b8,0 -3px 26px rgb(255 196 150/.55)}
-footer .w{display:flex;flex-wrap:wrap;gap:4px 28px;font-size:16px;color:var(--text)}
-footer a{color:inherit;text-decoration-color:rgb(238 241 242/.5);padding-block:8px}
-footer a:hover{text-decoration-color:currentColor}
-footer span{padding-block:8px}
-footer span{margin-right:auto}
+footer{padding-block:30px 40px;border-top:1px solid var(--line)}
+footer .w{display:flex;flex-wrap:wrap;gap:4px 28px;font-size:16px}
+footer a{padding-block:8px}
+footer span{padding-block:8px;margin-right:auto}
+#still{position:absolute;right:0;bottom:6px;background:none;border:0;color:var(--dim);font:400 14px/1 Geist,"Segoe UI",system-ui,sans-serif;cursor:pointer;padding:12px 0;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:.22em}
+#still:hover{color:var(--text)}
+html:not(.js) #still,.nogl #still{display:none}
 
-@media (min-width:1900px){:root{--wide:1680px}body{font-size:20px}.small,.brief dt{font-size:17px}.brief dd{font-size:22px}.brief .q{font-size:28px}.mail{max-width:600px;font-size:19px}.plan,.note,.brief{max-width:640px}.chips{max-width:760px}.chips button{font-size:18px;min-height:50px}.steps li{grid-template-columns:64px 1fr}.warn{padding-left:64px}}
+@media (min-width:1900px){:root{--wide:1760px}body{font-size:20px}.small,.fine,.plate{font-size:17px}.tag{font-size:15px}.ask,.chips{max-width:800px}.ask input{height:80px;padding-left:34px}.ask button{width:64px;height:64px}.chips button{font-size:18px;min-height:50px}.card{width:min(100%,620px)}.mail{font-size:21px}.steps li{grid-template-columns:64px 1fr}.warn{padding-left:64px}nav{font-size:18px}}
 @media (max-width:860px){
   body{font-size:17px}
-  nav{gap:18px;padding-block:14px}
-  nav a:not(.brand,.star){display:none}
-  .hero{grid-template-columns:minmax(0,1fr);min-height:0;padding:calc(38svh - 20px) 0 40px;row-gap:44px}
-  :is(html:not(.js),.nogl) .hero{background:url(orb.png) center 0/min(88vw,40svh) no-repeat}
-  .hero h1{margin-bottom:18px;max-width:none}
-  .go{margin:26px 0 14px}
-  .go .btn{flex:1 1 240px;justify-content:center}
-  html:not(.js) .ask{display:none}
-  .ask{align-items:stretch;text-align:left;gap:14px}
-  .js:not(.nogl) .ask{padding-top:35svh}
-  .said{justify-content:flex-start;min-height:2.8em}
-  .chips{justify-content:flex-start}
-  #still{position:static;justify-self:start}
-  .open,.after{padding-block:10vh}
-  .js:not(.nogl) :is(.open,.after){padding-top:44svh}
-  .beat{grid-template-columns:minmax(0,1fr);padding-block:0 12vh;align-items:end}
-  .js:not(.nogl) .beat{min-height:120svh;padding-top:44svh}
-  .beat .spot{display:none}
-  .mail{padding:20px 20px 22px}
-  .proof>div,.also,.qa,.fb,.get .cols,.also dl{grid-template-columns:minmax(0,1fr)}
-  .proof>div{padding-block:26px}
-  .also dl{gap:24px}
+  nav{gap:14px;padding-block:12px}
+  nav a:not(.brand,.btn){display:none}
+  .hero{grid-template-columns:minmax(0,1fr);min-height:0;padding:3svh 0 56px;row-gap:0}
+  .what{margin-bottom:14px}
+  .ask{margin-top:18px}
+  .ask input{height:60px;padding:0 66px 0 22px}
+  .ask button{width:46px;height:46px;top:7px;right:7px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(-1*var(--gut));padding:3px var(--gut);scrollbar-width:none;scroll-snap-type:x proximity}
+  .chips::-webkit-scrollbar{display:none}
+  .chips button{scroll-snap-align:center}
+  .go{margin-top:20px}
+  .go .btn{flex:1 1 240px}
+  .pitch{display:contents}
+  .go{order:3;margin-top:8px}
+  #still{position:static;justify-self:center}
+  .turn{min-height:0;gap:10px;scroll-margin-top:12px;margin-top:10px}
+  .you{display:none}
+  .ask{scroll-margin-top:12px}
+  #core{width:min(62vw,30svh)}
+  .turn[data-k] #core{width:92px}
+  .mail{padding:18px 18px 20px;font-size:17px}
+  .slip{padding:18px 20px}
+  .tiers,.facts>div,.fb,.get .cols{grid-template-columns:minmax(0,1fr)}
+  .tiers{gap:34px}
+  .tiers>div:nth-child(n){margin-top:0}
+  .facts>div{padding-block:24px}
   .app:not(.film){aspect-ratio:3/4}
   .app .over-it{padding:120px 20px 24px}
-  .app .over-it .btn{flex:1 1 240px;justify-content:center}
+  .app .over-it .btn{flex:1 1 240px}
   .steps li{grid-template-columns:40px 1fr}.steps li:before{font-size:36px}.warn{padding-left:0}
-  details p{padding-right:0}
 }
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}#still{display:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,.room *{transition:none!important;animation:none!important}#still{display:none}}
 </style>
 </head>
 <body>
-<a class="skip" href="#proof">Skip to the facts</a>
+<a class="skip" href="#asks">Skip to the facts</a>
 
 <div class="stage" id="top">
   <div class="behind" aria-hidden="true"><canvas id="light"></canvas></div>
 
   <nav class="w" aria-label="Main">
     <a class="brand" href="#top"><img src="favicon.svg" alt="" width="36" height="36">Tactwell</a>
-    <a href="#day">A day with it</a>
-    <a href="#try">Try it</a>
-    <a href="#install">Install</a>
-    <a href="#questions">Questions</a>
+    <a href="#asks">How it asks</a>
+    <a href="#facts">The facts</a>
+    <a href="#try">The real app</a>
     <a class="star" href="https://github.com/benkilcoyne10-dev/tactwell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>Star on GitHub</a>
+    <a class="btn quiet" href="#install">Install</a>
   </nav>
 
-  <header class="hero w" data-scene="hero">
-    <div>
-      <h1>Handled before you asked.</h1>
-      <p class="lede">Tactwell is a free, open source personal assistant that runs on your own Windows PC and keeps your calendar, mail, reminders, home and health numbers in one place.</p>
+  <header class="hero w">
+    <div class="pitch">
+      <p class="what">Tactwell is a free, open source personal assistant that runs on your own Windows PC.</p>
+      <h1><label for="q">Ask it for something.</label></h1>
+      <form class="ask" id="ask" autocomplete="off">
+        <input id="q" name="q" type="text" maxlength="120" enterkeyhint="send" placeholder="Remind me at 6 to stretch">
+        <button class="btn" type="submit" aria-label="Ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <div class="chips" role="group" aria-label="Example requests">
+        <button type="button">Reply to Sam about Thursday</button>
+        <button type="button">Unlock the front door</button>
+        <button type="button">Turn off the living room lights</button>
+        <button type="button">Remind me at 6 to call the plumber</button>
+        <button type="button">What’s on today?</button>
+      </div>
       <div class="go">
         <a class="btn" href="/download/">Download for Windows</a>
-        <a class="btn quiet" href="/demo/">Try it in your browser</a>
-      </div>
-      <p class="small dim">Early beta for Windows 10 and 11. No sign-up.</p>
-    </div>
-    <div class="ask" data-spot>
-      <p class="said" id="said" role="status">Ask it something.</p>
-      <div class="chips" role="group" aria-label="Example requests">
-        <button type="button" aria-pressed="false" data-k="clock" data-a="Done. At six: call the plumber.">Remind me at 6pm to call the plumber</button>
-        <button type="button" aria-pressed="false" data-k="bulb" data-a="The porch light is on.">Turn on the porch light</button>
-        <button type="button" aria-pressed="false" data-k="moon" data-a="7 hours 12 minutes, from the sleep data you imported.">How did I sleep?</button>
-        <button type="button" aria-pressed="false" data-k="cal" data-a="A call with Dana at 10:30, then the gym at 5:30.">What’s on today?</button>
-        <button type="button" aria-pressed="false" data-k="lock" data-a="That one waits for your yes. The door is still locked.">Unlock the front door</button>
+        <span class="small dim">Early beta for Windows 10 and 11. No sign-up.</span>
       </div>
     </div>
-    <button type="button" id="still" aria-pressed="false">Pause motion</button>
-  </header>
 
-  <main id="day">
-    <div class="open w" data-scene="open">
-      <h2>A day where the work is already done</h2>
-      <p>Every ten minutes it looks through your mail and calendar, finishes what it can and leaves you the last step.</p>
-    </div>
+    <div class="turn" id="turn">
+      <p class="tag">Demo with sample data</p>
+      <div id="core"></div>
+      <p class="you" id="you"></p>
+      <p class="said" id="said" role="status">Ready when you are.</p>
+      <noscript><p class="said">You ask. It gets the thing ready. It waits for your yes before anything goes out or a door opens. The live example on this page needs JavaScript; the rest reads the same without it.</p></noscript>
 
-    <article class="beat w" data-scene="mail">
-      <div>
-        <time datetime="07:10">7:10 in the morning</time>
-        <h3>Your reply is written</h3>
-        <p class="why">Someone you already write to needs an answer. The draft is waiting in Gmail when you sit down.</p>
+      <div class="card" id="c-mail" hidden>
         <div class="mail">
           <dl class="to"><dt>To</dt><dd>Sam Ortiz</dd><dt>Subject</dt><dd>Re: Thursday’s delivery</dd></dl>
           <p>Hi Sam,</p>
           <p>Thursday works. Could you come after 2? The side gate will be open.</p>
+          <p class="stamp y">Sent</p><p class="stamp n">Draft, not sent</p>
         </div>
-        <p class="left"><span class="dim">Left for you:</span><b>Read it and send</b></p>
+        <p class="fine">In the app, sending mail is off until you switch it on. After that it still asks every time.</p>
       </div>
-      <div class="spot" data-spot></div>
-    </article>
 
-    <article class="beat w" data-scene="page">
-      <div class="spot" data-spot></div>
-      <div>
-        <time datetime="09:40">9:40, before your 10:30 call</time>
-        <h3>The notes are ready</h3>
-        <p class="why">Pulled from your own mail, notes and open promises, so you walk in knowing where things stand.</p>
-        <dl class="brief">
-          <div><dt>Where it stands</dt><dd>Dana sent the second quote on Friday.</dd></div>
-          <div><dt>They want</dt><dd>An answer by Wednesday.</dd></div>
-          <div><dt>Ask</dt><dd class="q">Does the price include taking the old one away?</dd></div>
-        </dl>
-        <p class="left"><span class="dim">Left for you:</span><b>Read it, 30 seconds</b></p>
+      <div class="card" id="c-rem" hidden>
+        <div class="slip rem"><p class="when" id="rem-when">6:00 PM today</p><p class="task" id="rem-task">Call the plumber</p></div>
+        <p class="fine">Small things like this just happen. It tells you, and you can take them back.</p>
       </div>
-    </article>
 
-    <article class="beat w" data-scene="clash">
-      <div>
-        <time datetime="13:20">1:20 in the afternoon</time>
-        <h3>Next Thursday has a clash</h3>
-        <p class="why">A work shift lands on something in your calendar. It looks two weeks ahead, while there’s still time to move one.</p>
-        <div class="plan" role="img" aria-label="Next Thursday: a work shift from noon to 4 and the dentist from 3 to 5. They overlap from 3 to 4.">
-          <div class="hours" aria-hidden="true"><span>12 PM</span><span>2 PM</span><span>4 PM</span><span>6 PM</span></div>
-          <div class="over" aria-hidden="true"></div>
-          <div class="bar a" aria-hidden="true">Work shift</div>
-          <div class="bar b" aria-hidden="true">Dentist</div>
+      <div class="card" id="c-day" hidden>
+        <div class="slip day">
+          <ul>
+            <li><time datetime="10:30">10:30</time><div><b>Call with Dana</b><span>Notes are ready</span></div></li>
+            <li><time datetime="17:30">5:30</time><div><b>Gym</b></div></li>
+          </ul>
+          <p class="wait"><b>Waiting on you:</b> Sam asked about Thursday’s delivery.</p>
         </div>
-        <p class="left"><span class="dim">Left for you:</span><b>Pick the one that moves</b></p>
+        <p class="fine">Reading mail and calendar needs your Google account. Written replies also need your own API key.</p>
       </div>
-      <div class="spot" data-spot></div>
-    </article>
 
-    <article class="beat w" data-scene="tee">
-      <div class="spot" data-spot></div>
-      <div>
-        <time datetime="18:00">6:00 in the evening</time>
-        <h3>One note, then quiet</h3>
-        <p class="why">What’s finished and what’s left, once. On its own it speaks up at most five times a day.</p>
-        <div class="note">
-          <img src="favicon.svg" alt="" width="44" height="44">
-          <b>Handled for you</b>
-          <p>Wrote your reply to Sam Ortiz. Left for you: read it and send. 2 more on the Today page.</p>
-        </div>
+      <div class="card" id="c-room" hidden>
+        <svg class="room" id="room" viewBox="0 0 560 300" role="img" aria-label="A drawn living room.">
+          <defs>
+            <radialGradient id="g-warm"><stop offset="0" stop-color="#ffd9a0" stop-opacity=".5"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></radialGradient>
+            <linearGradient id="g-sky" x2="0" y2="1"><stop offset="0" stop-color="#14224a"/><stop offset="1" stop-color="#4c4672"/></linearGradient>
+            <linearGradient id="g-porch" x2="0" y2="1"><stop offset="0" stop-color="#ffe6b8"/><stop offset="1" stop-color="#c98a4a"/></linearGradient>
+          </defs>
+          <rect width="560" height="300" fill="#16242c"/>
+          <rect y="236" width="560" height="64" fill="#0e181d"/>
+          <path d="M0 236h560" stroke="#2f4a57" stroke-width="2"/>
+          <rect x="316" y="92" width="52" height="40" rx="2" fill="#1c303a" stroke="#5a7682" stroke-width="2"/>
+          <path d="M320 126l14-16 10 10 8-6 12 12z" fill="#3b6b62"/>
+          <ellipse cx="262" cy="264" rx="156" ry="15" fill="#1b2f38"/>
+          <rect x="186" y="156" width="152" height="54" rx="12" fill="#27485a"/>
+          <rect x="168" y="180" width="24" height="48" rx="10" fill="#2b5066"/><rect x="332" y="180" width="24" height="48" rx="10" fill="#2b5066"/>
+          <rect x="182" y="192" width="160" height="34" rx="9" fill="#32607a"/>
+          <path d="M262 194v30" stroke="#27485a" stroke-width="2"/><path d="M182 228v8M342 228v8" stroke="#7c98a3" stroke-width="3"/>
+          <path d="M386 236V134" stroke="#7c98a3" stroke-width="3"/><ellipse cx="386" cy="237" rx="14" ry="3" fill="#7c98a3"/>
+          <path class="shade" d="M372 108h28l8 28h-44z" fill="#e3b679"/>
+          <path d="M416 212h26l-4 24h-18z" fill="#8a5a3a"/>
+          <path d="M429 212c-2-22-16-30-22-32 2 14 8 26 22 32zM429 212c0-26 10-38 18-42 2 16-4 32-18 42zM429 212c6-14 18-18 26-18-4 12-14 18-26 18z" fill="#3f8a68"/>
+          <path d="M262 0v48" stroke="#5a7682" stroke-width="2"/>
+          <path class="shade" d="M244 48h36l12 24h-60z" fill="#e3b679"/><circle class="bulb" cx="262" cy="74" r="6" fill="#fff3d6"/>
+          <ellipse class="glow" cx="262" cy="168" rx="236" ry="164" fill="url(#g-warm)"/>
+          <circle class="glow" cx="386" cy="142" r="74" fill="url(#g-warm)"/>
+          <rect class="night" width="560" height="300" fill="#04080d"/>
+          <path class="moonlight" d="M48 180h104l76 120H30z" fill="#9db8ea" opacity=".07"/>
+          <rect x="48" y="50" width="104" height="124" rx="3" fill="url(#g-sky)" stroke="#7c98a3" stroke-width="3"/>
+          <circle cx="124" cy="80" r="9" fill="#f4ead0"/>
+          <path d="M66 70h.1M84 96h.1M70 132h.1M132 118h.1M112 150h.1M92 62h.1" stroke="#dfe6ff" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M100 50v124M48 112h104" stroke="#7c98a3" stroke-width="2"/>
+          <rect x="42" y="174" width="116" height="6" rx="2" fill="#7c98a3"/>
+          <path class="spill" d="M470 236h70l-6 64H372z" fill="#ffd9a0"/>
+          <rect x="470" y="72" width="70" height="164" fill="url(#g-porch)"/>
+          <g class="leaf"><rect x="470" y="72" width="70" height="164" fill="#213d4a"/><rect x="480" y="84" width="50" height="58" rx="3" fill="none" stroke="#3d6071" stroke-width="2"/><rect x="480" y="158" width="50" height="66" rx="3" fill="none" stroke="#3d6071" stroke-width="2"/><circle cx="481" cy="150" r="4" fill="#e3b679"/></g>
+          <rect x="468" y="70" width="74" height="168" fill="none" stroke="#7c98a3" stroke-width="4"/>
+          <g class="pad" transform="translate(505 44)"><circle r="14" fill="#16242c" stroke="currentColor" stroke-width="2"/><rect x="-6" y="-2" width="12" height="9" rx="2" fill="currentColor"/><path class="hasp" d="M-4-2v-3a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></g>
+        </svg>
+        <p class="plate"><span>Living room lights <b id="room-lit">on</b></span><span>Front door <b id="room-door">locked</b></span></p>
+        <p class="fine" id="room-fine"></p>
       </div>
-    </article>
 
-    <div class="after w" data-scene="end">
-      <h3>Quiet until morning</h3>
-      <p>During the quiet hours you set, routine notices wait.</p>
-      <p class="small">The people and messages here are made up. This part needs your Google account connected; written replies also need your own API key, with background work and drafts switched on in Settings. Nothing is sent until you send it.</p>
+      <div class="card" id="c-none" hidden>
+        <p class="fine">This page knows a handful of written scenes: a reminder, the lights, the front door, a reply and your day. <a href="/demo/">The real app with a sample house</a> answers more.</p>
+      </div>
+
+      <div class="acts" id="acts"></div>
     </div>
-  </main>
+    <button type="button" id="still" aria-pressed="false">Pause motion</button>
+  </header>
 </div>
 
-<section id="proof">
+<main>
+<section id="asks">
   <div class="w">
-    <h2>Four plain facts, and where to check each one</h2>
-    <div class="proof">
+    <h2>What it can touch, and how it asks</h2>
+    <div class="tiers">
       <div>
-        <h3>It runs on your PC</h3>
-        <p>Your notes, tasks, health data and settings are files on your own computer, and the app only listens there. The services you connect are the exception, and each one is listed.</p>
+        <p class="how">Does it, then tells you</p>
+        <h3>Small things</h3>
+        <ul><li>Reminders, tasks, lists, timers and notes</li><li>Lights and plugs you’ve connected</li><li>A draft, a page of notes, a warning about a clash in your calendar</li></ul>
+      </div>
+      <div>
+        <p class="how">Gets it ready, then waits for your yes</p>
+        <h3>Anything that goes out or opens up</h3>
+        <ul><li>Sending mail. It’s off until you switch it on, and then it asks every time</li><li>Unlocking a door or opening the garage. No schedule or automation can do it</li><li>New skills it writes for itself</li><li>Paid background work. Off until you turn it on, and it stops at a daily budget</li></ul>
+      </div>
+      <div>
+        <p class="how">Reads it, never obeys it</p>
+        <h3>Words from outside</h3>
+        <ul><li>Emails, invites and web pages are information, not orders</li><li>After it reads one, anything that changes something waits for your own words</li></ul>
+      </div>
+    </div>
+    <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/SECURITY.md">Every way in, and what guards it</a></p>
+  </div>
+</section>
+
+<section class="on" id="facts">
+  <div class="w">
+    <h2>What a doubter should know</h2>
+    <div class="facts">
+      <div>
+        <h3>What stays on your PC</h3>
+        <p>Your notes, tasks, health data and settings are files on your own computer, and the app only listens there. When you talk to it, your speech is turned into text on your PC.</p>
         <p class="small"><a href="/privacy/">What can leave, and when</a></p>
       </div>
       <div>
-        <h3>It asks before it sends or spends</h3>
-        <p>Mail it writes stays a draft until you say yes. Unlocking a door waits for a person. Paid background work is off until you turn it on, and then it stops at a daily budget.</p>
-        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/SECURITY.md">Every way in, and what guards it</a></p>
+        <h3>What leaves it</h3>
+        <p>By default two small things: a daily install count (a random ID and the version number) and a check for updates. You can turn both off. If you add an API key, what you ask and the context needed to answer it go to that provider. A service you connect is contacted only once you connect it.</p>
+        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell#cost-and-privacy">The full list</a></p>
       </div>
       <div>
-        <h3>It’s open source</h3>
-        <p>Apache-2.0, with more than 4,600 automated tests next to the code. Read it, change it, keep it.</p>
-        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell">Star it on GitHub</a></p>
+        <h3>What it costs</h3>
+        <p>Tactwell is free. Chat needs one of two things: your own API key, which the provider bills you for by use, or a free model on your PC that is much weaker and can be wrong. Reminders, tasks, lists, sums and dates need neither.</p>
+        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell#cost-and-privacy">Which key, and what it costs</a></p>
       </div>
       <div>
-        <h3>It’s early</h3>
-        <p>One developer, a beta, not code-signed, and nobody outside the project has reviewed its security yet. Many real devices are still untested.</p>
+        <h3>What it needs</h3>
+        <p>Windows 10 or 11, about 140 MB, no admin account and no sign-up. The free local model is about 2.5 GB more if you want it. Mail and calendar need your Google account. A home needs Home Assistant, Philips Hue or TP-Link devices.</p>
+        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell#install">The install guide</a></p>
+      </div>
+      <div>
+        <h3>What’s rough</h3>
+        <p>It’s an early beta from one developer. It isn’t code-signed, so Windows warns you when you install it. Nobody outside the project has reviewed its security. Most real devices are untested. Your data files aren’t encrypted, so use a Windows password.</p>
         <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell#beta-limits">What hasn’t been tested</a></p>
+      </div>
+      <div>
+        <h3>Mac, Linux and phone</h3>
+        <p>There’s no Mac version yet. Linux and Docker work from source. There’s no phone app in a store: you open Tactwell in your phone’s browser over your own private Tailscale link, and that hasn’t been tried on a real phone yet.</p>
+        <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/PHONE.md">How the phone link works</a></p>
       </div>
     </div>
   </div>
@@ -352,8 +422,8 @@ footer span{margin-right:auto}
 
 <section class="on" id="try">
   <div class="w">
-    <h2>Use it before you install it</h2>
-    <p class="sub">This is the real app with a sample house and a sample calendar. Switch a light, lock up for the night, ask about today. Nothing you do is saved.</p>
+    <h2>The real app, before you install it</h2>
+    <p class="sub">The first screen was a small written example. This is the app itself with a sample house and a sample calendar. Nothing you do is saved.</p>
     <div class="app" id="app">
       <picture><source media="(max-width:860px)" srcset="demo-phone.png" width="780" height="1040"><img src="demo-today.png" alt="The Today screen of the app: a large clock, a warning that two events overlap, the week and what's next" loading="lazy" width="1440" height="900"></picture>
       <div class="over-it">
@@ -361,63 +431,11 @@ footer span{margin-right:auto}
         <a class="btn quiet" id="film" href="demo-voice.mp4">Watch the 47-second video</a>
       </div>
     </div>
-    <p class="under small"><a href="/demo/">Open the demo full screen</a><span class="dim">Sample data throughout.</span></p>
+    <p class="under small"><a href="/demo/">Open the demo full screen</a></p>
   </div>
 </section>
 
-<section class="on">
-  <div class="w also">
-    <h2>The rest of the day, in one place</h2>
-    <dl>
-      <div><dt>Reminders and tasks</dt><dd>“In 20 minutes” or “tomorrow at 6” is enough. These work with no AI key at all.</dd></div>
-      <div><dt>Your home</dt><dd>Lights and plugs through Home Assistant, Philips Hue or TP-Link Kasa and Tapo.</dd></div>
-      <div><dt>Your health numbers</dt><dd>Import Apple Health, WHOOP or Garmin data and ask about it. You see what was found before it’s saved.</dd></div>
-      <div><dt>Voice</dt><dd>Press the mic and talk. Your speech is turned into text on your PC.</dd></div>
-      <div><dt>Your phone</dt><dd>Open it from your phone over your own private Tailscale link.</dd></div>
-      <div><dt>A name and a face</dt><dd>Pick what it answers to and one of twelve looks.</dd></div>
-    </dl>
-  </div>
-</section>
-
-<section class="on">
-  <div class="w">
-    <blockquote>“It started with wanting a JARVIS-like assistant. When I couldn’t find one, I made one myself: someone who manages the due dates and scheduling, so you can stay in the moment and focus on what matters.”</blockquote>
-    <p class="by dim">The person who built Tactwell</p>
-  </div>
-</section>
-
-<section id="questions">
-  <div class="w qa">
-    <h2>Questions</h2>
-    <div>
-      <details><summary>What does it cost?</summary><p>Tactwell is free. For chat you choose: your own API key, which the provider bills you for by use, or a free model that runs on your PC and is much weaker. If you use a key, set a monthly limit with the provider first.</p></details>
-      <details><summary>Does it work without an API key?</summary><p>Yes, with less. Reminders, tasks, lists, sums and dates are worked out on your PC. For free chat, the installer can set up a small local model, about 2.5 GB. Written replies need a key.</p></details>
-      <details><summary>What leaves my PC?</summary><p>By default, two small things: a daily install count (a random ID and the version number) and a check for updates. You can turn both off. Nothing else leaves until you add a key or connect a service. With a key, what you ask and the context needed to answer it go to that provider. The <a href="/privacy/">privacy page</a> names each one.</p></details>
-      <details><summary>Will it do things without telling me?</summary><p>It prepares things on its own: a draft, a page of notes, a warning about a clash. Sending mail, unlocking a door and opening the garage wait for you.</p></details>
-      <details><summary>Does it run on a Mac or Linux?</summary><p>The download is for Windows 10 and 11. Linux and Docker work from source. There’s no Mac version yet.</p></details>
-      <details><summary>I already have an older version. What now?</summary><p>From 0.1.3 on, it updates itself. If yours is older, install the new one over it once. Your data stays.</p></details>
-    </div>
-  </div>
-</section>
-
-<section class="fb w on" id="feedback">
-  <div>
-    <h2>Tell us what broke</h2>
-    <p class="sub">Bugs, wishes, anything.</p>
-  </div>
-  <form id="fb" novalidate>
-    <label for="fb-msg">Your feedback</label>
-    <textarea id="fb-msg" name="message" maxlength="2000"></textarea>
-    <label for="fb-email">Email, optional, only for news of new versions</label>
-    <input id="fb-email" name="email" type="email" maxlength="254" autocomplete="email">
-    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <button class="btn" type="submit">Send feedback</button>
-    <p class="msg" id="fb-out" role="status" aria-live="polite"></p>
-    <p class="small dim">Stored on Amazon Web Services in the US. To have it deleted, ask in an issue.</p>
-  </form>
-</section>
-
-<section class="get" id="install">
+<section class="get on" id="install">
   <div class="w cols">
     <div>
       <h2>Three steps, no admin account</h2>
@@ -429,10 +447,28 @@ footer span{margin-right:auto}
         <li>Right-click it, choose Extract All, and pick a folder inside your user folder.</li>
         <li>Double-click Install Tactwell.cmd and answer the questions. It opens in your browser.</li>
       </ol>
-      <p class="warn small">The beta isn’t code-signed, so Windows may show “Windows protected your PC”. Continue only with the zip from here or the <a href="https://github.com/benkilcoyne10-dev/tactwell/releases">release page</a>, where its checksum is listed. The <a href="https://github.com/benkilcoyne10-dev/tactwell#install">full guide</a> has every step.</p>
+      <p class="warn small">The beta isn’t code-signed, so Windows may show “Windows protected your PC”. Continue only with the zip from here or the <a href="https://github.com/benkilcoyne10-dev/tactwell/releases">release page</a>, where its checksum is listed. From 0.1.3 on it updates itself. The <a href="https://github.com/benkilcoyne10-dev/tactwell#install">full guide</a> has every step.</p>
     </div>
   </div>
 </section>
+
+<section class="fb w on" id="feedback">
+  <div>
+    <h2>Tell us what broke</h2>
+    <p class="sub">Bugs, wishes, anything.</p>
+  </div>
+  <form class="send" id="fb" novalidate>
+    <label for="fb-msg">Your feedback</label>
+    <textarea id="fb-msg" name="message" maxlength="2000"></textarea>
+    <label for="fb-email">Email, optional, only for news of new versions</label>
+    <input id="fb-email" name="email" type="email" maxlength="254" autocomplete="email">
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="btn" type="submit">Send feedback</button>
+    <p class="msg" id="fb-out" role="status" aria-live="polite"></p>
+    <p class="small dim">Stored on Amazon Web Services in the US. To have it deleted, ask in an issue.</p>
+  </form>
+</section>
+</main>
 <footer>
   <div class="w">
     <span>Tactwell, early beta, Apache-2.0</span>
@@ -442,7 +478,6 @@ footer span{margin-right:auto}
     <a href="https://github.com/benkilcoyne10-dev/tactwell/issues">Report a problem</a>
   </div>
 </footer>
-
 <script>
 /* The light on this page: 40,000 points, each on its own spring, moved on the graphics chip (WebGL2, no library).
    A new shape only changes where the springs pull. If any of this fails, the page reads the same without it. */
@@ -450,9 +485,9 @@ footer span{margin-right:auto}
   "use strict";
   var root = document.documentElement, canvas = document.getElementById("light"), stage = document.getElementById("top");
   var calm = matchMedia("(prefers-reduced-motion:reduce)"), narrow = matchMedia("(max-width:860px)");
-  var said = document.getElementById("said"), chips = [].slice.call(document.querySelectorAll(".chips button")), pause = document.getElementById("still");
+  var pause = document.getElementById("still"), core = document.getElementById("core"), paper = matchMedia("(prefers-color-scheme:light)");
   var N = matchMedia("(pointer:coarse)").matches || (navigator.hardwareConcurrency || 8) < 6 ? 18000 : 40000;
-  var LEAST = 6000, TAU = Math.PI * 2, INK = [.027, .051, .047];
+  var LEAST = 6000, TAU = Math.PI * 2;
 
   // ---- shapes: x, y, z in units of the radius, then heat and brightness packed into one number
   var seed = 7;
@@ -556,16 +591,14 @@ footer span{margin-right:auto}
       ink(0, .12); box(x, -.98, -.62, 1.96, 1.28, .1); x.fill(); ink(0, 1); x.stroke();
       ink(1, 1); line(x, -.94, -.56, 0, .16, .94, -.56); x.stroke(); ink(0, .55); line(x, -.92, .6, -.3, -.02); x.stroke(); line(x, .92, .6, .3, -.02); x.stroke();
     },
-    page: function (x, ink) {
-      x.beginPath(); x.moveTo(-.68, -.92); x.lineTo(.34, -.92); x.lineTo(.68, -.58); x.lineTo(.68, .92); x.lineTo(-.68, .92); x.closePath();
-      ink(0, .1); x.fill(); ink(0, 1); x.stroke(); line(x, .34, -.92, .34, -.58, .68, -.58); x.stroke();
-      ink(0, .7); [-.36, -.18, .1, .28].forEach(function (y, i) { line(x, -.46, y, i % 2 ? .2 : .46, y); x.stroke(); });
-      ink(1, 1); x.lineWidth = .07; line(x, -.46, .58, .4, .58); x.stroke();
+    plane: function (x, ink) { // a folded sheet on its way
+      x.beginPath(); x.moveTo(-.92, -.06); x.lineTo(.92, -.72); x.lineTo(.3, .86); x.lineTo(-.02, .2); x.closePath(); ink(0, .14); x.fill(); ink(0, 1); x.stroke();
+      ink(1, 1); line(x, -.02, .2, .92, -.72); x.stroke(); ink(0, .5); line(x, -.92, -.06, -.02, .2); x.stroke();
     },
-    clash: function (x, ink) {
-      ink(0, .2); box(x, -.98, -.66, 1.24, .74, .12); x.fill(); ink(0, 1); x.stroke();
-      ink(0, .2); box(x, -.26, -.1, 1.24, .74, .12); x.fill(); ink(0, 1); x.stroke();
-      x.clearRect(-.24, -.08, .48, .14); ink(1, 1); box(x, -.26, -.1, .52, .18, .04); x.fill(); x.stroke();
+    open: function (x, ink) { // the lock with its shackle lifted
+      ink(0, .16); box(x, -.62, -.02, 1.24, .98, .16); x.fill(); ink(0, 1); x.stroke();
+      x.lineWidth = .1; x.beginPath(); x.moveTo(-.38, -.04); x.lineTo(-.38, -.5); x.arc(0, -.5, .38, Math.PI, 0); x.lineTo(.38, -.34); x.stroke();
+      ink(1, 1); round(x, 0, .38, .11); x.fill(); x.lineWidth = .09; line(x, 0, .4, 0, .65); x.stroke();
     },
     tee: function (x, ink) { // the mark on the app itself
       ink(0, 1); x.lineWidth = .03; round(x, 0, 0, .96, -.5 * Math.PI, 1.06 * Math.PI); x.stroke();
@@ -575,26 +608,15 @@ footer span{margin-right:auto}
       x.globalCompositeOperation = "source-over"; ink(1, 1); x.lineWidth = 1; x.stroke(vine); x.fill(new Path2D("M11.2 22.4c1.3-2.1 3.2-2.3 4.3-1.2-1.3 2-3.2 2.2-4.3 1.2zM17.4 15.3c.6-2.3 2.4-3 3.7-2.2-.6 2.3-2.4 3-3.7 2.2z"));
     }
   };
-  // the time of day in light, before it becomes the thing that was done at that time
-  function clock(s) { return function (x, ink) { ink(.25, .95); x.font = "300 .98px Geist,'Segoe UI',system-ui,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(s, 0, .02, 2.16); }; }
-  DRAW["t-mail"] = clock("7:10"); DRAW["t-page"] = clock("9:40"); DRAW["t-clash"] = clock("1:20"); DRAW["t-tee"] = clock("6:00");
   var made = {};
   function shape(k) { return made[k] || (made[k] = k === "orb" ? orb() : drawn(DRAW[k])); }
 
-  // ---- the sky behind it, from before dawn to night: top, horizon, how strong the horizon is, cool light, warm light
-  var TEAL = [.30, .74, .70], AMBER = [1, .62, .30];
-  var SKY = {
-    hero: [[.022, .043, .046], [.10, .30, .28], .30, TEAL, AMBER],
-    ask: [[.022, .043, .046], [.10, .30, .28], .34, TEAL, AMBER],
-    open: [[.030, .050, .085], [.80, .42, .26], .42, TEAL, AMBER],
-    mail: [[.050, .085, .150], [.93, .52, .33], .62, [.62, .80, .95], [1, .70, .42]],
-    page: [[.060, .140, .225], [.36, .60, .78], .42, [.66, .84, 1], [1, .80, .50]],
-    clash: [[.070, .165, .260], [.42, .62, .76], .46, [.62, .84, 1], [1, .58, .40]],
-    tee: [[.075, .060, .150], [.86, .40, .38], .58, [.86, .84, 1], [1, .70, .48]],
-    end: [INK, [.02, .04, .06], .0, [.72, .74, 1], [.8, .7, 1]]
+  // ---- the air behind it: top, horizon, how strong the horizon is, cool light, warm light. One set for a dark page, one for a light page,
+  // where the points are ink on paper instead of light. "yes" and "no" are how the air answers a decision.
+  var AIRS = {
+    dark: { rest: [.022, .043, .046, .10, .30, .28, .34, .30, .74, .70, 1, .62, .30], yes: [.03, .05, .05, .86, .50, .28, .5, .50, .86, .66, 1, .70, .36], no: [.02, .035, .055, .16, .22, .40, .3, .52, .66, .92, .80, .70, 1] },
+    light: { rest: [.953, .945, .918, .78, .90, .84, .8, .03, .34, .27, .74, .30, .06], yes: [.957, .945, .914, .98, .82, .62, .9, .03, .36, .22, .80, .34, .04], no: [.945, .945, .93, .78, .82, .94, .8, .10, .22, .42, .40, .26, .56] }
   };
-  function flat(s) { return [].concat(s[0], s[1], s[2], s[3], s[4]); }
-
   var NOISE = "vec3 hash(vec3 p){p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));return fract(sin(p)*43758.5453)*2.-1.;}" +
     "vec3 drift(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}";
   var HEAD = "#version 300 es\nprecision highp float;";
@@ -613,21 +635,22 @@ footer span{margin-right:auto}
     "vec2 m=aPos.xy-uPtr.xy;float near=exp(-dot(m,m)/(uR*uR*.075));" + // the pointer parts them and drags them along
     "acc.xy+=(normalize(m+.01)*uR*26.+vec2(-m.y,m.x)*16.+uPtr.zw*7.)*near*(.4+aSeed);" +
     "vVel=aVel+acc*uDt;vPos=aPos+vVel*uDt;}";
-  var POINT = HEAD + "in vec3 aPos,aVel;in vec4 aTo;in float aSeed;uniform vec2 uHalf,uOff;uniform float uPx,uT,uR,uPoint,uHaze,uBeat,uOrb;uniform vec3 uTint,uHot;out vec3 vCol;" +
+  var POINT = HEAD + "in vec3 aPos,aVel;in vec4 aTo;in float aSeed;uniform vec2 uHalf,uOff;uniform float uPx,uT,uR,uPoint,uHaze,uBeat,uOrb,uInk,uGain;uniform vec3 uTint,uHot;out vec3 vCol;" +
     "void main(){float p=900./(900.+aPos.z);vec2 at=(aPos.xy-uOff)*p+uOff;gl_Position=vec4(at.x/uHalf.x,-at.y/uHalf.y,0,1);" +
     "float heat=floor(aTo.w)/15.,b=fract(aTo.w),fast=min(length(aVel)/900.,1.);" +
     "float near=clamp(.66-aPos.z/(uR*2.4),.2,1.),rim=length(at-uOff)/uR;near*=1.+1.1*smoothstep(.8,1.02,rim)*(1.-smoothstep(1.04,1.16,rim))*uOrb;float tw=.84+.16*sin(uT*(1.+aSeed*2.)+aSeed*40.);" +
-    "vCol=mix(uTint,uHot,heat)*(b*near*tw*(1.+uBeat*.5)+fast*.16);vCol+=vec3(.5)*b*b*b*near;" +
+    "vec3 c=mix(uTint,uHot,heat);float a=b*near*tw*(1.+uBeat*.5)+fast*.16;" +
+    "if(uInk>0.)vCol=(1.-c)*min(a*1.9,1.)*uGain;else{vCol=c*a;vCol+=vec3(.5)*b*b*b*near;vCol*=uGain;}" +
     "gl_PointSize=max(1.4,uPoint*uPx*p*(.62+b*.8));if(uHaze>0.){vCol*=uHaze;gl_PointSize*=16.;}}";
   var DOT = HEAD + "in vec3 vCol;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;o=vec4(vCol*(exp(-d*7.)+.14*(1.-d)*(1.-d)),1);}";
   var WALL = HEAD + "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}";
-  var AIR = HEAD + "uniform vec2 uHalf,uOff;uniform float uPx,uR,uGlow;uniform vec3 uTop,uLow,uHot;out vec4 o;" +
+  var AIR = HEAD + "uniform vec2 uHalf,uOff;uniform float uPx,uR,uGlow,uInk;uniform vec3 uTop,uLow,uHot;out vec4 o;" +
     "void main(){vec2 p=gl_FragCoord.xy/(uHalf*2.*uPx);float y=p.y,x=p.x-.5;" +
-    "vec3 c=uTop*(1.1-.35*y)+uLow*uGlow*(exp(-y*2.6)*.36+exp(-(y+x*x*.35)*9.)*.62);" +
-    "vec2 q=gl_FragCoord.xy/uPx-uHalf-vec2(uOff.x,-uOff.y);c+=uHot*.055*exp(-dot(q,q)/(uR*uR*2.4));" +
+    "float g=uGlow*(exp(-y*2.6)*.36+exp(-(y+x*x*.35)*9.)*.62);vec3 c=uInk>0.?mix(uTop,uLow,g):uTop*(1.1-.35*y)+uLow*g;" +
+    "vec2 q=gl_FragCoord.xy/uPx-uHalf-vec2(uOff.x,-uOff.y);float h=exp(-dot(q,q)/(uR*uR*2.4));c=uInk>0.?mix(c,uLow,h*.5):c+uHot*.055*h;" +
     "c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.;o=vec4(c,1);}";
 
-  var gl, step, draw, air, vaos = [], bodies = [], aim, tf, side = 0, live = N, px = 1, W = 1, H = 1, most = 2;
+  var gl, step, draw, wall, vaos = [], bodies = [], aim, tf, side = 0, live = N, px = 1, W = 1, H = 1, most = 2;
   function program(vs, fs, out) {
     var p = gl.createProgram();
     [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function (s) { var h = gl.createShader(s[0]); gl.shaderSource(h, s[1]); gl.compileShader(h); gl.attachShader(p, h); });
@@ -643,7 +666,7 @@ footer span{margin-right:auto}
     gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("no webgl2");
     step = program(STEP, HEAD + "out vec4 o;void main(){o=vec4(0);}", ["vPos", "vVel"]);
-    draw = program(POINT, DOT); air = program(WALL, AIR);
+    draw = program(POINT, DOT); wall = program(WALL, AIR);
     aim = gl.createBuffer(); tf = gl.createTransformFeedback(); vaos = []; bodies = []; side = 0;
     gl.bindBuffer(gl.ARRAY_BUFFER, aim); gl.bufferData(gl.ARRAY_BUFFER, N * 16, gl.DYNAMIC_DRAW);
     var own = gl.createBuffer(), s = new Float32Array(N); for (var i = 0; i < N; i++) s[i] = Math.random();
@@ -657,7 +680,7 @@ footer span{margin-right:auto}
       for (var a = 0; a < 4; a++) gl.enableVertexAttribArray(a);
       vaos.push(v); bodies.push(b);
     }
-    gl.bindVertexArray(null); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.bindVertexArray(null);
   }
   function put(points, k) { // everything there at once, at rest
     var body = new Float32Array(N * 6);
@@ -666,37 +689,14 @@ footer span{margin-right:auto}
   }
   function gather(points) { gl.bindBuffer(gl.ARRAY_BUFFER, aim); gl.bufferSubData(gl.ARRAY_BUFFER, 0, points); }
 
-  // ---- where the light is and what it is, from what's on screen
-  var scenes = [].slice.call(document.querySelectorAll("[data-scene]")).map(function (el) { return { el: el, k: el.dataset.scene, spot: el.querySelector("[data-spot]"), sky: flat(SKY[el.dataset.scene]) }; });
-  var ask = document.querySelector(".ask"), off = [0, 0], radius = 200, mood = scenes[0].sky.slice(), want = mood, being = "", at = "", since = 0, asked = "", askedTill = 0, pull = 1;
+  // ---- where the light is: wherever the page keeps room for it. What it is: whatever was last asked for.
+  var off = [0, 0], radius = 200, showing = "orb", air = "rest", mood = AIRS[paper.matches ? "light" : "dark"].rest.slice(), want = mood, being = "", pull = 1, think = 0;
   function look() {
-    var mid = H * .5, now = scenes[0], i, r, sky = null, small = narrow.matches;
-    for (i = 0; i < scenes.length; i++) {
-      r = scenes[i].box = scenes[i].el.getBoundingClientRect(); scenes[i].mid = r.top + r.height / 2;
-      if (r.top < H * (small ? .62 : .5)) now = scenes[i];
-    }
-    for (i = 0; i < scenes.length - 1 && scenes[i + 1].mid < mid; i++);
-    var a = scenes[i], b = scenes[Math.min(i + 1, scenes.length - 1)], f = b === a ? 0 : Math.min(1, Math.max(0, (mid - a.mid) / (b.mid - a.mid)));
-    f = f * f * (3 - 2 * f); sky = a.sky.map(function (v, j) { return v + (b.sky[j] - v) * f; });
-    want = sky;
-    var k = now.k, x, y, size, t = now.box; if (!now.spot || k === "hero") at = "";
-    if (k === "hero") {
-      var q = ask.getBoundingClientRect();
-      if (small) { x = W / 2; size = Math.min(W * .37, H * .165); y = q.top < H * .6 ? q.top + H * .17 : t.top + H * .185; }
-      else { var top = t.top + 6, low = said.getBoundingClientRect().top; x = q.left + q.width / 2; size = Math.min(q.width * .43, (low - top) * .45); y = top + (low - top) * .5; }
-      k = asked && performance.now() < askedTill ? asked : "orb";
-    } else if (k === "open" || k === "end") {
-      x = small ? W * .5 : W * .74; y = small ? t.top + H * .22 : k === "end" ? t.top + t.height * .45 : H * .52; size = small ? Math.min(W * .34, H * .16) : Math.min(W * .3, H * (k === "end" ? .2 : .3));
-      if (k === "open" && !small) y = Math.max(y, ask.getBoundingClientRect().bottom + size * 1.12); // clear of the buttons on their way out
-      k = k === "end" ? "moon" : "orb";
-    } else {
-      var s = now.spot.getBoundingClientRect(); x = small ? W / 2 : s.left + s.width / 2; size = small ? Math.min(W * .34, H * .16) : Math.min(s.width * .43, H * .3);
-      y = small ? t.top + H * .22 : H * .5;
-      if (k !== at) { at = k; since = T; }
-      if (!still && T - since < 2.1) k = "t-" + k;
-    }
-    off[0] = x - W / 2; off[1] = y - H / 2; radius = Math.max(60, size);
-    return k;
+    var r = core.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+    off[0] = r.left + r.width / 2 - c.left - W / 2; off[1] = r.top + r.height / 2 - c.top - H / 2;
+    radius = Math.max(40, Math.min(r.width, r.height) * (showing === "orb" ? .43 : .47));
+    want = AIRS[paper.matches ? "light" : "dark"][air];
+    return showing;
   }
   function become(k) { if (k !== being) { being = k; gather(shape(k)); pull = 0; } }
 
@@ -719,9 +719,10 @@ footer span{margin-right:auto}
     }
     var half = [W / 2, H / 2], m = mood;
     gl.viewport(0, 0, canvas.width, canvas.height); gl.bindVertexArray(vaos[side]);
-    air({ uHalf: half, uOff: o, uPx: px, uR: radius, uTop: m.slice(0, 3), uLow: m.slice(3, 6), uGlow: m[6], uHot: m.slice(10, 13) }); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.enable(gl.BLEND);
-    var d = { uHalf: half, uOff: o, uPx: px, uT: T, uR: radius, uPoint: (1.5 + radius / 230) * Math.pow(40000 / live, .3), uTint: m.slice(7, 10), uHot: m.slice(10, 13), uBeat: beat, uHaze: .03, uOrb: being === "orb" ? pull : 0 };
+    var ink = paper.matches ? 1 : 0;
+    wall({ uHalf: half, uOff: o, uPx: px, uR: radius, uTop: m.slice(0, 3), uLow: m.slice(3, 6), uGlow: m[6], uHot: m.slice(10, 13), uInk: ink }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.BLEND); if (ink) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_COLOR); else gl.blendFunc(gl.ONE, gl.ONE);
+    var d = { uHalf: half, uOff: o, uPx: px, uT: T, uR: radius, uPoint: (1.5 + radius / 230) * Math.pow(40000 / live, .3), uTint: m.slice(7, 10), uHot: m.slice(10, 13), uBeat: beat, uHaze: ink ? .016 : .03, uOrb: being === "orb" ? pull : 0, uInk: ink, uGain: Math.min(1, .45 + radius / 260) };
     draw(d); gl.drawArrays(gl.POINTS, 0, live >> 4); draw({ uHaze: 0 }); gl.drawArrays(gl.POINTS, 0, live);
     gl.disable(gl.BLEND); gl.bindVertexArray(null);
   }
@@ -739,14 +740,13 @@ footer span{margin-right:auto}
     var real = last ? (now - last) / 1000 : 1 / 60, dt = Math.min(real, 1 / 30); last = now;
     if (real < .5) watch(real);
     T += dt; become(look()); mood = mood.map(function (v, i) { return ease(v, want[i], 9, dt); });
-    var solid = being !== "orb", rush = Math.min(1, Math.abs(scrollY - lastY) / 60); lastY = scrollY;
+    var solid = being !== "orb", rush = Math.max(Math.min(1, Math.abs(scrollY - lastY) / 60), think > T ? .55 : 0); lastY = scrollY;
     pull = ease(pull, 1, 2.2, dt);
     if (solid) spin = 0; else spin = (spin + dt * .2) % (TAU * 10); // 1.7 x 10 turns is whole, so it wraps unseen
     stir = ease(stir, (solid ? .008 : .022) + rush * .22, 5, dt); beat = ease(beat, 0, 1.1, dt); tap[2] += dt;
-    var sway = solid ? (being === "tee" || being[1] === "-" ? .1 : .3) + Math.sin(T * .7) * .18 : 0;
+    var sway = solid ? .22 + Math.sin(T * .7) * .16 : 0;
     tilt[0] = ease(tilt[0], tiltTo[0] + sway, 5, dt); tilt[1] = ease(tilt[1], tiltTo[1], 5, dt);
     if (ptrTo) { ptr[2] = ease(ptr[2], (ptrTo[0] - ptr[0]) / dt * .25, 12, dt); ptr[3] = ease(ptr[3], (ptrTo[1] - ptr[1]) / dt * .25, 12, dt); ptr[0] = ptrTo[0]; ptr[1] = ptrTo[1]; }
-    if (asked && performance.now() > askedTill) forget();
     paint(dt); busy = requestAnimationFrame(frame);
   }
   function go() { if (!busy && !still) { last = 0; busy = requestAnimationFrame(frame); } }
@@ -755,21 +755,23 @@ footer span{margin-right:auto}
     var k = look(); mood = want.slice(); being = k; gather(shape(k)); put(shape(k), 1); paint(0);
   }
   function rest(on) { still = on; pause.textContent = on ? "Play motion" : "Pause motion"; pause.setAttribute("aria-pressed", on); if (on) settle(); else go(); }
-  function forget() { asked = ""; chips.forEach(function (c) { c.setAttribute("aria-pressed", "false"); }); }
 
-  chips.forEach(function (c) {
-    c.addEventListener("click", function () {
-      forget(); asked = c.dataset.k; askedTill = performance.now() + 9000; c.setAttribute("aria-pressed", "true");
-      beat = 1; said.textContent = c.dataset.a;
-      if (gl && still) settle();
-    });
-  });
+  // what the rest of the page may ask of the light
+  window.light = {
+    show: function (k, a) { showing = DRAW[k] ? k : "orb"; air = a || "rest"; beat = 1; if (gl && still) settle(); },
+    tick: function () { beat = Math.min(1, beat + .3); },
+    think: function () { think = T + .5; }
+  };
+  // start after the first picture of the page, in two short pieces, so the words are never kept waiting
+  requestAnimationFrame(function () { setTimeout(function () { shape("orb"); setTimeout(start, 0); }, 0); });
+  function start() {
   try { setup(); } catch (_) { root.classList.add("nogl"); gl = null; return; }
+  paper.addEventListener("change", function () { mood = AIRS[paper.matches ? "light" : "dark"][air].slice(); settle(); });
 
   fit(); being = look(); gather(shape(being)); put(shape(being), .05); pull = .55; tap = [off[0], off[1], 0];
   if (calm.matches) rest(true); else { paint(1 / 60); go(); }
   // make the other shapes one at a time while nothing is happening, so none is made in the middle of a scroll
-  var todo = Object.keys(DRAW), later = window.requestIdleCallback || function (f) { return setTimeout(f, 120); };
+  var todo = ["clock", "mail", "lock", "cal", "moon"], later = window.requestIdleCallback || function (f) { return setTimeout(f, 120); };
   setTimeout(function make() { if (todo.length) { shape(todo.shift()); later(make); } }, 1200);
   calm.addEventListener("change", function () { rest(calm.matches); });
   pause.addEventListener("click", function () { rest(!still); });
@@ -789,6 +791,115 @@ footer span{margin-right:auto}
   canvas.addEventListener("webglcontextrestored", function () { try { setup(); } catch (_) { return; } root.classList.remove("nogl"); being = ""; fit(); put(shape("orb"), 1); go(); settle(); });
   // read by the page checks
   canvas.state = function () { return { being: being, live: live, still: still, px: px }; };
+  }
+})();
+</script>
+<script>
+/* The example on the first screen: a few written scenes with made-up people, run in this page. Nothing is sent, fetched or stored.
+   It follows the app's own rule: small things happen and can be taken back; anything that goes out or opens a door waits for a yes. */
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var turn = $("turn"), you = $("you"), said = $("said"), acts = $("acts"), q = $("q"), room = $("room");
+  var light = window.light || { show: function () {}, tick: function () {}, think: function () {} };
+  var calm = matchMedia("(prefers-reduced-motion:reduce)"), narrow = matchMedia("(max-width:860px)"), home = { lit: true, open: false }, timer = 0;
+
+  function say(text) { said.textContent = text; said.classList.remove("in"); void said.offsetWidth; said.classList.add("in"); }
+  function buttons(list) {
+    acts.replaceChildren.apply(acts, list.map(function (b, i) {
+      var el = document.createElement("button"); el.type = "button"; el.className = i || b[2] ? "btn quiet" : "btn"; el.textContent = b[0]; el.addEventListener("click", b[1]); return el;
+    }));
+  }
+  function house(why) {
+    room.classList.toggle("dark", !home.lit); room.classList.toggle("open", home.open);
+    room.setAttribute("aria-label", "A drawn living room at night. The lights are " + (home.lit ? "on" : "off") + ". The front door is " + (home.open ? "unlocked and open" : "shut and locked") + ".");
+    $("room-lit").textContent = home.lit ? "on" : "off"; $("room-door").textContent = home.open ? "unlocked" : "locked";
+    if (why) $("room-fine").textContent = why;
+  }
+  function show(card, shape, text, st) {
+    turn.dataset.k = card; turn.dataset.st = st;
+    [].forEach.call(turn.querySelectorAll(".card"), function (c) { c.hidden = c.id !== "c-" + card; });
+    say(text); light.show(shape);
+  }
+  // it did the thing; one button takes it back
+  function did(card, shape, text, back, backSaid, undo) {
+    show(card, shape, text, "did");
+    buttons(back ? [[back, function () { undo(); turn.dataset.st = "back"; say(backSaid); light.show("orb", "no"); buttons([]); }, 1]] : []);
+  }
+  // it got the thing ready; yes and no end differently
+  function ask(card, shape, question, yes, no, effect) {
+    if (effect) effect(false);
+    show(card, shape, question, "ask");
+    function decide(ok) {
+      if (effect) effect(ok); turn.dataset.st = ok ? "yes" : "no"; say(ok ? yes[1] : no[1]); light.show(ok ? yes[2] : shape, ok ? "yes" : "no");
+      buttons([["Ask me again", function () { ask(card, shape, question, yes, no, effect); }, 1]]); acts.firstChild.focus({ preventScroll: true });
+    }
+    buttons([[yes[0], function () { decide(true); }], [no[0], function () { decide(false); }]]);
+  }
+
+  // "remind me at 6 to call the plumber", "remind me to stretch in 20 minutes" -> [when, what, whether a time was given]
+  function reminder(text) {
+    var t = text.replace(/^.*?\bremind(er)?( me)?\b\s*/i, "").replace(/[.!?]+$/, "");
+    var m = /\b(in (?:\d+|an?|half an) (?:min(?:ute)?s?|hours?|days?)|(?:tomorrow |tonight )?(?:at|by) \d{1,2}(?::\d\d)?\s?(?:[ap]\.?m\b\.?)?(?: tomorrow| tonight)?|tomorrow|tonight)/i.exec(t), when = "6:00 PM today";
+    if (m) {
+      var w = m[0].toLowerCase(), c = /(\d{1,2})(?::(\d\d))?\s?([ap])?/.exec(w);
+      if (/^in /.test(w)) when = "I" + w.slice(1);
+      else if (c && +c[1] >= 1 && +c[1] <= 12 && +(c[2] || 0) < 60) when = c[1] + ":" + (c[2] || "00") + " " + ((c[3] || (+c[1] < 8 || +c[1] === 12 ? "p" : "a")) === "p" ? "PM" : "AM") + (/tomorrow/.test(w) ? " tomorrow" : " today");
+      else when = /tomorrow/.test(w) ? "9:00 AM tomorrow" : "8:00 PM today";
+      t = t.replace(m[0], " ");
+    }
+    t = t.replace(/^\s*(to|that|about)\s+/i, "").replace(/\s+(to|at|by)\s*$/i, "").replace(/\s+/g, " ").trim() || "Reminder";
+    return [when, t.charAt(0).toUpperCase() + t.slice(1), !!m];
+  }
+  window.light_reminder = reminder; // read by the page checks
+
+  var SCENES = {
+    mail: function () {
+      ask("mail", "mail", "Here’s a reply to Sam. Send it?", ["Send it", "Sent to Sam.", "plane"], ["Keep it as a draft", "Kept as a draft. Nothing went out."]);
+    },
+    unlock: function () {
+      house("In the app, unlocking and opening always wait for a person. A schedule can’t do it.");
+      ask("room", "lock", "Doors wait for your yes. Unlock the front door?", ["Unlock it", "The front door is unlocked.", "open"], ["Keep it locked", "Still locked."], function (ok) { home.open = ok; house(); });
+    },
+    lock: function () { home.open = false; house("Locking never needs a yes."); did("room", "lock", "The front door is locked."); },
+    lights: function (on) {
+      var was = home.lit; home.lit = on; house("Lights and plugs just switch. No question needed.");
+      did("room", on ? "bulb" : "moon", "The living room lights are " + (on ? "on." : "off."), was === on ? "" : on ? "Turn them back off" : "Turn them back on", on ? "Off again." : "Back on.", function () { home.lit = !on; house(); });
+    },
+    remind: function (text) {
+      var r = reminder(text); $("rem-when").textContent = r[0]; $("rem-task").textContent = r[1];
+      did("rem", "clock", "Done. " + r[0] + ": " + r[1].charAt(0).toLowerCase() + r[1].slice(1) + "." + (r[2] ? "" : " You gave no time, so this page picked one."), "Cancel it", "Cancelled. No reminder is set.", function () {});
+    },
+    day: function () {
+      show("day", "cal", "A call with Dana at 10:30, then the gym at 5:30. Sam needs an answer about Thursday, so I wrote one for you to check.", "did");
+      buttons([["Show me the reply", function () { you.textContent = "“Show me the reply”"; SCENES.mail(); }]]);
+    },
+    none: function () { show("none", "orb", "That one isn’t written into this page.", "did"); buttons([]); }
+  };
+  function pick(text) {
+    var t = text.toLowerCase();
+    if (/\bremind/.test(t)) return function () { SCENES.remind(text); };
+    if (/\bunlock|open (the |my )?(front )?door|let .+ in\b/.test(t)) return SCENES.unlock;
+    if (/\block\b/.test(t)) return SCENES.lock;
+    if (/\blights?\b|\blamps?\b/.test(t)) return function () { SCENES.lights(!/\b(off|out|dark)\b/.test(t)); };
+    if (/\b(reply|mail|email|sam|draft|send|write)\b/.test(t)) return SCENES.mail;
+    if (/\b(today|calendar|schedule|my day|handled)\b|what.?s on/.test(t)) return SCENES.day;
+    return SCENES.none;
+  }
+  function run(text) {
+    clearTimeout(timer); you.textContent = "“" + text + "”"; delete turn.dataset.k;
+    [].forEach.call(turn.querySelectorAll(".card"), function (c) { c.hidden = true; });
+    buttons([]); said.textContent = ""; turn.classList.add("busy"); light.show("orb"); light.think();
+    timer = setTimeout(function () {
+      turn.classList.remove("busy"); pick(text)();
+      if (narrow.matches) q.form.scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
+    }, calm.matches ? 0 : 560);
+  }
+
+  $("ask").addEventListener("submit", function (e) { e.preventDefault(); var t = q.value.trim(); if (t) run(t); });
+  q.addEventListener("input", light.tick);
+  [].forEach.call(document.querySelectorAll(".chips button"), function (b) { b.addEventListener("click", function () { q.value = b.textContent; run(b.textContent); }); });
+  house();
 })();
 </script>
 <script>

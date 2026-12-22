@@ -2,14 +2,14 @@
 
 <p align="center">
   <b>The personal assistant that lives on your own PC.</b><br>
-  It keeps your day, your mail, your home and your health numbers in one place, and does the small jobs before you ask.<br>
+  Ask it for something. Small things it does and tells you. Anything that goes out or opens up it gets ready, then waits for your yes.<br>
   Free and open source. Use your own API key, or a free model on your PC.
 </p>
 
 <p align="center">
   <a href="https://tactwell.amplify.app/download/"><b>Download for Windows</b></a> ·
   <a href="https://tactwell.amplify.app/demo/"><b>Try it in your browser</b></a> ·
-  <a href="https://tactwell.amplify.app"><b>Website</b></a> ·
+  <a href="https://tactwell.amplify.app"><b>Ask it something on the website</b></a> ·
   <a href="#install"><b>Install guide</b></a>
 </p>
 
@@ -36,7 +36,16 @@
 - **Runs your day.** "Remind me at 6pm to call the plumber", "add milk to my list", "what's on today?"
 - **Runs your home.** Lights and plugs through Home Assistant, Philips Hue or TP-Link, or a built-in demo house to try first.
 - **Knows your numbers.** Import Apple Health, WHOOP or Garmin data and ask how you slept.
-- **Asks first.** Mail stays a draft, doors stay locked and paid background work stays off until you say yes.
+
+## How it asks
+
+| | What | What happens |
+|---|---|---|
+| **Small things** | Reminders, tasks, lists, timers, notes, lights and plugs you've connected | It does it, then tells you. You can take it back. |
+| **Anything that goes out or opens up** | Sending mail, unlocking a door, opening the garage, new skills it writes, paid background work | It gets it ready, then waits for your yes. No schedule or automation can unlock or open. |
+| **Words from outside** | Emails, invites and web pages | It reads them as information, never as orders. |
+
+[Every way in, and what guards it](SECURITY.md).
 
 ## Three steps to start
 
@@ -45,6 +54,8 @@
 3. Double-click **Install Tactwell.cmd** and answer the questions. It opens in your browser.
 
 Windows 10 or 11, no administrator account. The [install guide](#install) covers warnings, updates, Linux and Docker.
+
+There's no Mac version yet. There's no phone app in a store: you open Tactwell in your phone's browser over your own private Tailscale link, and that hasn't been tried on a real phone yet.
 
 **If you'd like to see this grow, [star the repo](https://github.com/benkilcoyne10-dev/tactwell).** It's one developer's project, and a star is how other people find it.
 
