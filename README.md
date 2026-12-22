@@ -57,7 +57,7 @@ Windows 10 or 11, no administrator account. The [install guide](#install) covers
 
 There's no Mac version yet. There's no phone app in a store: you open Tactwell in your phone's browser over your own private Tailscale link, and that hasn't been tried on a real phone yet.
 
-**If you'd like to see this grow, [star the repo](https://github.com/benkilcoyne10-dev/tactwell).** It's one developer's project, and a star is how other people find it.
+**If you'd like to see this grow, [star the repo](https://github.com/benkilcoyne10-dev/tactwell#readme).** It's one developer's project, and a star is how other people find it.
 
 > [!IMPORTANT]
 > **The Tactwell 0.2.2.1 early beta is out**: it fixes reminders set for a date and a start that could hang. New in 0.2.2: the clock comes alive when your assistant talks, replies and meeting notes are written ahead of time for you to check, and each project shows one next step. It still asks before it acts. 0.1.3 and later install it by themselves. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.2.1-beta.1), then follow [Install](#install).

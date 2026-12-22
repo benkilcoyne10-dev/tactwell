@@ -12,8 +12,8 @@
       [["Reminders, tasks, lists, timers and notes", "Your day, clashes in your calendar, and replies written for you to check", "Lights, locks and other devices you connect", "Questions, by typing or talking"], "It runs on your own Windows PC. Small things just happen. Anything that goes out or opens a door waits for your yes."],
       ["Try the real app with a sample house", "/demo/"], ["What’s on today?", "Turn off the living room lights", "How does it ask first?", "What’s next for Tactwell?"],
       "what is this thing|what can it do|what does it do for me|features capabilities abilities|what do people use it for|use case purpose|tell me about it|explain|overview|help me|how can it help|what can i ask|examples commands|tasks lists notes|how does it work|why should i use it|useful good for|what is tactwell|main purpose point of it|what kind of things|everyday stuff|show me what you can do|what is it good at|describe|book stuff for me or just chat|just a chatbot"],
-    next: ["What’s next for Tactwell?", "Better hearing, livelier looks and an easier first start.",
-      ["Being worked on now:", ["Knowing when you’ve finished talking, and coping with noise", "The animated looks from the browser demo, in the app you download", "A first start that asks what you want it for and works on your own PC without a key"], "Later: a checker for your Home Assistant connection, Oura and Fitbit import, and music services besides Spotify.", "These are plans, not promises, and none has a date. The next version is in testing and isn’t out yet."],
+    next: ["What’s next for Tactwell?", "Three things are being worked on now.",
+      [["Hearing you over noise, and knowing when you’ve finished", "The moving looks from the browser demo, in the download", "A first start that needs no key, set up for what you want it for"], "Later: a checker for your Home Assistant connection, Oura and Fitbit import, and more music services.", "Plans, not promises, and no dates. The next version is in testing and isn’t out yet."],
       ["The full list", GH + "#whats-next"], ["What’s new in this version?", "Is there a Mac version?", "Is there a phone app?", "How finished is it?"],
       "what is next|whats next|roadmap|upcoming features|coming soon|future plans planned|what are you working on|next version|when is the next version out|what will you add|in development|new features coming|later|when next update coming|ideas going forward|vision direction|develop developing building|what is on the horizon|new stuff on the way|expect soon|plans for this year|what is missing still to come|anything worked on"],
     "new": ["What’s new in this version?", "The latest release fixes reminders and a restart that could hang.",
@@ -89,11 +89,11 @@
       "better than alexa|difference between this and chatgpt|compare comparison|versus vs|siri google assistant cortana|like jarvis iron man|alternative to|why not just use|copilot|how is it different|openclaw|unique special|competitors|instead of alexa|replace my echo|other assistants|why use this over|how does it stack up|better or worse|what makes it special|why choose|different from other|open claw|other ai assistants|which one is better|what does it do that others do not|difference between this and a smart speaker|echo dot"],
     opensource: ["Is it open source?", "Yes, under Apache 2.0.",
       ["All of the code is on GitHub. You can read it, change it and run your own copy."],
-      ["The code", GH], ["Who makes it?", "Does it run on Linux?", "How do I report a bug?"],
+      ["The code", GH + "#readme"], ["Who makes it?", "Does it run on Linux?", "How do I report a bug?"],
       "open source|licence license|apache mit gpl|source code|github repo repository|contribute contributing pull request|fork it|code public|where is the code|see the code|programming language python written in|star it|public on github|see the code myself|modify it|can i fork|is the code available"],
     who: ["Who makes it?", "One developer, in the open.",
       ["It’s one developer’s project, not a company’s product. The work happens on GitHub, where you can see every change."],
-      ["The project on GitHub", GH], ["Is it open source?", "How finished is it?", "What’s next for Tactwell?"],
+      ["The project on GitHub", GH + "#readme"], ["Is it open source?", "How finished is it?", "What’s next for Tactwell?"],
       "who made this|who makes it|who built created it|developer author creator|company behind it|who are you|founder owner|about us|contact|who is behind tactwell|who runs develops maintains|startup investors|based located country|behind this|made by|is this a big company|who do i thank|company or just one guy|student hobby project|solo"],
     bug: ["How do I report a bug?", "Use the form on this page, or open an issue.",
       ["The form below needs no account. On GitHub you can add the version and what you clicked. Leave out private details: issues are public."],
@@ -149,11 +149,21 @@
       "write replies before i ask|before i ask|handled for you ahead|proactive proactively|meeting notes|prepare prepares|follow up follow ups|anticipate|in advance|does it nag me|interrupt interrupts bother|morning briefing brief|suggestions|tell me stuff before i ask|on its own initiative|get things ready|notice things warn me|without me asking|heads up|nudge me about things without me asking"]
   };
 
-  // The sample jobs, with a request that starts each.
+  // The sample jobs: a request that starts each, and what to offer next.
   var JOBS = {
-    "s-mail": "Reply to Sam about Thursday", "s-unlock": "Unlock the front door", "s-lights": "Turn off the living room lights", "s-remind": "Remind me at 6 to call the plumber",
-    "s-day": "What’s on today?", "s-list": "Add milk to my shopping list", "s-timer": "Set a timer for 10 minutes", "s-night": "Good night", "s-garage": "Open the garage",
-    "s-sleep": "How did I sleep?", "s-sum": "What’s 15% of 80?", "s-notes": "Notes for my call with Dana", "s-lock": "Lock the front door"
+    "s-mail": ["Reply to Sam about Thursday", ["Does it work with Gmail?", "How does it ask first?", "Notes for my call with Dana"]],
+    "s-unlock": ["Unlock the front door", ["Lock the front door", "Open the garage", "How does it ask first?"]],
+    "s-lights": ["Turn off the living room lights", ["Good night", "Does it work with my lights?", "Unlock the front door"]],
+    "s-remind": ["Remind me at 6 to call the plumber", ["How do reminders work?", "Set a timer for 10 minutes", "What’s on today?"]],
+    "s-day": ["What’s on today?", ["Notes for my call with Dana", "What does it do before I ask?", "Remind me at 6 to call the plumber"]],
+    "s-list": ["Add milk to my shopping list", ["Set a timer for 10 minutes", "Does it work offline?", "What’s 15% of 80?"]],
+    "s-timer": ["Set a timer for 10 minutes", ["Remind me at 6 to call the plumber", "Add milk to my shopping list", "Can I talk to it?"]],
+    "s-night": ["Good night", ["Unlock the front door", "How did I sleep?", "Does it work with my lights?"]],
+    "s-garage": ["Open the garage", ["How does it ask first?", "What if an email tries to trick it?", "Good night"]],
+    "s-sleep": ["How did I sleep?", ["Does it work with my watch?", "Where does my data stay?", "What’s on today?"]],
+    "s-sum": ["What’s 15% of 80?", ["Does it work offline?", "Which AI models does it use?", "Add milk to my shopping list"]],
+    "s-notes": ["Notes for my call with Dana", ["Reply to Sam about Thursday", "What does it do before I ask?", "Does it work with Gmail?"]],
+    "s-lock": ["Lock the front door", ["Unlock the front door", "Good night", "How does it ask first?"]]
   };
 
   /* --- matching --- */

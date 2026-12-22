@@ -1,7 +1,7 @@
 # Copies the page into out/ and fills in the feedback form's backend address and public key.
 set -eu
 rm -rf out && mkdir out
-cp *.html *.png *.svg *.mp4 out/ 2>/dev/null || true
+cp *.html *.png *.svg *.mp4 chat.js out/ 2>/dev/null || true
 cp -r privacy out/   # privacy policy, linked from the Google sign-in screen
 cp -r demo out/   # "Try it in your browser": static files and sample data, nothing sent back
 cp -r almost out/   # the 40-second film

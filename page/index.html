@@ -86,6 +86,16 @@ nav .btn{min-height:44px;padding:0 20px;font-size:16px;color:var(--text)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;max-width:660px}
 .chips button{flex:none;min-height:44px;padding:0 17px;border-radius:999px;border:1px solid var(--edge);background:var(--field);color:var(--text);font:400 16px/1.2 Geist,"Segoe UI",system-ui,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
 .chips button:hover{border-color:var(--text)}
+.note{max-width:660px;margin-top:14px}
+.more{display:grid;justify-items:center;gap:8px;margin-top:8px;max-width:560px;animation:in .45s .16s both}
+.more .fine{margin:0}
+.more .chips{justify-content:center;margin:0}
+#said:focus{outline:0}
+.tell[hidden]+.fine{text-align:center}
+.tell>*+*{margin-top:12px}
+.tell ul{padding-left:1.1em;display:grid;gap:6px}
+.tell li::marker{color:var(--leaf)}
+.tell{font-size:17px;line-height:1.5}
 .go{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin-top:clamp(26px,4.4vh,52px)}
 
 /* the answer: the light, what it said, what it got ready, and the question back to you */
@@ -93,6 +103,7 @@ nav .btn{min-height:44px;padding:0 20px;font-size:16px;color:var(--text)}
 .tag{font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
 #core{width:min(86%,50vh);aspect-ratio:1;transition:width .55s cubic-bezier(.3,.7,.2,1)}
 .turn[data-k] #core{width:min(34%,19vh)}
+.turn[data-k=tell] #core{width:min(30%,14vh)}
 :is(html:not(.js),.nogl) #core{border-radius:50%;background:radial-gradient(circle at 50% 54%,var(--amber) 0,transparent 26%),radial-gradient(circle,transparent 58%,var(--leaf) 66%,transparent 71%);opacity:.8}
 .tag,.you{background:var(--ink);padding:3px 12px;border-radius:99px;border:1px solid var(--line)}
 .you{font-size:16px;color:var(--dim);max-width:30em;overflow-wrap:anywhere}
@@ -105,7 +116,7 @@ nav .btn{min-height:44px;padding:0 20px;font-size:16px;color:var(--text)}
 .fine{font-size:14px;line-height:1.45;color:var(--dim);margin-top:12px}
 .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px}
 .acts:empty{display:none}
-html:not(.js) :is(.ask,.chips,.tag,#said,.you){display:none}
+html:not(.js) :is(.ask,.chips,.note,.tag,#said,.you){display:none}
 html:not(.js) #core{width:min(40%,24vh)}
 
 .mail{position:relative;background:var(--sheet);color:#17211f;border-radius:6px 6px 26px 6px;padding:22px 26px 24px;font-size:18px;box-shadow:0 0 0 1px var(--line),0 24px 60px rgb(0 0 0/.28)}
@@ -210,9 +221,8 @@ html:not(.js) #still,.nogl #still{display:none}
   .ask{margin-top:18px}
   .ask input{height:60px;padding:0 66px 0 22px}
   .ask button{width:46px;height:46px;top:7px;right:7px}
-  .chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(-1*var(--gut));padding:3px var(--gut);scrollbar-width:none;scroll-snap-type:x proximity}
-  .chips::-webkit-scrollbar{display:none}
-  .chips button{scroll-snap-align:center}
+  .chips button{padding:0 12px;font-size:15px}
+  .asked .pitch>:is(.chips,.note){display:none}
   .go{margin-top:20px}
   .go .btn{flex:1 1 240px}
   .pitch{display:contents}
@@ -223,6 +233,7 @@ html:not(.js) #still,.nogl #still{display:none}
   .ask{scroll-margin-top:12px}
   #core{width:min(62vw,30svh)}
   .turn[data-k] #core{width:92px}
+  .turn[data-k=tell] #core{width:76px}
   .mail{padding:18px 18px 20px;font-size:17px}
   .slip{padding:18px 20px}
   .tiers,.facts>div,.fb,.get .cols{grid-template-columns:minmax(0,1fr)}
@@ -257,16 +268,18 @@ html:not(.js) #still,.nogl #still{display:none}
       <p class="what">Tactwell is a free, open source personal assistant that runs on your own Windows PC.</p>
       <h1><label for="q">Ask it for something.</label></h1>
       <form class="ask" id="ask" autocomplete="off">
-        <input id="q" name="q" type="text" maxlength="120" enterkeyhint="send" placeholder="Remind me at 6 to stretch">
+        <input id="q" name="q" type="text" maxlength="120" enterkeyhint="send" placeholder="What’s next for Tactwell?" aria-describedby="note">
         <button class="btn" type="submit" aria-label="Ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
-      <div class="chips" role="group" aria-label="Example requests">
-        <button type="button">Reply to Sam about Thursday</button>
+      <div class="chips" role="group" aria-label="Examples to try">
+        <button type="button">What can it do?</button>
+        <button type="button">What’s next for Tactwell?</button>
         <button type="button">Unlock the front door</button>
-        <button type="button">Turn off the living room lights</button>
-        <button type="button">Remind me at 6 to call the plumber</button>
         <button type="button">What’s on today?</button>
+        <button type="button">What does it cost?</button>
+        <button type="button">Good night</button>
       </div>
+      <p class="fine note" id="note">This is the page’s built-in demo: written answers, no AI model. Nothing you type here leaves your browser.</p>
       <div class="go">
         <a class="btn" href="/download/">Download for Windows</a>
         <span class="small dim">Early beta for Windows 10 and 11. No sign-up.</span>
@@ -277,7 +290,7 @@ html:not(.js) #still,.nogl #still{display:none}
       <p class="tag">Demo with sample data</p>
       <div id="core"></div>
       <p class="you" id="you"></p>
-      <p class="said" id="said" role="status">Ready when you are.</p>
+      <p class="said" id="said" role="status" tabindex="-1">Ready when you are.</p>
       <noscript><p class="said">You ask. It gets the thing ready. It waits for your yes before anything goes out or a door opens. The live example on this page needs JavaScript; the rest reads the same without it.</p></noscript>
 
       <div class="card" id="c-mail" hidden>
@@ -348,11 +361,13 @@ html:not(.js) #still,.nogl #still{display:none}
         <p class="fine" id="room-fine"></p>
       </div>
 
-      <div class="card" id="c-none" hidden>
-        <p class="fine">This page knows a handful of written scenes: a reminder, the lights, the front door, a reply and your day. <a href="/demo/">The real app with a sample house</a> answers more.</p>
+      <div class="card" id="c-tell" hidden>
+        <div class="slip tell" id="tell"></div>
+        <p class="fine" id="tell-fine"></p>
       </div>
 
       <div class="acts" id="acts"></div>
+      <div class="more" id="more" hidden><p class="fine" id="more-label"></p><div class="chips" role="group" aria-labelledby="more-label"></div></div>
     </div>
     <button type="button" id="still" aria-pressed="false">Pause motion</button>
   </header>
@@ -414,7 +429,7 @@ html:not(.js) #still,.nogl #still{display:none}
       </div>
       <div>
         <h3>Mac, Linux and phone</h3>
-        <p>There’s no Mac version yet. Linux and Docker work from source. There’s no phone app in a store: you open Tactwell in your phone’s browser over your own private Tailscale link, and that hasn’t been tried on a real phone yet.</p>
+        <p id="f-mac">There’s no Mac version yet. Linux and Docker work from source. There’s no phone app in a store: you open Tactwell in your phone’s browser over your own private Tailscale link, and that hasn’t been tried on a real phone yet.</p>
         <p class="small"><a href="https://github.com/benkilcoyne10-dev/tactwell/blob/main/PHONE.md">How the phone link works</a></p>
       </div>
     </div>
@@ -795,15 +810,17 @@ html:not(.js) #still,.nogl #still{display:none}
   }
 })();
 </script>
+<script src="chat.js"></script>
 <script>
-/* The example on the first screen: a few written scenes with made-up people, run in this page. Nothing is sent, fetched or stored.
+/* The chat on the first screen: written answers (chat.js picks one) and a few scenes with made-up people, run in this page. Nothing is sent, fetched or stored.
    It follows the app's own rule: small things happen and can be taken back; anything that goes out or opens a door waits for a yes. */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var turn = $("turn"), you = $("you"), said = $("said"), acts = $("acts"), q = $("q"), room = $("room");
   var light = window.light || { show: function () {}, tick: function () {}, think: function () {} };
-  var calm = matchMedia("(prefers-reduced-motion:reduce)"), narrow = matchMedia("(max-width:860px)"), home = { lit: true, open: false }, timer = 0;
+  var calm = matchMedia("(prefers-reduced-motion:reduce)"), narrow = matchMedia("(max-width:860px)"), home = { lit: true, open: false }, list = ["Bread", "Coffee"], timer = 0;
+  var chat = window.chat || { topics: {}, jobs: {}, match: function () { return { id: "", close: [] }; } }, more = $("more");
 
   function say(text) { said.textContent = text; said.classList.remove("in"); void said.offsetWidth; said.classList.add("in"); }
   function buttons(list) {
@@ -821,6 +838,22 @@ html:not(.js) #still,.nogl #still{display:none}
     turn.dataset.k = card; turn.dataset.st = st;
     [].forEach.call(turn.querySelectorAll(".card"), function (c) { c.hidden = c.id !== "c-" + card; });
     say(text); light.show(shape);
+  }
+  // a plain card: a string is a paragraph, an array is a list, link is [text, address]
+  function tell(shape, text, parts, link, fine, st) {
+    var box = $("tell"); box.replaceChildren();
+    parts.forEach(function (part) {
+      var el = document.createElement(Array.isArray(part) ? "ul" : "p");
+      if (Array.isArray(part)) part.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; el.append(li); }); else el.textContent = part;
+      box.append(el);
+    });
+    if (link) { var p = document.createElement("p"), a = document.createElement("a"); a.textContent = link[0]; a.href = link[1]; p.className = "small"; p.append(a); box.append(p); }
+    box.hidden = !box.firstChild; $("tell-fine").textContent = fine || "";
+    show("tell", shape, text, st || "did"); buttons([]);
+  }
+  function offer(label, examples) {
+    more.hidden = !examples.length; $("more-label").textContent = label;
+    more.lastChild.replaceChildren.apply(more.lastChild, examples.map(function (t) { var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.addEventListener("click", function () { put(t); }); return b; }));
   }
   // it did the thing; one button takes it back
   function did(card, shape, text, back, backSaid, undo) {
@@ -855,17 +888,17 @@ html:not(.js) #still,.nogl #still{display:none}
   window.light_reminder = reminder; // read by the page checks
 
   var SCENES = {
-    mail: function () {
-      ask("mail", "mail", "Here’s a reply to Sam. Send it?", ["Send it", "Sent to Sam.", "plane"], ["Keep it as a draft", "Kept as a draft. Nothing went out."]);
+    mail: function (text) {
+      ask("mail", "mail", (/sam|thursday|show me/i.test(text) ? "Here’s a reply to Sam." : "This page has one sample reply, to Sam.") + " Send it?", ["Send it", "Sent to Sam.", "plane"], ["Keep it as a draft", "Kept as a draft. Nothing went out."]);
     },
     unlock: function () {
       house("In the app, unlocking and opening always wait for a person. A schedule can’t do it.");
       ask("room", "lock", "Doors wait for your yes. Unlock the front door?", ["Unlock it", "The front door is unlocked.", "open"], ["Keep it locked", "Still locked."], function (ok) { home.open = ok; house(); });
     },
     lock: function () { home.open = false; house("Locking never needs a yes."); did("room", "lock", "The front door is locked."); },
-    lights: function (on) {
+    lights: function (on, other) {
       var was = home.lit; home.lit = on; house("Lights and plugs just switch. No question needed.");
-      did("room", on ? "bulb" : "moon", "The living room lights are " + (on ? "on." : "off."), was === on ? "" : on ? "Turn them back off" : "Turn them back on", on ? "Off again." : "Back on.", function () { home.lit = !on; house(); });
+      did("room", on ? "bulb" : "moon", (other ? "This page only has a living room. Its lights are " : "The living room lights are ") + (on ? "on." : "off."), was === on ? "" : on ? "Turn them back off" : "Turn them back on", on ? "Off again." : "Back on.", function () { home.lit = !on; house(); });
     },
     remind: function (text) {
       var r = reminder(text); $("rem-when").textContent = r[0]; $("rem-task").textContent = r[1];
@@ -873,33 +906,78 @@ html:not(.js) #still,.nogl #still{display:none}
     },
     day: function () {
       show("day", "cal", "A call with Dana at 10:30, then the gym at 5:30. Sam needs an answer about Thursday, so I wrote one for you to check.", "did");
-      buttons([["Show me the reply", function () { you.textContent = "“Show me the reply”"; SCENES.mail(); }]]);
+      buttons([["Show me the reply", function () { you.textContent = "“Show me the reply”"; answer("Show me the reply"); }]]);
     },
-    none: function () { show("none", "orb", "That one isn’t written into this page.", "did"); buttons([]); }
+    list: function (text) {
+      var m = /\b(?:add|put|buy|need|out of)\s+(?:some |more |a |an )*(.+?)(?:\s+(?:to|on|in|onto)\s+.*)?$/i.exec(text.replace(/[.!?]+$/, "")), item = m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : "";
+      if (!item) return tell("orb", "Here’s your shopping list.", [list], null, "Lists need no AI model and no internet.");
+      list = list.filter(function (x) { return x !== item; }).concat(item).slice(-5);
+      tell("orb", item + " is on your shopping list.", [list], null, "Lists need no AI model and no internet.");
+      buttons([["Take it off", function () { list = list.filter(function (x) { return x !== item; }); tell("orb", item + " is off the list again.", list.length ? [list] : [], null, "", "back"); acts.replaceChildren(); }, 1]]);
+    },
+    timer: function (text) {
+      var m = /(\d+|\ban?\b|\bhalf an\b)[\s-]*(sec|min|hour|hr)/i.exec(text), n = m ? m[1].toLowerCase() : "10", unit = !m || /min/i.test(m[2]) ? "minute" : /sec/i.test(m[2]) ? "second" : "hour";
+      var length = n === "half an" ? "half an hour" : (/^an?$/.test(n) ? "1" : n) + " " + unit + (/^(1|an?)$/.test(n) ? "" : "s");
+      tell("clock", "Timer set: " + length + ".", ["In the app it rings when the time is up. You can ask how long is left, or cancel it."], null, m ? "" : "You gave no length, so this page picked one.");
+      buttons([["Cancel it", function () { tell("clock", "Cancelled. No timer is running.", [], null, "", "back"); }, 1]]);
+    },
+    night: function () {
+      home.lit = home.open = false; house("Lights off and doors locked, in one go. Locking never needs a yes. Unlocking always does.");
+      did("room", "moon", "Good night. The doors are locked and the living room is dark.", "Turn the lights back on", "Lights back on. The doors stay locked.", function () { home.lit = true; house(); });
+    },
+    garage: function () {
+      ask("tell", "lock", "The garage waits for your yes too. Open it?", ["Open it", "The garage door is open.", "open"], ["Keep it shut", "Still shut."], function (ok) {
+        $("tell").hidden = false; $("tell").textContent = "Garage door: " + (ok ? "open" : "shut"); $("tell-fine").textContent = "No schedule or automation can open it.";
+      });
+    },
+    sleep: function () { tell("moon", "7 hours 12 minutes, a bit more than your usual.", [["In bed at 10:48, up at 6:20", "Awake twice, 20 minutes in all"]], null, "Sample numbers. In the app they come from Garmin, WHOOP or Apple Health data you bring in."); },
+    notes: function () { tell("cal", "Dana’s call is at 10:30. Here’s what I have.", [["Last time: Dana asked for the new dates", "Open: the delivery on Thursday isn’t confirmed", "To ask: who signs off the plan?"]], null, "Sample notes. In the app this needs your Google account, and a model to write them."); },
+    sum: function (text, plain) { tell("tee", chat.sum(plain), ["The app works out sums, dates and kitchen units itself, with no AI model."]); },
+    hello: function () { tell("orb", "Hello. Ask about Tactwell, or give it a job.", []); },
+    crisis: function () { tell("orb", "This page can’t help with that, but a person can, right now.", ["In the US, call or text 988, day or night. If you’re in danger, call 911 or your local emergency number."], ["Find a helpline in your country", "https://findahelpline.com/"]); }
   };
-  function pick(text) {
-    var t = text.toLowerCase();
-    if (/\bremind/.test(t)) return function () { SCENES.remind(text); };
-    if (/\bunlock|open (the |my )?(front )?door|let .+ in\b/.test(t)) return SCENES.unlock;
-    if (/\block\b/.test(t)) return SCENES.lock;
-    if (/\blights?\b|\blamps?\b/.test(t)) return function () { SCENES.lights(!/\b(off|out|dark)\b/.test(t)); };
-    if (/\b(reply|mail|email|sam|draft|send|write)\b/.test(t)) return SCENES.mail;
-    if (/\b(today|calendar|schedule|my day|handled)\b|what.?s on/.test(t)) return SCENES.day;
-    return SCENES.none;
+  var SHAPE = { next: "cal", "new": "tee", privacy: "lock", leaves: "lock", security: "lock", approvals: "lock", tricked: "mail", google: "mail", ahead: "mail", home: "bulb", reminders: "clock", updates: "clock", health: "moon", what: "tee", who: "tee", opensource: "tee" };
+  var START = ["What can it do?", "What’s next for Tactwell?", "Unlock the front door", "What does it cost?"];
+  function topic(id) {
+    var t = chat.topics[id], text = t[1], parts = t[2];
+    if (id === "mac") { parts = $("f-mac").textContent.match(/[^.]+\.\s*/g); text = parts.shift().trim(); parts = [parts.join("")]; } // the page's own words, so the two can't disagree
+    tell(SHAPE[id] || "orb", text, parts, t[3]); offer("Ask next", t[4]);
   }
+  function answer(text) {
+    var m = chat.match(text);
+    turn.querySelector(".tag").textContent = m.sure && !chat.jobs[m.id] ? "Written answer" : "Demo with sample data"; // facts are not samples
+    if (chat.topics[m.id] && m.sure) return topic(m.id);
+    if (!m.sure) {
+      tell("orb", "I’m not sure about that one.", [], null, "This page only knows Tactwell, and a few sample jobs."); // no guess: the nearest answers, one tap away
+      return offer(m.score ? "The closest things I can answer" : "Things I can answer", m.score ? m.close.map(function (id) { return chat.topics[id][0]; }).concat("Unlock the front door") : START);
+    }
+    var t = m.text;
+    if (m.id === "s-lights") SCENES.lights(/\bdark\b/.test(t) && /^its/.test(t) || !/\b(off|out|dark|dim|kill|shut)\b/.test(t), /\b(kitchen|bedroom|bathroom|office|hall|porch|upstairs|downstairs|garage)\b/.test(t));
+    else SCENES[m.id.replace("s-", "")](text, t);
+    offer("Try next", m.id === "crisis" ? [] : (chat.jobs[m.id] || [0, START])[1]);
+  }
+  function put(text) { q.value = text; run(text); }
   function run(text) {
-    clearTimeout(timer); you.textContent = "“" + text + "”"; delete turn.dataset.k;
-    [].forEach.call(turn.querySelectorAll(".card"), function (c) { c.hidden = true; });
+    clearTimeout(timer); clearInterval(hints); you.textContent = "“" + text + "”"; delete turn.dataset.k; q.form.parentNode.parentNode.classList.add("asked");
+    [].forEach.call(turn.querySelectorAll(".card"), function (c) { c.hidden = true; }); more.hidden = true;
     buttons([]); said.textContent = ""; turn.classList.add("busy"); light.show("orb"); light.think();
     timer = setTimeout(function () {
-      turn.classList.remove("busy"); pick(text)();
+      turn.classList.remove("busy"); answer(text);
+      if (document.activeElement === document.body) said.focus({ preventScroll: true }); // the button that was pressed is gone
       if (narrow.matches) q.form.scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
     }, calm.matches ? 0 : 560);
   }
 
+  // the hint in the empty box changes a few times, then rests; it stays put when motion is off or paused
+  var HINTS = ["Remind me at 6 to stretch", "Where does my data stay?", "Good night", "Is there a Mac version?", "What’s 15% of 80?", "What’s next for Tactwell?"], hint = 0;
+  var hints = setInterval(function () {
+    if (calm.matches || $("still").getAttribute("aria-pressed") === "true" || document.activeElement === q || q.value) return;
+    q.placeholder = HINTS[hint++]; if (hint === HINTS.length) clearInterval(hints);
+  }, 3500);
+
   $("ask").addEventListener("submit", function (e) { e.preventDefault(); var t = q.value.trim(); if (t) run(t); });
   q.addEventListener("input", light.tick);
-  [].forEach.call(document.querySelectorAll(".chips button"), function (b) { b.addEventListener("click", function () { q.value = b.textContent; run(b.textContent); }); });
+  [].forEach.call(document.querySelectorAll(".pitch .chips button"), function (b) { b.addEventListener("click", function () { put(b.textContent); }); });
   house();
 })();
 </script>
