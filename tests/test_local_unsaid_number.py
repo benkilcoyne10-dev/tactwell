@@ -232,3 +232,27 @@ def test_arguments_are_held_to_the_words(args: dict, schema: dict, said: str, wa
 def test_two_actions_however_joined_both_run(said: str) -> None:
     calls = [_c("lights_set", room="kitchen", on=False), _c("media_play", query="jazz")]
     assert len(le.trim_calls(calls, said, [])) == 2
+
+
+@pytest.mark.parametrize(("said", "kept"), [
+    ("remind me to call the dentist next week at 10 am", ""), ("remind me tomorrow at 9 am to pay rent", ""),
+    ("remind me every week to call the dentist, starting next week at 10 am", "weekly"),
+    ("remind me on mondays at 10 am from next week to call the dentist", "weekly"),
+    ("remind me weekly to call the dentist, next week first", "weekly"), ("next week at 10 am", "weekly")])
+def test_a_reminder_for_one_day_does_not_become_a_weekly_one(said: str, kept: str) -> None:
+    """tactwell-fast set "call the dentist next week at 10 am" for every week."""
+    [call] = le.trim_calls([_c("set_reminder", text="call the dentist", when="next week at 10 am", repeat="weekly")], said, [])
+    assert call["arguments"].get("repeat", "") == kept
+
+
+@pytest.mark.parametrize(("said", "asks"), [
+    ("remind me to call the dentist next week at 10 am", "Which day next week?"),
+    ("remind me next week to call the dentist", "Which day next week?"),
+    ("Remind me to call Mom this weekend.", "Which day this weekend?"),
+    ("remind me to pay rent next month at 9 am", "Which day next month?"),
+    ("remind me tomorrow at 9 am to book next week's trip", ""), ("remind me in 10 minutes to plan next week", ""),
+    ("remind me on tuesday to plan next week", ""), ("remind me tuesday next week at 10 am to call the dentist", ""),
+    ("remind me every monday at 9 am to plan next week", ""), ("next week at 10 am", ""), ("remind me at 5 pm to call Mom", "")])
+def test_next_week_is_asked_about_not_set_for_today(said: str, asks: str) -> None:
+    """tactwell-fast passed on "at 10 am" alone, and the reminder was set for today."""
+    assert le.unclear_day(_c("set_reminder", text="x", when="at 10 am"), said) == asks

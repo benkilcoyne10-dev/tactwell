@@ -31,12 +31,12 @@ SAY_FROM, SAY_UNTIL = 9, 21
 
 # (id, clock, months, days, label, lead)
 MARKS = own("anniversaries.marks", None) or (
-    ("met-1m", "met", 1, 0, "one month together", "One month since we started, the user."),
+    ("met-1m", "met", 1, 0, "one month together", "One month since we started."),
     ("met-100d", "met", 0, 100, "100 days together", "A hundred days since we started."),
-    ("met-6m", "met", 6, 0, "six months together", "Six months since we started, the user."),
-    ("met-1y", "met", 12, 0, "a year together", "A year today since we started, the user."),
+    ("met-6m", "met", 6, 0, "six months together", "Six months since we started."),
+    ("met-1y", "met", 12, 0, "a year together", "A year today since we started."),
     ("home-1m", "home", 1, 0, "a month at Maple Ave", "A month at Maple Ave today."),
-    ("home-1y", "home", 12, 0, "a year at Maple Ave", "A year at Maple Ave today, the user."),
+    ("home-1y", "home", 12, 0, "a year at Maple Ave", "A year at Maple Ave today."),
 )
 
 

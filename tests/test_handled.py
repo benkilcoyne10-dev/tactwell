@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -114,6 +115,20 @@ async def test_prep_notes_need_real_records_and_fall_back_to_plain_facts(tmp_pat
     assert await h2.run() == 0  # nothing the calendar doesn't already say
 
 
+async def test_two_meetings_with_the_same_title_each_get_their_own_person(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    def event(who, hours):  # type: ignore[no-untyped-def]
+        start = NOW + timedelta(hours=hours)
+        return {"id": who, "title": "1:1", "start": start.isoformat(), "end": (start + timedelta(hours=1)).isoformat()}
+
+    prep = SimpleNamespace(who=lambda e: [{"term": e["id"]}],
+                           gather=lambda p, e: {"loops": [{"direction": "i_owe", "what": f"a call to {p[0]['term']}"}]})
+    h = _make(tmp_path, google=Google([event("Dana", 2), event("Lee", 5)]), prep=prep)
+    assert await h.run() == 2
+    assert {i["title"]: i["body"] for i in h.view()["items"]} == {
+        "Prep notes for 1:1, today at 11 AM": "- You owe: a call to Dana",
+        "Prep notes for 1:1, today at 2 PM": "- You owe: a call to Lee"}
+
+
 async def test_the_spoken_answer_and_done(tmp_path) -> None:  # type: ignore[no-untyped-def]
     h = _make(tmp_path, mails=[_mail("a")])
     assert h.answer("What did you handle for me today?").startswith("Nothing waiting on you")
@@ -148,3 +163,9 @@ async def test_the_loop_outlives_a_failed_round(monkeypatch):
         await real(0)
     await h.stop()
     assert len(rounds) > 1
+
+
+def test_only_a_card_with_a_link_is_cut_short() -> None:
+    """Prep notes open nowhere else, so all of them have to be on the card."""
+    card = (Path(__file__).resolve().parent.parent / "hud/src/components/HandledCard.tsx").read_text(encoding="utf-8")
+    assert card.count("line-clamp-") == 1 and 'first.link ? "line-clamp-6" : ""' in card

@@ -279,6 +279,10 @@ class MindMapUpdater:
                 await self._gmail(stats)
                 await self._tasks(stats)
                 await self._memory(stats)
+                if getattr(self.google, "name", "") != "fixture":
+                    for node in self._owned("calendar") + self._owned("gmail"):  # the demo's sample day went with it
+                        if node["source_ref"].startswith(("calendar:fx-", "gmail:fx-")):
+                            await self._archive(stats, node)
                 await self._tidy(stats, now.date())
             finally:
                 self._pass_filing = None

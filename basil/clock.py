@@ -1,7 +1,7 @@
 """A controllable clock so the simulator can run scenarios like "2 AM" on demand."""
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta, tzinfo
+from datetime import datetime, time, timedelta, timezone, tzinfo
 from zoneinfo import ZoneInfo
 
 
@@ -12,6 +12,38 @@ def last_weekly(now: datetime, weekday: int, hour: int, minute: int) -> datetime
     return slot if slot <= now else slot - timedelta(days=7)
 
 
+class PcZone(tzinfo):
+    """This PC's own zone, clock changes included. ``datetime.now().astimezone()`` carries only today's offset, so
+    a date on the other side of a change came out an hour off."""
+
+    def _real(self, wall: datetime | None) -> datetime:
+        try:
+            return (wall or datetime.now()).replace(tzinfo=None).astimezone()
+        except (OSError, OverflowError, ValueError):  # Windows can't tell for dates before 1970
+            return datetime.now().astimezone()
+
+    def utcoffset(self, dt: datetime | None) -> timedelta | None:
+        return self._real(dt).utcoffset()
+
+    def tzname(self, dt: datetime | None) -> str | None:
+        return self._real(dt).tzname()
+
+    def dst(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+    def fromutc(self, dt: datetime) -> datetime:
+        utc = dt.replace(tzinfo=timezone.utc)
+        try:
+            local = utc.astimezone()
+        except (OSError, OverflowError, ValueError):
+            local = utc.astimezone(datetime.now().astimezone().tzinfo)
+        here = local.replace(tzinfo=self, fold=0)
+        return here if here.utcoffset() == local.utcoffset() else here.replace(fold=1)  # the hour that comes twice
+
+
+PC_ZONE = PcZone()
+
+
 class Clock:
     def __init__(self, timezone: str = "") -> None:
         self.tz: tzinfo | None = ZoneInfo(timezone) if timezone else None
@@ -19,8 +51,7 @@ class Clock:
         self._frozen: datetime | None = None
 
     def _real_now(self) -> datetime:
-        now = datetime.now(self.tz) if self.tz else datetime.now().astimezone()
-        return now
+        return datetime.now(self.tz or PC_ZONE)
 
     def now(self) -> datetime:
         base = self._frozen if self._frozen is not None else self._real_now()

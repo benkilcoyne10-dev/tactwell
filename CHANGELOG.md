@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.2.2.1
+
+Fixes only, most of them for reminders.
+
+- **Starts again:** after its window was closed or the PC restarted, Tactwell could wait 30 minutes for a start nobody had made. It starts now.
+- **Reminders ring on the day you said:** "remind me to file the taxes on April 10 at 9 am", "on the 1st" and "on Christmas" were set for today. "Every morning at 8" now repeats, and "next week" gets a question back.
+- **Reminders past a clock change** ring at the hour you asked for, not an hour off.
+- **Nothing is called done when it isn't:** a model on your PC could say "reminder set" with nothing saved. Now it sets it, or says it didn't and how to ask.
+- **Prep notes:** two meetings with the same title keep their own people, and the Handled card shows every note.
+- **Other people's names stay as they are** in mail and other answers.
+- **Smaller ones:** a question asked after "undo" is not taken for the undone request, typed chat never answers "[silent]", and the demo's sample appointments leave the map with the demo.
+
 ## v0.2.2
 
 It comes alive when it talks, and it gets small things ready before you ask.

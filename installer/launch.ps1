@@ -40,7 +40,13 @@ function Test-StartUnderWay {
     $text = [IO.File]::ReadAllText($Status).Trim()
     if ($text -eq 'starting') { return (((Get-Date) - $item.LastWriteTime).TotalMinutes -lt 2) }
     $m = [regex]::Match($text, '^running (\d+)$')
-    if ($m.Success) { return [bool](Get-Process -Id ([int]$m.Groups[1].Value) -ErrorAction SilentlyContinue) }
+    if ($m.Success) {
+        # Closing the window leaves this line behind, and Windows gives its id to another program later: only one that
+        # was already running when the line was written is the window (3 seconds: how coarse a file time can be)
+        $p = Get-Process -Id ([int]$m.Groups[1].Value) -ErrorAction SilentlyContinue
+        $since = if ($p) { $p.StartTime }
+        return [bool]($since -and $since -le $item.LastWriteTime.AddSeconds(3))
+    }
     return $false
 }
 

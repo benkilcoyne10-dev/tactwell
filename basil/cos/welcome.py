@@ -52,7 +52,7 @@ class WelcomeHome:
 
     # ------------------------------------------------------------------ the welcome
     def speech(self, song: dict[str, Any] | None) -> str:
-        lines = ["Welcome home, the user. I hope Thanksgiving treated you well, and that someone else got stuck with the dishes."]
+        lines = ["Welcome home. I hope Thanksgiving treated you well, and that someone else got stuck with the dishes."]
         try:
             n = int(self.built()) if self.built is not None else 0
         except Exception:  # noqa: BLE001

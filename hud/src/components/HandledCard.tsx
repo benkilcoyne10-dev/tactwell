@@ -20,7 +20,7 @@ export default function HandledCard({ version }: { version: number }) {
       {first && (
         <div key={first.id} className="mt-2 animate-rise">
           <p className="text-[17px] font-medium leading-snug">{eventTitle(first.title)}</p>
-          {first.body && <p className="mt-2 line-clamp-6 whitespace-pre-line text-[13px] leading-relaxed text-dim">{first.body.replace(/\n\n+/g, "\n")}</p>}
+          {first.body && <p className={`mt-2 whitespace-pre-line text-[13px] leading-relaxed text-dim ${first.link ? "line-clamp-6" : ""}`}>{first.body.replace(/\n\n+/g, "\n")}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {first.link && <a className="btn btn-primary" href={first.link} target="_blank" rel="noreferrer"
               onClick={() => { if (first.copy) void navigator.clipboard?.writeText(first.body).catch(() => undefined); }}>{first.copy ? "Copy it and open Gmail" : first.left}</a>}

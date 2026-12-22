@@ -60,7 +60,7 @@ async def test_the_first_sign_hes_home_fires_it_once(db) -> None:  # type: ignor
                                      data={"devices": [{"name": "Pixel 10", "kind": "phone", "connected": True}]}))
     assert len(said) == 1 and sp.played == ["spotify:track:abc"]
     text = said[0]
-    assert text.startswith("Welcome home, the user.") and "9 new things" in text and "3 days until move-in" in text
+    assert text.startswith("Welcome home. I hope") and "9 new things" in text and "3 days until move-in" in text
     assert text.endswith("here's next to you.")
     await w.on_event(SimpleNamespace(topic="presence.changed", data={"state": "home"}))
     assert len(said) == 1 and db.get_setting(KEY) == ""  # never twice
