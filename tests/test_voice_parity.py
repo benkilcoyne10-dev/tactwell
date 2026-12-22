@@ -19,7 +19,6 @@ SPOKEN = {
     "chains/": "chain_step_done", "checkin": "run_checkin", "confirmations/": "confirm_action",
     "coursework/mark": "coursework_mark", "documents/read": "search_documents",
     "feature-of-the-day/dismiss": "set_feature_budget", "focus": "focus", "focus/stop": "focus", "focus/park": "focus", "focus/window": "focus",
-    "moonshot": "moonshot_draft",
     "forget": "forget", "fresh-start/": "fresh_start_mark", "glossary": "glossary_define", "gym/lifts": "log_set", "gym/log": "log_workout", "gym/log/": "log_workout",
     "gym/sessions/": "note_gym_session", "habits": "habit_add", "habits/": "habit_log",
     "headsup/snooze": "snooze_heads_up", "health/export/apply": "import_health_file", "health/recovery": "health_summary",
@@ -29,7 +28,7 @@ SPOKEN = {
     "launch": "launch_list", "launch/": "launch_list", "leading/log": "log_leading_indicator",
     "loops": "add_open_loop", "loops/": "close_open_loop", "memories": "remember", "memories/": "forget",
     "mind/questions/": "curiosity_answer", "mind/reflect": "reflect_now", "mindmap/nodes": "mindmap_add",
-    "mindmap/refresh": "mindmap_refresh", "missions/": "mission_update", "moonshot/": "moonshot_accept",
+    "mindmap/refresh": "mindmap_refresh", "missions/": "mission_update",
     "notifications/": "snooze_alerts", "offer": "offer_update", "onething/start": "doing_now",
     "opmanual": "operating_manual", "packages/": "package_dismiss", "pc": "pc_run", "people": "person_update",
     "people/": "person_update", "people/notes/": "person_note", "protocols/": "run_protocol",
@@ -50,7 +49,8 @@ SPOKEN = {
 }
 
 # Real gaps, found by this test: a tap with no spoken equivalent yet. Move an entry to SPOKEN when its tool ships.
-GAPS = {"driving": "turn driving mode off by voice", "discreet": "no tool; \"you can talk now\" does it (cos/discreet.py)",
+GAPS = {"warcouncil/blocks/": "no tool; \"war council\" walks the bets and their blocks out loud (cos/councilwalk.py)",
+        "driving": "turn driving mode off by voice", "discreet": "no tool; \"you can talk now\" does it (cos/discreet.py)",
         "guest": "guest mode on/off by voice"}
 
 # Screen-only on purpose: setup, credentials, plumbing or telemetry that has no spoken meaning.

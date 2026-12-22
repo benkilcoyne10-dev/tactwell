@@ -2,7 +2,7 @@ import { NAME } from "../brand";
 import { hm, md, wdl } from "../clock";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { api, post } from "../api";
-import type { Basil } from "../useBasil";
+import { STATION, type Basil } from "../useBasil";
 import CouldntLoad from "./CouldntLoad";
 import Icon from "./Icon";
 import Orb from "./Orb";
@@ -59,7 +59,7 @@ import CardBoundary from "./CardBoundary";
 import { SERIES } from "../tokens";
 import { restLine } from "../spoken";
 import { upNext } from "../station";
-const MeetingPrepCard = lazy(() => import("./MeetingPrepCard"));
+const HandledCard = lazy(() => import("./HandledCard"));
 // shown only when there's a focus window or a place to leave for: loaded after first paint
 const FocusWindowChip = lazy(() => import("./FocusWindowChip"));
 const MissionOneThing = lazy(() => import("./MissionOneThing"));
@@ -415,7 +415,7 @@ function Rest({ feed, basil, big, more, onRewind, onMore }: {
         {now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
       </button>
       {/* sized to its column, so the time never wraps (at 800 px wide a fixed 100 px broke into "3:5 / 5") */}
-      <div className={`num mt-3 whitespace-nowrap font-light leading-[0.92] tracking-[-0.06em] ${small ? "text-[length:min(96px,30cqw)]" : "text-[length:min(260px,30cqw)]"}`}>
+      <div data-clock className={`num mt-3 whitespace-nowrap font-light leading-[0.92] tracking-[-0.06em] ${small ? "text-[length:min(96px,30cqw)]" : "text-[length:min(260px,30cqw)]"}`}>
         {fmtTime(now).replace(/\s?[AP]M$/i, "")}
         <span className="ml-2 align-top font-sans text-[length:max(12px,1.6cqw)] font-medium tracking-[0.1em] text-faint">{hour < 12 ? "AM" : "PM"}</span>
       </div>
@@ -846,6 +846,9 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
       {/* first run only: pick the packs, then check the model on this PC. Above the rest view so a new
           install sees it; it draws nothing once a pick is saved, so Today at rest stays the clock and one line */}
       {own("FirstRun", FirstRunCard, basil.version)}
+      {/* what is finished for the user; nothing finished draws nothing, so Today at rest stays the clock and one line. Mail
+          and calendar in words: never on the living-room tablet */}
+      {!STATION && own("Handled", HandledCard, basil.version)}
       <CardBoundary name="Rest">
         <Rest feed={data} basil={basil} big={big} more={more} onRewind={() => onTab("Rewind")} onMore={onMore} />
       </CardBoundary>
@@ -874,7 +877,6 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
       {/* mornings only, and only when something moved since 10 PM */}
       {!narrowed && own("SinceSlept", SinceSlept, basil.version)}
       {flags.owner && own("SessionPrep", SessionPrepCard, basil.version)}
-      {own("MeetingPrep", MeetingPrepCard, basil.version)}
       {/* the small action tiles: something to try saying, the best focus window, when to leave */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 empty:hidden sm:grid-cols-2">
         {own("FeatureChip", FeatureChip, basil.version)}

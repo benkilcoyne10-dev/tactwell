@@ -816,6 +816,10 @@ def clean_snippet(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# the user's own order to put something on the calendar; "what's on my calendar?" asks, it doesn't add
+ADD_SAID = re.compile(r"(?:^|\b(?:please|you|and|to|then|also)\b|[,.!?])\W*(schedule|book) \w|"
+                      r"\b(put|add|block|create|make|set up) .{0,80}\b(calendar|event|appointment|meeting|"
+                      r"at \d|on (mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|today|tonight)\b", re.I)
 WRITE_SOURCES = {"chat", "voice", "hud", "cli", "user"}  # never autonomous, scheduler or skills
 
 
@@ -823,9 +827,12 @@ SHOWN_MAX = 2000  # a confirmation card shows the whole of what will happen, or 
 
 
 def register_google_write_tools(registry: ToolRegistry, google: Any, gate: Callable[..., Any],
-                                tz: str = "") -> None:
+                                tz: str = "", at_once: Callable[[], bool] = lambda: False,
+                                journal: Callable[[], Any] = lambda: None) -> None:
     """Send mail, draft, archive and create/edit calendar events. Each call queues a confirmation that
-    The user approves (with his PIN when one is set); nothing runs straight from the model or from an email."""
+    The user approves (with his PIN when one is set); nothing runs straight from the model or from an email.
+    One exception, off until the user turns it on (``at_once``): a new event they asked for in their own words, in a
+    turn that read nothing from outside, goes on at once and undo takes it off."""
 
     def refuse(ctx: ToolContext) -> dict[str, Any] | None:
         if ctx.source not in WRITE_SOURCES:
@@ -873,6 +880,12 @@ def register_google_write_tools(registry: ToolRegistry, google: Any, gate: Calla
                + "".join(f", {key}: {event[key]}" for key in ("location", "description") if key in event)
         if len(desc) > SHOWN_MAX:
             return {"status": "refused", "reason": "that's too long to show the user in full: shorten the description"}
+        undo = journal()
+        if undo is not None and at_once() and not (c.saw_outside or c.read_outside) and ADD_SAID.search(c.user_text or ""):
+            made = await google.create_event(event)
+            if made.get("id"):
+                await undo.record("calendar", f"\"{a['title']}\"", {"event_id": made["id"]}, c.source)
+            return {"status": "done", "did": desc, **made, **({"undo": "the user can say undo"} if made.get("id") else {})}
         return await gate("calendar_write", desc, event, lambda: google.create_event(event), c)
 
     async def update_event(a: dict[str, Any], c: ToolContext) -> Any:
@@ -924,7 +937,7 @@ def register_google_write_tools(registry: ToolRegistry, google: Any, gate: Calla
                            obj_schema({"msg_id": {"type": "string"}}, ["msg_id"]), archive_email, category="google",
                            skill_callable=False))
     registry.register(Tool("create_calendar_event", "Add an event to the user's Google Calendar (ISO local times). "
-                           "Queues a confirmation.",
+                           "Queues a confirmation, unless the result says done.",
                            obj_schema({"title": {"type": "string", "minLength": 1}, "start": {"type": "string"},
                                        "end": {"type": "string"}, "location": {"type": "string"},
                                        "description": {"type": "string"}}, ["title", "start", "end"]),

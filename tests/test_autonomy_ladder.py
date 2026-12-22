@@ -57,7 +57,7 @@ def test_voice_sets_and_reads_without_hijacking(db) -> None:  # type: ignore[no-
     assert lad.answer("just do the dishes reminder thing", "voice") is None
     assert lad.answer("reminders: just do it", "autonomous") is None and lad.level("reminders") == "do"
     said = lad.answer("what can you do on your own?", "voice") or ""
-    assert said.startswith("My autonomy ladder: calendar holds: asks first; reminders: just does it")
+    assert "calendar holds: asks first; reminders: just does it" in said
     assert said.endswith("always wait for your yes.")
     assert (lad.answer("what did you do on your own?", "voice") or "").startswith("Nothing done on my own yet")
 

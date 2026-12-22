@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.2
+
+It comes alive when it talks, and it gets small things ready before you ask.
+
+- **The living core:** when your assistant thinks or talks, the clock on Today turns into the picture you chose for it, then settles back into the clock. With reduced motion on, or without WebGL 2, you see the rings from before.
+- **Handled for you:** with Google connected, replies, follow-ups and meeting notes are written ahead of time and wait on Today. Nothing is sent. Without Google, the card does not show.
+- **A clearer Projects page:** one next step for each project, with the most pressing one first.
+- **Still asks before it acts:** two new choices under "What it does without asking" on the Projects page, both set to ask: adding an event you asked for (say "undo" to take it back), and saving drafts in your Gmail. Changing an event, sending mail and unlocking always ask.
+
 ## v0.2.0
 
 More answers from this PC, and fewer unasked ones.

@@ -4,7 +4,7 @@
 * ``tell``: Basil does it and tells the user right away.
 * ``do``: Basil just does it; it lands in the "done on my own" log, no ping.
 
-Categories the user can move: calendar holds, reminders, drafts, house scenes (lights and scenes), safe house steps
+Categories the user can move: adding events they ask for, saving drafts in their Gmail, calendar holds, reminders, drafts, house scenes (lights and scenes), safe house steps
 (close the garage, lock a door, light on: the reactor's steps), and staff work.
 
 The gates that never move, whatever the user says to the ladder: unlocking a door, opening the garage or a door,
@@ -31,6 +31,10 @@ LEVELS = ("ask", "tell", "do")
 LEVEL_WORDS = {"ask": "asks first", "tell": "does it and tells you", "do": "just does it"}
 
 CATEGORIES: dict[str, dict[str, Any]] = {
+    # both start at "ask" and reach outside this app, so each has its own line: raising another one never widens these
+    "calendar_adds": {"name": "adding events you ask for (undo takes one back)", "default": "ask",
+                      "words": r"calendar (adds?|additions?)|adding (calendar )?events"},
+    "mail_drafts": {"name": "saving drafts in your Gmail", "default": "ask", "words": r"(gmail|mail|email) drafts?"},
     "calendar_holds": {"name": "calendar holds", "default": "ask", "words": r"calendar|holds?|events?"},
     "reminders": {"name": "reminders", "default": "tell", "words": r"reminders?"},
     "drafts": {"name": "drafts", "default": "tell", "words": r"drafts?|replies"},
@@ -316,7 +320,7 @@ def register_ladder_tools(registry: Any, ladder: AutonomyLadder) -> None:
                                            "The fixed gates never move."}
 
     registry.register(Tool(
-        "autonomy_ladder", "Basil's autonomy ladder: per category (calendar_holds, reminders, drafts, house_scenes, "
+        "autonomy_ladder", "Basil's autonomy ladder: per category (calendar_adds, mail_drafts, calendar_holds, reminders, drafts, house_scenes, "
         "safe_house_steps, staff_work) whether Basil asks first, does it and tells the user, or just does it, plus the "
         "fixed gates (unlocking, opening, disarming, money, sending) that always wait for the user's yes, and what "
         "Basil did on his own lately. category + level changes one level, only when the user says so. review: true "

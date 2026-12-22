@@ -40,6 +40,8 @@ def score(row: dict[str, Any], samples: dict[str, float], inputs: list[dict[str,
     value, week_ago = row.get("value"), reading_at(samples, today - timedelta(days=7))
     if value is not None and week_ago is not None:
         two_ago = reading_at(samples, today - timedelta(days=14))
+        if row.get("kind") != "rate" and two_ago is not None and week_ago < two_ago:
+            two_ago = None  # the list was rebuilt in between: the two weeks don't measure the same thing
         if row.get("kind") == "rate":  # the reading is already a 7-day count
             votes.append(_sign(value - week_ago))
             bits.append(f"{value:g} {unit} this week, {week_ago:g} the week before")
@@ -68,7 +70,7 @@ def score(row: dict[str, Any], samples: dict[str, float], inputs: list[dict[str,
         return None
     total = _sign(sum(votes))
     direction = "up" if total > 0 else "down" if total < 0 else "flat"
-    percent = None if pct is None else max(0, min(999, round(pct * 100)))
+    percent = None if pct is None or pct > 3 else max(0, round(pct * 100))  # "714%" says nothing
     head = f"Momentum {'level' if direction == 'flat' else direction}"
     if percent is not None:
         head += f", {percent}% of the pace needed"
