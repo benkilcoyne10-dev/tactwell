@@ -98,7 +98,7 @@ Nothing does without a key of your own. With one:
 
 - The app listens only on this PC (`127.0.0.1`) unless you change `BASIL_HOST`.
 - With a key, what you ask, plus the context needed to answer it, goes to Anthropic.
-- Services you switch on get what they need: [PRIVACY.md](PRIVACY.md) lists each one and what it is sent.
+- Services you switch on get what they need: [PRIVACY.md](../PRIVACY.md) lists each one and what it is sent.
 - Setup downloads Python and npm packages from their usual registries.
 - **Install count.** The one-click install sends one request a day to Tactwell's site so we know how many
   installs are in use: a random id made for this install (in `data/install-id`, not taken from your PC or you) and
@@ -129,7 +129,7 @@ Before you start:
 - If Smart App Control is on, it can block unsigned files inside Python packages. We have not tested which.
   If something is blocked, send us the message. Don't turn Windows protections off for this app.
 - By default the server listens on `127.0.0.1` only, so it needs no firewall rule. Tactwell adds or changes none.
-  A phone reaches it through Tailscale: Connections, This phone, **Connect a phone** (see [PHONE.md](PHONE.md)).
+  A phone reaches it through Tailscale: Connections, This phone, **Connect a phone** (see [PHONE.md](../PHONE.md)).
   Without Tailscale you'd change `BASIL_HOST` (which also needs `BASIL_API_TOKEN`). Windows Firewall may then ask.
   Allow private networks only.
 - While the PC is asleep or off, nothing runs: no reminders, no notifications, and no other device can
@@ -180,7 +180,7 @@ Set a PIN for unlocking doors, opening the garage and approving skills:
 
 On macOS or Linux, use `./start.sh` the same way (`bash start.sh` if it came from a zip). On Debian and Ubuntu,
 install `python3-venv` first. Linux is checked in a container, from source and with Docker; a Mac is not checked. Linux steps, from
-source and with Docker: [LINUX.md](LINUX.md).
+source and with Docker: [LINUX.md](../LINUX.md).
 
 ### Free local chat (no key)
 
@@ -419,7 +419,7 @@ Before the first start, copy `.env.example` to `.env` and set two things in it:
 
 - `BASIL_API_TOKEN`, a long random string, because the container listens on its own network.
 - `BASIL_TIMEZONE`, such as `America/New_York`. A container has no time zone, so without it
-  reminders and briefings run on UTC. More in [LINUX.md](LINUX.md).
+  reminders and briefings run on UTC. More in [LINUX.md](../LINUX.md).
 
 The port is published on 127.0.0.1 only. Open `http://127.0.0.1:8765/?token=YOUR_TOKEN`.
 `data/`, `config/` and `voices/` are mounted from this folder, and the container runs as user id 1000
@@ -451,11 +451,11 @@ and not as "this PC":
 
 ## On your phone
 
-The screens install on Android and iPhone from the browser. See [PHONE.md](PHONE.md).
+The screens install on Android and iPhone from the browser. See [PHONE.md](../PHONE.md).
 
 ## Hosting it on a server
 
-See [HOSTING.md](HOSTING.md) (weeny.cloud). Read what goes to that server before you do it.
+See [HOSTING.md](../HOSTING.md) (weeny.cloud). Read what goes to that server before you do it.
 
 ## Tests
 
