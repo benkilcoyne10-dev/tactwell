@@ -4,14 +4,15 @@ rm -rf out && mkdir out
 cp *.html *.png *.svg *.mp4 out/ 2>/dev/null || true
 cp -r privacy out/   # privacy policy, linked from the Google sign-in screen
 cp -r demo out/   # "Try it in your browser": static files and sample data, nothing sent back
+cp -r almost out/   # the 40-second film
 sed -i "s#__BACKEND_URL__#${AMPLIFY_BACKEND_URL:-}#g; s#__BACKEND_KEY__#${AMPLIFY_BACKEND_PUBLISHABLE_KEY:-}#g" out/index.html
 
 # Download. The one-click zip is fetched from the GitHub release at build time and checked
 # against its SHA-256; a mismatch fails the build and the live site stays as it was.
 # On each release, change TAG, ASSET and SHA together (the page's buttons all use /download/).
-TAG="v0.2.0-beta.1"
-ASSET="tactwell-beta-oneclick-b1a7439a.zip"
-SHA="4880542ebcbb7e038511321ad54a3a8e33aeb358fcb7ace992f15ea1956e7653"
+TAG="v0.2.2-beta.1"
+ASSET="tactwell-beta-oneclick-c4ade02c.zip"
+SHA="750bf4606282746dc07ff6b2d0897cc5de290d330ac917fa0c07239aa8b0d11d"
 # Downloads per month served from here before the button switches to GitHub (142.2 MB each;
 # 480 is about 68 GB, which leaves room under the free plan's 100 GB for the page itself).
 CAP="${DOWNLOAD_CAP:-480}"
