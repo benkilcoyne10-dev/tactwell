@@ -24,7 +24,7 @@ export function AssistantForm({ now, firstRun, done }: { now: Assistant; firstRu
   const [why, setWhy] = useState("");
   const send = async (body: object) => {
     setBusy(true); setWhy("");
-    try { done((await post("/api/assistant", body)) as Assistant); }
+    try { done((await post("/api/assistant", firstRun ? { ...body, install_count_told: true } : body)) as Assistant); }
     catch (e) { setWhy(e instanceof Error ? e.message : "Couldn't save that"); }
     finally { setBusy(false); }
   };
@@ -86,19 +86,20 @@ export function FirstRun() {
     loadAssistant().then((a) => { if (applied(a)) return; if (a.asked) setNext(true); else setAsk(a); }).catch(() => {});
   }, []);
   if (!ask) return next ? <><HouseFirstRun />{!fresh && <CountNote />}</> : null;
-  const answered = () => { void post("/api/feedback", { install_count_told: true }).catch(() => {}); setFresh(true); };
   return (
     <div className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/70 p-4">
       <div role="dialog" aria-modal="true" aria-label="Name your assistant" className="panel w-full max-w-sm p-5">
         <h2 className="title mb-3">Welcome to {PUBLIC_NAME}</h2>
         <AssistantForm now={ask} firstRun done={(a) => {
-          answered();
+          setFresh(true);
           try { localStorage.setItem("tactwell.tour", "1"); } catch { /* no storage: no tour */ } // the tour follows the house step
           if (!applied(a)) { setAsk(null); setNext(true); }
         }} />
-        <div className="mt-4 border-t border-white/[0.06] pt-3"><ClosenessPicker /></div>
-        <div className="mt-4 border-t border-white/[0.06] pt-3"><KeyCard firstRun /></div>
-        <p className="mt-3 text-[11.5px] text-faint">You can change these later in Assistant, Settings.</p>
+        <details className="mt-4 border-t border-white/[0.06] pt-3">
+          <summary className="cursor-pointer text-[13px] text-dim">More choices, now or later in Settings</summary>
+          <div className="mt-3"><ClosenessPicker /></div>
+          <div className="mt-4 border-t border-white/[0.06] pt-3"><KeyCard firstRun /></div>
+        </details>
         <p className="mt-2 text-[11.5px] text-faint">Did the install work? <a className="text-glow underline" href={WORKED_URL}
           target="_blank" rel="noreferrer">Tell us in 30 seconds</a>, even if it went fine.</p>
         <p className="mt-2 text-[11.5px] text-faint">The one-click install sends a random install id and its version once a day, so we can count installs. Nothing else. Turn it off in Settings.</p>

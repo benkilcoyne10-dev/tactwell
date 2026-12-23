@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { del, post } from "../api";
 import { bestLine, changes, restLine, type Draft, type LogPage } from "../workoutlog";
+import TrainingPlan from "./TrainingPlan";
 import { useData } from "./useData";
 
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -40,10 +41,12 @@ export default function WorkoutLog({ version }: { version: number }) {
   const best = bestLine(last?.record);
 
   return (
+    <div className="space-y-3">
+    <TrainingPlan version={version} />
     <div className="panel">
       <span className="label">Log a workout</span>
       <div className="mt-2 flex gap-2">
-        <input className="input min-w-0 flex-1 text-[14px]" value={text} maxLength={200} placeholder="bench 185 for 3 sets of 5"
+        <input className="input min-w-0 flex-1 text-[14px]" value={text} maxLength={200} placeholder="bench 185 for 5, 5, 4"
           aria-label="Say or type a workout" onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && text.trim() && !busy) void add(); }} />
         <button className="btn shrink-0 text-[13px]" disabled={!text.trim() || busy} onClick={() => void add()}>Read it</button>
@@ -88,6 +91,7 @@ export default function WorkoutLog({ version }: { version: number }) {
           </ul>
         </div>
       )}
+    </div>
     </div>
   );
 }

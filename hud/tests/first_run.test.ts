@@ -48,6 +48,12 @@ test("the name question waits until the welcome and the house step are over", ()
   assert.match(done, /new Event\("tactwell:first-run-done"\)/);
 });
 
+test("the tour waits until the name question is answered", () => {
+  assert.match(src("Console.tsx"), /<Guide [^>]*hold=\{!basil\.state \|\| !!basil\.state\.needs_name\}/);
+  const guide = src("Guide.tsx");
+  assert.match(guide, /if \(hold\) return;[\s\S]*localStorage\.removeItem\(TOUR_KEY\)[\s\S]*\}, \[hold\]\);/);
+});
+
 test("each setup step opens at its top, and the tour waits for the setup card's Done", () => {
   const card = src("FirstRun.tsx");
   const body = card.slice(card.indexOf("export function FirstRunCard"));

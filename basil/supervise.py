@@ -35,6 +35,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
+from .brand import said
 from .config import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -324,16 +325,16 @@ def main(argv: list[str] | None = None) -> int:
     if args == ["ensure"]:
         ensure()  # no output: pythonw has nowhere to print
     elif args == ["stop"]:
-        print(stop())
+        print(said(stop()))
     elif args == ["start"]:
         (LOGS / "basil.stopped").unlink(missing_ok=True)
-        print(ensure())
+        print(said(ensure()))
     elif args == ["restart"]:
         line = restart()
-        print(line)
+        print(said(line))
         return 1 if line.startswith("fail") else 0
     elif args == ["wait-quiet"]:
-        print(wait_quiet())
+        print(said(wait_quiet()))
     elif args == ["watchdog-task"]:
         print(watchdog_task())
     else:

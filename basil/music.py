@@ -1,6 +1,6 @@
 """Which music service the app talks to (BASIL_MUSIC_SERVICE, default spotify; "none" turns music off).
 
-To add one, see ADDING-A-SERVICE.md: write a class with the members NoMusic has and add it to SERVICES.
+To add one, see docs/ADDING-A-SERVICE.md: write a class with the members NoMusic has and add it to SERVICES.
 """
 from __future__ import annotations
 

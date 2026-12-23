@@ -29,6 +29,12 @@ import time
 from pathlib import Path
 from typing import Any, Sequence
 
+# A new PC's Windows root store fills in on demand and Python never asks it to, so the app's own https (the update
+# check on api.github.com, weather) failed there. certifi's list is added to the store's; aiohttp reads this at import.
+if not os.environ.get("SSL_CERT_FILE") and importlib.util.find_spec("certifi"):
+    import certifi
+    os.environ["SSL_CERT_FILE"] = certifi.where()
+
 from . import atomic
 from .brand import NAME, said
 from .config import Settings
@@ -112,7 +118,7 @@ def cmd_serve(settings: Settings, args: argparse.Namespace) -> int:
     host = args.host or settings.host
     port = args.port or settings.port
     if host not in ("127.0.0.1", "localhost", "::1") and not settings.api_token:
-        print("Refusing to listen on the network without BASIL_API_TOKEN. Set one in .env, or use --host 127.0.0.1.")
+        print("Refusing to listen on the network without an access key. Fill in the API_TOKEN line in .env, or use --host 127.0.0.1.")
         return 2
     from .supervise import hold
 
@@ -256,7 +262,7 @@ def doctor_report(settings: Settings) -> dict[str, Any]:
         if not settings.ha_url or not settings.ha_token:
             warn.append("Live mode without HA_URL and HA_TOKEN: smart-home control will fail.")
         if settings.host not in ("127.0.0.1", "localhost") and not settings.api_token:
-            warn.append("Listening beyond this machine needs BASIL_API_TOKEN.")
+            warn.append("Listening beyond this machine needs an access key (the API_TOKEN line in .env).")
     from .voice import supertonic
 
     if (settings.tts_backend == "piper" and not Path(settings.piper_voice).is_file()
@@ -632,7 +638,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("doctor", help="check the setup").set_defaults(func=cmd_doctor)
 
-    pin = sub.add_parser("set-pin", help="hash a PIN for BASIL_PIN_HASH")
+    pin = sub.add_parser("set-pin", help="hash a PIN for the PIN_HASH line in .env")
     pin.add_argument("--pin", help="the PIN (otherwise you're prompted)")
     pin.add_argument("--write", help="write it into this .env file")
     pin.set_defaults(func=cmd_set_pin)

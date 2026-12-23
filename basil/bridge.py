@@ -288,10 +288,10 @@ class Bridge:
                 return {"status": "nothing to send", "reason": "no unsent questions in bridge/outbox/"}
             if not getattr(self.google, "can_write", False):
                 return {"status": "unavailable", "reason": "Basil has read-only Google access, so the user has to paste "
-                        f"bridge/outbox/{files[0].name} himself, or turn on BASIL_GOOGLE_WRITE and run: "
+                        f"bridge/outbox/{files[0].name} himself, or set the GOOGLE_WRITE line in .env to true and run: "
                         "python -m basil google-auth"}
             if not self.address:
-                return {"status": "unavailable", "reason": "BASIL_BRIDGE_ADDRESS (the user's own email) isn't set"}
+                return {"status": "unavailable", "reason": "the user's own email for this isn't set (the BRIDGE_ADDRESS line in .env)"}
             path = files[0]
             head, _, body = path.read_text("utf-8").partition("\n\n")
             subject = head.removeprefix("Subject:").strip()

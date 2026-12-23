@@ -39,9 +39,11 @@ export default function SettingsPanel({ basil }: { basil: Basil }) {
       <Group icon="flag" hue="basil" title="Packs" note="What this is for. A pack you leave out adds nothing to the screen.">
         <PacksSetting version={basil.version} />
       </Group>
-      <Group icon="shield" hue="sky" title="Runs on this PC" note="A model on this PC does the thinking: no account, no key. Claude is an optional upgrade.">
-        <LocalFirstPanel version={basil.version} />
-      </Group>
+      <div id="runs-on-this-pc" className="scroll-mt-16">
+        <Group icon="shield" hue="sky" title="Runs on this PC" note="A model on this PC does the thinking: no account, no key. Claude is an optional upgrade.">
+          <LocalFirstPanel version={basil.version} />
+        </Group>
+      </div>
       {!!data.speakers?.length && (
         <Group icon="spark" hue="sky" title="Speaker jobs" note="What each speaker is for.">
           {data.speakers.map((s) => (
@@ -255,7 +257,7 @@ function Updates({ version }: { version: number }) {
 type FeedbackStatus = { available: boolean; issues: string;
   install_count: { available: boolean; on: boolean; blocked: string | null; last_day: string | null } };
 
-/** Feedback typed here goes to the site only on Send; the install count is one random-id ping a day (PRIVACY.md). */
+/** Feedback typed here goes to the site only on Send; the install count is one random-id ping a day (docs/PRIVACY.md). */
 function Feedback({ version }: { version: number }) {
   const { data, reload } = useData<FeedbackStatus>("/api/feedback", version);
   const [msg, setMsg] = useState("");

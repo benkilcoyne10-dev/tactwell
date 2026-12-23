@@ -18,7 +18,9 @@ Setup also downloads Python and npm packages from their registries.
 | elevenlabs.io | The words Tactwell speaks aloud | Only if you pick that voice |
 | googleapis.com, gmail.googleapis.com | Calendar, mail, sign-in | Only after you sign in to Google |
 | garmin.com | Your email and password once (not saved), any code, then health downloads | Only after you connect Garmin. These requests are made by the unofficial garminconnect library and may not appear in the in-app outbound log |
-| spotify.com | Playback control | Only after you connect it |
+| spotify.com, i.scdn.co | Playback control and what you ask it to play; the second one sends album pictures | Only after you connect it |
+| ollama.com (and the hosts it downloads from) | A request for Ollama and the free local model | Only if you pick free local chat in the installer, or press Install or Download |
+| alphacephei.com | A request for the wake-word model, about 40 MB | Once, only if you get the hands-free microphone |
 | open-meteo.com | A location, to get its forecast | Only after you set home coordinates |
 | api.osv.dev | Names and versions of installed Python and npm packages | Weekly, only if you turn on the package vulnerability check |
 | homeassistant.local (your own network) | One request, to see whether Home Assistant is there | Only when you press the button that looks for it |
@@ -78,6 +80,12 @@ checks out against the key built into the version you have.
 
 To turn it off, open Settings and switch off **Check for updates**. **Install updates automatically** decides whether
 a downloaded update installs the next time Tactwell starts, or waits until you choose **Install now**.
+
+## Training plans
+
+A training plan, its limits and age, and every set you log stay in the database on your PC, also when the plan is for
+somebody else. Rules on your PC make the plan. If you use Claude and ask about your training in chat, the answer to that
+question can hold your plan and goes to Anthropic like the rest of the chat.
 
 ## Your controls
 

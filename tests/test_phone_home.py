@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import datetime
 from typing import Any
 
@@ -80,7 +81,35 @@ async def test_words_so_far_are_only_words(settings, clock) -> None:  # type: ig
 
         basil.voice.stt = Broken()
         assert await (await client.post("/api/voice/partial", data=b"RIFFx")).json() == {"text": ""}
+        # the phone's list and the Today card are two addresses: the phone's one is own_work, over HTTP too
+        basil.db.execute("INSERT INTO tasks(title, state, created_at, updated_at, done_at) VALUES('Compare movers','done',0,0,?)",
+                         (time.time() - 60,))
+        assert (await (await client.get("/api/handled/own")).json())["own"] == [{"text": "Finished: Compare movers"}]
         assert (await (await client.get("/api/handled")).json())["own"] == []
     finally:
         await client.close()
         await basil.stop()
+
+
+async def test_no_address_is_registered_twice(settings, clock) -> None:  # type: ignore[no-untyped-def]
+    """The first of two handlers wins without a word and the second feature is never seen (Handled for you, 0.2.3)."""
+    basil, client = await make(settings, clock, "x", "ok")
+    try:
+        seen = [(r.method, r.resource.canonical) for r in client.app.router.routes() if r.resource and r.method != "HEAD"]
+        assert [k for k in set(seen) if seen.count(k) > 1] == []
+    finally:
+        await client.close()
+        await basil.stop()
+
+
+def test_the_today_card_offers_only_undos_that_work(db, clock) -> None:  # type: ignore[no-untyped-def]
+    from basil.autonomy.ladder import AutonomyLadder
+    from basil.cos.handled import Handled
+
+    ladder, now = AutonomyLadder(_db(db), clock), clock.now().timestamp()
+    for i, (hours, status) in enumerate(((1, "pending"), (2, "undone"), (8, "pending")), start=1):
+        db.execute("INSERT INTO undo_journal(id, ts, kind, label, status) VALUES(?,?,?,?,?)",
+                   (i, now - hours * HOUR, "house", "x", status))
+        ladder.record("house", f"job {i}", i)
+    own = Handled(db, clock, ladder=ladder, time_fn=lambda: now).view()["own"]
+    assert {o["text"]: o["undo_id"] for o in own} == {"job 1": 1, "job 2": None, "job 3": None}

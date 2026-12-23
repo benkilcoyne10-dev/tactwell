@@ -260,7 +260,7 @@ export default function Systems({ basil }: { basil: Basil }) {
       </div>
       {trends?.spend_cap && (
         <p className={`mt-1 text-right text-[11.5px] ${trends.spend_cap.would_pause_days ? "text-warn" : "text-faint"}`}
-          title={`The cap is BASIL_DAILY_BUDGET_USD in .env; it only pauses ${NAME}'s own background thinking, never his answers to you`}>
+          title={`The cap is the DAILY_BUDGET_USD line in .env; it only pauses ${NAME}'s own background thinking, never his answers to you`}>
           {trends.spend_cap.note}
         </p>
       )}

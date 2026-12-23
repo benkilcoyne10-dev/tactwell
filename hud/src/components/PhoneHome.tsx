@@ -125,7 +125,7 @@ type HandledFeed = { items: { id: number | string; title: string }[]; more: numb
 
 /** What got done without being asked, newest first; one that can still be taken back has Undo. */
 function Handled({ version }: { version: number }) {
-  const { data, reload } = useData<HandledFeed>("/api/handled", version, 5 * 60_000);
+  const { data, reload } = useData<HandledFeed>("/api/handled/own", version, 5 * 60_000);
   const [busy, setBusy] = useState(0);
   if (!data) return null;
   const rows = data.own.slice(0, 2);

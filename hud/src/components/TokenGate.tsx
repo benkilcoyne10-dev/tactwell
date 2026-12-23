@@ -18,7 +18,7 @@ export default function TokenGate() {
     setBusy(true);
     const wrong = await tryKey(t);
     setBusy(false);
-    if (wrong) { setBad(wrong); return; }
+    if (wrong) { setText(t); setBad(wrong); return; } // a pasted key is already off the clipboard: keep it here to try again
     try { sessionStorage.removeItem(REFUSED); } catch { /* private mode */ }
     setToken(t);
     location.replace(location.pathname); // start clean with the token stored

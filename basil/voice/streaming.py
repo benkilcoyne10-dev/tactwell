@@ -25,7 +25,7 @@ import wave
 from typing import Any
 
 from .. import measure
-from ..brain.claims import UNBACKED_REPLY, backs, claims_action, log_blocked
+from ..brain import claims
 from .tts import DELIVERY_TAG, without_delivery_tags
 
 log = logging.getLogger(__name__)
@@ -122,8 +122,10 @@ class SentenceSpeaker:
         # clip that says it did something waits, with everything after it, until a tool succeeds in this turn; if
         # none does, it's never spoken and Basil says so instead (brain/claims.py).
         self.backed = False
+        self._ran: list[dict[str, Any]] = []  # this turn's tools and what each answered
         self.blocked = False
         self._held: list[str] = []
+        self._proven = False  # the piece in hand was held and may be said now
         self._asked = False  # a question already spoken this turn: one at most (basil/voice/othervoice.py)
         self._told = False  # an answer already spoken this turn: no offer after it
         self._unsub_tool: Any = None
@@ -176,10 +178,13 @@ class SentenceSpeaker:
 
     async def _on_tool(self, event: Any) -> None:
         data = getattr(event, "data", None) or {}
-        if data.get("session") == self.session and data.get("ok") and not self.cancelled \
-                and backs(str(data.get("name") or ""), self.turn_text or ""):
-            self.backed = True  # what was held back can be said now, in its place
-            self._more.set()
+        if data.get("session") == self.session and data.get("ok") and not self.cancelled:
+            self._ran.append(data)
+            self.backed = claims.backed(self._ran, self.turn_text or "")
+            self._more.set()  # what was held back can be said now, in its place, if this proves it
+
+    def _unproven(self, piece: str) -> bool:
+        return claims.unbacked(without_delivery_tags(piece), self._ran, self.turn_text or "")
 
     async def _on_tool_call(self, event: Any) -> None:
         """A tool started with nothing said yet: if the words are still not coming ACK_AFTER_S later, say ACK."""
@@ -297,7 +302,8 @@ class SentenceSpeaker:
             if self._ack and not self.chunks:
                 self._ack = ""
                 return ACK
-            if self.backed and self._held:
+            if self._held and not self._unproven(self._held[0]):
+                self._proven = True
                 return self._held.pop(0)
             piece = self.take()
             if piece:
@@ -312,7 +318,8 @@ class SentenceSpeaker:
             piece = await self._next()
             if piece is None:
                 return
-            if not self.backed and (self._held or claims_action(without_delivery_tags(piece))):
+            proven, self._proven = self._proven, False
+            if not proven and (self._held or self._unproven(piece)):
                 self._held.append(piece)  # a claim with nothing behind it yet: wait for a tool (or the end)
                 continue
             piece = self._one_question(piece)
@@ -401,9 +408,10 @@ class SentenceSpeaker:
         if self._held and not self.cancelled:
             # the turn is over and no tool worked: the claim (and what came after it) is never said
             self.blocked = True
-            log_blocked(" ".join(without_delivery_tags(p) for p in self._held), "streamed")
+            said = " ".join(without_delivery_tags(p) for p in self._held)
+            claims.log_blocked(said, "streamed")
             self._held.clear()
-            await self._speak(UNBACKED_REPLY)
+            await self._speak(claims.correction(said, self._ran, self.turn_text or ""))
         self._held.clear()
         if self.timeline:
             gaps = [c["gap_s"] for c in self.timeline[1:]]

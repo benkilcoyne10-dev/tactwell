@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -189,6 +190,26 @@ async def test_once_a_day_and_only_when_switched_on(root: Path, feed: Feed) -> N
     assert not (root / "data" / "updates" / "auto-off").exists()
 
 
+async def test_a_check_without_internet_is_tried_again_in_an_hour(root: Path, feed: Feed, monkeypatch: pytest.MonkeyPatch) -> None:
+    feed.release("v0.9.0-beta.1", *signed())
+    clock, there = [1_000_000.0], os.environ[updates.TEST_FEED_ENV]
+    u = updates.Updater(None, root=root, key_hex=KEY_HEX, now=lambda: clock[0])
+    monkeypatch.setenv(updates.TEST_FEED_ENV, "http://127.0.0.1:9/releases")  # nothing listens there
+    st = await u.check()
+    assert st["error"] and not st["ready"] and not u.due()
+    monkeypatch.setenv(updates.TEST_FEED_ENV, there)
+    clock[0] += updates.RETRY_S
+    assert (await u.check())["ready"] == "0.9.0"
+    clock[0] += updates.RETRY_S
+    assert not u.due()  # a check that worked, or a release that is wrong, waits its day
+    (root / "data" / "updates" / "ready.json").unlink()
+    feed.files["v0.9.0-beta.1/update.json.sig"] = bytes(64)
+    clock[0] += updates.DAY_S
+    assert (await u.check())["error"]
+    clock[0] += updates.RETRY_S
+    assert not u.due()
+
+
 async def test_missing_or_bad_signature_is_not_used(root: Path, feed: Feed) -> None:
     data, sig = signed()
     feed.release("v0.9.0-beta.1", data, None)
@@ -363,3 +384,20 @@ async def test_a_new_download_drops_the_yes_given_to_the_one_before(root: Path, 
     feed.release("v0.9.0-beta.1", *signed())
     st = await updater(root).check(force=True)
     assert st["ready"] == "0.9.0" and not (folder / "approved").exists()
+
+
+def test_the_app_brings_its_own_list_of_certificate_authorities():
+    """On a new Windows PC the first own update check of 0.2.2.1 failed: CERTIFICATE_VERIFY_FAILED, api.github.com."""
+    import os
+    import subprocess
+    import sys
+
+    ask = ("import sys, basil.__main__, os, ssl, aiohttp.connector as c; "
+           "names = str(c._SSL_CONTEXT_VERIFIED.get_ca_certs()); "
+           "print(os.environ['SSL_CERT_FILE'], 'USERTrust ECC' in names, 'ISRG Root X1' in names)")
+    env = {k: v for k, v in os.environ.items() if k != "SSL_CERT_FILE"}
+    out = subprocess.run([sys.executable, "-c", ask], env=env, capture_output=True, text=True, timeout=120)
+    assert out.stdout.strip().endswith("cacert.pem True True"), out.stdout + out.stderr
+    mine = subprocess.run([sys.executable, "-c", "import basil.__main__, os; print(os.environ['SSL_CERT_FILE'])"],
+                          env={**env, "SSL_CERT_FILE": "C:/own.pem"}, capture_output=True, text=True, timeout=120)
+    assert mine.stdout.strip() == "C:/own.pem"  # the user's own list stays

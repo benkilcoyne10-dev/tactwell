@@ -537,7 +537,7 @@ class Brain:
                 ctx.links.read(str(convo.messages[:start_index]), False)
             ctx.links.active = bool(outside) or earlier_outside
             backup = self.backup if self.backup is not None and self.backup.ready else None
-            from .backup import ClaudeUnavailable, claude_unreachable
+            from .backup import ClaudeUnavailable, LocalTrouble, claude_unreachable, local_trouble
 
             # Which minds to try, in order: The user's choice first, then the other one (a local model can't see photos)
             local_ok = self.local is not None and not images and await self.local.ready()
@@ -585,8 +585,12 @@ class Brain:
                 exc = failure or ClaudeUnavailable("Claude isn't set up on this PC")
                 if backup is None or not (failed_engine == "local" or claude_unreachable(exc)):
                     log.error("brain turn failed: %s: %s", type(exc).__name__, exc, exc_info=exc)
-                    await self.bus.publish("brain.error", {"session": session, "error": f"{type(exc).__name__}: {exc}"})
+                    plain = local_trouble(exc) if failed_engine == "local" else ""
+                    await self.bus.publish("brain.error", {"session": session, "error": plain or f"{type(exc).__name__}: {exc}",
+                                                           **({"plain": True} if plain else {})})
                     stop_first()
+                    if plain:
+                        raise LocalTrouble(plain) from exc
                     raise exc
                 log.warning("no brain answered (%s: %s); the backup brain answers", type(exc).__name__, exc)
                 try:

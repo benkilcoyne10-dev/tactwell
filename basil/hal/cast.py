@@ -63,7 +63,7 @@ class CastSpeakers(SpeakerProvider):
 
     async def start(self) -> None:
         if not self.public_base_url:
-            log.warning("BASIL_PUBLIC_BASE_URL is empty; Cast speakers cannot fetch audio")
+            log.warning("The PUBLIC_BASE_URL line in .env is empty; Cast speakers cannot fetch audio")
         try:
             await asyncio.to_thread(self._discover)
         except Exception as exc:  # noqa: BLE001 - no Cast, no network: Basil still starts

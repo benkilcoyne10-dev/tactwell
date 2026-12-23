@@ -11,7 +11,7 @@ from basil.cos.jobradar import JobRadar, listings, register_jobradar_tools
 from basil.skills.registry import ToolRegistry
 
 CHI = ZoneInfo("America/Chicago")
-REAL = {"title": "Part-time strength coach", "employer": "Springfield YMCA", "url": "https://example.org/jobs/1/"}
+REAL = {"title": "Part-time strength coach", "employer": "Springfield Gymco", "url": "https://example.org/jobs/1/"}
 MADE_UP = {"title": "Head coach", "employer": "Nobody", "url": "https://example.org/jobs/999"}
 
 
@@ -68,7 +68,7 @@ async def test_one_search_a_week_and_a_listing_is_told_once() -> None:
     await r.check()
     await r.check()  # same week
     assert len(calls) == 1 and calls[0]["tools"][0]["max_uses"] == 1  # type: ignore[index]
-    assert len(said) == 1 and "Springfield YMCA" in said[0]
+    assert len(said) == 1 and "Springfield Gymco" in said[0]
     assert r.heads_up()[0]["url"] == REAL["url"] and r.status()["cost_a_month"] == 0.09
     r.clock.t += timedelta(days=7)
     await r.check()  # the same listing next week: searched, not told again

@@ -1,10 +1,10 @@
 """What-if engine: two (or more) options side by side, from the user's own numbers.
 
-"Acmeco 2nd shift" against "YMCA plus coaching": for each option the user gives the hours, the pay, the shift, the
+"Acmeco 2nd shift" against "Gymco plus coaching": for each option the user gives the hours, the pay, the shift, the
 commute and any coaching hours, and Basil works out the same rows for every option: hours a week it takes,
 income a month (arithmetic on his numbers, before taxes: facts, never advice), when he'd wake and go to bed,
 how many training days fit, and the hours a week left for his missions next to what he actually put into them
-this week. Plain code, no model call. Options are kept by name so "compare Acmeco and YMCA" works later.
+this week. Plain code, no model call. Options are kept by name so "compare Acmeco and Gymco" works later.
 
 Nothing here recommends: the card shows the numbers and the differences, and the choice stays the user's.
 """

@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -177,6 +179,22 @@ def test_spawn_restart_starts_the_restart_line(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setattr(updates.subprocess, "Popen", popen)
     updates.spawn_restart(tmp_path)
     assert len(started) == 1 and started[0][-2] == "-Command" and "launch.ps1" in started[0][-1]
+
+
+@pytest.mark.real_powershell  # its launch.ps1 is this test's own one line, in tmp_path
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell")
+def test_restart_really_runs_launch_ps1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "it's here"
+    (root / "installer").mkdir(parents=True)
+    (root / "installer" / "launch.ps1").write_text("Set-Content (Join-Path $PSScriptRoot 'ran.txt') ran", encoding="ascii")
+    with monkeypatch.context() as m:  # processes that are gone already
+        m.setattr(updates.os, "getpid", lambda: 999_999_996)
+        m.setattr(updates.os, "getppid", lambda: 999_999_992)
+        updates.spawn_restart(root)
+    ran, end = root / "installer" / "ran.txt", time.monotonic() + 60
+    while not ran.exists() and time.monotonic() < end:
+        time.sleep(0.2)
+    assert ran.exists()
 
 
 # ------------------------------------------------------------------ check() and its state

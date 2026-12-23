@@ -115,7 +115,7 @@ def parse_runsignup(text: str) -> list[dict[str, Any]]:
 
 
 # a local town, county or park can share its name with a kind of race: those aren't races
-_PLACE = re.compile(L(r"\bmarathon(?= city| county| park|,? fr\b)"), re.I)
+_PLACE = re.compile(L(r"\brunville(?= city| county| park|,? fr\b)"), re.I)
 
 
 def match(event: dict[str, Any]) -> tuple[str, str] | None:

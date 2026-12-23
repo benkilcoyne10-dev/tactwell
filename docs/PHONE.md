@@ -37,7 +37,7 @@ It needs Tailscale installed and signed in on both the PC and the phone, with Ma
 on for your Tailscale account. The button tells you which of these is missing; it can't do them for you.
 
 1. Install Tailscale on the phone (App Store or Google Play), sign in and turn it on.
-2. In Tactwell on the PC, open **Connections**, **This phone**, and press **Connect a phone**.
+2. In Tactwell on the PC, open **Settings**, **This phone**, and press **Connect a phone**.
 3. If it asks for something, do that one thing and press **Connect again**:
    - **Install Tailscale**: get it for the PC from tailscale.com/download and sign in with the same account as the
      phone.
@@ -50,7 +50,7 @@ on for your Tailscale account. The button tells you which of these is missing; i
 What the button does for you: if no API token is set, it makes one and keeps it sealed in Tactwell's database (it
 never edits `.env`; a token you put in `.env` always wins). It runs `tailscale serve --bg 8765`, never `funnel`.
 Each press that reaches the QR code gives that phone its own key. If the phone is lost, revoke that key under
-Systems, Device keys. The button only works on the PC itself.
+**Assistant**, **Systems**, **Device keys**. The button only works on the PC itself.
 
 ### If the button doesn't work
 
@@ -97,4 +97,5 @@ on your Wi-Fi, and the table above shows what you lose. Do not forward this port
 
 ## Lost phone
 
-Systems, Device keys: give each phone its own key, then revoke that one if it goes missing.
+On the PC, open **Assistant**, **Systems**, **Device keys** and revoke that phone's key. Connect a phone gives each phone its
+own, so the others keep working.

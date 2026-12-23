@@ -1487,7 +1487,7 @@ class Corrections:
             turn.follows = last  # kept as the request to come back to
             return turn
         if last is not None and not last.touchy and not turn.touchy:
-            fix = read_fix(turn.heard, last.heard)
+            fix = None if self._asks_else(turn.heard, last) else read_fix(turn.heard, last.heard)
             if fix is not None and (not is_command(bare) or fix.marked and (
                     _LEAD.match(bare) or self._echo(last.heard, fix, ""))):
                 if await self._is_fix(last, fix) and await self._put_right(turn, last, fix):
@@ -1623,6 +1623,17 @@ class Corrections:
             return last.failed or heard_as or bool(set(stems(right)) & (set(stems(last.heard)) | used)) or bool(self._echo(last.heard, fix, right))
         return last.domain in AREAS and any(len(p.split()) <= 3 and sounds_like(p, self._slot(last.heard, "", p) or "-")
                                             for p in fix.meant)
+
+    def _asks_else(self, text: str, last: Turn) -> bool:
+        """"Why is the sky blue? One sentence." after a request about something else: a question of its own, and no
+        "not that" about the last one ("a fan? the heater" and "where'd 135 come from? ..." are about the last one)."""
+        asked = re.match(r"\W*([^.!?]+)\?", text)
+        if not asked or not _QUESTION.match(asked[1]) or len(asked[1].split()) < 4:
+            return False
+        if re.search(r"\b(?:you|that)\b", asked[1], re.I) and any(map(is_command, re.split(r"[.!?]+\s+", text[asked.end():]))):
+            return False  # "did you just write that down? ... switch the kitchen radio on"
+        about = f"{last.heard} {self._used(last)} {last.reply}"
+        return not set(stems(asked[1])) & set(stems(about)) and not set(figures(asked[1])) & set(figures(about))
 
     @staticmethod
     async def _asks_anew(text: str) -> bool:

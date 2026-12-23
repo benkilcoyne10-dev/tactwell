@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 
 CAL_TIMEOUT_S = 8.0
 AREA = {"coaching": "Coaching", L("maple-ave"): "Home", "strength": "Training"}
-WORK = re.compile(L(r"\b(?:work|shift|acmeco|ymca|job|interview|meeting with (?:hr|recruiter)|onboarding call)\b"), re.I)
+WORK = re.compile(L(r"\b(?:work|shift|acmeco|gymco|job|interview|meeting with (?:hr|recruiter)|onboarding call)\b"), re.I)
 FAMILY = re.compile(own("weekwent.family", r"\b(?:mom|dad|family|sister|brother|date night)\b"), re.I)
 _ASK = re.compile(r"^(?:basil[, ]+)?(?:where (?:did|has) (?:my|the) week go(?:ne)?|where's (?:my|the) week gone|"
                   r"(?:my )?week in hours|hours by area(?: this week)?|how did i spend (?:my|the|this) week)\??$")

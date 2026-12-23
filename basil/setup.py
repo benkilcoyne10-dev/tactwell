@@ -317,7 +317,7 @@ async def checklist(app: Any) -> dict[str, Any]:
                        "In a terminal in the basil folder: .venv\\Scripts\\python -m basil set-pin --write .env"))
     steps.append(_step("autonomy", "What Basil does on its own with real devices",
                        "done" if s.effective_autonomy != "act" or s.hardware_mode != "live" else "warn",
-                       f"BASIL_AUTONOMY={s.autonomy} (with real hardware: {'suggest' if s.autonomy == 'auto' else s.autonomy})",
+                       f"The AUTONOMY line in .env is {s.autonomy} (with real hardware: {'suggest' if s.autonomy == 'auto' else s.autonomy})",
                        "'auto' suggests instead of acting once HARDWARE_MODE=live, which is the safe default."))
     cams = len(s.rtsp_cameras) + (1 if s.frigate_url else 0) + ha_cams
     steps.append(_step("cameras", "Cameras", "done" if cams else "todo",

@@ -8,7 +8,7 @@ import math
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 
 FALLBACK_RISE, FALLBACK_SET = time(7, 0), time(18, 0)  # when the location isn't set
-FALLBACK_TEXT = "Your town isn't set (BASIL_WEATHER_LAT and BASIL_WEATHER_LON), so dark means 6 PM to 7 AM."
+FALLBACK_TEXT = "Your town isn't set, so dark means 6 PM to 7 AM."
 
 
 def _minutes_utc(day: date, lat: float, lon: float, rising: bool) -> float | None:

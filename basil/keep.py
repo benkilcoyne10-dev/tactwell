@@ -141,7 +141,7 @@ class Keep:
                        where=" and ".join(str(f) for f in self._folders(key)))
             return row
         table = spec["table"]
-        row["where"] = f"{self.db_path} → table {table}"
+        row["where"] = f"This PC's database, table {table}"
         if not self._exists(table):
             return row
         t = spec.get("time")

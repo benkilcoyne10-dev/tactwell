@@ -30,7 +30,8 @@ def test_installer_files_are_filled_in_and_plain():
 def test_installer_never_touches_windows_settings_or_fetches_scripts():
     banned = re.compile(r"Set-ExecutionPolicy|Set-MpPreference|NetFirewallRule|\breg\s+add\b|schtasks|Unblock-File|"
                         r"Invoke-Expression|\biex\b|Invoke-WebRequest|DownloadFile|DownloadString|Start-BitsTransfer|"
-                        r"RunAs\b|HKLM:", re.I)
+                        r"RunAs\b|(?<!Get-ItemProperty ')HKLM:", re.I)  # reading whether UAC is on is fine, any other use isn't
+    assert banned.search("Set-ItemProperty 'HKLM:\\x'") and banned.search("Remove-ItemProperty 'HKLM:\\x'")
     for path in FILES:
         assert not banned.search(path.read_text(encoding="utf-8")), path.name
 
@@ -56,7 +57,7 @@ def test_release_builder_parses_and_ships_the_documents():
     src = text("scripts/build_release.py")
     ast.parse(src)
     assert 'PY_TAG = "314"' in src and '"3.11' not in src
-    for rel in ("NOTICE.md", "PRIVACY.md", "CHANGELOG.md", "LICENSE"):
+    for rel in ("NOTICE.md", "docs/PRIVACY.md", "CHANGELOG.md", "LICENSE"):
         assert f'"{rel}"' in src and (ROOT / rel).is_file()
     assert tomllib.loads(text("pyproject.toml"))["project"]["dependencies"]
 

@@ -37,7 +37,7 @@ a microphone, speakers or real smart-home devices.
    The first run takes a few minutes. It makes a `.venv` folder, installs Tactwell into it, copies `.env.example` to
    `.env`, builds the screens, prints a short health report (`basil doctor`) and starts the server. Warnings in that
    report about a missing API key, PIN or voice are normal on a first run.
-3. Open **http://127.0.0.1:8765** in your browser. Tactwell asks what to call you, then offers a demo house.
+3. Open **http://127.0.0.1:8765** in your browser. Tactwell asks you to name your assistant, then offers a demo house.
 4. To stop it, press Ctrl+C in the terminal. Run `./start.sh` again to start it; later starts skip the setup.
 
 To use another Python, name it: `PYTHON=python3.12 ./start.sh`.

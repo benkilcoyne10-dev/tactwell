@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post } from "../api";
+import { joinSorted } from "../braindump";
 import { encodeWav } from "../lib";
 import { describeMicError, openMic, type Mic } from "../recorder";
 import Icon from "./Icon";
@@ -48,7 +49,7 @@ export default function BrainDump({ openNow = false, first = "" }: { openNow?: b
     setPhase("sorting"); setErr("");
     try {
       const out = await api<Sorted>("/api/braindump/sort", init);
-      setSorted(out); setPhase("review");
+      setSorted((s) => joinSorted(s, out)); setPhase("review");
     } catch (e) {
       setErr((e as Error).message || "Couldn't sort that"); setPhase("idle");
     }

@@ -38,6 +38,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from .brand import said
 from .claude_inbox import (MAX_SUMMARY, OPEN, WINDOW_END, WINDOW_START, ClaudeInbox, builder_brief, clean,
                            short_name)
 
@@ -414,6 +415,7 @@ class DaytimeRuns:
 
 # ---------------------------------------------------------------------- scripts/claude_run.py
 def _print(text: str) -> None:
+    text = said(text)
     try:
         print(text, flush=True)
     except UnicodeEncodeError:

@@ -127,7 +127,7 @@ class OfferBuilder:
                         + f" (the goals of the {ev['clients']} people on your client board).")
             a_src = "your data"
         else:
-            audience = "Who you coach, in your words: [the people you want to coach, e.g. veterans, youth athletes, YMCA members]."
+            audience = "Who you coach, in your words: [the people you want to coach, e.g. veterans, youth athletes, gym members]."
             a_src = "starting point"
         if ev["his_words"]:
             audience += " You've said: " + " / ".join(f"\"{w}\"" for w in ev["his_words"][:2])

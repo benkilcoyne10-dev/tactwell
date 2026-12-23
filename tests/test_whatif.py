@@ -9,8 +9,8 @@ from basil.cos.whatif import WhatIf, clean, clock, compare, figure, register_wha
 
 SECOND = {"name": "Acmeco 2nd shift", "work_hours_week": 40, "work_days_week": 5, "pay_per_hour": 24,
           "commute_min": 20, "shift": "2:30pm-11pm"}
-YMCA = {"name": "YMCA plus coaching", "work_hours_week": 30, "work_days_week": 5, "pay_per_hour": 16,
-        "commute_min": 10, "shift": "6:00-12:00", "coaching_hours_week": 6, "coaching_rate": 50}
+GYMCO = {"name": "Gymco plus coaching", "work_hours_week": 30, "work_days_week": 5, "pay_per_hour": 16,
+         "commute_min": 10, "shift": "6:00-12:00", "coaching_hours_week": 6, "coaching_rate": 50}
 
 
 def test_shifts_and_clock_times() -> None:
@@ -39,13 +39,13 @@ def test_a_tight_turnaround_shows_short_sleep() -> None:
 
 
 def test_compare_is_facts_never_a_pick() -> None:
-    out = compare([SECOND, YMCA], mission_hours_now=12)
+    out = compare([SECOND, GYMCO], mission_hours_now=12)
     labels = [r["label"] for r in out["rows"]]
     assert labels[:2] == ["Hours a week it takes", "Income a month, before taxes"]
     income = next(r for r in out["rows"] if r["key"] == "income_month")["values"]
     assert income == [4160, round((30 * 16 + 6 * 50) * 52 / 12)]
     text = " ".join(out["facts"]) + out["note"]
-    assert "Acmeco 2nd shift: $780 more income a month, before taxes than YMCA plus coaching." in out["facts"]
+    assert "Acmeco 2nd shift: $780 more income a month, before taxes than Gymco plus coaching." in out["facts"]
     assert not re.search(r"\b(should|recommend|better|best|invest|advise)\b", text, re.I)
     assert out["options"][0]["missions_this_week"] == 12
 
@@ -69,9 +69,9 @@ class FakeHours:
 async def test_saved_options_compare_by_name_with_this_weeks_mission_hours(db) -> None:  # type: ignore[no-untyped-def]
     engine = WhatIf(db, FakeHours())
     engine.save(SECOND)
-    engine.save(YMCA)
-    out = await engine.compare(["acmeco", "YMCA plus coaching"])
-    assert [o["name"] for o in out["options"]] == ["Acmeco 2nd shift", "YMCA plus coaching"]
+    engine.save(GYMCO)
+    out = await engine.compare(["acmeco", "Gymco plus coaching"])
+    assert [o["name"] for o in out["options"]] == ["Acmeco 2nd shift", "Gymco plus coaching"]
     assert out["options"][0]["missions_this_week"] == 7.5
     with pytest.raises(ValueError, match="no saved option"):
         engine.resolve(["Walmart"])
@@ -113,7 +113,7 @@ async def test_engine_reads_real_garmin_nights_and_ignores_demo(db) -> None:  # 
     db.execute("INSERT INTO health_daily(date, sleep_hours, source) VALUES(?,?,?)", ("2026-11-29", 11.0, "demo"))
     basis = engine.sleep_basis()
     assert basis["from_garmin"] and basis["target"] == 6.5 and "10 real Garmin nights" in basis["label"]
-    out = await engine.compare([SECOND, YMCA])
+    out = await engine.compare([SECOND, GYMCO])
     assert out["options"][0]["sleep_hours"] == 6.5
 
 
@@ -124,7 +124,7 @@ async def test_what_if_tool(db) -> None:  # type: ignore[no-untyped-def]
     register_whatif_tools(registry, WhatIf(db))
     tool = registry.get("what_if")
     await tool.handler({"action": "save", "option": SECOND}, None)
-    await tool.handler({"action": "save", "option": YMCA}, None)
+    await tool.handler({"action": "save", "option": GYMCO}, None)
     assert len((await tool.handler({"action": "list"}, None))["saved"]) == 2
     out = await tool.handler({"action": "compare"}, None)  # no names: the saved ones
     assert len(out["options"]) == 2 and "missions_this_week" not in out["options"][0]

@@ -80,7 +80,7 @@ class LocalBrain:
             return cls()
         if not Path(path).is_dir():
             brain = cls(name=Path(path).name)
-            brain.error = "BASIL_LOCAL_MODEL folder not found"
+            brain.error = "the local model's folder was not found"
             return brain
         try:
             wait = float(env.get("BASIL_LOCAL_TIMEOUT_S") or 8.0)

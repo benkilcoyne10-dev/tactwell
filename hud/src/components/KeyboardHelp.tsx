@@ -1,3 +1,4 @@
+import { CHAT_LABEL } from "../brand";
 import { GO_KEYS } from "../lib";
 import Sheet from "./Sheet";
 
@@ -24,7 +25,7 @@ export default function KeyboardHelp({ open, onClose, core }: { open: boolean; o
         <section>
           <div className="deck-eyebrow mb-2">Go to: <Key k="g" /> then</div>
           <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-            {pages.map(([k, [, label]]) => <li key={k} className="flex items-center gap-2"><Key k={k} /><span className="text-dim">{label}</span></li>)}
+            {pages.map(([k, [, label]]) => <li key={k} className="flex items-center gap-2"><Key k={k} /><span className="text-dim">{label === "Basil" ? CHAT_LABEL : label}</span></li>)}
           </ul>
         </section>
       </div>

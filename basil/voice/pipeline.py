@@ -37,6 +37,7 @@ DETACH_ANSWER: ContextVar[bool] = ContextVar("basil_detach_answer", default=Fals
 CALLED: ContextVar[bool] = ContextVar("basil_called", default=False)
 
 from ..brain import claims
+from ..brain.backup import LocalTrouble
 from ..timewords import bare_time, normalize_times
 from . import earcons, othervoice, voiceprint
 from ..events import EventBus
@@ -1118,7 +1119,8 @@ class VoicePipeline:
                     await streamer.finish()
                 log.exception("brain failed on a voice turn")
                 measuring.note("chat", "failure")
-                reply = "I hit a snag with that. Check the console for details." if self.brain.available \
+                reply = str(exc) if isinstance(exc, LocalTrouble) else \
+                    "I hit a snag with that. Check the console for details." if self.brain.available \
                     else ("I can't answer that without a working AI model. Timers, reminders, tasks and the time "
                           "still work. On the PC, add an API key under Assistant, then Settings, or see the setup guide for a free local model.")
                 await self.bus.publish("voice.error", {"room": room, "error": f"{type(exc).__name__}: {exc}"})

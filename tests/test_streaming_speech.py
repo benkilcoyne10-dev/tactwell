@@ -166,6 +166,8 @@ async def test_pipeline_streams_voice_replies(monkeypatch):
 
         async def ask(self, text, session, source, room):
             await bus.publish("brain.turn_start", {"session": session, "text": text})
+            await bus.publish("brain.tool_end", {"session": session, "name": "set_light", "ok": True,
+                                                 "result": {"room": "kitchen", "on": True}})
             await _stream(bus, session, "The kitchen light is on now. Anything else?")
             return SimpleNamespace(text="The kitchen light is on now. Anything else?")
 

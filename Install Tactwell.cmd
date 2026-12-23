@@ -10,6 +10,8 @@ if not exist "%PS%" (echo Windows PowerShell was not found on this PC. & pause &
 "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer\install.ps1" %*
 set "RC=%ERRORLEVEL%"
 echo.
+rem started by a double-click and all went well: close, so this window is not in front of the opened app
+if "%RC%"=="0" if "%~1"=="" exit /b 0
 if "%RC%"=="0" (echo Done.) else (echo Stopped. Read the message above.)
 pause
 exit /b %RC%

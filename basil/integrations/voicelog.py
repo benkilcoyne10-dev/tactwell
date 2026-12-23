@@ -21,7 +21,7 @@ from aiohttp import web
 
 from ..cos.lifts import name_variants, norm_exercise
 from ..cos.strengthtargets import e1rm
-from .fitlog import CANT_READ, CARDIO, describe, parse_workout, spell_to_digits
+from .fitlog import CANT_READ, CARDIO, describe, parse_workout, spell_to_digits, uneven_sets
 
 ENV = "BASIL_TRAINING_LOG"
 VOICE_WINDOW_S = 180  # "yes" only answers a draft this fresh; after that it is a tap on the Gym page
@@ -62,6 +62,7 @@ _WEIGHT_REPS_SETS = re.compile(rf"{_NUM}{_UNIT}\s+(?:for|x)\s+(\d{{1,3}})(?:\s*r
                                r"\s*sets?$")
 _SAID_LOG = re.compile(r"^(?:log|logged|i did|i hit|i just did|just did|add)\b", re.I)
 _YES = re.compile(r"(?:yes|yeah|yep|yup|correct|confirm|save it|log it|that's right|looks good|yes,? (?:save|log) it)", re.I)
+_UNDO = re.compile(r"(?:undo|scratch|take back|remove|delete) (?:that|the|my)(?: last)? (?:set|lift)", re.I)
 _NO = re.compile(r"(?:no|nope|cancel(?: that| it)?|never ?mind|scratch that|drop it|don't (?:save|log) (?:it|that))", re.I)
 
 
@@ -114,6 +115,9 @@ def spoken(entry: dict[str, Any]) -> str:
     if entry["kind"] != "strength":
         return describe(entry)
     sets, reps, weight = int(entry.get("sets") or 1), int(entry["reps"]), float(entry.get("weight_lb") or 0)
+    if several := entry.get("reps_list"):
+        count = f"{', '.join(map(str, several[:-1]))} and {several[-1]}" if len(several) > 1 else f"{several[0]} reps"
+        return f"{entry['exercise']}, {count}" + (f" at {_g(weight)} pounds" if weight else "")
     count = f"{sets} sets of {reps}" if sets > 1 else f"{reps} rep{'' if reps == 1 else 's'}"
     return f"{entry['exercise']}, {count}" + (f" at {_g(weight)} pounds" if weight else "")
 
@@ -134,6 +138,7 @@ class WorkoutDrafts:
         self.last: dict[str, Any] | None = None  # what the last confirm saved, for the Gym page
         self._ids = itertools.count(1)
         self._rest_id: int | None = None
+        self.plan: Any = None  # cos/trainplan.TrainingPlan: names, weights and rest from the plan, and what comes next
 
     def on(self) -> bool:
         return enabled()
@@ -152,15 +157,39 @@ class WorkoutDrafts:
         """Keep an entry as a draft. Saves nothing. The answer has the same shape WorkoutLog.log gives."""
         entry = dict(entry)
         if entry["kind"] == "strength":
-            entry["exercise"] = filed_as(entry["exercise"])
-        draft = {"id": next(self._ids), "at": self.clock.now().timestamp(), "entry": entry, "text": spoken(entry)}
+            entry = self._planned(entry)
+            if entry.get("weight_lb") is None:
+                return {"logged": False, "heard": heard, "say": f"What weight was that {entry['exercise']}? Say it like \"{entry['exercise']} 40 for 8, 8, 7\". "
+                                                               "Nothing is saved yet."}
+        draft = {"id": next(self._ids), "at": self.clock.now().timestamp(), "entry": entry, "text": self._text(entry)}
         self.items = [*self.items, draft][-KEEP:]
         self._tell("gym.draft")
         return {"logged": False, "draft": draft["id"], "heard": heard or entry.get("raw", ""),
-                "say": f"I heard {draft['text']}. Nothing is saved yet. Say yes to save it, or change it on the Gym page."}
+                "say": f"I heard {draft['text']}. Nothing is saved yet. Say yes to save it, or change it on the Workouts page."}
+
+    @staticmethod
+    def _text(entry: dict[str, Any]) -> str:
+        return (f"{entry['client']}: " if entry.get("client") else "") + spoken(entry)
+
+    def _planned(self, entry: dict[str, Any]) -> dict[str, Any]:
+        """The lift under its name in the plan, with the plan's weight when none was said. A set of the person the user coaches
+        only counts for them when they were named."""
+        found = self.plan.lift(entry["exercise"]) if self.plan is not None else None
+        if found is None or found[1] != entry.get("client", ""):
+            return {**entry, "exercise": filed_as(entry["exercise"])}
+        weight = entry.get("weight_lb") or self.plan.weight(found[0])
+        return {**entry, "exercise": found[0], "weight_lb": weight}
+
+    def _read(self, text: str) -> dict[str, Any] | None:
+        """``read``, which also knows whose set it is and takes "bench 5, 5, 4" when the plan has the weight."""
+        client, line = self.plan.whose(text) if self.plan is not None else ("", text)
+        entry = read(line)
+        if entry is None and self.plan is not None and (entry := uneven_sets(line)) and self.plan.lift(entry["exercise"]) is None:
+            entry = None
+        return {**entry, "raw": " ".join(str(text).split()), **({"client": client} if client else {})} if entry else None
 
     def propose(self, text: str) -> dict[str, Any]:
-        entry = read(text)
+        entry = self._read(text)
         if entry is None:
             heard = " ".join(str(text).split())[:160]
             return {"logged": False, "heard": heard, "say": f'I heard "{heard}" and couldn\'t read a workout in it. '
@@ -222,21 +251,50 @@ class WorkoutDrafts:
                 for key, kind in (("sets", int), ("reps", int), ("weight_lb", float)):
                     if changes.get(key) not in (None, ""):
                         entry[key] = kind(changes[key])
+                if changes.get("sets") not in (None, "") or changes.get("reps") not in (None, ""):
+                    entry.pop("reps_list", None)  # the sets are all alike again
             except (TypeError, ValueError):
                 return {"logged": False, "say": "Sets, reps and weight need to be numbers. Nothing was saved."}
-        before = self.best(entry["exercise"]) if strength else None
-        result = self.workouts.save(entry, entry.get("raw", ""), "voice")
+        result = self._save(entry)
+        if result.get("logged"):
+            self.items = [d for d in self.items if d is not draft]
+        return result
+
+    def save_now(self, exercise: str, weight: Any, reps: Any) -> dict[str, Any]:
+        """A lift of the plan with the numbers typed beside it on the page: the tap is the yes. Raises ValueError."""
+        found = self.plan.lift(exercise)
+        if found is None:
+            return {"logged": False, "say": "That lift isn't in the plan. Nothing was saved."}
+        counts = [int(n) for n in re.split(r"[\s,/-]+", str(reps or "").strip(" ,")) if n]
+        load = float(weight) if weight not in (None, "") else self.plan.weight(found[0])
+        if not counts or load is None:
+            return {"logged": False, "say": "Reps are missing. Nothing was saved." if not counts else "The weight is missing. Nothing was saved."}
+        return self._save({"kind": "strength", "exercise": found[0], "sets": len(counts), "reps": max(counts), "reps_list": counts,
+                           "weight_lb": load, "distance_m": None, "duration_s": None, "said": "", "raw": "", "client": found[1]})
+
+    def _save(self, entry: dict[str, Any]) -> dict[str, Any]:
+        strength, client = entry["kind"] == "strength", entry.get("client", "")
+        before = self.best(entry["exercise"]) if strength and not client else None
+        if client:
+            try:
+                self.plan.add(entry["exercise"], float(entry["weight_lb"] or 0), entry.get("reps_list") or [int(entry["reps"])] * int(entry["sets"] or 1))
+            except ValueError as exc:
+                return {"logged": False, "say": f"Not logged: {exc}."}
+            result: dict[str, Any] = {"logged": True}
+        else:
+            result = self.workouts.save(entry, entry.get("raw", ""), "voice")
         if not result.get("logged"):
             return result
-        self.items = [d for d in self.items if d is not draft]
-        record = self._record(before, entry) if strength else None
+        record = self._record(before, entry) if strength and not client else None
         rest = self._rest(entry) if strength else 0
-        say = f"Saved: {spoken(entry)}."
+        say = f"Saved for {client}: {spoken(entry)}." if client else f"Saved: {spoken(entry)}."
         if record and record["new"]:
             say += " " + record["text"]
         if rest:
             say += f" Rest timer: {_span(rest)}."
-        self.last = {"text": spoken(entry), "record": record, "rest_s": rest, "at": self.clock.now().timestamp()}
+        if strength and self.plan is not None and (after := self.plan.after(entry["exercise"], client)):
+            say += " " + after
+        self.last = {"text": self._text(entry), "record": record, "rest_s": rest, "at": self.clock.now().timestamp()}
         self._tell("gym.set")
         return {**result, "say": say, "record": record, "rest_s": rest}
 
@@ -259,6 +317,8 @@ class WorkoutDrafts:
         if self.reminders is None:
             return 0
         seconds = REST_HEAVY_S if entry.get("weight_lb") and int(entry["reps"]) <= 6 else REST_S
+        if self.plan is not None:
+            seconds = self.plan.rest(entry["exercise"]) or seconds
         if self._rest_id is not None:
             self.reminders.cancel(self._rest_id)
         row = self.reminders.add(REST_LABEL, self.clock.now() + timedelta(seconds=seconds), kind="timer")
@@ -276,8 +336,11 @@ class WorkoutDrafts:
         if fresh and _NO.fullmatch(q):
             self.discard(fresh["id"])
             return "Dropped. Nothing was saved.", "workout_log"
-        entry = read(q)
-        if entry is None or not _sure(q, entry):
+        if _UNDO.fullmatch(q):
+            return self.workouts.undo_last()["say"], "undo_workout"
+        entry = self._read(q)
+        if entry is None or not (_sure(q, entry) or entry.get("client") or (
+                entry["kind"] == "strength" and self.plan is not None and self.plan.lift(entry["exercise"]))):
             return None
         return self.hold(entry, entry["raw"][:160])["say"], "workout_log"
 
@@ -292,6 +355,10 @@ class WorkoutDrafts:
 def install(app: web.Application, basil: Any) -> None:
     """The Gym page's routes. Always there; each one answers "off" until the switch is on."""
     drafts: WorkoutDrafts = basil.workout_drafts
+    if drafts.plan is not None:
+        from ..cos.trainplan import install as install_plan
+
+        install_plan(app, drafts.plan, drafts)
 
     def _json(data: Any, status: int = 200) -> web.Response:
         return web.json_response(data, status=status)

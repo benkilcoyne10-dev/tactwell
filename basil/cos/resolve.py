@@ -1,6 +1,6 @@
 """'I already did that': close a topic everywhere at once (the owner, Dec 11).
 
-The user had their license and their car for weeks while Basil still asked about the DMV and rides to Minnesota. The plan,
+The user had their license and their car for weeks while Basil still asked about the DMV and rides to another state. The plan,
 the license chain, an open loop, curiosity questions, mind-map cards and memories each kept their own copy of the
 old to-do, and nothing closed them together. ``resolve_topic`` does: from a few words for the thing ("car", "DMV",
 "state license") and the user's own words, it marks matching plan steps and chain steps done (a later chain step
@@ -144,7 +144,7 @@ def register_resolve_tools(registry: Any, resolver: Resolver) -> None:
         "\"the DMV is done\"), or that you keep repeating yourself about it: close it everywhere at once. Marks "
         "matching plan and chain steps done, closes matching open loops, skips matching curiosity questions, "
         "archives matching mind-map cards and retires matching not-yet memories. topics: 1-6 short names for the thing "
-        "(e.g. [\"car\", \"rides to Minnesota\"]); said: the user's words.",
+        "(e.g. [\"car\", \"rides to the airport\"]); said: the user's words.",
         obj_schema({"topics": {"type": "array", "items": {"type": "string", "minLength": 2}, "minItems": 1,
                                "maxItems": 6},
                     "said": {"type": "string"}}, ["topics", "said"]), resolve_topic, category="memory"))

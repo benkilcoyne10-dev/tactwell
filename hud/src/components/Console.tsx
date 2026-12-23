@@ -28,6 +28,7 @@ function followTone() {
 }
 import { CLIENT_ID, listVoices, ownsAudio, pickVoice, STATION, VOICE_KEY, type Basil } from "../useBasil";
 import Icon from "./Icon";
+import { openModelSetup } from "./Sections";
 import ActionCards from "./ActionCards";
 import AnswerCards from "./AnswerCards";
 import SourceChips from "./SourceChips";
@@ -669,6 +670,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
                   <AnswerCards actions={m.actions} simulated={basil.state?.hardware === "simulator"} />
                 )}
                 {!m.streaming && m.actions && m.actions.length > 0 && <SourceChips actions={m.actions} />}
+                {m.setup && <button type="button" className="btn btn-primary mt-2 block text-[13px]" onClick={openModelSetup}>Set up the free model</button>}
                 {m.engine === "local" && (
                   <span className="mt-1 block text-[10.5px] text-faint" title={`Answered by the local model on ${NAME}'s own hardware, not Claude`}>
                     {NAME}'s own model
@@ -717,7 +719,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
 
       {/* composer */}
       <div className="relative border-t border-edge p-3">
-        <Suspense fallback={null}><Guide input={inputRef} listening={orb === "listening"} /></Suspense>
+        <Suspense fallback={null}><Guide input={inputRef} listening={orb === "listening"} hold={!basil.state || !!basil.state.needs_name} /></Suspense>
         {micError && <p className="px-2 pb-2 text-xs text-warn">{micError}</p>}
         {appNote && <p className="px-2 pb-2 text-xs text-dim" aria-live="polite">{appNote}</p>}
         {shared && (

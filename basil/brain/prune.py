@@ -88,6 +88,7 @@ _MORE_CUES: dict[tuple[str, ...], tuple[str, ...]] = {
      "pullups", "pushups", "lifted"): ("log_set", "lift_history", "lift_next"),
     ("pr", "max", "heaviest", "best"): ("lift_history", "strength_targets"),
     ("ran", "jogged", "mile", "miles", "5k", "10k", "plank", "workout", "rowed", "biked", "swam"): ("log_workout",),
+    ("plan", "program", "session", "exercise", "exercises", "swap", "cleared"): ("training_plan",),
     ("weigh", "weighed", "weight", "pounds", "lbs", "scale"): ("log_weight",),
     ("ate", "eat", "eaten", "breakfast", "lunch", "dinner", "snack", "calories", "protein", "meal",
      "food"): ("log_food",),

@@ -21,6 +21,7 @@ from typing import Any, Callable
 from .conflicts import split_calendar
 from .followup import followups
 from .inbox import _sender
+from .ownwork import can_undo
 
 log = logging.getLogger(__name__)
 
@@ -123,7 +124,8 @@ class Handled:
         own = [d for d in (self.ladder.done() if self.ladder is not None else [])
                if str(d.get("at", ""))[:10] == today and d["text"] not in titles]
         return {"items": items[:6], "more": max(0, len(items) - 6),
-                "own": [{"text": d["text"], "undo_id": d.get("undo_id")} for d in own[:4]]}
+                "own": [{"text": d["text"], "undo_id": d["undo_id"] if can_undo(self.db, d.get("undo_id"), self._time()) else None}
+                        for d in own[:4]]}
 
     # ------------------------------------------------------------------ the work
     async def run(self) -> int:

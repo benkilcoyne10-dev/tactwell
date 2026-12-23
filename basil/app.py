@@ -13,6 +13,7 @@ import importlib.util
 import json
 import logging
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -73,6 +74,18 @@ NO_MODEL_REPLY = ("I can't answer that without an AI model. Without one I can st
                   "tasks and tell you the time, and the screens work. For conversation, open Settings and press "
                   "Check under \"Runs on this PC\" to start the free model on this PC, or paste an Anthropic API key "
                   "(paid, from console.anthropic.com) into the API key box there.")
+_HELLO = re.compile(r"\W*(?:hello|hi|hey|yo|good (?:morning|afternoon|evening))(?: there)?(?:\W+(?P<name>\w+(?: \w+)?))?\W*", re.I)
+NO_MODEL_HELLO = ("Hello! I'm {name}. I can already set timers and reminders, keep your tasks and tell you the time. "
+                  "To talk about anything else I need a model. A free one runs on this PC: \"Set up the free model\" "
+                  "takes you there.")
+
+
+def no_model_reply(text: str) -> str:
+    """A greeting gets one back, also with no model; anything else hears what still works."""
+    said = _HELLO.fullmatch(text)
+    named = (said["name"] or "").lower() if said else ""
+    hello = said and (not named or named in {"basil", assistant().lower()})  # heard() already put the assistant's name back to its first one
+    return NO_MODEL_HELLO.format(name=assistant()) if hello else NO_MODEL_REPLY
 
 
 # The private build has ``cos/_private.py``; the public export leaves it out (scripts/private_modules.py).
@@ -1318,6 +1331,11 @@ class BasilApp:
         # off unless BASIL_TRAINING_LOG=on (read each time): a spoken workout is held until it is confirmed
         self.workout_drafts = WorkoutDrafts(self.workout_log, self.reminders, self.clock, self.bus)
         self.workout_log.drafts = self.lifts.drafts = self.workout_drafts
+        from .cos.trainplan import TrainingPlan, register_plan_tools
+
+        # a plan by week from a goal, with the next session taken from what was lifted; same switch as the voice log
+        self.training_plan = self.workout_drafts.plan = TrainingPlan(self.db, self.clock, self.workout_drafts.on)
+        register_plan_tools(self.registry, self.training_plan)
         self.briefing.training = self.workout_log  # the morning brief says what he trained yesterday
         from .cos.strengthtargets import StrengthTargets, register_strength_target_tools
 
@@ -1703,7 +1721,7 @@ class BasilApp:
         self.missions.momentum = Momentum(self.db, self.clock, self.leading, self.focus)  # the cards' trend arrows
         from .cos.whatif import WhatIf, register_whatif_tools
 
-        # "Acmeco 2nd shift vs YMCA plus coaching": both options side by side from the user's numbers (facts, no pick)
+        # "Acmeco 2nd shift vs Gymco plus coaching": both options side by side from the user's numbers (facts, no pick)
         self.whatif = WhatIf(self.db, self.missionhours, self.clock)  # sleep rows aim at his usual Garmin night
         register_whatif_tools(self.registry, self.whatif)
         from .cos.captainslog import CaptainsLog
@@ -1975,6 +1993,7 @@ class BasilApp:
         self.player_notes.undo = self.undo
         self.instant.extras.append(self.player_notes.instant)  # "player note for Jake: ..."
         self.instant.extras.append(self.programs.instant)  # "build a 3 day program for Sam"
+        self.instant.extras.append(self.training_plan.instant)  # "what's my workout today?", "swap squats for leg press"
         from .cos.endofday import EndOfDay
 
         # "shut down my day": what got done, what's first tomorrow; only when asked
@@ -2053,7 +2072,7 @@ class BasilApp:
             if self.flags.is_on("23-lead-pipeline"):
                 from .cos.hold import PERSON as _lead_person, REQUEST_SOURCE as _lead_source
 
-                if _lead_source.get() in _lead_person:  # "talked to Mike at the YMCA about coaching, follow up Tuesday"
+                if _lead_source.get() in _lead_person:  # "talked to Mike at the gym about coaching, follow up Tuesday"
                     captured = self.pipeline.capture(text)
                     if captured:
                         return self.pipeline.spoken(captured)
@@ -3036,9 +3055,11 @@ class BasilApp:
                     reply = (f"Saved as a rule: \"{learned['rule']}\"." if learned["type"] == "rule" else
                              f"Forgotten: {learned['deleted']} item(s) about {learned['forgot']}.")
                 else:
-                    reply = NO_MODEL_REPLY
-                await self.bus.publish("brain.done", {"session": session, "text": reply, "offline": True})
-                return {"text": reply, "offline": True}
+                    reply = no_model_reply(text)
+                # "setup": the screen puts one button under it, to the free model on this PC
+                out = {"text": reply, "offline": True, **({} if learned else {"setup": "model"})}
+                await self.bus.publish("brain.done", {"session": session, **out})
+                return out
         try:
             reply = await self.brain.ask(text, session=session, source=source, room=room, images=images,
                                          outside="a shared item" if shared else "", words=words if shared else "",

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_container_without_time_zone_is_told_to_set_one():
     note = container_time_zone_note("", env={}, in_container=True)
-    assert "BASIL_TIMEZONE" in note and "UTC" in note
+    assert "TIMEZONE line" in note and "UTC" in note
 
 
 def test_no_note_when_a_zone_is_set_or_outside_a_container():
@@ -40,8 +40,8 @@ def test_the_app_tells_a_container_user_once_when_no_zone_is_set(settings, monke
     monkeypatch.delenv("TZ", raising=False)
     settings.timezone = ""  # the test profile file doesn't exist, so it names no zone either
     basil = BasilApp(settings, FakeAnthropic(), background=False, mcp_config={})
-    assert [n for n in basil.startup_notes if "BASIL_TIMEZONE" in n] == [container_time_zone_note("", {}, True)]
+    assert [n for n in basil.startup_notes if "TIMEZONE line" in n] == [container_time_zone_note("", {}, True)]
 
     settings.timezone = "America/Chicago"
     again = BasilApp(settings, FakeAnthropic(), background=False, mcp_config={})
-    assert not [n for n in again.startup_notes if "BASIL_TIMEZONE" in n]
+    assert not [n for n in again.startup_notes if "TIMEZONE line" in n]

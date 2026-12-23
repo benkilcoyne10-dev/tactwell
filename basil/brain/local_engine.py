@@ -392,8 +392,11 @@ FAILED = ("I couldn't do that: the local model's tool call didn't work, so I can
           "Try asking again in different words.")
 NOT_DONE = ("I didn't actually change anything: the local model answered without running the command. "
             "Try saying it again, a bit more plainly.")
+NO_LOCKS = "I didn't lock or unlock anything. The local model isn't allowed to work the locks."
 LOOK_AGAIN = ("<context>\nNothing has changed yet: you only looked. Call the tool that does what was asked. If there is "
               "none, say you can't do it.\n</context>")  # asked once a turn, never kept in the conversation
+LOOK_FURTHER = ("<context>\nNot all of that happened: no tool did part of what you just said. Call the tool for the part that "
+                "is left. If there is none, say you can't do it.\n</context>")
 NOT_FOLLOWED = "I didn't follow that. Say it all in one go, please?"
 _SILENT = re.compile(r"\[(?:silent|no reply)\]\.?", re.I)
 NOT_SET = ("I didn't set that. Say it again with the time and AM or PM, like \"remind me every day at 9 AM to take my "
@@ -840,10 +843,20 @@ class LocalEngine:
         ran: list[tuple[str, str]] = []  # (tool, its input) run so far this turn: trim_calls
         nudge: list[dict[str, Any]] = []  # a "done" after only looking, and LOOK_AGAIN: once a turn
 
-        def only_looked(text: str) -> bool:
-            asked = ctx.user_text or ""
-            return (bool(tool_calls) and any(c["ok"] for c in tool_calls) and claims.orders_change(asked)
-                    and not claims.backed(tool_calls, asked) and (bool(_CLAIMED.search(text)) or claims.claims_action(text)))
+        nothing = NOT_DONE  # what a turn that did nothing says instead of its claim
+        ordered = ctx.user_text or ""
+        if claims.go_ahead(ordered):  # "yes, do it": what that orders was said just before
+            ordered = said_when.earlier(convo.messages, 2) or ordered
+        if "set_lock" in ASKS_FIRST and {kind for _, kind in claims.wanted(ordered)} == {"lock"}:
+            nothing = NO_LOCKS  # it is never offered that tool: "try again" would send them round in circles
+
+        def not_proven(text: str) -> bool:
+            """It says something was done, or will be, that no tool of this turn did (brain/claims.py)."""
+            if claims.unbacked(text, tool_calls, ordered):
+                return True
+            return (any(c["ok"] for c in tool_calls) and claims.orders_change(ordered) and "already" not in text.lower()
+                    and not claims.backed(tool_calls, ordered) and not any(claims.waiting(c) for c in tool_calls)
+                    and bool(_CLAIMED.search(text)))
 
         for _ in range(MAX_ROUNDS):
             if firstsound.enabled():
@@ -881,9 +894,11 @@ class LocalEngine:
             # never an empty text block: this history is Claude's too, and its API refuses one on every later turn
             convo.messages.append({"role": "assistant", "content": blocks or [{"type": "text", "text": "(no answer)"}]})
             if not calls:
-                if not nudge and not quiet and not held and only_looked(content):
-                    log.info("local mind said it was done after only looking: asked to do it")
-                    nudge = [convo.messages[-1], {"role": "user", "content": [{"type": "text", "text": LOOK_AGAIN}]}]
+                if (not nudge and not quiet and not held and any(c["ok"] for c in tool_calls)
+                        and not any(claims.waiting(c) for c in tool_calls) and not_proven(content)):
+                    log.info("local mind said something was done that nothing shows: asked to do it")
+                    more = LOOK_FURTHER if claims.backed(tool_calls, ordered) else LOOK_AGAIN
+                    nudge = [convo.messages[-1], {"role": "user", "content": [{"type": "text", "text": more}]}]
                     convo.messages.append(nudge[1])
                     texts.pop()
                     continue
@@ -1009,8 +1024,12 @@ class LocalEngine:
         elif not tool_calls and (_ASKED_CHANGE.search(asked) and _CLAIMED.search("".join(texts))
                                  or _ASKED_REMINDER.match(asked) and texts and "?" not in "".join(texts)
                                  or (answered := _reminder_question(convo.messages)) and _WILL_SET.search("".join(texts))
-                                 ) or not held and only_looked("".join(texts)):
-            texts = [NOT_SET if _ASKED_REMINDER.match(asked) or answered else NOT_DONE]  # never report a change that didn't happen
+                                 ) or not held and not asked_ok and not_proven("\n".join(texts)):
+            # never report a change that didn't happen
+            texts = [NOT_SET if _ASKED_REMINDER.match(asked) or answered else
+                     claims.correction("\n".join(texts), tool_calls, ordered, nothing=nothing)]
+            if claims.unbacked(texts[0], tool_calls, ordered) or not tool_calls and texts[0] != NOT_SET:
+                texts = [nothing]
             convo.messages[-1] = {"role": "assistant", "content": [{"type": "text", "text": texts[0]}]}
         final = _joined(texts).strip()
         if ctx.source != "voice" and _SILENT.fullmatch(final):  # typed words are always for the assistant
