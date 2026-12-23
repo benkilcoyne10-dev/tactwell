@@ -5,7 +5,7 @@
 #       One tarball for this Mac's chip: tactwell-VERSION-macos-ARCH.tar.gz holding python/ (a standalone CPython
 #       with Tactwell's packages installed from LOCK, hash-checked, wheels only) and app/ (EXPORT, with a built
 #       hud/dist). Also writes ARCH.sha256 and ARCH.min-macos (the newest macOS any part needs) into OUTDIR.
-#   [REPO=owner/name] scripts/build_mac_bundle.sh render VERSION OUTDIR > install.sh
+#   [REPO=owner/name] [TAG=v0.2.3-beta.1] scripts/build_mac_bundle.sh render VERSION OUTDIR > install.sh
 #       installer/mac/install.sh with the version, the SHA-256 of each tarball in OUTDIR, the minimum macOS and the
 #       space it needs written in. A chip with no tarball is left blank, and install.sh says it isn't supported.
 #
@@ -57,7 +57,7 @@ bundle() {
   done
 
   mkdir "$stage/app"
-  (cd "$app" && tar --exclude .git --exclude node_modules --exclude .venv -cf - .) | tar -xf - -C "$stage/app"
+  (cd "$app" && tar --exclude .git --exclude .github --exclude node_modules --exclude .venv -cf - .) | tar -xf - -C "$stage/app"
   tarball="$out/tactwell-$version-macos-$arch.tar.gz"
   tar -czf "$tarball" -C "$stage" python app
   shasum -a 256 "$tarball" | awk '{print $1}' > "$out/$arch.sha256"
@@ -78,7 +78,7 @@ render() {
   [ "$need" -gt 0 ] || { echo "no tarballs in $out" >&2; exit 1; }
   local repo="${REPO:-${GITHUB_REPOSITORY:-}}"
   [ -n "$repo" ] || { echo "set REPO=owner/name (the public repo whose releases install.sh downloads from)" >&2; exit 1; }
-  sed -e "s|@REPO@|$repo|" -e "s/@VERSION@/$version/" \
+  sed -e "s|@REPO@|$repo|" -e "s/@VERSION@/$version/" -e "s|@TAG@|${TAG:-v$version}|" \
       -e "s/@SHA_ARM64@/$(cat "$out/arm64.sha256" 2>/dev/null)/" \
       -e "s/@SHA_X86_64@/$(cat "$out/x86_64.sha256" 2>/dev/null)/" \
       -e "s/@MIN_MACOS_ARM64@/$(cat "$out/arm64.min-macos" 2>/dev/null || echo 99)/" \

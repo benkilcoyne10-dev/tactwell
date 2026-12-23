@@ -109,8 +109,9 @@ def test_a_file_the_code_names_must_ship_when_the_source_has_it(tmp_path):
 
 def test_files_left_out_on_purpose_and_test_files_do_not_fail_the_build(tmp_path):
     br = _br()
-    app, py = fake(tmp_path, extra={"basil/watch.py": 'LOCK = "hud/package-lock.json"\nT = "tests/test_x.py"\n',
-                                    "hud/package-lock.json": "{}\n"})
+    # "mobile" is a phone number's label in the code and the phone apps' folder in the source: 0.2.3 would not build
+    app, py = fake(tmp_path, extra={"basil/watch.py": 'LOCK = "hud/package-lock.json"\nT = "tests/test_x.py"\nL = "mobile"\n',
+                                    "hud/package-lock.json": "{}\n", "mobile/README.md": "phone apps\n"})
     build(br, tmp_path, app, py)
     assert "hud/package-lock.json" in br.NOT_SHIPPED_ON_PURPOSE
 

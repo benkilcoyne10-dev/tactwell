@@ -72,10 +72,10 @@ class BadLinkKeepsSignIn(unittest.TestCase):
                                  capture_output=True, text=True, timeout=120)
         self.assertEqual(run.returncode, 0, run.stderr)
         out = json.loads(run.stdout.strip().splitlines()[-1])
-        self.assertEqual(out["first"], "refused")  # the old link's own request fails
+        self.assertEqual(out["first"], "ok")  # the old link is tried on its own first, then the saved one goes on
         self.assertEqual(out["saved"], "saved-good-token")
         self.assertEqual(out["second"], "ok")  # and the phone is still signed in
-        self.assertEqual(out["sent"], ["old-link-token", "saved-good-token"])
+        self.assertEqual(out["sent"], ["old-link-token", "saved-good-token", "saved-good-token"])
 
 
 if __name__ == "__main__":

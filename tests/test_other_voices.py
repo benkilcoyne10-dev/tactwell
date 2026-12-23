@@ -334,3 +334,26 @@ def test_an_unclear_request_after_a_tv_line_is_kept(tv: str, ask: str) -> None:
                                    "Copy that, Captain.", "I thought you did!"])
 def test_a_short_answer_to_a_person_is_still_sorted_out(reply: str) -> None:
     assert othervoice.sort(f"Voice 1: Can you get that?\nVoice 2: {reply}", woke=True, names=("tactwell",))[0] == "other"
+
+
+@pytest.mark.parametrize(("heard", "kw", "called"), [
+    ("Hey Basil, what's the weather?", {"require_wake": True}, True),
+    ("what's the weather?", {"pressed": True}, True),
+    ("what's the weather?", {}, False),  # hands-free listening looks like this too
+    ("and tomorrow?", {"require_wake": True, "checked": True}, False),  # a follow-up window
+])
+async def test_only_the_wake_word_or_the_talk_button_makes_it_a_called_turn(heard: str, kw: dict, called: bool) -> None:
+    from basil.voice.pipeline import CALLED
+
+    pipe, _, _ = _pipe()
+    seen: list[bool] = []
+
+    async def ask(text: str, **_: Any) -> Any:
+        seen.append(CALLED.get())
+        return SimpleNamespace(text="Sunny.")
+
+    pipe.brain.ask = ask
+    CALLED.set(not called)  # what the turn before left behind doesn't count
+    _window(pipe)
+    await pipe.handle_text(heard, room="living_room", **kw)
+    assert seen == [called]

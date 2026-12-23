@@ -22,7 +22,7 @@ export function MoodLine({ basil, onOpen }: { basil: Basil; onOpen: () => void }
   const m = data?.mood;
   if (!m) return null;
   return (
-    <button onClick={onOpen} className="mt-1.5 flex max-w-full items-center gap-2 text-left text-[13px] text-dim hover:text-text" title={`How ${NAME}'s doing`}>
+    <button onClick={onOpen} className="tap mt-1.5 flex max-w-full items-center gap-2 text-left text-[13px] text-dim hover:text-text" title={`How ${NAME}'s doing`}>
       <Avatar size={13} />
       <span className="truncate">{NAME}'s feeling <span style={{ color: m.color }}>{m.feeling}</span> · {m.why}</span>
     </button>

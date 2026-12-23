@@ -37,7 +37,7 @@ const ACTIONS: QuickAction[] = [
     const f = await post<FocusState>("/api/focus", { minutes: FOCUS_MIN });
     return `Focus for ${f.minutes_left ?? FOCUS_MIN} min: non-urgent notices wait until it ends`;
   } },
-  { key: "dump", icon: "memory", label: "Brain dump", run: async () => { openBrainDump(); return ""; } },
+  { key: "dump", icon: "memory", label: "Capture", run: async () => { openBrainDump(); return ""; } },
   { key: "timer", icon: "activity", label: "Timer", run: async () => prefill("Set a timer for ") },
 ];
 

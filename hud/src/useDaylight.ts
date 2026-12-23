@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { signInNeeded } from "./api";
 import { useData } from "./components/useData";
 import { daylightTint, deepOf, rgbHex, skyPhase } from "./ambience";
 import { usePref } from "./prefs";
@@ -9,7 +10,9 @@ type Sun = { days?: { date: string; sunrise: string; sunset: string }[] };
  *  Off for this screen under Basil → Systems → This screen, which puts back the plain basil green. */
 export function useDaylight(): void {
   const [daylight] = usePref("daylight"), [arc] = usePref("arc");
-  const on = daylight && !arc; // the arc reactor theme owns the accent: an inline tint would beat it
+  // the arc reactor theme owns the accent (an inline tint would beat it); the sign-in screen keeps the plain one, as the
+  // night red reads as an error on its button
+  const on = daylight && !arc && !signInNeeded();
   const sun = useData<Sun>("/api/weather", 0, 15 * 60000).data?.days?.[0];
   const rise = sun?.sunrise ?? "";
   const set = sun?.sunset ?? "";

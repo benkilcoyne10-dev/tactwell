@@ -49,3 +49,9 @@ export function countFrame(from: number, to: number, ms: number): number {
   const t = Math.min(1, Math.max(0, ms / COUNT_MS));
   return t === 1 ? to : Math.round(from + (to - from) * (1 - (1 - t) ** 3));
 }
+
+/** A swiped card follows the finger, with a little give so it feels held. */
+export const swipeX = (dx: number): number => dx * 0.92;
+
+/** Let go: does the card fly off? A third of a phone's width, or a quick flick. */
+export const swipeEnd = (dx: number, ms: number): boolean => Math.abs(dx) > 120 || (Math.abs(dx) > 36 && Math.abs(dx) / Math.max(1, ms) > 0.6);

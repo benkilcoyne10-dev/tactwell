@@ -320,3 +320,38 @@ def test_a_data_folder_set_in_env_stops_the_install_before_anything_moves(tmp_pa
     for rel, text in ITEMS.items():
         assert read(app, rel) == "old " + text, rel
     assert left(app) == ["0.9.0.zip", "ready.json"]
+
+
+def test_power_lost_after_the_new_version_changed_the_databases(tmp_path: Path) -> None:
+    app = app_folder(tmp_path)
+    out = run_ps(app, INSTALL + "[IO.File]::WriteAllText((Join-Path $r 'data\\basil.db'), 'changed by 0.9.0')\n"
+                                "[IO.File]::WriteAllText((Join-Path $r 'data\\basil.db-wal'), 'changed by 0.9.0')\n"
+                                "'whole ' + (Restore-AppFiles $r)\n'needed ' + (Test-RestoreNeeded $r)\n")
+    assert out == ["installed 0.9.0", "whole True", "needed False"]
+    assert_old(app)
+    assert not (app / "data" / "basil.db-wal").exists()
+    assert not (app / "data" / "updates" / "db-backup").exists()  # never put back over what the user does next
+
+
+def test_an_undo_with_the_database_held_open_skips_the_version_and_finishes_next_start(tmp_path: Path) -> None:
+    app = app_folder(tmp_path)
+    out = run_ps(app, INSTALL + "[IO.File]::WriteAllText((Join-Path $r 'data\\basil.db'), 'changed by 0.9.0')\n"
+                                "$h = [IO.File]::Open((Join-Path $r 'data\\basil.db'), 'Open', 'ReadWrite', 'None')\n"
+                                "try { 'whole ' + (Undo-StagedUpdate $r '0.9.0') } finally { $h.Dispose() }\n"
+                                "'needed ' + (Test-RestoreNeeded $r)\n")
+    assert out == ["installed 0.9.0", "whole False", "needed True"]
+    updates = app / "data" / "updates"
+    assert json.loads((updates / "skipped.json").read_text(encoding="utf-8")) == ["0.9.0"]
+    assert not (updates / "ready.json").exists()  # not installed again at every start
+    assert run_ps(app, "Clear-UpdateTrash $r\n'whole ' + (Restore-AppFiles $r)\n") == ["whole True"]
+    assert_old(app)
+
+
+def test_a_missing_agreement_never_stops_a_restore(tmp_path: Path) -> None:
+    app = app_folder(tmp_path)  # power lost after the swap, before terms-accepted.txt was copied over
+    out = run_ps(app, INSTALL + "Remove-Item -LiteralPath (Join-Path $r 'installer\\terms-accepted.txt')\n"
+                                "'terms ' + (Test-TermsMissing $r) + ' restore ' + (Test-RestoreNeeded $r)\n"
+                                "[void](Restore-AppFiles $r)\n'terms ' + (Test-TermsMissing $r)\n")
+    assert out == ["installed 0.9.0", "terms True restore True", "terms False"]
+    launch = (ROOT / "installer" / "launch.ps1").read_text(encoding="utf-8-sig")
+    assert "(Test-TermsMissing $Root) -and -not (Test-RestoreNeeded $Root)" in launch

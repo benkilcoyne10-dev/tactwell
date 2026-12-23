@@ -7,7 +7,7 @@ import { FIRST_SCREEN_FEEDS } from "../nearview";
  * localStorage, so the phone opens on real data instead of empty cards. */
 const memory = new Map<string, unknown>();
 // Today's first screen (FIRST_SCREEN_FEEDS) plus a few small ones, so the phone opens on real data at once.
-const PERSIST = new Set<string>([...FIRST_SCREEN_FEEDS, "/api/habits", "/api/fresh-start", "/api/mind", "/api/guest"]);
+const PERSIST = new Set<string>([...FIRST_SCREEN_FEEDS, "/api/habits", "/api/fresh-start", "/api/mind", "/api/guest", "/api/handled"]);
 const KEY = (path: string) => `basil.swr:${path}`;
 const MAX_BYTES = 150_000;
 

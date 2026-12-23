@@ -4,6 +4,7 @@ import { smooth } from "../a11y";
 import { bargeStart, bargeStep, encodeWav, FOLLOW_UP_MS, HANDS_FREE_MAX_MS, liftFloor, micRetryMs, needsWake, onBasilsPc, opensFollowUp,
   pcListens, rms, spaceTalk, toMono16k } from "../lib";
 import { appBridge, inAppStation } from "../station";
+import { describeMicError } from "../recorder";
 
 /** The soft two-note chime that marks the follow-up window (quiet, quarter of a second). */
 function followTone() {
@@ -180,14 +181,6 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
 
   // The AudioContext must be created inside the tap itself. Created after `await getUserMedia`,
   // Android Chrome leaves it suspended and no audio ever flows: that was why phones heard nothing.
-  function describeMicError(e: unknown): string {
-    const err = e as DOMException;
-    if (!window.isSecureContext) return `The mic needs a secure (https) address. Open ${NAME} through its Tailscale link.`;
-    if (err?.name === "NotAllowedError") return "Microphone permission is blocked. Allow it in the browser's site settings, then try again.";
-    if (err?.name === "NotFoundError") return "No microphone found on this device.";
-    return `Microphone unavailable: ${err?.message ?? String(e)}`;
-  }
-
   const wantStop = useRef(false);
   const [sending, setSending] = useState(false);
 
@@ -247,7 +240,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
     if (samples.length < 16000 * 0.3) { setMicError("That was too short. Tap the mic, talk, then tap it again."); return; }
     setSending(true);
     try {
-      const result = await sendWav(samples);
+      const result = await sendWav(samples, false, false, true);
       if (result.handled_by === "error") setMicError(result.reply || "I couldn't make that out.");
       else if (!result.heard) setMicError("I didn't catch that. Try again a little closer to the phone.");
     } catch (e) {
@@ -260,9 +253,10 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
   // follow: a clip from the mic this HUD opened by itself after a spoken answer; Basil answers it only if it was meant
   // for him, not for someone else in the room ("mics still cant tell the difference between who im
   // talking to")
-  async function sendWav(samples: Float32Array, wake = false, follow = false) {
+  // pressed: the talk button, so the words are for him (a hands-free clip with no wake word may be the room's)
+  async function sendWav(samples: Float32Array, wake = false, follow = false, pressed = false) {
     const wav = encodeWav(samples, 16000);
-    const result = await api<{ heard: string; reply: string; handled_by: string }>(`/api/voice?${STATION ? `station=${STATION}` : "room=living_room"}&client=${CLIENT_ID}${wake ? "&wake=1" : ""}${follow ? "&follow=1" : ""}`, {
+    const result = await api<{ heard: string; reply: string; handled_by: string }>(`/api/voice?${STATION ? `station=${STATION}` : "room=living_room"}&client=${CLIENT_ID}${wake ? "&wake=1" : ""}${follow ? "&follow=1" : ""}${pressed ? "&pressed=1" : ""}`, {
       method: "POST",
       body: new Blob([wav.buffer as ArrayBuffer], { type: "audio/wav" }),
       headers: { "Content-Type": "audio/wav" },
@@ -533,22 +527,23 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
   const touch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
   const greeting = sayHello(new Date().getHours(), wit);
 
+  const [compact] = useState(() => matchMedia("(max-width: 1023px)").matches); // a phone keeps its height for the words
   return (
     <section className={`panel flex min-h-0 flex-1 flex-col gap-0 overflow-hidden bg-chat p-0 ${basil.busy ? "beam" : ""}`}>
       {/* presence */}
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-edge px-5 py-4 lg:gap-x-2 lg:px-3 2xl:gap-x-4 2xl:px-5">
-        <Orb state={orb} level={level} speech={basil.speechLevel} tools={basil.tools} size={64} />
-        <div className="min-w-[7rem] flex-1">
-          <div className="title">{CHAT_LABEL}</div>
+      <header className="flex items-center gap-x-3 gap-y-2 border-b border-edge px-3 py-2 lg:flex-wrap lg:py-4 lg:gap-x-2 lg:px-3 2xl:gap-x-4 2xl:px-5">
+        <Orb state={orb} level={level} speech={basil.speechLevel} tools={basil.tools} size={compact ? 40 : 64} />
+        <div className="min-w-0 flex-1 lg:min-w-[7rem]">
+          <div className="title truncate">{CHAT_LABEL}</div>
           {NAME !== PUBLIC_NAME && <div className="text-xs text-faint">{NAME}</div>}
           <div className={`text-xs ${orb === "listening" ? "text-bad" : orb === "offline" ? "text-warn" : "text-dim"}`}>
             {follow && orb !== "speaking" && orb !== "thinking" ? "Go ahead, I'm listening…"
               : wakeMode && !handsFree ? "Tap anywhere to start listening"
               : wakeMode && orb === "idle" ? `Listening for “${NAME}”`
               : handsFree && orb === "listening" && !recording ? "Listening… just talk"
-              : orb === "idle" ? CHAT_TAGLINE : status(orb, wit)}
+              : orb === "idle" ? !compact && CHAT_TAGLINE : status(orb, wit)}
           </div>
-          <ActivityTicker basil={basil} className="max-w-[16rem] sm:max-w-sm" />
+          <ActivityTicker basil={basil} className="max-w-[16rem] max-lg:empty:hidden sm:max-w-sm" />
         </div>
         <div className="relative ml-auto flex items-center gap-1">
           <div className="flex items-center rounded-lg hover:bg-raised">
@@ -610,7 +605,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
             title={`Show how ${NAME} got its answer: its thinking, the tools it used, and what each reply cost`}
             onClick={() => setShowTrace(!showTrace)} aria-pressed={showTrace}>
             <Icon name="tasks" size={16} className={showTrace ? "text-glow" : ""} />
-            <span className="text-xs lg:hidden 2xl:inline">Steps</span>
+            <span className="text-xs max-sm:sr-only lg:hidden 2xl:inline">Steps</span>
             {basil.trace.length > 0 && <span className="rounded-full bg-raised px-1.5 text-[10px] text-dim">{basil.trace.length}</span>}
           </button>
           {/* the chat column folds away from right here ("needs to be collapsible"); the leaf brings it back */}
@@ -639,7 +634,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
             </p>
             <div className="mt-6 flex max-w-md flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
-                <button key={s} className="chip hover:border-glow/40 hover:text-text" onClick={() => submit(s)}>{s}</button>
+                <button key={s} className={`chip tap hover:border-glow/40 hover:text-text ${touch ? "px-3.5 py-2.5 text-[14px]" : ""}`} onClick={() => submit(s)}>{s}</button>
               ))}
             </div>
           </div>
@@ -740,10 +735,10 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
               )}
               {shared.note && !shots.length && <div className="text-warn">The picture didn't come through. Share it again once {NAME} is open.</div>}
             </div>
-            <button type="button" className="text-xs text-faint hover:text-text" onClick={() => setShared(null)} aria-label="Discard">✕</button>
+            <button type="button" className="tap px-1 text-xs text-faint hover:text-text" onClick={() => setShared(null)} aria-label="Discard">✕</button>
           </div>
         )}
-        <form className="flex items-center gap-2 rounded-2xl border border-edge bg-raised p-1.5 transition-colors focus-within:border-glow/50"
+        <form className="flex items-center gap-2 rounded-2xl border border-edge bg-raised p-1.5 transition-colors focus-within:border-glow"
           onSubmit={(e) => { e.preventDefault(); submit(text); }}>
           <button type="button" title={touch ? "Tap to talk, tap again to send" : "Hold to talk (or hold Space)"}
             aria-pressed={recording} aria-label={recording ? "Stop and send" : "Talk"}
@@ -757,31 +752,31 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
               if ((e.nativeEvent as PointerEvent).pointerType === "mouse") return;
               void (recording || rec.current ? stopRecording() : startRecording());
             }}
-            className={`flex h-9 w-9 shrink-0 select-none items-center justify-center rounded-xl transition-all ${recording ? "scale-105 bg-bad text-ink ring-4 ring-bad/15" : sending ? "text-glow" : "text-dim hover:bg-raised hover:text-text"}`}>
+            className={`h-9 w-9 shrink-0 select-none items-center justify-center rounded-xl transition-all ${STATION ? "flex" : "hidden lg:flex"} ${recording ? "scale-105 bg-bad text-ink ring-4 ring-bad/15" : sending ? "text-glow" : "text-dim hover:bg-raised hover:text-text"}`}>
             {sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-glow/30 border-t-glow" /> : <Icon name="mic" size={18} />}
           </button>
           {!IN_APP && (
             <button type="button" onClick={() => void (handsFree ? stopHandsFree() : startHandsFree())} aria-pressed={handsFree}
               title={handsFree ? "Stop hands-free talking" : `Hands-free: talk naturally, ${NAME} answers when you pause (stops after 30 s of quiet)`}
-              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition-all ${handsFree ? "bg-bad/15 text-bad ring-1 ring-bad/40" : "text-dim hover:bg-raised hover:text-text"}`}>
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium max-lg:h-12 max-lg:px-3 max-lg:text-[13px] transition-all ${handsFree ? "bg-bad/15 text-bad ring-1 ring-bad/40" : "text-dim hover:bg-raised hover:text-text"}`}>
               <Icon name="wave" size={15} /> {handsFree ? "Stop" : "Talk"}
             </button>
           )}
           {!IN_APP && touch && !shared && (
             <label title="Snap a meal" aria-label="Snap a meal"
-              className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-dim hover:bg-raised hover:text-text ${shipping ? "pointer-events-none opacity-40" : ""}`}>
+              className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-dim max-lg:h-12 max-lg:w-12 hover:bg-raised hover:text-text ${shipping ? "pointer-events-none opacity-40" : ""}`}>
               <Icon name="camera" size={18} />
               <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={shipping}
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void snapMeal(f); }} />
             </label>
           )}
           {(recording || (handsFree && orb === "listening")) && <MicMeter level={level} warnQuiet={recording} />}
-          <input ref={inputRef} className="min-w-0 flex-1 bg-transparent px-1 text-sm text-text outline-none placeholder:text-faint"
+          <input ref={inputRef} className="in-pill min-w-0 flex-1 bg-transparent px-1 text-sm text-text outline-none placeholder:text-faint max-lg:h-12"
             value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="send" aria-label={CHAT_PLACEHOLDER}
             placeholder={recording ? (touch ? "Listening… tap the mic to send" : "Listening…") : sending ? "Sending…"
               : handsFree ? (basil.busyMine ? "Thinking…" : basil.speaking ? "Speaking…" : "Listening… just talk")
-              : shared ? "What should I do with it? (or just send)" : CHAT_PLACEHOLDER} title="Press / to jump here" />
-          <button className="btn-primary h-9 w-9 shrink-0 rounded-xl p-0" disabled={shipping || (!text.trim() && !shared)} title="Send" aria-label="Send">
+              : shared ? "Add a note" : compact ? "Message" : CHAT_PLACEHOLDER} title="Press / to jump here" />
+          <button className="btn-primary h-9 w-9 shrink-0 rounded-xl p-0 max-lg:h-12 max-lg:w-12" disabled={shipping || (!text.trim() && !shared)} title="Send" aria-label="Send">
             <Icon name="send" size={16} strokeWidth={2} />
           </button>
         </form>

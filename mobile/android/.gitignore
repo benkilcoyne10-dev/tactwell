@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+*.jks
+*.keystore
+# fetched by get_model.py, 68 MB
+app/src/main/assets/model-en-us/

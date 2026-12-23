@@ -4,10 +4,11 @@ local model, but a turn's prompt carries only the few that fit what was asked, w
 The whole toolbelt is about 300 schemas and 37,000 tokens, more than a small model's context and far more than it
 chooses well from. So each local turn gets:
 
-* the ``SHORTLIST_MIN`` to ``SHORTLIST_MAX`` tools that best fit the user's words (fewer only when their schemas
-  are too big for the budget). BM25 over each tool's name, description and parameter names, plus cue words (the
-  tool router's and ``_MORE_CUES``: "lamp" means the lights), the offline embedder (``memory/embeddings.py``) to
-  order the matches, and a lift for tools used in the last few turns;
+* the ``PICKS`` tools that best fit the user's words. BM25 over each tool's name, description and parameter names,
+  plus cue words (the tool router's and ``_MORE_CUES``: "lamp" means the lights), the offline embedder
+  (``memory/embeddings.py``) to order the matches, and a lift for tools used in the last few turns;
+* the ``EVERYDAY`` tools, whatever was said ("it's too dark in here" shares no word with ``set_light``), then the
+  next best matches, as many as the budget holds. A toolbelt that fits the budget whole is offered whole;
 * a fixed ``CORE`` set the turn's rules lean on (a pending unlock is confirmed or cancelled; memory);
 * ``search_tools``, which the model calls when none of those fits. What it finds can be called on the next step of
   the same turn (``with_found``);
@@ -31,9 +32,12 @@ from typing import Any, Iterable
 
 from . import router
 
-SHORTLIST_MIN = 6
-SHORTLIST_MAX = 8
-TOKEN_BUDGET = 1200   # schema tokens a turn, by local_engine.approx_tokens
+PICKS = 4             # best matches that go before the everyday tools
+SHORTLIST_MAX = 20    # the most tools a turn is offered, besides the core set and search_tools
+TOKEN_BUDGET = 1500   # schema tokens a turn, by local_engine.approx_tokens
+# what people ask for every day, most common first: the budget drops the last ones first
+EVERYDAY = ("set_light", "set_timer", "set_reminder", "set_thermostat", "spotify", "calendar_events", "set_switch",
+            "shopping_list", "log_workout", "health_summary", "write_note", "run_protocol", "get_house_state")
 CORE = ("confirm_action", "cancel_action", "remember", "recall")
 SEARCH = "search_tools"
 SEARCH_K = 4
@@ -267,20 +271,19 @@ def _fit(ranked: list[dict[str, Any]], fixed: list[dict[str, Any]], budget: int)
 
 def shortlist(tools: list[dict[str, Any]], text: str, recent: Iterable[str] = (), core: Iterable[str] = CORE,
               budget: int = TOKEN_BUDGET) -> list[dict[str, Any]]:
-    """This turn's tools, terse, chosen only from ``tools`` (the active ones, OpenAI format): the best fits to
-    ``text`` first, then the core set, then ``search_tools``."""
+    """This turn's tools, terse, chosen only from ``tools`` (the active ones, OpenAI format): the ``PICKS`` best fits
+    to ``text``, the everyday tools and the next best fits while they fit the budget, then the core set, then
+    ``search_tools``. The everyday tools lead in a fixed order, so most of the list reads the same from turn to turn
+    and the model server's prompt cache is reused."""
     by = {_name(t): t for t in tools}
     core = [n for n in core if n in by]
-    ranked = [(n, score) for n, score in rank(tools, text, recent) if n not in core]
-    if len(ranked) <= SHORTLIST_MAX:  # a toolbelt already that short is offered whole
-        return _fit([terse(by[n]) for n, _ in ranked], [terse(by[n]) for n in core], budget)
-    picked = [n for n, score in ranked if score > 0][:SHORTLIST_MAX]
-    for name in router.FILL:  # too few matched: the everyday tools fill it
-        if len(picked) >= SHORTLIST_MIN:
-            break
-        if name in by and name not in picked and name not in core:
-            picked.append(name)
-    return _fit([terse(by[n]) for n in picked], [terse(by[n]) for n in core], budget)
+    whole = len(by) - len(core) <= SHORTLIST_MAX
+    ranked = [n for n, score in rank(tools, text, recent) if n not in core and (whole or score > 0)]
+    everyday = [n for n in EVERYDAY if n in by and n not in core]
+    keep = list(dict.fromkeys([*ranked[:PICKS], *everyday, *ranked]))[:SHORTLIST_MAX]
+    out = _fit([terse(by[n]) for n in keep], [terse(by[n]) for n in core], budget)
+    place = {n: i for i, n in enumerate(dict.fromkeys([*everyday, *(n for n in by if n not in core), *core, SEARCH]))}
+    return sorted(out, key=lambda t: place[_name(t)])
 
 
 def search(tools: list[dict[str, Any]], query: str, exclude: Iterable[str] = (),

@@ -68,9 +68,9 @@ def due_date(word: str, today: date) -> date | None:
         month, day = int(m.group(1)), int(m.group(2))
     try:
         found = date(today.year, month, day)
-    except ValueError:
+        return found if found >= today else found.replace(year=today.year + 1)
+    except ValueError:  # no such day, or February 29 with no leap year next
         return None
-    return found if found >= today else found.replace(year=today.year + 1)
 
 
 def detect(text: str, today: date) -> dict[str, Any] | None:

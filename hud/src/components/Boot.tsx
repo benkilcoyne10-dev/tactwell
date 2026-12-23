@@ -36,7 +36,7 @@ function seenRecently(): boolean {
 export default function Boot({ basil }: { basil: Basil }) {
   const [show, setShow] = useState(() => {
     try {
-      if (seenRecently()) return false;
+      if (seenRecently() || matchMedia("(max-width: 1023px)").matches) return false; // a phone opens straight on its day
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
       return true;
     } catch { return false; }

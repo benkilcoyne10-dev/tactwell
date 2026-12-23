@@ -111,6 +111,7 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1); /* a swiped card let go: past its place once, then home */
   --dur-respond: 150ms;        /* hover, press, toggles */
   --dur-move: 220ms;           /* a thing changing place or size */
   --dur-arrive: 280ms;         /* something new on screen */
@@ -226,6 +227,7 @@ body {
 *::-webkit-scrollbar-track { background: transparent; }
 
 :focus-visible { outline: 2px solid var(--color-glow); outline-offset: 2px; border-radius: 8px; }
+.in-pill:focus-visible { outline-color: transparent; } /* the frame around it lights up instead; forced colours still draw it */
 /* cobalt on the slate-cobalt selected fill is only 2.8:1 (WCAG 1.4.11 wants 3:1): ivory there instead */
 .bg-selected:focus-visible, [aria-current="page"]:focus-visible { outline-color: var(--color-text); }
 
@@ -383,6 +385,17 @@ select.input { @apply pr-8; }
 .seg > button { @apply rounded-full px-3 py-1 text-xs font-medium capitalize text-dim transition-colors duration-150 hover:text-text; }
 .seg > button[data-active="true"] { @apply bg-selected text-text; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset; }
 
+/* a thumb needs 48 px. On a touch screen a small control keeps its look and gets the room around it... */
+@media (pointer: coarse) {
+  .tap { position: relative; }
+  .tap::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: max(100%, 48px); transform: translate(-50%, -50%); }
+}
+/* ...and on a phone the pills and the tab strips are that tall themselves */
+@media (pointer: coarse) and (max-width: 699px) {
+  .btn, .btn-primary, .btn-danger, .btn-ghost { min-height: 48px; min-width: 48px; }
+  .seg > button { @apply px-4 text-[13px]; min-height: 48px; }
+}
+
 }
 
 /* Border beam: a light that runs around a card while Basil is working on it. */
@@ -441,6 +454,11 @@ pre { font-family: var(--font-mono); }
   *, *::before, *::after { animation-iteration-count: 1 !important; } /* or endless loops strobe at 0.01ms */
 }
 
+/* a phone zooms into any field with smaller text the moment it is tapped (iPhone), and never zooms back */
+@media (pointer: coarse) and (max-width: 1023px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select { font-size: max(16px, 1em); }
+}
+
 /* the highlights reel: the current story bar fills over its three seconds */
 /* settle: new, or just done (DESIGN.md "Motion 3.0") */
 @keyframes settle { 50% { transform: scale(1.03); } }
@@ -466,4 +484,11 @@ html[data-theme="arc"] .deck-card { box-shadow: 0 0 28px -14px var(--color-glow)
 html[data-theme="arc"] body::after {
   content: ""; position: fixed; inset: 0; z-index: 200; pointer-events: none;
   background: repeating-linear-gradient(transparent 0 3px, color-mix(in srgb, var(--color-arc) 3%, transparent) 3px 4px);
+}
+
+/* the phone's talk screen held sideways: the close button leaves the flow, the orb is half size, the words move up */
+@media (max-height: 520px) {
+  .talk-x { position: absolute; right: 24px; }
+  .talk-orb { margin: -44px 0 -48px; transform: scale(0.5); }
+  .talk-words { margin-top: 2px; max-width: 40rem; }
 }

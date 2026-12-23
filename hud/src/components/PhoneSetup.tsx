@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { post } from "../api";
+import { useEffect, useState } from "react";
+import { api, post } from "../api";
 import { NAME } from "../brand";
 import type { Basil } from "../useBasil";
 import { Card, TileHead } from "./Tile";
@@ -9,7 +9,40 @@ type Phone = {
   tailscale: { installed: boolean; running: boolean; state?: string; dns_name?: string; https_url?: string; serving?: boolean; error?: string };
   token_set: boolean;
 };
-type Connect = { state: "install" | "signin" | "https" | "error" | "ready"; link?: string; step?: string; detail?: string; qr?: string };
+type Connect = { state: "install" | "signin" | "https" | "error" | "ready"; link?: string; step?: string; detail?: string; qr?: string; device?: string };
+
+/** Watches for the new phone's first visit, so the PC can say it worked, or what usually stops it. */
+function Waiting({ device }: { device: string }) {
+  const [came, setCame] = useState(false);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (came) return;
+    const look = () => void api<{ devices: { id: string; created: number; last_seen: number }[] }>("/api/devices")
+      .then((r) => { const d = r.devices.find((x) => x.id === device); if (d && d.last_seen > d.created) setCame(true); }).catch(() => { /* asks again */ });
+    const every = window.setInterval(look, 2000), late = window.setTimeout(() => setSlow(true), 45_000);
+    return () => { window.clearInterval(every); window.clearTimeout(late); };
+  }, [device, came]);
+  if (came) {
+    return (
+      <div role="status" className="animate-rise space-y-1.5">
+        <p className="text-[15px] font-semibold text-glow">✓ Your phone is connected</p>
+        <p className="text-dim">Android: open Chrome's menu, then Add to Home screen. iPhone: the phone shows its three steps. Turn on notifications there afterwards.</p>
+      </div>
+    );
+  }
+  return (
+    <div role="status" className="text-dim">
+      <p>Waiting for your phone…</p>
+      {slow && (
+        <ul className="mt-1.5 list-disc space-y-1 pl-4">
+          <li>"Site can't be reached" on the phone: open Tailscale there and turn it on, then scan again.</li>
+          <li>Still nothing: Tailscale on the phone has to use the same account as this PC.</li>
+          <li>The camera shows no link: open the phone's camera app, not a photo of the code.</li>
+        </ul>
+      )}
+    </div>
+  );
+}
 
 const ext = "text-glow underline underline-offset-2";
 
@@ -26,7 +59,7 @@ function ConnectPhone() {
   return (
     <div className="mt-4 space-y-3">
       <button type="button" onClick={go} disabled={busy}
-        className="rounded-lg bg-glow px-4 py-2 text-sm font-semibold text-ink disabled:opacity-60">
+        className="btn-primary">
         {busy ? "Connecting…" : res ? again : "Connect a phone"}
       </button>
       <div aria-live="polite" className="text-sm">
@@ -43,8 +76,9 @@ function ConnectPhone() {
           <div className="flex flex-col items-center gap-2 sm:items-start">
             <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(res.qr)}`} alt={`QR code to open ${NAME} on your phone`}
               className="h-44 w-44 rounded-xl bg-white p-2" />
-            <span className="max-w-60 text-[11px] leading-snug text-faint">Scan with your phone's camera. Don't share this code.
-              The phone also needs Tailscale, signed in with the same account.</span>
+            <span className="max-w-64 text-[13px] leading-snug text-faint">First turn on Tailscale on the phone, with the same account as this PC.
+              Then scan this with the phone's camera. Don't share this code: it opens your {NAME}.</span>
+            {res.device && <Waiting key={res.device} device={res.device} />}
           </div>
         )}
       </div>
@@ -62,7 +96,7 @@ export default function PhoneSetup({ basil }: { basil: Basil }) {
     { done: !!ts?.installed, title: "Install Tailscale on this PC", how: "tailscale.com/download, or in a terminal: winget install tailscale.tailscale" },
     { done: !!ts?.running, title: "Sign in to Tailscale on this PC", how: "Click the Tailscale icon in the taskbar and sign in. Free for personal use." },
     { done: !!ts?.running, title: "Install Tailscale on your phone and sign in with the same account", how: "App Store or Google Play: Tailscale. Turn it on." },
-    { done: !!ts?.serving, title: `${NAME} served over private HTTPS`, how: `Ask ${NAME}'s setup helper (Claude) to run it, or: tailscale serve --bg 8765` },
+    { done: !!ts?.serving, title: `${NAME} served over private HTTPS`, how: "Connect a phone does this for you. By hand, in a terminal: tailscale serve --bg 8765" },
   ];
   const ready = !!(ts?.serving && ts?.https_url);
 
@@ -88,7 +122,8 @@ export default function PhoneSetup({ basil }: { basil: Basil }) {
           </li>
         ))}
         {ts?.https_url && <li className="pl-8 text-xs text-dim">Address: <span className="font-mono text-text">{ts.https_url}</span></li>}
-        {!p?.token_set && <li className="pl-8 text-xs text-warn">Press Connect a phone, or set BASIL_API_TOKEN in .env, so only your devices can open {NAME}.</li>}
+        {!p?.token_set && <li className="pl-8 text-xs text-warn">Press Connect a phone. It makes a key, so only your devices can open {NAME}.</li>}
+        {ready && <li className="pl-8 text-xs text-dim">iPhone: in Safari, Share, then Add to Home Screen. Notifications work there only in the app opened from the Home Screen.</li>}
         {ready && <li className="pl-8 text-xs text-dim">Now press Connect a phone above: it shows a QR code with a key for that phone only.</li>}
       </ol>
     </Card>

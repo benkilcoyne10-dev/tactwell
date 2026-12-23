@@ -26,7 +26,7 @@
 <p align="center">
   <img alt="Status: early beta" src="https://img.shields.io/badge/status-early%20beta-d7a769?style=flat-square&labelColor=101d1b">
   <img alt="Platform: Windows, Linux and Docker" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20Docker-9db59a?style=flat-square&labelColor=101d1b">
-  <img alt="Version: 0.2.2.1 beta" src="https://img.shields.io/badge/version-0.2.2.1%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
+  <img alt="Version: 0.2.3 beta" src="https://img.shields.io/badge/version-0.2.3%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/benkilcoyne10-dev/tactwell?style=flat-square&labelColor=101d1b&color=9db59a"></a>
 </p>
 
@@ -55,12 +55,12 @@
 
 Windows 10 or 11, no administrator account. The [install guide](#install) covers warnings, updates, Linux and Docker.
 
-There's no Mac version yet. There's no phone app in a store: you open Tactwell in your phone's browser over your own private Tailscale link, and that hasn't been tried on a real phone yet.
+A Mac has a first version: one line in Terminal, on the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1). It's new, not signed, and hasn't been tried on a person's own Mac yet. There's no phone app in a store: you open Tactwell in your phone's browser over your own private Tailscale link, and that hasn't been tried on a real phone yet.
 
 **If you'd like to see this grow, [star the repo](https://github.com/benkilcoyne10-dev/tactwell#readme).** It's one developer's project, and a star is how other people find it.
 
 > [!IMPORTANT]
-> **The Tactwell 0.2.2.1 early beta is out**: it fixes reminders set for a date and a start that could hang. New in 0.2.2: the clock comes alive when your assistant talks, replies and meeting notes are written ahead of time for you to check, and each project shows one next step. It still asks before it acts. 0.1.3 and later install it by themselves. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.2.1-beta.1), then follow [Install](#install).
+> **The Tactwell 0.2.3 early beta is out**: a phone screen made for a phone, which can open with the PC off and keeps photos until it is back, and a first one-line install for the Mac (see the release notes). It still asks before it acts. On Windows, 0.1.3 and later install it by themselves. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1), then follow [Install](#install).
 > It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**.
 
 > [!NOTE]
@@ -141,7 +141,7 @@ Voice was tried with computer voices and recordings of one speaker. Some devices
 ## Install
 
 > [!NOTE]
-> Get both zips from the [v0.2.2.1-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.2.1-beta.1). Each release's install is also run in a clean Windows Sandbox by script. Tell us where the steps trip you up on your PC.
+> Get both zips from the [v0.2.3-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1). Each release's install is also run in a clean Windows Sandbox by script. Tell us where the steps trip you up on your PC.
 
 **You'll need**
 
@@ -151,7 +151,7 @@ Voice was tried with computer voices and recordings of one speaker. Some devices
 
 **The one-click way**
 
-1. Download **tactwell-beta-oneclick-728b4b11.zip** (about 143 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.2.1-beta.1).
+1. Download **tactwell-beta-oneclick-899c3fc0.zip** (about 143 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1).
 2. Right-click the zip, choose **Extract All**, and pick a folder inside your user folder.
 3. Open the extracted folder and double-click **Install Tactwell.cmd**.
 4. If Windows shows "Windows protected your PC", click **More info**, check the file name, then **Run anyway**. Do this only for the zip from this repo's Releases page.
@@ -164,7 +164,7 @@ No Python or Node.js needed for this zip. With no API key, the app shows **Claud
 <details>
 <summary><b>The PowerShell way</b></summary>
 
-Download **tactwell-beta-test-728b4b11.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.2.1-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
+Download **tactwell-beta-test-899c3fc0.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
 
 1. Right-click the zip, choose **Properties**, tick **Unblock** if it's there, then unzip it into a new folder of your own.
 2. Open PowerShell in that folder and run:
@@ -392,7 +392,7 @@ Yes. Give it a name and it answers when a sentence starts with that name. A name
 <details>
 <summary><b>Does it run on Mac or Linux?</b></summary>
 
-The downloads are for Windows. Linux and Docker (`docker compose up --build`) work from source; see [LINUX.md](LINUX.md). They were checked in a container, not on a desktop Linux install. A Mac is not checked.
+The downloads are for Windows, and a Mac has a first one-line install: see [installer/mac/README.md](installer/mac/README.md). It was checked on GitHub's Mac machines, not yet on a person's own Mac. Linux and Docker (`docker compose up --build`) work from source; see [LINUX.md](LINUX.md). Linux was checked in a container, not on a desktop Linux install.
 </details>
 
 <details>
@@ -404,7 +404,7 @@ Tactwell itself is free. Anthropic bills you for chat on your own account, and y
 <details>
 <summary><b>Where's the download?</b></summary>
 
-On the [v0.2.2.1-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.2.1-beta.1). Most people want the one-click zip; see [Install](#install).
+On the [v0.2.3-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1). Most people want the one-click zip; see [Install](#install).
 </details>
 
 ## Contributing

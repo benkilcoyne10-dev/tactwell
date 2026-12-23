@@ -32,6 +32,9 @@ CURRENT_CLIENT: ContextVar[str | None] = ContextVar("basil_voice_client", defaul
 # returns once the words are checked, so the mic goes on listening while he talks. The mic's loop waited
 # for each whole answer, so the user's "Hey Basil, stop" was only heard after a 26-second story had ended.
 DETACH_ANSWER: ContextVar[bool] = ContextVar("basil_detach_answer", default=False)
+# This turn began with the wake word in its own words or with the talk button (handle_text sets it for every turn).
+# Anything less sure (a follow-up window, hands-free listening, the words after "Yes?") stays False.
+CALLED: ContextVar[bool] = ContextVar("basil_called", default=False)
 
 from ..brain import claims
 from ..timewords import bare_time, normalize_times
@@ -342,15 +345,15 @@ class VoicePipeline:
     @paid.asked_by_user
     async def handle_audio(self, audio: bytes, room: str = "living_room", require_wake: bool = False,
                            implicit: bool = False, hold_wake: bool = False, wake_check: bool = False,
-                           sure_voice: bool = False) -> VoiceResult:
+                           sure_voice: bool = False, pressed: bool = False) -> VoiceResult:
         token = measuring.HEARD_AT.set(time.monotonic())  # the clip is in: the user has stopped talking
         try:
-            return await self._handle_clip(audio, room, require_wake, implicit, hold_wake, wake_check, sure_voice)
+            return await self._handle_clip(audio, room, require_wake, implicit, hold_wake, wake_check, sure_voice, pressed)
         finally:
             measuring.HEARD_AT.reset(token)
 
     async def _handle_clip(self, audio: bytes, room: str, require_wake: bool, implicit: bool, hold_wake: bool,
-                           wake_check: bool, sure_voice: bool) -> VoiceResult:
+                           wake_check: bool, sure_voice: bool, pressed: bool) -> VoiceResult:
         """Push-to-talk passes require_wake=False; the always-listening mic passes True. ``implicit``: words said
         in a follow-up window with no wake word, which Basil answers only if they were meant for him. ``hold_wake``:
         a bare "Hey Basil." gets no "Yes?" yet (handled_by "wake_only"): the caller waits a moment for the question
@@ -424,7 +427,8 @@ class VoicePipeline:
             return VoiceResult(text.strip(), "", "ignored")
         await self.speakers.stop(None)
         await self.bus.publish("voice.transcript", {"room": room, "text": await self.shown(text)})
-        return await self.handle_text(text, room=room, require_wake=require_wake, checked=True, hold_wake=hold_wake)
+        return await self.handle_text(text, room=room, require_wake=require_wake, checked=True,
+                                      hold_wake=hold_wake, pressed=pressed)
 
     RETRY_CUTS_S = (0.7, 1.4, 2.1, 2.8)
 
@@ -828,8 +832,9 @@ class VoicePipeline:
     @paid.asked_by_user
     async def handle_text(self, text: str, room: str = "living_room", require_wake: bool = False,
                           speak: bool = True, checked: bool = False, speakers: Any = None,
-                          hold_wake: bool = False) -> VoiceResult:
-        """``speakers`` sends this turn's audio somewhere else (the phone app's stream) instead of the HUDs."""
+                          hold_wake: bool = False, pressed: bool = False) -> VoiceResult:
+        """``speakers`` sends this turn's audio somewhere else (the phone app's stream) instead of the HUDs.
+        ``pressed``: said with the talk button."""
         out = speakers or self.speakers
         heard = text.strip()
         if not heard:
@@ -886,6 +891,7 @@ class VoicePipeline:
                 self._hold_music(window, room)
             return VoiceResult(heard, reply, "command", spoken)
 
+        CALLED.set(bool(matched) or pressed)
         # a TV, a song or a request to another person in the transcript: theirs gets no action (0.2.0 exam)
         verdict, kept = othervoice.sort(command, woke=bool(matched), names=self._own_names())
         # inside the follow-up window no name is needed, so a TV, a radio or two people talking get here too: with no
@@ -1071,8 +1077,8 @@ class VoicePipeline:
                 reply_obj = await ask(command, session=f"voice:{room}", source="voice", room=room)
                 ran = getattr(reply_obj, "tool_calls", None) or []
                 # "Done." only when something was done: an empty answer with no tool behind it isn't (Dec 7)
-                reply = reply_obj.text or ("Done." if claims.backed(ran) else claims.EMPTY_REPLY)
-                reply = othervoice.one_ask(reply, claims.backed(ran))  # one question at most; none after it's done
+                reply = reply_obj.text or ("Done." if claims.backed(ran, command) else claims.EMPTY_REPLY)
+                reply = othervoice.one_ask(reply, claims.backed(ran, command))  # one question at most; none after it's done
                 handled = "brain"
                 measuring.note_brain(reply_obj, getattr(self.brain, "registry", None))
                 if SILENT_REPLY.fullmatch(reply.strip()):
@@ -1098,7 +1104,7 @@ class VoicePipeline:
                                 "client": CURRENT_CLIENT.get()}
                         await self.bus.publish("voice.say", info)
                         return VoiceResult(heard, reply, handled, info)
-                if claims.unbacked(reply, ran):  # said in one piece (a speaker that can't queue clips): the same check
+                if claims.unbacked(reply, ran, command):  # said in one piece (a speaker that can't queue clips): the same check
                     claims.log_blocked(reply, "whole reply")
                     reply = claims.UNBACKED_REPLY
             except asyncio.CancelledError:

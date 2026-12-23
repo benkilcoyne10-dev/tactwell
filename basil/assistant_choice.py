@@ -19,7 +19,9 @@ def read(app: Any) -> dict[str, Any]:
             "change that.") if own_model else ""
     return {"name": name, "product": brand.NAME, "avatar": avatar if avatar in AVATARS else "mark",
             "avatars": list(AVATARS), "asked": bool(app.db.get_setting("assistant.asked")),
-            "wake_phrase": f"Hey {name}", "wake_note": note, "max_length": brand.NAME_MAX}
+            "wake_phrase": f"Hey {name}", "wake_note": note,
+            "wake_words": list(brand.spoken_forms()),  # as a phone's own speech model writes the name
+            "max_length": brand.NAME_MAX}
 
 
 def save(app: Any, data: dict[str, Any]) -> dict[str, Any]:

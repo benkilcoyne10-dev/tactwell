@@ -174,6 +174,14 @@ run "install opens the browser" 0 "Tactwell is running at http://127.0.0.1:$PORT
 check "browser was opened at the app" grep -qx "http://127.0.0.1:$PORT" "$FAKE_OPENED"
 check "server answers" curl -fs -o /dev/null "http://127.0.0.1:$PORT/"
 check "launcher app made locally" test -x "$HOME/Applications/Tactwell.app/Contents/MacOS/Tactwell"
+check "the launcher says why it wants the microphone" grep -q NSMicrophoneUsageDescription "$HOME/Applications/Tactwell.app/Contents/Info.plist"
+AGENT="$HOME/Library/LaunchAgents/app.tactwell.login.plist"
+check "nothing starts at sign-in unless asked" test ! -e "$AGENT" -a "$("$R/tactwell" login)" = off
+"$R/tactwell" login on >/dev/null
+check "login on writes the login item" bash -c "grep -q '/tactwell</string><string>start' '$AGENT' && [ \"\$('$R/tactwell' login)\" = on ]"
+"$R/tactwell" login off >/dev/null
+check "login off takes it away" test ! -e "$AGENT"
+"$R/tactwell" login on >/dev/null
 check "launcher has a plist" grep -q "<string>Tactwell</string>" "$HOME/Applications/Tactwell.app/Contents/Info.plist"
 check "settings come from the example" grep -qx "EXAMPLE=1" "$R/settings.env"
 run "second run is safe" 0 "already installed"
@@ -199,6 +207,7 @@ check "update kept settings" grep -qx "MINE=1" "$R/settings.env"
 check "update kept data" test -f "$R/data/note.txt"
 FAKE_ARCH=x86_64 FAKE_TRANSLATED=1 VER=0.2.1 run "Rosetta Terminal gets the Apple silicon build" 0 "(arm64)"
 ARGS="-s -- --uninstall" run "uninstall keeps data" 0 "settings and data are kept"
+check "uninstall removed the login item" test ! -e "$AGENT"
 check "uninstall removed the program and the app" test ! -e "$R/python" -a ! -e "$HOME/Applications/Tactwell.app"
 check "uninstall stopped the server" bash -c "! curl -fs -m 1 -o /dev/null http://127.0.0.1:$PORT/"
 check "uninstall kept settings and data" test -f "$R/settings.env" -a -f "$R/data/note.txt"

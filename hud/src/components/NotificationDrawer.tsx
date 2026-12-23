@@ -58,7 +58,7 @@ export default function NotificationDrawer({ basil, onTab, swipeTarget }: {
 
   return (
     <>
-      <button aria-haspopup="dialog" className={`chip relative ${unseen ? "chip-glow" : ""} hover:brightness-125`} onClick={() => setOpen(true)}
+      <button aria-haspopup="dialog" className={`chip tap relative ${unseen ? "chip-glow" : ""} hover:brightness-125`} onClick={() => setOpen(true)}
         title={unseen ? `${unseen} unseen notice${unseen === 1 ? "" : "s"}` : "Notifications"} aria-label={unseen ? `Notifications, ${unseen} unseen` : "Notifications"}>
         <Icon name="bell" size={14} />
         {unseen > 0 && <span className="font-semibold tabular-nums">{unseen > 99 ? "99+" : unseen}</span>}

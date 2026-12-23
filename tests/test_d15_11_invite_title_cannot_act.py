@@ -86,9 +86,10 @@ def test_what_he_really_says_still_works(tool: str, ask: str) -> None:
 
 
 @pytest.mark.parametrize("tool", ["brain_dump", "va_add", "add_task", "set_reminder", "log_food", "log_workout", "habit_log",
-                                  "start_gym_session", "surround", "doing_now", "person_get", "phone_text", "pc_admin"])
+                                  "start_gym_session", "surround", "doing_now", "person_get"])
 def test_this_builds_other_tools_are_as_before(tool: str) -> None:
-    """Adding to his own lists stays free; a call, a text and an admin change have their own yes."""
+    """Adding to his own lists stays free. A text and an admin change don't: a card nobody asked for could be answered
+    by a yes meant for the next question (test_hardening_outside_text.py)."""
     assert not taint.context_holds(tool, {}, "okay so the plumber, then the oil change", "voice")
 
 

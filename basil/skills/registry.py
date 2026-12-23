@@ -17,6 +17,7 @@ class ToolContext:
     session: str = "default"
     source: str = "chat"  # chat | voice | hud | autonomous | scheduler | skill
     room: str | None = None
+    called: bool = False  # a voice turn begun by the wake word or the talk button, so its words are for the assistant
     turn_id: int = 0
     user_text: str = ""  # the person's own words this turn; the unlock/open gate checks consent against it
     request: str = ""  # the same with a lesson put in: helps pick tools, and no gate ever reads it

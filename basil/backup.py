@@ -120,8 +120,11 @@ def _accepts_write(path: Path) -> str:
         conn.close()
 
 
-def _days(folder: Path) -> list[Path]:
-    return sorted(p for p in folder.glob("????-??-??") if p.is_dir()) if folder.is_dir() else []
+def _days(folder: Path, today: str = "") -> list[Path]:
+    """The day folders, the newest last. One dated after today was written while the PC's clock was wrong: it counts
+    as the oldest, or a restore would pick it over last night's, and a backup would be due every half hour."""
+    today = today or date.today().isoformat()
+    return sorted((p for p in folder.glob("????-??-??") if p.is_dir()), key=lambda p: (p.name <= today, p.name))
 
 
 def _newest_good(folder: Path) -> tuple[Path, int] | None:
@@ -258,8 +261,11 @@ class Backups:
         self.at_hour = at_hour
         self._task: asyncio.Task[Any] | None = None
 
+    def _today(self) -> str:
+        return str(self.clock.now().date().isoformat())
+
     def latest(self) -> dict[str, Any] | None:
-        days = _days(self.folder)
+        days = _days(self.folder, self._today())
         if not days:
             return None
         newest = days[-1]
@@ -269,7 +275,7 @@ class Backups:
     def run(self) -> dict[str, Any]:
         """Write today's backup and prune old ones. A copy that doesn't read back replaces nothing."""
         self.warning = ""
-        day = self.clock.now().date().isoformat()
+        day = self._today()
         target = self.folder / day
         tmp = self.folder / f".{day}.partial"
         for old in self.folder.glob(".*.partial"):  # earlier days' interrupted ones too
@@ -299,7 +305,7 @@ class Backups:
         self.left_out = skipped
         papers, last = _fingerprints(target), self._saved(MANIFEST)
         pinned = set(self._saved(PINNED).get("days", []))
-        older = [d.name for d in _days(self.folder) if d.name < day]
+        older = [d.name for d in _days(self.folder, day) if d.name < day]
         # a paper changed (perhaps damaged): the backup from before must outlive the two weeks
         if older and any(papers.get(rel, sha) != sha for rel, sha in last.get("papers", {}).items()):
             pinned.add(last["date"] if last["date"] in older else older[-1])
@@ -319,7 +325,7 @@ class Backups:
             self.warning = f"Today's backup {' and '.join(said)}, so I kept every older one."
             log.warning(self.warning)
         else:
-            for old in _days(self.folder)[:-self.keep]:
+            for old in _days(self.folder, day)[:-self.keep]:
                 if old.name not in pinned:
                     shutil.rmtree(old, ignore_errors=True)
         info = self.latest() or {}
@@ -441,14 +447,14 @@ class Backups:
         """This week's result: run again after a week, and every time until a failed one passes."""
         last = self._saved(DRILL)
         try:
-            fresh = (self.clock.now().date() - date.fromisoformat(last["at"])).days < DRILL_DAYS
+            fresh = 0 <= (self.clock.now().date() - date.fromisoformat(last["at"])).days < DRILL_DAYS
         except (KeyError, TypeError, ValueError):
             fresh = False
         return last if fresh and last.get("ok") else self.drill()
 
     def due(self) -> bool:
         now = self.clock.now()
-        days = _days(self.folder)  # not latest(): sizing every file held the event loop
+        days = _days(self.folder, self._today())  # not latest(): sizing every file held the event loop
         return now.hour >= self.at_hour and (
             bool(self.left_out) or not days or days[-1].name != now.date().isoformat())
 

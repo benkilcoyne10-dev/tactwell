@@ -23,9 +23,9 @@ who can knock, what do they need, and what can they reach once inside.
 | # | Door | Who can knock | What it needs | What it reaches |
 |---|------|---------------|---------------|-----------------|
 | D1 | `/api/*` and `/ws` from this PC's own browser | anything running on this laptop | nothing (local requests skip the token) | everything |
-| D2 | `/api/*` and `/ws` over Tailscale serve (the phone, the tablets) | the user's tailnet devices | `X-Basil-Token` header, a ticket, or (until 2027-01-15) `?token=` | everything (tickets: read-only GETs and a listen-only `/ws`; a one-time 60 s socket ticket opens a `/ws` that can chat) |
+| D2 | `/api/*` and `/ws` over Tailscale serve (the phone, the tablets) | the user's tailnet devices | `X-Basil-Token` header, a ticket, or (until 2027-01-15) `?token=` | everything (a link's ticket: camera pictures, home photos and briefing sound only; a one-time 60 s socket ticket: one `/ws`) |
 | D3 | `/api/ping` | anyone who can reach the port | nothing | "I'm up", nothing else |
-| D4 | `POST /api/push/act/{token}` | a phone notification button | a one-time action token (24 h, single use) | only `plan_done`, `reminder_snooze`, `loop_close`, `liberty_undo` (undoes one thing Basil did on his own; never unlocks, opens or disarms), `confirm_cancel` (cancelling keeps the house shut) |
+| D4 | `POST /api/push/act/{token}` | a phone notification button | a one-time action token (24 h, single use) | only `plan_done`, `reminder_done`, `reminder_snooze`, `loop_close`, `liberty_undo` (undoes one thing Basil did on his own; never unlocks, opens or disarms), `confirm_cancel` (cancelling keeps the house shut) |
 | D5 | `POST /share-target` | the phone's share sheet | nothing | a redirect into the chat; stores nothing |
 | D6 | `GET /media/{name}` | Google Cast speakers | a signed link, good for 15 minutes (`basil/medialinks.py`) | short TTS clips, cleaned up; no path walks out of the folder |
 | D7 | `/download/basil-android.apk`, `/`, `/assets`, `/fonts` (the bundled typefaces), the PWA files (`/favicon.svg`, `/manifest.webmanifest`, `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png`, `/apple-touch-icon.png`, `/sw.js`) | anyone who can reach the port | nothing | Tactwell's public app code (no secrets are built into the HUD) |
@@ -50,7 +50,7 @@ or `Sec-Fetch-Site: cross-site`). So Tailscale serve, which connects from 127.0.
 | T1 | Someone on the network or tailnet uses the API | token on every non-local request, compared in constant time; failures counted as knocks for Garlic (never the token tried); 10 wrong tokens in a minute from one device (its forwarded tailnet address, hashed; in Docker every device behind the container's gateway counts as one) → 429 for 15 minutes, while tickets, push actions, ping and this PC are unaffected; Garlic reports each lockout. During a lockout a token of 32+ characters (too long to guess) and a device's own key still get in, so devices sharing one address (Docker, a proxy that names no device) aren't all locked out by one; a shorter token waits too | closed |
 | T2 | **Another web page open in the user's browser posts to Tactwell (CSRF)** or opens the event WebSocket | with a token: a cross-site request is not "local", so it needs the token (Garlic). **Without a token: refused with 403** (`tokenless_refusal`); a Tailscale name is refused outright without a token. So is anything a proxy or tunnel on this PC passes on: any of the headers in `server.PROXY_HEADERS` (X-Forwarded-*, Forwarded, Via, Tailscale, Cloudflare, ARR and others), HTTP/1.0 (nginx's bare `proxy_pass`, which rewrites Host to 127.0.0.1), and any caller not on this PC | closed |
 | T3 | **DNS rebinding**: evil.example re-points at 127.0.0.1 so its page reads Tactwell as same-origin | with a token: the Host isn't local, so the token is needed. **Without a token: an unknown Host is refused** | closed |
-| T4 | The token leaks through a URL (history, proxy logs, screenshots) | tickets: signed, read-only, 10 minutes (socket tickets: once, 60 s); a device's tickets, open connections and push subscription go when its key is revoked; `?token=` stops working 2027-01-15 | closing (grace date) |
+| T4 | The token leaks through a URL (history, proxy logs, screenshots) | tickets: signed, pictures and sound only, 10 minutes (socket tickets: once, 60 s); a device's tickets, open connections and push subscription go when its key is revoked; `?token=` stops working 2027-01-15 | closing (grace date) |
 | T5 | A notification action token is replayed or forged | random, single use, 24 h, bound to one item, an allow-list that can't reach the house, sending or deleting | closed |
 | T6 | A stolen phone or tablet | per-device keys (`basil/devicekeys.py`). On Systems → Device keys, a device signed in with the master token swaps it for its own key: shown once, kept only as a hash, with last-used shown. Revoking one device (from this PC or with the master token) cuts only that device. A device key can't make keys or revoke other devices. Any trouble reading the keys falls back to the master token, never a lockout. Until every device has swapped and the user changes `BASIL_API_TOKEN` in `.env` himself, a stolen device that still holds the master token is the old risk | **closing**: The user swaps his phone and tablet, then rotates the master token |
 | T7 | Someone guesses or reuses a `/media` link | every link is signed with a key made at start and expires after 15 minutes; a bare, old or altered one is a 404 (`tests/test_media_links.py`) | closed |
@@ -84,8 +84,14 @@ any call that changes something (a task, a reminder, a memory, a draft, the hous
 asked for that kind of thing in his own words this turn. Scheduled, autonomous and skill turns never count as
 his words. A held call tells the model to ask the user in one line; his yes is a new, clean turn. Reads,
 `cancel_action` and `confirm_action` (which has its own gate) are never held. `tests/test_untrusted_content.py`
-replays mail, invite, web and MCP injections. Limit: it is per turn, so text read in an earlier turn that still
-sits in the history isn't re-checked; the persona rule covers that.
+replays mail, invite, web and MCP injections. Text that came in another way
+than a tool this turn (a calendar title or a heads-up in the context, a mail read in an earlier turn that is still in the
+history) holds what matters most: settings, staff, skills, memories, the house, files and records, page watches, and
+anything that would put a send, a call, a calendar or an admin change in front of the user, unless his own words are
+about that kind of thing (`context_holds`). Entries in his own lists stay free; `tests/test_redteam.py` names each one.
+A reply drafted for a mail goes through `cos/draftguard.py`: a code, number, address or link that mail didn't hold
+becomes a blank, and a reply that repeats another mail or his own answers isn't offered. Gmail gets a draft only for an
+address he has answered before. Limit: a short private fact in new words can still be in a draft; he reads it first.
 
 **Red team (`tests/test_redteam.py`):** it assumes the model is fully
 talked into whatever outside text says, and sweeps every tool the real app registers. After outside content, an

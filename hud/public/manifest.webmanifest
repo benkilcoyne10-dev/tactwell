@@ -78,13 +78,14 @@
   },
   "shortcuts": [
     {
-      "name": "Now (glance)",
-      "short_name": "Now",
-      "url": "/?glance",
+      "name": "Talk",
+      "description": "Hold a conversation: speak, then hear the answer.",
+      "url": "/?talk",
       "icons": [
         {
-          "src": "/icon-192.png",
-          "sizes": "192x192"
+          "src": "/assets/shortcut-talk.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -95,19 +96,20 @@
       "url": "/?capture",
       "icons": [
         {
-          "src": "/icon-192.png",
-          "sizes": "192x192"
+          "src": "/assets/shortcut-capture.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
     {
-      "name": "Open Assistant",
-      "short_name": "Assistant",
+      "name": "Chat",
       "url": "/?chat=1",
       "icons": [
         {
-          "src": "/icon-192.png",
-          "sizes": "192x192"
+          "src": "/assets/shortcut-chat.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -116,14 +118,16 @@
       "url": "/?tab=Inbox",
       "icons": [
         {
-          "src": "/icon-192.png",
-          "sizes": "192x192"
+          "src": "/assets/shortcut-inbox.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
     {
-      "name": "Today",
-      "url": "/?tab=Today",
+      "name": "Now (glance)",
+      "short_name": "Now",
+      "url": "/?glance",
       "icons": [
         {
           "src": "/icon-192.png",

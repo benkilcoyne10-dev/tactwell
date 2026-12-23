@@ -619,6 +619,7 @@ NOT_SHIPPED_ON_PURPOSE = {
     DASHBOARD_DIR + "/package-lock.json": "the owner's npm advisory check; it is skipped quietly without it",
     "BACKLOG.md": "the owner's own work notes",
     "CHANGELOG_AUTO.md": "the owner's own work notes",
+    "mobile": "the phone apps' source: no phone app is in this zip. The code's \"mobile\" is a phone number's label",
 }
 
 

@@ -76,8 +76,7 @@ def test_a_turns_schemas_stay_under_the_budget(catalog) -> None:  # type: ignore
         picked = prune.shortlist(catalog, said)
         assert approx_tokens(picked) <= prune.TOKEN_BUDGET, said  # the repo's own (cautious) count
         assert len(json.dumps(picked)) / 4 <= prune.TOKEN_BUDGET, said
-        # one short of the minimum only when big schemas (add_task, update_task) would break the budget
-        assert prune.SHORTLIST_MIN - 1 <= len(picked) - FIXED <= prune.SHORTLIST_MAX, (said, _names(picked))
+        assert prune.PICKS + 4 <= len(picked) - FIXED <= prune.SHORTLIST_MAX, (said, _names(picked))
 
 
 # ---------------------------------------------------------------------------------------------- the core set
@@ -86,13 +85,29 @@ def test_the_core_set_and_the_search_ride_on_every_turn(catalog) -> None:  # typ
         names = _names(prune.shortlist(catalog, said))
         assert names[-FIXED:] == [*OFFERED_CORE, prune.SEARCH], said
         assert len(names) == len(set(names))
-    # nothing matched: the everyday tools fill the turn
-    assert {"get_house_state", "set_light", "set_reminder"} <= set(_names(prune.shortlist(catalog, "hmm")))
+
+
+def test_an_everyday_request_that_names_no_tool_still_gets_one(catalog) -> None:  # type: ignore[no-untyped-def]
+    # none of these shares a word with the tool it needs
+    for said, want in (("it's gloomy in here", "set_light"), ("I'm shivering", "set_thermostat"),
+                       ("put on something mellow", "spotify"), ("poke me about it at four", "set_reminder"),
+                       ("hmm", "calendar_events")):
+        assert want in _names(prune.shortlist(catalog, said)), said
+    # and what leads the list is the same from turn to turn, for the model server's prompt cache
+    first = [_names(prune.shortlist(catalog, said))[:5] for said in ("hmm", "bench 185 for 5", "any new email")]
+    assert first == [list(prune.EVERYDAY[:5])] * 3
+
+
+def test_a_toolbelt_that_fits_the_budget_is_offered_whole() -> None:
+    belt = [{"type": "function", "function": {"name": f"tool_{i}", "description": "Does a thing.",
+                                              "parameters": {"type": "object", "properties": {}}}}
+            for i in range(prune.SHORTLIST_MAX)]
+    assert _names(prune.shortlist(belt, "nothing here matches")) == [*_names(belt), prune.SEARCH]
 
 
 def test_it_only_chooses_from_the_active_tools(catalog) -> None:  # type: ignore[no-untyped-def]
     fitness = [t for t in catalog if t["function"]["name"].startswith(("log_", "lift_", "habit_", "health_"))]
-    assert len(fitness) > prune.SHORTLIST_MAX
+    assert len(fitness) > prune.PICKS
     for _, said, _ in PROMPTS:
         names = set(_names(prune.shortlist(fitness, said)))
         assert names <= set(_names(fitness)) | {prune.SEARCH}, said  # no core tool, no lights: they aren't active
@@ -144,8 +159,8 @@ def test_terse_keeps_whole_sentences_and_drops_the_rest() -> None:
 # ---------------------------------------------------------------------------------------------- search_tools
 def test_search_finds_tools_the_shortlist_left_out(catalog) -> None:  # type: ignore[no-untyped-def]
     shown = _names(prune.shortlist(catalog, "what's my deadlift PR"))
-    found = prune.search(catalog, "thermostat temperature", exclude=shown)
-    assert "set_thermostat" in _names(found) and 0 < len(found) <= prune.SEARCH_K
+    found = prune.search(catalog, "porch camera", exclude=shown)
+    assert "camera_events" in _names(found) and 0 < len(found) <= prune.SEARCH_K
     assert not set(_names(found)) & set(shown)  # never one already on offer
     assert all(len(t["function"]["description"]) <= prune.DESC_CHARS + 1 for t in found)  # terse too
     assert prune.search(catalog, "zzzz qqqq") == []
@@ -184,6 +199,7 @@ def _registry(ran: list[tuple[str, dict[str, Any]]]) -> Packs:
 
     tools = {"set_thermostat": "Set the thermostat target temperature in degrees.",
              "set_light": "Turn a room's light on or off.", "get_house_state": "Lights, locks and the thermostat.",
+             "set_blinds": "Raise or lower the window blinds.",
              "confirm_action": "Confirm a pending unlock.", "cancel_action": "Cancel a pending unlock.",
              "remember": "Save something the user told you.", "recall": "Search saved memories."}
     tools.update({f"report_{i}": f"The weekly sales report for region {i}, with totals." for i in range(20)})
@@ -210,30 +226,30 @@ async def test_a_local_turn_sends_the_shortlist_not_the_toolbelt(monkeypatch) ->
     monkeypatch.delenv("BASIL_TOOL_PRUNING", raising=False)
     out, ran, sent = await _turn("turn on the kitchen light", [tool_call("set_light", {"room": "kitchen"}),
                                                               words("On.")])
-    # of the registry's 27 tools: the two that fit, the core set, the search
-    assert sent[0] == ["set_light", "get_house_state", *OFFERED_CORE, prune.SEARCH]
+    # of the registry's 28 tools: the everyday ones, the core set, the search, and no report
+    assert sent[0] == ["set_light", "set_thermostat", "get_house_state", *OFFERED_CORE, prune.SEARCH]
     assert ran == [("set_light", {"room": "kitchen"})] and out["text"] == "On."
 
 
 async def test_search_tools_brings_a_tool_in_for_the_next_step(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.delenv("BASIL_TOOL_PRUNING", raising=False)
     out, ran, sent = await _turn("the weekly sales report for region 3", [
-        tool_call("search_tools", {"query": "thermostat temperature"}),
-        tool_call("set_thermostat", {"target_f": 68}, cid="call_2"), words("Set to 68.")])
-    assert "set_thermostat" not in sent[0] and prune.SEARCH in sent[0]
-    assert sent[1][0] == "set_thermostat" and sent[1][-FIXED:] == [*OFFERED_CORE, prune.SEARCH]  # the same turn
-    assert ran == [("set_thermostat", {"target_f": 68})]  # the search itself runs no tool
+        tool_call("search_tools", {"query": "window blinds"}),
+        tool_call("set_blinds", {"room": "den"}, cid="call_2"), words("Done.")])
+    assert "set_blinds" not in sent[0] and prune.SEARCH in sent[0]
+    assert sent[1][0] == "set_blinds" and sent[1][-FIXED:] == [*OFFERED_CORE, prune.SEARCH]  # the same turn
+    assert ran == [("set_blinds", {"room": "den"})]  # the search itself runs no tool
     search, call = out["tool_calls"]
     assert search["name"] == prune.SEARCH and search["ok"] is True
-    assert "set_thermostat" in [f["name"] for f in json.loads(search["result"])["found"]]
-    assert call["name"] == "set_thermostat" and call["ok"] is True and out["text"] == "Set to 68."
+    assert "set_blinds" in [f["name"] for f in json.loads(search["result"])["found"]]
+    assert call["name"] == "set_blinds" and call["ok"] is True and out["text"] == "Done."
 
 
 async def test_the_shortlist_trims_the_prompt_and_is_not_a_gate(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.delenv("BASIL_TOOL_PRUNING", raising=False)
     out, ran, sent = await _turn("the weekly sales report for region 3", [
-        tool_call("set_thermostat", {"target_f": 70}), tool_call("launch_rocket", {}, cid="call_2"), words("Hm.")])
-    assert "set_thermostat" not in sent[0] and ran == [("set_thermostat", {"target_f": 70})]  # registered: it runs
+        tool_call("set_blinds", {"room": "den"}), tool_call("launch_rocket", {}, cid="call_2"), words("Hm.")])
+    assert "set_blinds" not in sent[0] and ran == [("set_blinds", {"room": "den"})]  # registered: it runs
     refused = out["tool_calls"][1]  # not a tool at all: never run, and the model is pointed at the search
     assert refused["name"] == "launch_rocket" and refused["ok"] is False and "search_tools" in refused["result"]
 
@@ -312,7 +328,7 @@ async def test_the_4k_model_gets_the_whole_toolbelt_in_reach_and_still_fits(bus,
         convo = Conversation("v", messages=[*history, {"role": "user", "content": [{"type": "text", "text": said}]}])
         await eng.turn(convo, ToolContext(session="v", source="voice", user_text=said), voice=True)
     sent = fake.requests[0]
-    assert _names(sent["tools"])[0] == "set_thermostat" and ran == [("set_thermostat", {"target_f": 68})]
+    assert "set_thermostat" in _names(sent["tools"]) and ran == [("set_thermostat", {"target_f": 68})]
     used = sum(approx_tokens(m if i else m["content"]) for i, m in enumerate(sent["messages"]))
     assert approx_tokens(sent["tools"]) <= prune.TOKEN_BUDGET
     assert used + approx_tokens(sent["tools"]) + MAX_TOKENS <= COMPACT_CTX  # as the engine counts it

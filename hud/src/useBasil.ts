@@ -1,8 +1,11 @@
-import { enqueue, loadOutbox, notInFlight, saveOutbox, split, without, type Outboxed } from "./outbox";
+import { MAX_ITEMS, enqueue, loadOutbox, notInFlight, saveOutbox, split, without, type Outboxed } from "./outbox";
 import { linkCheck, PING_EVERY_MS } from "./linkcheck";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, signInNeeded, wsUrl } from "./api";
+import { player } from "./iosAudio";
+import { flushPhotos, keepPhoto } from "./photoQueue";
 import { play } from "./sounds";
+import { toast } from "./components/Toasts";
 import { captionText, clampVolume, defaultVoice, hearsAnnouncement, foldTrace, mergeThread, onBasilsPc, orbStateOf, rms, speakable, stationName, stationPlays, surfaceOf, toolsInFlight, type BusEvent, type OrbMode, type ThreadTurn, type TraceItem, lastOnes } from "./lib";
 import { catchUpThread } from "./truth";
 
@@ -207,36 +210,38 @@ export function useBasil() {
 
   // Clips marked `queue` (a reply spoken sentence by sentence) play back to back; anything else
   // interrupts whatever is playing.
-  const queueRef = useRef<HTMLAudioElement[]>([]);
+  type Clip = { src: string; caption: string; volume: number };
+  const queueRef = useRef<Clip[]>([]);
   const playNext = useCallback(() => {
-    const next = queueRef.current.shift();
-    if (!next) {
+    const clip = queueRef.current.shift();
+    if (!clip) {
       audioRef.current = null;
       setSpeaking(false);
       fadeCaption();
       return;
     }
+    const next = player(); // on an iPhone every clip plays through one element, so the handlers are set each time
     audioRef.current = next;
-    next.onplay = () => { setSpeaking(true); showCaption(next.dataset.caption ?? ""); meterSpeech(next, speechLevel); };
+    next.src = clip.src;
+    next.volume = clip.volume;
+    next.onplay = () => { setSpeaking(true); showCaption(clip.caption); meterSpeech(next, speechLevel); };
     next.onended = () => playNext();
     next.onerror = () => playNext();
-    void next.play().catch(() => playNext());
+    void next.play().catch(() => { if (audioRef.current === next && next.src === clip.src) playNext(); }); // not when a newer clip took over
   }, [showCaption, fadeCaption]);
 
   const playAudio = useCallback((b64: string, mime: string, queue = false, text = "", volume = 1) => {
     if (!speakRef.current || hushRef.current) return;
-    const audio = new Audio(`data:${mime || "audio/wav"};base64,${b64}`);
-    audio.dataset.caption = text;
-    audio.volume = clampVolume(volume);
+    const clip = { src: `data:${mime || "audio/wav"};base64,${b64}`, caption: text, volume: clampVolume(volume) };
     if (queue && audioRef.current && !audioRef.current.ended) {
-      queueRef.current.push(audio);
+      queueRef.current.push(clip);
       return;
     }
     if (!queue) {
       queueRef.current = [];
       audioRef.current?.pause();
     }
-    queueRef.current.unshift(audio);
+    queueRef.current.unshift(clip);
     playNext();
   }, [playNext]);
 
@@ -403,6 +408,7 @@ export function useBasil() {
         everOpen = true;
         attempts = 0;
         flushRef.current(); // anything typed while offline goes now, in order
+        photosRef.current();
       };
       const gone = () => {
         setConnected(false);
@@ -476,6 +482,11 @@ export function useBasil() {
     play("send"); // a soft blip as it goes (UI sounds: off per screen, silent in quiet hours)
     cutRef.current = false; // a typed message starts a new turn: its reply speaks
     const box = enqueue(outboxRef.current, clean, Date.now());
+    if (box === outboxRef.current) { // full
+      setMessages((m) => [...m, { role: "you", text: clean, ts: Date.now() / 1000, error: true },
+        { role: "basil", text: `Not sent: ${MAX_ITEMS} messages are already waiting for your PC. They go when it is back.`, ts: Date.now() / 1000 }]);
+      return;
+    }
     const item = box[box.length - 1];
     setOutbox(box);
     if (post([item])) {
@@ -500,14 +511,29 @@ export function useBasil() {
     setMessages((m) => m.map((x) => (x.qid && ids.includes(x.qid) ? { ...x, qid: undefined, error: true } : x)));
   }, [held, setOutbox]);
 
+  /** Photos kept while the PC was away. */
+  const photosRef = useRef<() => void>(() => {});
+  photosRef.current = () => void flushPhotos((p) => api("/api/chat", { method: "POST",
+    json: { text: p.text, session: "console", id: p.id, images: p.images.map((d) => ({ data: d })) } }),
+    (_p, why) => setMessages((m) => [...m, { role: "basil", text: `A photo kept on this phone was not taken by your PC${why ? `: ${why}` : "."}`, ts: Date.now() / 1000 }]))
+    .then((n) => { if (n) toast(`${n === 1 ? "Your photo" : `${n} photos`} went to your PC`, { tone: "done" }); });
   // Screenshots shared from the phone go over HTTP with the message (the reply still streams in over the socket).
   // False when it didn't arrive (offline, a dropped link): the caller keeps the picture for another try.
   const sendImages = useCallback((text: string, images: string[]): Promise<boolean> => {
     stopSpeaking();
     const n = images.length;
     setMessages((m) => [...m, { role: "you", text: `${text.trim() || "Shared from my phone"} · ${n} image${n === 1 ? "" : "s"}`, ts: Date.now() / 1000 }]);
-    return api("/api/chat", { method: "POST", json: { text: text.trim(), session: "console", images: images.map((d) => ({ data: d })) } })
-      .then(() => true, (e: Error) => { setMessages((m) => [...m, { role: "basil", text: `Not sent: ${e.message}`, ts: Date.now() / 1000 }]); return false; });
+    const id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    return api("/api/chat", { method: "POST", json: { text: text.trim(), session: "console", id, images: images.map((d) => ({ data: d })) } })
+      .then(() => true, async (e: Error) => {
+        // no link at all (not a refusal): it waits on the phone and goes when the PC is back
+        if (wsRef.current?.readyState !== WebSocket.OPEN && await keepPhoto({ id, text: text.trim(), images })) {
+          toast("Kept on this phone. It goes when your PC is back.", { icon: "phone", tone: "done" });
+          return true;
+        }
+        setMessages((m) => [...m, { role: "basil", text: `Not sent: ${e.message}`, ts: Date.now() / 1000 }]);
+        return false;
+      });
   }, [stopSpeaking]);
 
   const setSpeak = useCallback((on: boolean) => {

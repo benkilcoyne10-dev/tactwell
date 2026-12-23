@@ -15,10 +15,12 @@ import logging
 import re
 import time
 from datetime import datetime, timedelta
+from email.utils import parseaddr
 from typing import Any, Callable
 
 from .conflicts import split_calendar
 from .followup import followups
+from .inbox import _sender
 
 log = logging.getLogger(__name__)
 
@@ -179,8 +181,17 @@ class Handled:
                          if p["type"] == "draft_reply" and p["status"] == "pending" and p.get("draft")), None)
             if item is None or prop is None or self._seen(key) or not self.inbox._known(item):
                 continue
-            saved = await self._save("", "", prop["draft"], item["msg_id"])
+            # known by name only, or the mail wants its answer somewhere else: the card says where, and Gmail gets no draft
+            try:
+                to = parseaddr(await self.inbox.reply_to(item["msg_id"]))[1].lower()
+            except Exception:  # noqa: BLE001 - not known now: the text still waits on the card
+                to = ""
+            sender = _sender(item)[1].lower()
+            sure = bool(to) and to == sender and self.inbox.answered_before(item)
+            saved = sure and await self._save("", "", prop["draft"], item["msg_id"])
             who = str(item["sender"]).split("<")[0].strip().strip('"') or "them"
+            if not sure and (to or sender) and (to or sender) not in who:
+                who += f" ({to or sender})"
             blank = BLANK.search(prop["draft"])
             self._add(key, "reply", f"Wrote your reply to {who}",
                       f"Fill in {blank.group(0)[1:-1].lower()}, then send" if blank else "Read it and send",

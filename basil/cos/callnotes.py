@@ -84,10 +84,10 @@ def due_from(text: str, today: date) -> str:
     if mm and mm.group(1) in MONTHS:
         try:
             d = date(today.year, MONTHS.index(mm.group(1)) + 1, int(mm.group(2)))
-        except ValueError:
+            if d < today - timedelta(days=30):  # "by Jan 5" said in December is next year
+                d = d.replace(year=d.year + 1)
+        except ValueError:  # no such day, or February 29 with no leap year next
             return ""
-        if d < today - timedelta(days=30):  # "by Jan 5" said in December is next year
-            d = d.replace(year=d.year + 1)
         return d.isoformat()
     return ""
 

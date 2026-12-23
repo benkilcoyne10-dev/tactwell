@@ -16,7 +16,7 @@ export default function FeatureChip({ version }: { version: number }) {
   return (
     <div className="deck-card flex min-h-[68px] items-center gap-3 p-3">
       <span className="icon-tile hue-violet"><Icon name="mic" size={16} /></span>
-      <button className="press min-w-0 flex-1 text-left" title={data.hint}
+      <button className="press min-h-12 min-w-0 flex-1 text-left" title={data.hint}
         onClick={() => { window.dispatchEvent(new CustomEvent("basil:prefill", { detail: data.say })); void done(); }}>
         <span className="block text-[12px] font-medium text-faint">Try saying</span>
         <span className="block truncate text-[14.5px] font-medium">“{data.say}”</span>

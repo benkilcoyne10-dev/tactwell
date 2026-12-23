@@ -7,11 +7,13 @@ type Item = { id: number; kind: string; title: string; link: string; body: strin
 type View = { items: Item[]; more: number; own: { text: string; undo_id?: number }[] };
 
 /** "Handled for you": work finished before the user asked. The first one carries the single thing left for them; the
- *  rest wait as one line each. Nothing here was sent. Hidden when there is nothing to show. */
-export default function HandledCard({ version }: { version: number }) {
+ *  rest wait as one line each. Nothing here was sent. Hidden when there is nothing to show. A phone's first screen
+ *  has its own list of what Tactwell did by itself (PhoneHome), so there `own` is off and only finished work shows. */
+export default function HandledCard({ version, own = true }: { version: number; own?: boolean }) {
   const { data, reload } = useData<View>("/api/handled", version, 5 * 60000);
   const [picked, setPicked] = useState<number | null>(null);
-  if (!data || !(data.items.length || data.own.length)) return null;
+  const mine = own && data ? data.own : [];
+  if (!data || !(data.items.length || mine.length)) return null;
   const first = data.items.find((i) => i.id === picked) ?? data.items[0];
   const act = (path: string, body: object) => void post(path, body).catch(() => undefined).then(reload);
   return (
@@ -32,7 +34,7 @@ export default function HandledCard({ version }: { version: number }) {
         {data.items.filter((i) => i !== first).map((i) => (
           <li key={i.id}><button className="w-full py-1.5 text-left text-dim hover:text-text" onClick={() => setPicked(i.id)}>{eventTitle(i.title)}</button></li>
         ))}
-        {data.own.map((o) => (
+        {mine.map((o) => (
           <li key={o.text} className="flex items-baseline gap-3 py-1 text-faint">
             <span className="min-w-0 flex-1">{o.text}</span>
             {o.undo_id != null && <button className="hover:text-text" onClick={() => act("/api/undo", { id: o.undo_id })}>Undo</button>}

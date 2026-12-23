@@ -39,6 +39,9 @@ export function inAppStation(ua: string): boolean {
   return /Android/i.test(ua) && /;\s*wv\)/.test(ua);
 }
 
+/** Inside the phone app from mobile/android: a page like any browser's, plus listening with the screen off. */
+export const inPhoneApp = (ua: string): boolean => /\bTactwellApp\//.test(ua);
+
 /** The caption band: the sentence Basil is saying, else his last reply for a short while after, else nothing. */
 export function captionLine(caption: string, last: { text: string; ts: number } | undefined, nowMs: number,
   holdMs = 45_000): string {

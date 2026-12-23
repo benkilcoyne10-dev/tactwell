@@ -4,15 +4,15 @@ A WebSocket can't carry a header from the browser, and an ``<img>``/``<audio>`` 
 used to put ``?token=`` on those URLs, where it lands in browser history, proxy logs and screenshots of the
 address bar. Instead the HUD asks ``POST /api/ws-ticket`` (with the token in the header) for a ticket that:
 * expires after ``TTL_S`` (10 minutes),
-* is single-purpose: it only opens read-only GETs (media, camera frames, a listen-only WebSocket), never a
-  POST, PATCH or DELETE,
-* reveals nothing if it leaks, and is useless once expired.
+* is single-purpose: it only opens the pictures and sound a page names by URL (server.TICKET_PATHS), never
+  another read, a POST, PATCH or DELETE,
+* reveals little if it leaks, and is useless once expired.
 
 A ticket is signed, not stored: its expiry, a random part, and an HMAC over both with a key made from the API
 token. So a ticket survives a restart.
 
 A screen that types to Basil over the WebSocket asks for a socket ticket instead: it lives ``SOCKET_TTL_S``, opens
-/ws once and nothing else, and only that socket may send chat. A link's ticket can listen there but never speak. Used
+/ws once and nothing else. A link's ticket never opens it. Used
 socket tickets are remembered until they expire. Otherwise a restart would leave open HUDs with dead tickets, counted
 as wrong tokens until they are locked out. A new API token voids every ticket made with the old one.
 """
@@ -24,6 +24,8 @@ import hmac
 import secrets
 import time
 from typing import Callable
+
+from .security import same_secret
 
 TTL_S = 600
 MAX_LIVE = 500  # the most tickets the old in-memory book kept; signed tickets keep nothing
@@ -79,7 +81,7 @@ class TicketBook:
             expires = int(stamp, 16)
         except ValueError:
             return "bad"
-        if not hmac.compare_digest(sig, self._sign(f"{stamp}.{nonce}")):
+        if not same_secret(sig, self._sign(f"{stamp}.{nonce}")):
             return "bad"
         if expires <= self._now():
             return "expired"

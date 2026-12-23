@@ -1,11 +1,26 @@
 """Write a file all at once: a crash or a full disk leaves the old one, never half of the new one."""
 from __future__ import annotations
 
+import errno
 import os
+import sqlite3
 import stat
 from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any
+
+
+def disk_full(exc: BaseException | None) -> bool:
+    """A full disk, as SQLite or the file system reports it, anywhere in the chain of causes."""
+    seen = 0
+    while exc is not None and seen < 10:
+        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+            return True
+        if isinstance(exc, sqlite3.Error) and ("disk is full" in str(exc) or
+                                               getattr(exc, "sqlite_errorcode", None) == 13):  # SQLITE_FULL
+            return True
+        exc, seen = exc.__cause__ or exc.__context__, seen + 1
+    return False
 
 
 def _replace(path: Path, write: Callable[[IO[Any]], Any], mode: str, **kw: Any) -> None:

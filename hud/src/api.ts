@@ -3,6 +3,8 @@ import { isLocalHost, needsToken } from "./tokengate.ts";
 
 let memToken = "";
 let trial = ""; // a link's token that would replace a saved one: used, but not saved until Basil takes it
+let unproven = false; // straight from a link: one request tries it before the rest go, since ten refusals lock the phone out
+let proof: Promise<unknown> | null = null;
 
 /** The link that connects the Basil phone app (Android) to this Basil: his address and this screen's sign-in,
  *  handed over by a tap so nothing is typed. Empty where there's no token (on the PC itself). */
@@ -12,13 +14,17 @@ export function phoneAppPairLink(): string {
   const q = `url=${encodeURIComponent(location.origin)}&token=${encodeURIComponent(t)}`;
   // not installed yet: come back here with the install steps, not to a Play Store page that says "Item not found"
   const back = encodeURIComponent(`${location.origin}/?basil_app=missing`);
-  return `intent://pair?${q}#Intent;scheme=basil;package=app.tactwell;S.browser_fallback_url=${back};end`;
+  return `intent://pair?${q}#Intent;scheme=tactwell;package=app.tactwell;S.browser_fallback_url=${back};end`;
 }
+
+/** This device's own sign-in link, to carry it into the iPhone's Home Screen app; "" on the PC itself. */
+export const signInLink = (): string => (token() ? `${location.origin}/?token=${encodeURIComponent(token())}` : "");
 
 function token(): string {
   const fromUrl = new URLSearchParams(location.search).get("token");
   if (fromUrl) {
     memToken = fromUrl;
+    unproven = true;
     // keep it (a bad link never overwrites a saved one), then take it out of the address bar so it never sits in
     // history or a screenshot
     try {
@@ -80,25 +86,43 @@ export function withToken(path: string): string {
 }
 
 /** A request Basil didn't take. `write`: it was a tap's own action, not a plain read. */
-export class ApiError extends Error { write = false; }
-const failed = (message: string, method?: string) =>
-  Object.assign(new ApiError(message), { write: Boolean(method) && method !== "GET" });
+export class ApiError extends Error { write = false; status = 0; }   // status 0: no answer at all
+const failed = (message: string, method?: string, status = 0) =>
+  Object.assign(new ApiError(message), { write: Boolean(method) && method !== "GET", status });
 /** What to tell the user about a failure nothing else handled: only a tap's own request, "" for anything else. */
 export const failedTap = (reason: unknown): string => (reason instanceof ApiError && reason.write ? reason.message : "");
 
+export const REFUSED = "tactwell.refused"; // this visit's sign-in was refused, so the sign-in screen says why
 /** Forget a rejected sign-in on a page off the PC, and tell the sign-in screen to come back. */
-export function dropRejectedToken(): void {
+export function dropRejectedToken(why = "1"): void {
   memToken = "";
-  try { localStorage.removeItem("basil.token"); } catch { /* private mode */ }
+  try {
+    localStorage.removeItem("basil.token");
+    // a removed phone keeps nothing it had read
+    for (const k of Object.keys(localStorage)) if (k.startsWith("basil.swr")) localStorage.removeItem(k);
+    sessionStorage.setItem(REFUSED, why);
+  } catch { /* private mode */ }
   ticket = "";
   ticketAt = 0;
   try { dispatchEvent(new Event("basil:signin")); } catch { /* not a browser */ }
+}
+/** Try a typed or pasted key with one request, before the page uses it. "" when the PC takes it, else what is wrong. */
+export async function tryKey(key: string): Promise<string> {
+  const res = await fetch("/api/ws-ticket", { method: "POST", headers: { "X-Basil-Token": key } }).catch(() => null);
+  if (!res) return "This phone can't reach your PC. Check that the PC is on, and that this phone has Tailscale on.";
+  if (res.status === 429) return "Too many wrong keys, so your PC is ignoring this phone for 15 minutes. Then scan a new code.";
+  if (res.status === 401) return "Your PC doesn't accept that key. Get a new one there with Connect a phone.";
+  return res.ok ? "" : "Your PC had a problem signing this phone in. Try again in a minute.";
 }
 /** This page has no sign-in token and isn't on the PC: it shows the sign-in screen and sends nothing to Basil. */
 export const signInNeeded = (): boolean => needsToken(location.hostname, token());
 
 export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   if (signInNeeded()) throw failed(`Sign in to ${NAME} first: open the full link once`, init.method);
+  if (unproven && path !== "/api/ws-ticket") {
+    await (proof ??= refreshTicket().finally(() => { unproven = false; proof = null; }));
+    if (signInNeeded()) throw failed(`Sign in to ${NAME} first: open the full link once`, init.method);
+  }
   const headers = new Headers(init.headers);
   const t = token();
   if (t) headers.set("X-Basil-Token", t);
@@ -113,7 +137,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   const tried = Boolean(trial) && t === trial;
   if (tried) {
     // only a ticket proves it: some routes answer anyone. Refused: this request fails and the saved one is back
-    if (res.status === 401) { trial = ""; memToken = ""; }
+    if (res.status === 401 || (unproven && res.status === 429)) { trial = ""; memToken = ""; }
     else if (res.ok && path === "/api/ws-ticket") setToken(t);
   }
   const text = await res.text();
@@ -121,7 +145,10 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   try { data = text ? JSON.parse(text) : null; } catch (e) { if (res.ok) throw e; } // a proxy's error page isn't JSON
   // a wrong stored token must not stick; a refused link's token was never stored, so the saved one stays
   if (res.status === 401 && t && !tried && !isLocalHost(location.hostname)) dropRejectedToken();
-  if (!res.ok) throw failed((data && data.error) || `${res.status} ${res.statusText}`, init.method);
+  // locked out before the link was ever taken: say so, not "the PC is off"
+  if (res.status === 429 && unproven && t && !tried && !isLocalHost(location.hostname)) dropRejectedToken("wait");
+  if (path === "/api/ws-ticket") unproven = false; // the link has had its one try
+  if (!res.ok) throw failed((data && data.error) || `${res.status} ${res.statusText}`, init.method, res.status);
   return data as T;
 }
 
@@ -130,7 +157,7 @@ export const patch = <T = unknown>(path: string, json: unknown) => api<T>(path, 
 export const del = <T = unknown>(path: string) => api<T>(path, { method: "DELETE" });
 
 /** The WebSocket URL with its own one-time ticket (fetched first, so the token never goes in the URL). Only a socket
- * opened this way can send chat; a link's ticket just listens. */
+ * opened this way works; a link's ticket opens pictures and sound only. */
 export async function wsUrl(): Promise<string> {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const url = `${proto}//${location.host}/ws`;

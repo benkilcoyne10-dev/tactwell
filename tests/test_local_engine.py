@@ -391,6 +391,40 @@ async def test_a_background_draft_may_outlast_the_silence_limit(bus, monkeypatch
 
 
 
+async def test_done_after_only_looking_is_asked_for_once_and_never_believed(bus, recorder) -> None:  # type: ignore[no-untyped-def]
+    """It read the house state and said "The kitchen lights are now on." with nothing turned on (Dec 22)."""
+    ran: list[str] = []
+
+    def house() -> ToolRegistry:
+        reg = ToolRegistry()
+        for name in ("get_house_state", "set_light"):
+            async def go(args: dict[str, Any], ctx: ToolContext, name: str = name) -> str:
+                ran.append(name)
+                return "kitchen light: off" if name == "get_house_state" else "ok"
+            reg.register(Tool(name, name, {"type": "object", "properties": {}}, go, category="house"))
+        return reg
+
+    look, light = '{"name": "get_house_state", "parameters": {}}', '{"name": "set_light", "parameters": {}}'
+    claim, ask = "The kitchen lights are now on.", "Turn on the kitchen lights."
+
+    async def turn(replies: list[str], said: str) -> tuple[dict[str, Any], list[Any]]:
+        ran.clear()
+        async with FakeModelServer([words(r) for r in replies]) as fake:
+            engine = LocalEngine(bus, house(), fake.url, "gpt-oss:20b", system_fn=lambda: "You are Basil.")
+            assert await engine.ready()
+            convo = Conversation("s", messages=[{"role": "user", "content": [{"type": "text", "text": said}]}])
+            return await engine.turn(convo, ToolContext(session="s", source="chat", user_text=said)), convo.messages
+
+    out, kept = await turn([look, claim, light, "The kitchen lights are on."], ask)
+    assert out["text"] == "The kitchen lights are on." and ran == ["get_house_state", "set_light"]
+    assert local_engine.LOOK_AGAIN not in str(kept) and claim not in str(kept)
+    out, kept = await turn([look, claim, claim], ask)
+    assert out["text"] == local_engine.NOT_DONE and ran == ["get_house_state"]
+    assert kept[-1]["content"][0]["text"] == local_engine.NOT_DONE and claim not in str(kept)
+    out, _ = await turn([look, claim], "Are the kitchen lights on?")
+    assert out["text"] == claim
+
+
 async def test_a_call_written_as_text_runs_and_a_claim_without_one_is_corrected(bus, recorder) -> None:  # type: ignore[no-untyped-def]
     """Small models (llama3.2) write the tool call out as their answer, or say "done" without calling anything."""
     reg, calls = registry_with_calendar()
@@ -540,6 +574,37 @@ async def test_typed_words_are_never_answered_with_the_silent_marker(bus, source
         convo = Conversation("phone", messages=[{"role": "user", "content": [{"type": "text", "text": "at 5 pm"}]}])
         out = await engine.turn(convo, ToolContext(session="phone", source=source, user_text="at 5 pm"))
     assert out["text"] == right
+
+
+@pytest.mark.parametrize(("source", "called", "rules"), [
+    ("chat", False, local_engine.TYPED_RULES), ("voice", True, local_engine.CALLED_RULES),
+    ("voice", False, local_engine.LOCAL_RULES)])
+async def test_the_prompt_says_who_the_words_are_for_only_as_far_as_the_turn_needs(bus, source, called, rules) -> None:  # type: ignore[no-untyped-def]
+    reg, _ = registry_with_calendar()
+    async with FakeModelServer([words("Hi.")]) as fake:
+        engine = LocalEngine(bus, reg, fake.url, "gpt-oss:20b", system_fn=lambda: "You are Basil.")
+        assert await engine.ready()
+        convo = Conversation("s", messages=[{"role": "user", "content": [{"type": "text", "text": "hello"}]}])
+        await engine.turn(convo, ToolContext(session="s", source=source, called=called, user_text="hello"))
+    system = fake.requests[0]["messages"][0]["content"]
+    assert system == f"You are Basil.\n\n{rules}"
+    assert ("[silent]" in system) is (source == "voice" and not called)  # an open mic keeps the whole rule
+    assert ("TV" in system) is (source == "voice") and local_engine.ASK_ONCE in system
+
+
+async def test_the_wake_word_reaches_the_prompt_of_a_spoken_turn_only(settings, bus) -> None:  # type: ignore[no-untyped-def]
+    from basil.voice.pipeline import CALLED
+
+    async with FakeModelServer([words("One.")] * 3) as fake:
+        b = make_brain(settings, bus, FakeAnthropic(script=[]),
+                       LocalEngine(bus, ToolRegistry(), fake.url, "gpt-oss:20b", lambda: "S"), "local")
+        CALLED.set(True)
+        await b.ask("what time is it", session="s", source="voice")
+        await b.ask("what time is it", session="t", source="chat")  # typed, whatever the voice turn left behind
+        CALLED.set(False)
+        await b.ask("what time is it", session="u", source="voice")
+    rules = [r["messages"][0]["content"].removeprefix("S\n\n") for r in fake.requests]
+    assert rules == [local_engine.CALLED_RULES, local_engine.TYPED_RULES, local_engine.LOCAL_RULES]
 
 
 def test_a_curly_apostrophe_is_still_a_claim() -> None:

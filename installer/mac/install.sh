@@ -1,8 +1,8 @@
 #!/bin/bash
 # Tactwell for Mac: install, start, uninstall.
 #
-#   curl -fsSL https://github.com/OWNER/tactwell/releases/latest/download/install.sh | bash
-#   curl -fsSL https://github.com/OWNER/tactwell/releases/latest/download/install.sh | bash -s -- --uninstall
+#   curl -fsSL https://github.com/OWNER/tactwell/releases/download/TAG/install.sh | bash
+#   curl -fsSL https://github.com/OWNER/tactwell/releases/download/TAG/install.sh | bash -s -- --uninstall
 #
 # What it does, in order:
 #   1. Checks this Mac: macOS version, chip, free space, the port.
@@ -21,6 +21,7 @@ set -u
 # Written by scripts/build_mac_bundle.sh render when the release is built.
 REPO="@REPO@"
 VERSION="@VERSION@"
+TAG="@TAG@"     # the release these files are attached to; a beta's tag is not "v" plus the version
 SHA_ARM64="@SHA_ARM64@"
 SHA_X86_64="@SHA_X86_64@"
 MIN_MACOS_ARM64="@MIN_MACOS_ARM64@"
@@ -28,7 +29,8 @@ MIN_MACOS_X86_64="@MIN_MACOS_X86_64@"
 NEED_MB="@NEED_MB@"
 
 RELEASES="https://github.com/$REPO/releases/download"
-INSTALL_URL="https://github.com/$REPO/releases/latest/download/install.sh"
+# The tag, not GitHub's "latest" address: that one skips a release marked as a pre-release.
+INSTALL_URL="$RELEASES/$TAG/install.sh"
 ROOT="${TACTWELL_HOME_DIR:-$HOME/Library/Application Support/Tactwell}"
 APP="${TACTWELL_APP_DIR:-$HOME/Applications}/Tactwell.app"
 PORT="${TACTWELL_PORT:-8765}"
@@ -151,7 +153,7 @@ install() {
     local file="tactwell-$VERSION-macos-$ARCH.tar.gz" got
     rm -rf "$ROOT/.new" && mkdir "$ROOT/.new" || die "could not write in $ROOT."
     say "Downloading $file ..."
-    download "${TACTWELL_DOWNLOAD_BASE:-$RELEASES/v$VERSION}/$file" "$ROOT/.new/$file"
+    download "${TACTWELL_DOWNLOAD_BASE:-$RELEASES/$TAG}/$file" "$ROOT/.new/$file"
     got="$(sha256_of "$ROOT/.new/$file")"
     [ -n "$got" ] || die "could not check the download: neither shasum nor openssl ran on this Mac. Nothing was changed."
     [ "$got" = "$SHA" ] || die "the download is damaged or not the real Tactwell file (SHA-256 $got, expected $SHA). Nothing was changed."
@@ -172,7 +174,8 @@ install() {
   printf '%s\n' "$PORT" > "$ROOT/port"
   make_tools
   make_app
-  "$ROOT/tactwell" start
+  "$ROOT/tactwell" start || exit 1
+  say "Next time, open Tactwell from Launchpad. To start it when you sign in: \"$ROOT/tactwell\" login on"
 }
 
 # The start and stop command, written here on this Mac.
@@ -183,6 +186,7 @@ make_tools() {
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 PORT="$(cat "$ROOT/port" 2>/dev/null || echo 8765)"
 URL="http://127.0.0.1:$PORT"
+AGENT="$HOME/Library/LaunchAgents/app.tactwell.login.plist"
 # ours: the pid is still a Tactwell server (after a restart the number can belong to another program). Only the end
 # of the command is compared: ps may write a folder name with an accent in an escaped form.
 ours() { case "$(ps -p "${1:-0}" -o command= 2>/dev/null)" in *"/python/bin/python3 -m basil serve"*) return 0 ;; esac; return 1; }
@@ -216,7 +220,30 @@ case "${1:-start}" in
     if ours "$pid" && kill "$pid" 2>/dev/null; then echo "Tactwell stopped."; else echo "Tactwell was not running."; fi
     rm -f "$ROOT/tactwell.pid" ;;
   status) if up; then echo "running at $URL"; else echo "not running"; exit 1; fi ;;
-  *) echo "usage: $0 start|stop|status" >&2; exit 2 ;;
+  login)
+    # one small file macOS reads when you sign in; it shows up in System Settings, General, Login Items too
+    case "${2:-}" in
+      on)
+        mkdir -p "$(dirname "$AGENT")" || exit 1
+        # & and < mean something in this file, and a home folder's name may hold them
+        tool="$(printf '%s' "$ROOT/tactwell" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g')"
+        cat > "$AGENT" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>app.tactwell.login</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$tool</string><string>start</string></array>
+  <key>EnvironmentVariables</key><dict><key>TACTWELL_NO_OPEN</key><string>1</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>AbandonProcessGroup</key><true/>
+</dict></plist>
+PLIST
+        echo "Tactwell will start when you sign in to this Mac." ;;
+      off) rm -f "$AGENT"; echo "Tactwell will not start by itself." ;;
+      "") if [ -f "$AGENT" ]; then echo "on"; else echo "off"; fi ;;
+      *) echo "usage: $0 login on|off" >&2; exit 2 ;;
+    esac ;;
+  *) echo "usage: $0 start|stop|status|login on|login off" >&2; exit 2 ;;
 esac
 TOOL
   chmod 755 "$ROOT/tactwell"
@@ -225,7 +252,9 @@ TOOL
 # A small app made on this Mac. It is not a download, so macOS has no quarantine mark on it and opens it like
 # anything else you made yourself. It only runs the tactwell command above.
 make_app() {
-  mkdir -p "$APP/Contents/MacOS" || { say "Could not make $APP; start Tactwell with: \"$ROOT/tactwell\" start"; return 0; }
+  mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" || { say "Could not make $APP; start Tactwell with: \"$ROOT/tactwell\" start"; return 0; }
+  # the icon, made from the dashboard's own picture by a tool every Mac has; without it the app has a plain one
+  sips -s format icns "$ROOT/app/hud/dist/icon-512.png" --out "$APP/Contents/Resources/Tactwell.icns" >/dev/null 2>&1
   cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -235,6 +264,8 @@ make_app() {
   <key>CFBundleExecutable</key><string>Tactwell</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleIconFile</key><string>Tactwell</string>
+  <key>NSMicrophoneUsageDescription</key><string>Tactwell listens when you talk to it. Your voice is turned into words on this Mac.</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
@@ -258,6 +289,7 @@ uninstall() {
   local keep=1
   [ "${1:-}" = "--delete-data" ] && keep=0
   [ -x "$ROOT/tactwell" ] && "$ROOT/tactwell" stop >/dev/null 2>&1
+  rm -f "$HOME/Library/LaunchAgents/app.tactwell.login.plist"
   rm -rf "$APP" "$ROOT/python" "$ROOT/app" "$ROOT/tactwell" "$ROOT/tactwell.pid" "$ROOT/port" "$ROOT/VERSION" \
     "$ROOT/.new" "$ROOT/.lock" "$ROOT/logs"
   if [ "$keep" = 0 ]; then
@@ -271,7 +303,7 @@ uninstall() {
 }
 
 main() {
-  case "$REPO$VERSION" in *@*) die "this copy of install.sh was not made for a release (use the one attached to a GitHub release)." ;; esac
+  case "$REPO$VERSION$TAG" in *@*) die "this copy of install.sh was not made for a release (use the one attached to a GitHub release)." ;; esac
   case "${1:-}" in
     --uninstall) shift; uninstall "$@" ;;
     ""|--install) install ;;

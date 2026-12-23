@@ -75,6 +75,12 @@ def hash_pin(pin: str, salt: bytes | None = None, iterations: int = DEFAULT_ITER
     return f"pbkdf2_sha256${iterations}${salt.hex()}${digest.hex()}"
 
 
+def same_secret(given: str, real: str) -> bool:
+    """Compared in constant time, whatever the letters: compare_digest raises on a string that isn't ASCII, so a made-up
+    token with an umlaut was a 500 with a traceback instead of a refusal that counts."""
+    return hmac.compare_digest(given.encode("utf-8", "surrogatepass"), real.encode("utf-8", "surrogatepass"))
+
+
 def verify_pin(pin: str | None, encoded: str) -> bool:
     if not pin or not encoded:
         return False

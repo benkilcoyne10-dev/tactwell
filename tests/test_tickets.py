@@ -57,7 +57,7 @@ async def test_middleware_ticket_grace_and_expiry(settings, fake_client, monkeyp
         assert (await client.post("/api/ws-ticket", headers=remote)).status == 401  # a ticket needs the token
         r = await client.post("/api/ws-ticket", headers={**remote, "X-Basil-Token": "s3cret-token"})
         ticket = (await r.json())["ticket"]
-        assert (await client.get(f"/api/state?ticket={ticket}", headers=remote)).status == 200
+        assert (await client.get(f"/api/cameras/thumbs/no.jpg?ticket={ticket}", headers=remote)).status == 404  # let in
         assert (await client.post(f"/api/notifications/seen?ticket={ticket}", headers=remote, json={})).status == 401
         assert (await client.get("/api/state?ticket=nope", headers=remote)).status == 401
 
@@ -68,13 +68,13 @@ async def test_middleware_ticket_grace_and_expiry(settings, fake_client, monkeyp
         assert (await client.get("/api/state", headers={**remote, "X-Basil-Token": "s3cret-token"})).status == 200
 
         app.tickets._now = lambda: 10**12  # far in the future: the ticket has expired
-        assert (await client.get(f"/api/state?ticket={ticket}", headers=remote)).status == 401
+        assert (await client.get(f"/api/cameras/thumbs/no.jpg?ticket={ticket}", headers=remote)).status == 401
     finally:
         await client.close()
         app.db.close()
 
 
-async def test_only_a_socket_ticket_can_speak_on_the_websocket(settings, fake_client):
+async def test_only_a_socket_ticket_opens_the_websocket(settings, fake_client):
     """Security review, SR6: a ticket from a media link opened /ws and could chat and confirm as the user."""
     from aiohttp import WSServerHandshakeError
     from aiohttp.test_utils import TestClient, TestServer
@@ -106,10 +106,8 @@ async def test_only_a_socket_ticket_can_speak_on_the_websocket(settings, fake_cl
                 return data
 
     try:
-        listen = await client.ws_connect(f"/ws?ticket={await ticket()}", headers=remote)
-        await listen.send_json({"type": "chat", "text": "unlock it"})
-        assert (await answer(listen))["type"] == "error" and said == []
-        await listen.close()
+        with pytest.raises(WSServerHandshakeError):
+            await client.ws_connect(f"/ws?ticket={await ticket()}", headers=remote)
         once = await ticket(socket=True)
         assert (await client.get(f"/api/state?ticket={once}", headers=remote)).status == 401  # /ws only
         speak = await client.ws_connect(f"/ws?ticket={once}", headers=remote)

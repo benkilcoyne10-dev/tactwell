@@ -25,7 +25,7 @@ import wave
 from typing import Any
 
 from .. import measure
-from ..brain.claims import UNBACKED_REPLY, claims_action, log_blocked
+from ..brain.claims import UNBACKED_REPLY, backs, claims_action, log_blocked
 from .tts import DELIVERY_TAG, without_delivery_tags
 
 log = logging.getLogger(__name__)
@@ -176,7 +176,8 @@ class SentenceSpeaker:
 
     async def _on_tool(self, event: Any) -> None:
         data = getattr(event, "data", None) or {}
-        if data.get("session") == self.session and data.get("ok") and not self.cancelled:
+        if data.get("session") == self.session and data.get("ok") and not self.cancelled \
+                and backs(str(data.get("name") or ""), self.turn_text or ""):
             self.backed = True  # what was held back can be said now, in its place
             self._more.set()
 

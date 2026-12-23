@@ -8,20 +8,23 @@ export type Outboxed = { id: string; text: string; ts: number };
 
 export const OUTBOX_KEY = "basil.outbox";
 export const HOLD_AFTER_MS = 2 * 60 * 60 * 1000;
-const MAX_ITEMS = 30;
+export const MAX_ITEMS = 30;
+/** How a thought caught while the PC was away is sent: a note is never too late, so it is never held. */
+export const CAPTURE = "Capture this: ";
 
 export function enqueue(box: Outboxed[], text: string, now: number, id?: string): Outboxed[] {
   const clean = text.trim();
   if (!clean) return box;
+  if (box.length >= MAX_ITEMS) return box; // full: the caller says so; an older message is never dropped to make room
   const item = { id: id ?? `q${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, text: clean, ts: now };
-  return [...box, item].slice(-MAX_ITEMS);
+  return [...box, item];
 }
 
 /** What to send now (oldest first) and what to hold for the user's tap. */
 export function split(box: Outboxed[], now: number): { send: Outboxed[]; held: Outboxed[] } {
   const send: Outboxed[] = [];
   const held: Outboxed[] = [];
-  for (const item of [...box].sort((a, b) => a.ts - b.ts)) (now - item.ts > HOLD_AFTER_MS ? held : send).push(item);
+  for (const item of [...box].sort((a, b) => a.ts - b.ts)) (now - item.ts > HOLD_AFTER_MS && !item.text.startsWith(CAPTURE) ? held : send).push(item);
   return { send, held };
 }
 
@@ -54,15 +57,26 @@ export function saveOutbox(box: Outboxed[]): void {
   }
 }
 
-/** Why the phone can't reach Basil, as best this screen can tell: no internet here, or (most often) his laptop
- *  closed or asleep. "Is Tailscale on?" alone sent the user hunting in the wrong place. */
+/** Why the phone can't reach Basil, as best this screen can tell: no internet here, or (most often) his PC
+ *  off or asleep. "Is Tailscale on?" alone sent the user hunting in the wrong place. */
 export function unreachableWhy(online: boolean, lastUpMs: number | null, nowMs: number): string {
   if (!online) return "This phone is offline";
-  const since = lastUpMs ? new Date(lastUpMs) : null;
-  const when = since
-    ? ` since ${since.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${nowMs - lastUpMs! > 20 * 3600 * 1000 ? ` ${since.toLocaleDateString([], { weekday: "short" })}` : ""}`
-    : "";
-  return `Can't reach the ${PUBLIC_NAME} laptop${when}: it's probably closed or asleep. If it's open and online, check that Tailscale is on in this phone`;
+  const when = lastUpMs ? ` since ${upAt(lastUpMs, nowMs)}` : "";
+  return `Your PC looks off or asleep${when}. If it's on, turn on Tailscale on this phone`;
+}
+
+/** "2:14 PM", with the weekday once it is most of a day ago. */
+function upAt(ms: number, nowMs: number): string {
+  const d = new Date(ms);
+  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (nowMs - ms > 20 * 3600 * 1000 ? ` ${d.toLocaleDateString([], { weekday: "short" })}` : "");
+}
+
+/** The phone's home screen while nothing answers: what is wrong, since when, and what happens to what you write. */
+export function downNow(online: boolean, lastUpMs: number | null, nowMs: number, queued: number): { title: string; detail: string } {
+  const waits = queued ? `${queued} thing${queued === 1 ? "" : "s"} you wrote will go when it's back.` : "What you write waits here and goes when it's back.";
+  if (!online) return { title: "This phone is offline", detail: waits.replace("it's back", "you're back online") };
+  const seen = lastUpMs ? `Last reached at ${upAt(lastUpMs, nowMs)}. ` : "";
+  return { title: "Your PC is off or asleep", detail: `${seen}${waits} If the PC is on, turn on Tailscale on this phone.` };
 }
 
 /** The banner line: what's waiting and why. */

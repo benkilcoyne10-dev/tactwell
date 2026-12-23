@@ -60,6 +60,8 @@ import { SERIES } from "../tokens";
 import { restLine } from "../spoken";
 import { upNext } from "../station";
 const HandledCard = lazy(() => import("./HandledCard"));
+// the phone's own first screen (PhoneHome.tsx), in place of the clock
+const PhoneHome = lazy(() => import("./PhoneHome"));
 // shown only when there's a focus window or a place to leave for: loaded after first paint
 const FocusWindowChip = lazy(() => import("./FocusWindowChip"));
 const MissionOneThing = lazy(() => import("./MissionOneThing"));
@@ -128,7 +130,7 @@ function dayLabel(d: Date, today: Date) {
   return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : wdl(d);
 }
 
-type WeatherFeed = {
+export type WeatherFeed = {
   available: boolean; stale?: boolean;
   now?: { temp_f: number; feels_f: number; wind_mph: number; label: string; icon: string };
   hours?: { time: string; temp_f: number; precip_pct: number | null; icon: string; label: string }[];
@@ -136,11 +138,11 @@ type WeatherFeed = {
 };
 
 /** The weather as one pill beside the date (tap for the hours). */
-function WeatherPill({ w, open, onToggle }: { w: WeatherFeed; open: boolean; onToggle: () => void }) {
+export function WeatherPill({ w, open, onToggle }: { w: WeatherFeed; open: boolean; onToggle: () => void }) {
   if (!w.available || !w.now) return null;
   const today = w.days?.[0];
   return (
-    <button className={`chip ml-auto shrink-0 py-1 pl-2 pr-3 text-[13px] text-text hover:brightness-125 ${w.stale ? "opacity-60" : ""}`} onClick={onToggle} aria-expanded={open}
+    <button className={`chip tap ml-auto shrink-0 py-1 pl-2 pr-3 text-[13px] text-text hover:brightness-125 ${w.stale ? "opacity-60" : ""}`} onClick={onToggle} aria-expanded={open}
       title={`${w.stale ? "Out of date · " : ""}${w.now.label} · feels ${Math.round(w.now.feels_f)}°${open ? " · tap to hide the hours" : " · tap for the hours"}`}>
       <Icon name={w.now.icon} size={16} className="text-warm" />
       <span className="num text-[15px]">{Math.round(w.now.temp_f)}°</span>
@@ -150,7 +152,7 @@ function WeatherPill({ w, open, onToggle }: { w: WeatherFeed; open: boolean; onT
   );
 }
 
-function HourStrip({ w }: { w: WeatherFeed }) {
+export function HourStrip({ w }: { w: WeatherFeed }) {
   if (!w.available || !w.hours?.length) return null;
   return (
     <div className="scroller mt-3">
@@ -293,14 +295,15 @@ function WeekStrip({ events, version, unread }: { events: Ev[]; version: number;
   const onDay = picked ? events.filter((e) => weekDays(new Date(`${picked.iso}T12:00`), [e], [], 1)[0].events) : [];
   return (
     <section aria-label="This week">
-      <div className="grid grid-cols-7 gap-1">
+      {/* on a phone the days touch, 48 px each at 360 wide; the clear border keeps the look of a gap */}
+      <div className="grid grid-cols-7 gap-1 max-sm:-mx-1 max-sm:gap-0">
         {days.map((d) => {
           const on = d.iso === pick;
           const dots = Math.min(3, d.events);
           return (
             <button key={d.iso} aria-pressed={on} onClick={() => setPick(on ? null : d.iso)}
               title={[`${d.events} on the calendar`, ...d.dates].join(" · ")}
-              className={`press flex flex-col items-center gap-1 rounded-2xl pb-2 pt-1.5 transition-colors duration-150 ${d.today ? "bg-glow text-on-accent" : on ? "bg-white/[0.1] text-text" : "text-text hover:bg-white/[0.05]"}`}>
+              className={`press flex min-w-0 flex-col items-center gap-1 rounded-2xl border-transparent bg-clip-padding pb-2 pt-1.5 max-sm:border-x-2 transition-colors duration-150 ${d.today ? "bg-glow text-on-accent" : on ? "bg-white/[0.1] text-text" : "text-text hover:bg-white/[0.05]"}`}>
               <span className={`text-[11px] font-semibold ${d.today ? "" : "text-faint"}`}>{d.today ? "Today" : d.dow}</span>
               <span className="num text-[18px] leading-none">{d.day}</span>
               <span className="flex h-1.5 items-center gap-[3px]">
@@ -351,7 +354,7 @@ function vitalsFrom(h: HealthLite | null): Vital[] {
 }
 
 /** Basil's read on the day: one short line from real data, each fact a tap to where it came from. */
-function DayRead({ read, onTab }: { read?: DayReadT; onTab: (tab: string) => void }) {
+export function DayRead({ read, onTab }: { read?: DayReadT; onTab: (tab: string) => void }) {
   const [all, setAll] = useState(false);
   if (!read?.facts.length) return null;
   // one short sentence, not a run-on list: the lead facts, the rest one quiet tap away
@@ -366,7 +369,7 @@ function DayRead({ read, onTab }: { read?: DayReadT; onTab: (tab: string) => voi
             {/* inline, not a <button>: a button is an inline-block, so a long fact filled the line and the
                 "; " or "." after it wrapped onto a line of its own on a phone */}
             <span role="button" tabIndex={0} title={`From: ${f.kind}`}
-              className={`cursor-pointer decoration-glow underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none ${f.urgent ? "text-warn" : ""}`}
+              className={`cursor-pointer py-[15px] decoration-glow underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none ${f.urgent ? "text-warn" : ""}`}
               onClick={() => onTab(f.tab)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTab(f.tab); } }}>{t}</span>
             {i < facts.length - 1 ? "; " : "."}
@@ -383,7 +386,7 @@ function DayRead({ read, onTab }: { read?: DayReadT; onTab: (tab: string) => voi
   );
 }
 
-const greetFor = (hour: number) => hour < 5 ? "Still up" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+export const greetFor = (hour: number) => hour < 5 ? "Still up" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
 /** Today at rest (DESIGN.md, the Hybrid look): the date, the big clock and ONE line, and a quiet "More" for the
  *  rest of the page. No rings, no accent. Big screens keep the rest behind "More"; a phone has it below the fold. */
@@ -437,6 +440,26 @@ function Rest({ feed, basil, big, more, onRewind, onMore }: {
   );
 }
 
+/** What changed since yesterday, the assistant's mood and a running focus block: one quiet line each. */
+function QuietLines({ basil, onUs }: { basil: Basil; onUs: () => void }) {
+  const changed = useData<{ items: { text: string }[] }>("/api/today/changed", basil.version, 15 * 60000);
+  return (
+    <div>
+      {!!changed.data?.items?.length && (
+        // folded to a count so it isn't a wall of text; a tap grows it (DESIGN.md "Motion 3.0")
+        <details className="mt-2 text-[13px] text-faint">
+          <summary className="chip press cursor-pointer list-none">Since yesterday · {changed.data.items.length}</summary>
+          <ul className="mt-1.5 animate-rise space-y-1 leading-snug">
+            {changed.data.items.map((it, i) => <li key={i}>{it.text.charAt(0).toUpperCase() + it.text.slice(1)}</li>)}
+          </ul>
+        </details>
+      )}
+      <MoodLine basil={basil} onOpen={onUs} />
+      <FocusChip basil={basil} />
+    </div>
+  );
+}
+
 /** The top of the rest of Today: Basil's face beside the greeting (Lovi / ChatGO), the weather, his read on the day.
  *  Wider screens put the body's rings around the leaf. */
 function Hero({ feed, basil, w, onHealth, onUs, onTab }: {
@@ -446,7 +469,6 @@ function Hero({ feed, basil, w, onHealth, onUs, onTab }: {
   const now = useNow();
   const wx = w && currentWeather(w, now);
   const health = useData<HealthLite>("/api/health/summary", basil.version, 15 * 60000);
-  const changed = useData<{ items: { text: string }[] }>("/api/today/changed", basil.version, 15 * 60000);
   const trends = useTrends(basil.version);
   const vitals = vitalsFrom(health.data).map((v) => (v.key === "sleep" && trends ? { ...v, trend: trends.sleep } : v));
   const vitalsDay = dayChip(health.data?.latest?.date, now); // before the watch syncs these are yesterday's
@@ -479,17 +501,7 @@ function Hero({ feed, basil, w, onHealth, onUs, onTab }: {
             {wx && <WeatherPill w={wx} open={hourly} onToggle={() => setHourly((x) => !x)} />}
           </div>
           <DayRead read={feed?.read} onTab={onTab} />
-          {!!changed.data?.items?.length && (
-            // folded to a count so it isn't a wall of text; a tap grows it (DESIGN.md "Motion 3.0")
-            <details className="mt-2 text-[13px] text-faint">
-              <summary className="chip press cursor-pointer list-none">Since yesterday · {changed.data.items.length}</summary>
-              <ul className="mt-1.5 animate-rise space-y-1 leading-snug">
-                {changed.data.items.map((it, i) => <li key={i}>{it.text.charAt(0).toUpperCase() + it.text.slice(1)}</li>)}
-              </ul>
-            </details>
-          )}
-          <MoodLine basil={basil} onOpen={onUs} />
-          <FocusChip basil={basil} />
+          <QuietLines basil={basil} onUs={onUs} />
           {vitals.length > 0 && (
             <div className="mt-2.5 hidden flex-wrap items-center gap-2 sm:flex">
               <VitalLegend vitals={vitals} onClick={onHealth} className="" />
@@ -838,6 +850,10 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
   // overwhelm mode with a single next thing: that card and a travel day only. Active with nothing to single out
   // (all caught up), the day shows as usual instead of an empty screen.
   const narrowed = !!(data?.overwhelm?.active && data.overwhelm.one);
+  const phone = !big && !STATION;
+  const oneThing = narrowed && data?.overwhelm && (
+    <CardBoundary name="OneThing"><OneThingCard ow={data.overwhelm} onTab={onTab} onChange={() => void reload()} version={basil.version} /></CardBoundary>
+  );
   const realEvents = data && data.calendar.provider !== "fixture" ? data.calendar.events : [];
   return (
     <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
@@ -848,14 +864,17 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
       {own("FirstRun", FirstRunCard, basil.version)}
       {/* what is finished for the user; nothing finished draws nothing, so Today at rest stays the clock and one line. Mail
           and calendar in words: never on the living-room tablet */}
-      {!STATION && own("Handled", HandledCard, basil.version)}
+      {!STATION && <CardBoundary name="Handled"><Suspense fallback={null}><HandledCard version={basil.version} own={!phone} /></Suspense></CardBoundary>}
       <CardBoundary name="Rest">
-        <Rest feed={data} basil={basil} big={big} more={more} onRewind={() => onTab("Rewind")} onMore={onMore} />
+        {phone
+          ? <Suspense fallback={<div className="min-h-[70dvh]" />}><PhoneHome feed={data} basil={basil} w={weather.data} onTab={onTab} onChange={() => void reload()}>{oneThing || undefined}</PhoneHome></Suspense>
+          : <Rest feed={data} basil={basil} big={big} more={more} onRewind={() => onTab("Rewind")} onMore={onMore} />}
       </CardBoundary>
       {(more || !big) && (
       <div id="today-more" ref={moreRef} className="flex min-w-0 scroll-mt-3 flex-col gap-4">
       <CardBoundary name="Hero">
-        <Hero feed={data} basil={basil} w={weather.data} onHealth={() => onTab("Health")} onUs={() => onTab("Us")} onTab={go} />
+        {phone ? <QuietLines basil={basil} onUs={() => onTab("Us")} />
+          : <Hero feed={data} basil={basil} w={weather.data} onHealth={() => onTab("Health")} onUs={() => onTab("Us")} onTab={go} />}
       </CardBoundary>
       <CardBoundary name="MorningCard"><MorningCard version={basil.version} /></CardBoundary>
       {/* the one thing that matters now comes right under the greeting; in overwhelm mode it's that single next thing */}
@@ -864,9 +883,7 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
           <MissionOneThing version={basil.version} events={realEvents.length ? data?.calendar.week ?? realEvents : []} />
         </Suspense></CardBoundary>
       )}
-      {narrowed && data?.overwhelm && (
-        <CardBoundary name="OneThing"><OneThingCard ow={data.overwhelm} onTab={onTab} onChange={() => void reload()} version={basil.version} /></CardBoundary>
-      )}
+      {!phone && oneThing}
       {data && <CardBoundary name="WeekStrip"><WeekStrip unread={!!data.calendar_error} events={data.calendar.provider !== "fixture" ? data.calendar.week ?? realEvents : []} version={basil.version} /></CardBoundary>}
       <CardBoundary name="Glance">
         <Glance feed={data} version={basil.version} onTab={(t) => (t === "Activity" ? onTab("Activity") : go(t))} />

@@ -220,6 +220,8 @@ def parse_when(text: str, now: datetime) -> datetime:
         seconds = parse_duration(value.removeprefix("in ").removesuffix(" from now"))
         if seconds is None or seconds <= 0:
             raise ValueError(f"couldn't understand '{text}'")
+        if seconds % 86400 == 0 and re.search(r"day|week", value):  # days keep the hour across a clock change
+            return _days_later(now, int(seconds // 86400))
         return after(now, seconds)
     seconds = parse_duration(value)
     if seconds is not None and not re.search(r"\b(am|pm)\b", value):
@@ -278,7 +280,8 @@ def parse_when(text: str, now: datetime) -> datetime:
     # "9" or "7:30" with no am/pm (and no leading zero, as in "09:00"): tonight means the evening, and today or no
     # day at all means the next 9 o'clock to come, morning or evening ("at 7" said at 6 PM is 7 PM, not 7 AM)
     bare = 1 <= hour <= 11 and not re.search(r"[ap]\.?m\.?$", value) and not value.startswith("0")
-    moment = datetime.combine(day, datetime.min.time(), tzinfo=now.tzinfo).replace(hour=hour, minute=parsed[1])
+    moment = datetime.combine(day, datetime.min.time(), tzinfo=now.tzinfo).replace(hour=hour, minute=parsed[1],
+                                                                                   fold=now.fold)  # the second 1:45
     small = (hour == 12 or 1 <= hour <= 4) and not re.search(r"[ap]\.?m\.?$|^0", value)
     if (word in ("today", "tonight") and hour == 0) or (word == "tonight" and small):
         # midnight today or tonight, and "tonight at 1", are the night that's coming
@@ -328,6 +331,7 @@ UNTIL_KEY, AGAIN_S, AGAIN_TIMES = "reminders.until_done", 600, 3  # {id: repeats
 AWAY_KEY = "reminders.while_away"  # ids that rang since he left; no setting means he isn't away
 PAUSED_KEY = "reminders.paused"  # {timer id: seconds left}
 LAST_TIMER_KEY = "reminders.last_timer"  # [name, set seconds]
+WALL_KEY = "reminders.wall_time"  # {id: "02:30"} for one due in the hour a clock change skips: it rings at 3:30 that day
 ALIVE_KEY = "reminders.alive_at"  # written once a minute, so a restart knows when Basil was last running
 OUTAGES_KEY, OUTAGE_AFTER_S = "outages", 300  # gaps longer than this are kept: [{"start", "minutes"}], oldest first
 
@@ -506,6 +510,17 @@ class ReminderService:
                 stopped.append(row)
         return stopped
 
+    def settle(self, reminder_id: int) -> dict[str, Any]:
+        """"Done" on its notification: it isn't said again, at the door or every 10 minutes. One that repeats keeps
+        its schedule, and one that hasn't rung yet is left alone."""
+        row = self.db.one("SELECT * FROM reminders WHERE id=?", (int(reminder_id),))
+        if row is None:
+            raise KeyError(f"no reminder {reminder_id}")
+        if row["status"] == "fired" or (row["fired_at"] and str(row["id"]) in self._until()):
+            self.db.execute("UPDATE reminders SET status='cancelled' WHERE id=?", (row["id"],))
+            self.until_done(row["id"], False)
+        return self._fmt(row)
+
     def _away(self) -> "list[int] | None":
         try:
             return json.loads(self.db.get_setting(AWAY_KEY) or "null")
@@ -536,6 +551,50 @@ class ReminderService:
         except ValueError:
             return []
 
+    def _walls(self) -> "dict[str, str]":
+        try:
+            return json.loads(self.db.get_setting(WALL_KEY) or "{}")
+        except ValueError:
+            return {}
+
+    def _wall(self, reminder_id: int, due: datetime) -> datetime:
+        """The time of day the user asked for, when the last one fell in the hour that a clock change skipped."""
+        asked = self._walls().get(str(reminder_id))
+        return due.replace(hour=int(asked[:2]), minute=int(asked[3:])) if asked else due
+
+    def _keep_wall(self, reminder_id: int, due: datetime) -> None:
+        walls, key = self._walls(), str(reminder_id)
+        real = datetime.fromtimestamp(due.timestamp(), tz=due.tzinfo)
+        if (real.hour, real.minute) != (due.hour, due.minute):
+            walls[key] = f"{due:%H:%M}"
+        elif walls.pop(key, None) is None:
+            return
+        self.db.set_setting(WALL_KEY, json.dumps(walls))
+
+    def _clock_went_back(self, now: datetime) -> None:
+        """The PC's clock was ahead and is right again. What "rang" in days that haven't come yet goes back to when it
+        was due; a repeating one had moved on to after those days, and would have stayed silent until then. One that rang
+        less than an hour early was heard, and isn't told twice."""
+        ahead = self.db.query("SELECT * FROM reminders WHERE fired_at>? AND status IN ('pending', 'fired')",
+                              (now.timestamp() + 3600,))
+        for row in ahead:
+            due = datetime.fromtimestamp(row["due_at"], tz=now.tzinfo)
+            if row["repeat"]:
+                start = now - timedelta(days=1)
+                due = due.replace(year=start.year, month=start.month, day=due.day if row["repeat"] == "monthly" else start.day)
+                if row["repeat"] in ("weekly", "biweekly", "alternate"):
+                    period = _EVERY_DAYS[row["repeat"]]
+                    was = datetime.fromtimestamp(row["due_at"], tz=now.tzinfo).date()
+                    due = _days_later(due, (was - due.date()).days % period)
+                while due <= now:
+                    due = next_repeat(due, row["repeat"]) or due + timedelta(days=1)
+            elif due <= now:
+                continue  # it was due by the right time too, and has been told as missed
+            self.db.execute("UPDATE reminders SET status='pending', due_at=?, fired_at=NULL WHERE id=?",
+                            (due.timestamp(), row["id"]))
+        if ahead:
+            log.info("the clock went back: %d reminder(s) put back on schedule", len(ahead))
+
     async def check_due(self) -> list[dict[str, Any]]:
         now = self.clock.now()
         last_alive = float(self.db.get_setting(ALIVE_KEY) or 0)
@@ -543,7 +602,9 @@ class ReminderService:
             gap = {"start": last_alive, "minutes": round((now.timestamp() - last_alive) / 60)}
             self.db.set_setting(OUTAGES_KEY, json.dumps([*self.outages(), gap][-7:]))
             self._beat = 0.0  # write the new heartbeat now, so one gap is counted once
-        if now.timestamp() - self._beat >= 60:
+        if now.timestamp() < max(last_alive, self._beat) - 60:
+            self._clock_went_back(now)
+        if not 0 <= now.timestamp() - self._beat < 60:
             self._beat = now.timestamp()
             self.db.set_setting(ALIVE_KEY, str(self._beat))
         rows = self.db.query("SELECT * FROM reminders WHERE status='pending' AND due_at<=? ORDER BY due_at",
@@ -551,7 +612,7 @@ class ReminderService:
         fired = []
         missed: list[str] = []
         for row in rows:
-            nxt = next_repeat(datetime.fromtimestamp(row["due_at"], tz=now.tzinfo), row["repeat"])
+            nxt = next_repeat(self._wall(row["id"], datetime.fromtimestamp(row["due_at"], tz=now.tzinfo)), row["repeat"])
             again = self._until().get(str(row["id"]), 0)
             if nxt is None and again and now.timestamp() - row["due_at"] <= MISSED_AFTER_S:
                 done = self.db.execute("UPDATE reminders SET due_at=?, fired_at=? WHERE id=? AND status='pending'",
@@ -562,6 +623,7 @@ class ReminderService:
             elif nxt is not None:
                 while nxt <= now:
                     nxt = next_repeat(nxt, row["repeat"]) or nxt
+                self._keep_wall(row["id"], nxt)
                 done = self.db.execute("UPDATE reminders SET due_at=?, fired_at=? WHERE id=? AND status='pending'",
                                        (nxt.timestamp(), now.timestamp(), row["id"]))
             else:

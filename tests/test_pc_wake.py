@@ -606,7 +606,8 @@ async def test_a_huds_follow_up_clip_is_checked_for_who_it_was_meant_for(setting
     try:
         await client.post("/api/voice?room=living_room&client=phone-hud&follow=1", data=b"RIFFclip")
         await client.post("/api/voice?room=living_room&client=phone-hud", data=b"RIFFtalk")
-        assert seen == [{"require_wake": False, "implicit": True}, {"require_wake": False}]
+        await client.post("/api/voice?room=living_room&client=phone-hud&pressed=1", data=b"RIFFheld")
+        assert seen == [{"require_wake": False, "implicit": True}, {"require_wake": False}, {"require_wake": False, "pressed": True}]
     finally:
         await client.close()
         await basil.stop()

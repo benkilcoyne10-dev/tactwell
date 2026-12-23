@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="talk" android:enabled="true" android:icon="@drawable/ic_app" android:shortcutShortLabel="@string/shortcut_talk">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.tactwell" android:targetClass="app.tactwell.MainActivity" android:data="tactwell://open/?talk" />
+    </shortcut>
+    <shortcut android:shortcutId="capture" android:enabled="true" android:icon="@drawable/ic_app" android:shortcutShortLabel="@string/shortcut_capture">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.tactwell" android:targetClass="app.tactwell.MainActivity" android:data="tactwell://open/?capture" />
+    </shortcut>
+    <shortcut android:shortcutId="chat" android:enabled="true" android:icon="@drawable/ic_app" android:shortcutShortLabel="@string/shortcut_chat">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.tactwell" android:targetClass="app.tactwell.MainActivity" android:data="tactwell://open/?chat=1" />
+    </shortcut>
+</shortcuts>

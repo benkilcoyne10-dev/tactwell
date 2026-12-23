@@ -69,7 +69,7 @@ test("tactwell: one public name, for the app, the assistant and the wake phrase"
   const app = read("App.tsx"), chat = read("components/Console.tsx");
   assert.match(app, /\{PUBLIC_NAME\}/);
   assert.doesNotMatch(app, />Basil</);
-  assert.match(chat, /<div className="title">\{CHAT_LABEL\}<\/div>/);
+  assert.match(chat, /<div className="title truncate">\{CHAT_LABEL\}<\/div>/);
   assert.doesNotMatch(chat, /"Message Basil"/);
   for (const s of ["Listening for “${NAME}”", "Say “Hey ${NAME}”"]) assert.ok(chat.includes(s), s);
   assert.doesNotMatch(chat, /Hey Basil[”"]\)|“Basil”/);

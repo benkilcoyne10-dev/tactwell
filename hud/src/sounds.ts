@@ -35,7 +35,7 @@ export function play(kind: Sound): void {
   last = now;
   try {
     ctx = ctx ?? new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
+    if (ctx.state !== "running") void ctx.resume();
     const t0 = ctx.currentTime + 0.01;
     for (const n of NOTES[kind]) {
       const osc = ctx.createOscillator();

@@ -38,7 +38,7 @@ def test_the_start_is_the_same_on_every_turn_and_read_ahead(runs) -> None:  # ty
     starts = {json.dumps([b["messages"][0], b["tools"][:fixed]]) for b in firsts.values()}
     assert len(starts) == 1
     ahead = [r for r in reqs if r["kind"] == "prefill"]
-    assert len(ahead) == 40 and all(json.dumps([r["body"]["messages"][0], r["body"]["tools"]]) in starts
+    assert len(ahead) == 40 and all(json.dumps([r["body"]["messages"][0], r["body"]["tools"][:fixed]]) in starts
                                     for r in ahead)
     assert not [r for r in runs[False]["requests"] if r["kind"] == "prefill"]
 

@@ -2,6 +2,7 @@ import { NAME } from "../brand";
 import { isIosDevice, onHomeScreen } from "../ios";
 import { useEffect, useState } from "react";
 import { api, post } from "../api";
+import { inPhoneApp } from "../station";
 import { Card, TileHead } from "./Tile";
 
 function urlB64ToBytes(b64: string): Uint8Array {
@@ -54,7 +55,9 @@ export default function PushToggle({ compact = false }: { compact?: boolean }) {
   }
 
   const note: Record<State, string> = {
-    unsupported: "This browser can't receive notifications.",
+    unsupported: inPhoneApp(navigator.userAgent)
+      ? `Notifications come through the browser for now: open ${NAME} there too and turn them on.`
+      : "This browser can't receive notifications.",
     ios: `On iPhone and iPad, notifications work only from the home screen: tap Share, Add to Home Screen, then open ${NAME} from there.`,
     insecure: `Notifications need the secure Tailscale address (https). Open ${NAME} from your phone's link.`,
     blocked: `Notifications are blocked for ${NAME}. Allow them in the browser's site settings.`,
