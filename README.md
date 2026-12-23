@@ -199,11 +199,11 @@ Needs Python 3.11 or newer and Node.js 22 LTS. Clone this repo and run `.\start.
 - **A Claude.ai plan (Free, Pro or Max) doesn't work as an API key.** Claude chat needs a separate key, billed per use.
 - **Free local chat is weak.** It is much weaker than Claude and can be wrong, especially at math. The installer's model (`tactwell-fast`) is offered only a short list of tools (reminders, tasks, timers, notes, lights); small llama models from earlier betas only chat.
 - **Some real devices are untested:** speakers, cameras, Hue, TP-Link and Garmin. The microphone was tried with computer voices and recordings of one speaker, not many real people. Home Assistant was only read, not controlled. Expect small fixes the first time you connect one.
-- **The one-click zip can't add Kasa or Tapo.** They need `python-kasa`, which Tactwell doesn't ship. The better free voice only needs `python -m basil voice-download` there, since the one-click zip already has `onnxruntime`. For Kasa and Tapo use the PowerShell zip (`.venv\Scripts\python -m pip install python-kasa`), or put `EXTRA_PIP=python-kasa onnxruntime` in `.env` with Docker; see [LINUX.md](LINUX.md). Hue works on every install. On the one-click zip there is no `python` to type: open PowerShell in the Tactwell folder and run `.\runtime\python\python.exe -m basil hue-pair <bridge address>` (the same goes for the other `python -m basil` commands).
+- **The one-click zip can't add Kasa or Tapo.** They need `python-kasa`, which Tactwell doesn't ship. The better free voice only needs `python -m basil voice-download` there, since the one-click zip already has `onnxruntime`. For Kasa and Tapo use the PowerShell zip (`.venv\Scripts\python -m pip install python-kasa`), or put `EXTRA_PIP=python-kasa onnxruntime` in `.env` with Docker; see [LINUX.md](docs/LINUX.md). Hue works on every install. On the one-click zip there is no `python` to type: open PowerShell in the Tactwell folder and run `.\runtime\python\python.exe -m basil hue-pair <bridge address>` (the same goes for the other `python -m basil` commands).
 - **The wake word hasn't been tried with real voices.** The hands-free mic is an optional part of the install; the mic button works without it.
 - **Health import:** WHOOP has been tested on made-up data only, and Apple Health on one public sample export.
 - **Garmin is unofficial.** Sync uses garminconnect, a community library, not a Garmin API. Garmin can change or block it at any time. No real Garmin sign-in, sync or export file has been tested on this build.
-- **The phone view is new.** It runs in your phone's browser and needs your access token. The **Connect a phone** button (Connections, This phone) sets up the token and Tailscale's private HTTPS address, then shows a QR code with a key for that phone only. Tailscale has to be installed and signed in on the PC and the phone, with MagicDNS and HTTPS certificates on; see [PHONE.md](PHONE.md). Neither has been tried on a real phone.
+- **The phone view is new.** It runs in your phone's browser and needs your access token. The **Connect a phone** button (Connections, This phone) sets up the token and Tailscale's private HTTPS address, then shows a QR code with a key for that phone only. Tailscale has to be installed and signed in on the PC and the phone, with MagicDNS and HTTPS certificates on; see [PHONE.md](docs/PHONE.md). Neither has been tried on a real phone.
 - **Nothing runs while the PC is asleep or off**, reminders included.
 - **Keep your own backup** of anything you care about.
 
@@ -299,7 +299,7 @@ To remove Ollama's models too, run `ollama rm tactwell-fast qwen3:4b-instruct-25
 - **Garmin** is contacted only after you connect it, to sign in and download your health data. Those requests may not appear in the app's outbound log.
 - **Google** mail and calendar are contacted only after you sign in to Google.
 - Your notes, tasks, health data and settings are stored in files on your PC.
-- Every service Tactwell can talk to, and what it sends, is listed in [PRIVACY.md](PRIVACY.md).
+- Every service Tactwell can talk to, and what it sends, is listed in [PRIVACY.md](docs/PRIVACY.md).
 
 
 ## Security
@@ -330,7 +330,7 @@ Tactwell is an early beta from one developer, and nobody outside the project has
    ```powershell
    Get-FileHash -Algorithm SHA256 "$HOME\Downloads\YOUR-ZIP-NAME.zip"
    ```
-2. **What leaves your PC.** The Privacy page inside the app lists the outside requests Tactwell made. Every service it can talk to is in [PRIVACY.md](PRIVACY.md).
+2. **What leaves your PC.** The Privacy page inside the app lists the outside requests Tactwell made. Every service it can talk to is in [PRIVACY.md](docs/PRIVACY.md).
 3. **How each way in is guarded.** [SECURITY.md](SECURITY.md) lists every way into the app, who can reach it and what stops them.
 
 ### Found a security problem?
@@ -392,7 +392,7 @@ Yes. Give it a name and it answers when a sentence starts with that name. A name
 <details>
 <summary><b>Does it run on Mac or Linux?</b></summary>
 
-The downloads are for Windows, and a Mac has a first one-line install: see [installer/mac/README.md](installer/mac/README.md). It was checked on GitHub's Mac machines, not yet on a person's own Mac. Linux and Docker (`docker compose up --build`) work from source; see [LINUX.md](LINUX.md). Linux was checked in a container, not on a desktop Linux install.
+The downloads are for Windows, and a Mac has a first one-line install: see [installer/mac/README.md](installer/mac/README.md). It was checked on GitHub's Mac machines, not yet on a person's own Mac. Linux and Docker (`docker compose up --build`) work from source; see [LINUX.md](docs/LINUX.md). Linux was checked in a container, not on a desktop Linux install.
 </details>
 
 <details>
@@ -421,4 +421,4 @@ Tactwell is [Apache-2.0](LICENSE). <sub>© 2026 Kilcoyne Coaching</sub>
 
 **Third-party notices.** The one-zip download also carries a private copy of Python and open-source packages, each under its own license. Their notices are in [LICENSES/THIRD-PARTY-NOTICES.md](LICENSES/THIRD-PARTY-NOTICES.md) and [NOTICE.md](NOTICE.md), and they ship inside the zip.
 
-More docs: [INSTALL.md](docs/INSTALL.md) (full guide) · [PRIVACY.md](PRIVACY.md) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md)
+More docs: [INSTALL.md](docs/INSTALL.md) (full guide) · [PRIVACY.md](docs/PRIVACY.md) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md)
