@@ -1,13 +1,13 @@
 # Tactwell on a Mac: the one-line install
 
 ```bash
-curl -fsSL https://github.com/OWNER/tactwell/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/OWNER/tactwell/releases/download/TAG/install.sh | bash
 ```
 
 Uninstall (keeps settings and data; add `--delete-data` to remove those too):
 
 ```bash
-curl -fsSL https://github.com/OWNER/tactwell/releases/latest/download/install.sh | bash -s -- --uninstall
+curl -fsSL https://github.com/OWNER/tactwell/releases/download/TAG/install.sh | bash -s -- --uninstall
 ```
 
 ## Why a Terminal line and not a double-click
@@ -71,7 +71,22 @@ What it puts on the Mac:
 - `~/Library/Application Support/Tactwell/` holds `python/`, `app/`, `settings.env`, `data/`, `logs/` and the `tactwell` start/stop command.
 - `~/Applications/Tactwell.app` is the launcher.
 
-No sudo is needed, nothing goes anywhere else, and nothing starts at sign-in.
+No sudo is needed and nothing goes anywhere else. Nothing starts at sign-in unless the person asks for it:
+
+```bash
+"$HOME/Library/Application Support/Tactwell/tactwell" login on
+```
+
+That writes one file, `~/Library/LaunchAgents/app.tactwell.login.plist`. `login off` and the uninstall delete it.
+
+**The microphone.** Talking in the browser uses the browser's own microphone permission, asked at the first tap. The
+hands-free mic runs inside Tactwell, so macOS asks for Tactwell; the launcher's `NSMicrophoneUsageDescription` is the
+sentence it shows. Not proven on a real Mac: a launcher that is a script may have the question asked in another
+program's name (Terminal's, or Python's), and a Tactwell started as a login item may not be asked about at all. If
+hands-free stays silent, look in System Settings, Privacy & Security, Microphone.
+
+**Not run yet:** the login item, the app icon and the microphone sentence were added after the run described above. The
+workflow now checks the first two; nobody has started it since.
 
 ## A release
 

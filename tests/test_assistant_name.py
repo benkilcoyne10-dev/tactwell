@@ -153,6 +153,7 @@ def test_an_own_wake_model_is_said_to_know_only_its_word(settings) -> None:  # t
 
     app = SimpleNamespace(db=SimpleNamespace(get_setting=lambda *a: a[1] if len(a) > 1 else None), settings=settings)
     assert assistant_choice.read(app)["wake_note"] == ""
+    assert assistant_choice.read(app)["wake_words"] == ["tact well"]  # the phone app listens for these by itself
     settings.wake_model = "models/hey_word.onnx"
     assert "only knows the word" in assistant_choice.read(app)["wake_note"]
 

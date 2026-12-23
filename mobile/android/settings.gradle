@@ -1,0 +1,19 @@
+pluginManagement {
+    plugins {
+        id 'com.android.application' version providers.gradleProperty('agp').get()
+    }
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'Tactwell'
+include ':app'

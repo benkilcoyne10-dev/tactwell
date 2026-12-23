@@ -178,6 +178,7 @@ class Database:
         # only a power cut can drop the last few writes, and the file never corrupts.
         self.conn.execute("PRAGMA synchronous=NORMAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
+        self.conn.execute("PRAGMA secure_delete=ON")  # a deleted row is overwritten, or "forgotten" words stay in the file
         self._migrate()
         self.conn.executescript(SCHEMA)
 
@@ -195,6 +196,10 @@ class Database:
     def query(self, sql: str, params: Iterable[Any] = ()) -> list[dict[str, Any]]:
         with self._lock:
             return [dict(r) for r in self.conn.execute(sql, tuple(params)).fetchall()]
+
+    def scrub(self) -> None:
+        """After a forget: empty the write-ahead log, which still holds the pages as they were. Busy: SQLite does it later."""
+        self.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

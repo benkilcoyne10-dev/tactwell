@@ -85,7 +85,8 @@ function Wait-AppReady([string]$OkFile) {
     return 'timeout'
 }
 
-if (-not $DryRun -and (Test-TermsMissing $Root)) {
+# cut short just before the agreement was carried over: the restore below brings it back
+if (-not $DryRun -and (Test-TermsMissing $Root) -and -not (Test-RestoreNeeded $Root)) {
     Stop-Launch "Double-click Install $AppName.cmd first: it asks you to agree to the terms."
 }
 if (Test-AppRunning) {

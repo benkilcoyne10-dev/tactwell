@@ -5,6 +5,7 @@ random, single-use, expiring (24 h by default) and bound to exactly one action o
 of small, reversible, inward-facing actions can ever be minted:
 
 * ``plan_done``: mark a Fresh Start plan step done
+* ``reminder_done``: a reminder that rang isn't said again
 * ``reminder_snooze``: push a reminder later
 * ``loop_close``: close an open loop
 * ``liberty_undo``: undo one thing Basil did on his own ("I've taken the liberty… Undo?"); an undo never
@@ -25,7 +26,7 @@ import time
 from typing import Any
 
 KEY = "push.action_tokens"
-ALLOWED = {"plan_done", "reminder_snooze", "loop_close", "confirm_cancel", "liberty_undo"}
+ALLOWED = {"plan_done", "reminder_done", "reminder_snooze", "loop_close", "confirm_cancel", "liberty_undo"}
 TTL_S = 24 * 3600
 MAX_TOKENS = 200
 
@@ -80,29 +81,32 @@ class ActionTokens:
 
 
 ACT_PATH = "/api/push/act/"
-SNOOZES = ((10, "Snooze 10 min"), (60, "Snooze 1 h"))
+LATER = {"action": "later", "title": "Not now", "url": ""}  # closes the notification, nothing else
 
 
 def buttons_for(kind: str, ref: dict[str, Any] | None, tokens: ActionTokens) -> list[dict[str, str]]:
     """The (at most two) buttons a notification gets, each with its own one-time URL.
 
-    Only notices that are about one specific thing get buttons: a fired reminder (snooze), the daily next
-    Fresh Start step (done), a single open loop (close). Everything else just opens the HUD."""
+    Only notices that are about one specific thing get buttons: a fired reminder (done, or again in an hour), the
+    daily next Fresh Start step (done, not now), a single open loop (close, not now). Everything else just opens the HUD."""
     ref = ref or {}
     out: list[dict[str, str]] = []
     if kind == "reminder" and ref.get("reminder_id") is not None:
-        for minutes, title in SNOOZES:
-            tok = tokens.mint("reminder_snooze", ref["reminder_id"], minutes=minutes)
-            out.append({"action": f"snooze{minutes}", "title": title, "url": ACT_PATH + tok})
+        tok = tokens.mint("reminder_done", ref["reminder_id"])
+        out.append({"action": "done", "title": "✓ Done", "url": ACT_PATH + tok})
+        tok = tokens.mint("reminder_snooze", ref["reminder_id"], minutes=60)
+        out.append({"action": "snooze60", "title": "Not now (1 h)", "url": ACT_PATH + tok})
     elif kind == "fresh_start" and ref.get("plan_key"):
         tok = tokens.mint("plan_done", ref["plan_key"])
         out.append({"action": "done", "title": "✓ Done", "url": ACT_PATH + tok})
+        out.append(LATER)
     elif kind in ("liberty", "anomaly") and ref.get("undo_id") is not None:  # "I've taken the liberty… Undo?"
         tok = tokens.mint("liberty_undo", ref["undo_id"])
         out.append({"action": "undo", "title": "Undo", "url": ACT_PATH + tok})
     elif ref.get("loop_id") is not None:
         tok = tokens.mint("loop_close", ref["loop_id"])
         out.append({"action": "close", "title": "✓ Done", "url": ACT_PATH + tok})
+        out.append(LATER)
     return out[:2]
 
 
@@ -113,6 +117,8 @@ async def perform(basil: Any, action: dict[str, Any]) -> str:
         item = await basil.fresh.mark(ref, "done")
         nxt = basil.fresh.next()
         return f"Done: {item['title']}." + (f" Next: {nxt['title']}." if nxt else " That was the last one.")
+    if kind == "reminder_done":
+        return f"Done: {basil.reminders.settle(int(ref))['text']}."
     if kind == "reminder_snooze":
         minutes = int(action.get("minutes") or 60)
         new = basil.reminders.snooze(int(ref), minutes)

@@ -64,7 +64,9 @@ class DeviceKeys:
         for dev_id, d in data.items():
             if not d.get("revoked") and secrets.compare_digest(str(d.get("hash", "")), want):
                 now = self._time()
-                if now - float(d.get("last_seen") or 0) >= TOUCH_EVERY_S:
+                seen = float(d.get("last_seen") or 0)
+                # the very first use is always written: "Connect a phone" is waiting to see it
+                if now - seen >= TOUCH_EVERY_S or (now > seen and seen == d.get("created")):
                     d["last_seen"] = now
                     self._save(data)
                 return dev_id

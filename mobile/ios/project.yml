@@ -1,0 +1,35 @@
+# The Xcode project, written as a file people can read: `xcodegen` turns it into Tactwell.xcodeproj.
+name: Tactwell
+options:
+  deploymentTarget:
+    iOS: "16.4"
+settings:
+  SWIFT_VERSION: "5.0"
+  MARKETING_VERSION: "0.2.3"
+  CURRENT_PROJECT_VERSION: "1"
+targets:
+  Tactwell:
+    type: application
+    platform: iOS
+    sources: [Tactwell]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.tactwell
+      TARGETED_DEVICE_FAMILY: "1,2"
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      # no team and no signing here: whoever owns the Apple membership sets theirs in Xcode
+      CODE_SIGNING_ALLOWED: "NO"
+    info:
+      path: Tactwell/Info.plist
+      properties:
+        CFBundleDisplayName: Tactwell
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        NSMicrophoneUsageDescription: Tactwell listens while you talk to it, and sends your voice to your own PC.
+        NSCameraUsageDescription: Take a photo to show your assistant.
+        NSPhotoLibraryUsageDescription: Choose a photo to show your assistant.
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleURLTypes:
+          - CFBundleURLName: app.tactwell
+            CFBundleURLSchemes: [tactwell]

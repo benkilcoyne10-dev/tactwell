@@ -67,12 +67,12 @@ def _near(month: int, day: int, today: date) -> date | None:
     """A month and day without a year, read as the one nearest today."""
     try:
         d = date(today.year, month, day)
-    except ValueError:
+        if (d - today).days > 182:
+            d = d.replace(year=d.year - 1)
+        elif (today - d).days > 182:
+            d = d.replace(year=d.year + 1)
+    except ValueError:  # no such day, or February 29 with no leap year beside this one
         return None
-    if (d - today).days > 182:
-        d = d.replace(year=d.year - 1)
-    elif (today - d).days > 182:
-        d = d.replace(year=d.year + 1)
     return d
 
 

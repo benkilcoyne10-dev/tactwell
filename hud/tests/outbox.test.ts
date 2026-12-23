@@ -10,7 +10,8 @@ test("queue keeps order, skips blanks and caps its size", () => {
   let big: ReturnType<typeof enqueue> = [];
   for (let i = 0; i < 40; i++) big = enqueue(big, `m${i}`, i);
   assert.equal(big.length, 30);
-  assert.equal(big[0].text, "m10");
+  assert.equal(big[0].text, "m0"); // the 31st is refused: an older one is never dropped for it
+  assert.equal(enqueue(big, "one more", 99), big);
 });
 
 test("fresh messages send oldest first; stale ones are held for a tap", () => {
@@ -36,10 +37,10 @@ test("banner line says what's waiting", () => {
 test("the banner says why Basil can't be reached, as best the phone can tell", () => {
   const now = new Date(2026, 10, 27, 15, 0).getTime();
   assert.equal(unreachableWhy(false, now - 60_000, now), "This phone is offline");
-  const laptop = unreachableWhy(true, new Date(2026, 10, 27, 14, 14).getTime(), now);
-  assert.match(laptop, /^Can't reach the Tactwell laptop since 2:14\s?PM: it's probably closed or asleep\./);
-  assert.match(laptop, /check that Tailscale is on in this phone$/);
-  assert.equal(unreachableWhy(true, null, now).startsWith("Can't reach the Tactwell laptop: "), true);
+  const away = unreachableWhy(true, new Date(2026, 10, 27, 14, 14).getTime(), now);
+  assert.match(away, /^Your PC looks off or asleep since 2:14\s?PM\./);
+  assert.match(away, /turn on Tailscale on this phone$/);
+  assert.equal(unreachableWhy(true, null, now).startsWith("Your PC looks off or asleep. "), true);
   assert.match(outboxLine(false, 0, 0, "This phone is offline"), /^This phone is offline · anything you send waits here$/);
 });
 

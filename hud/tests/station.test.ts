@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hearsAnnouncement } from "../src/lib.ts";
-import { captionLine, inAppStation, upNext } from "../src/station.ts";
+import { captionLine, inAppStation, inPhoneApp, upNext } from "../src/station.ts";
 import { spokenCard } from "../src/spokenCard.ts";
 
 const at = (h: number, m = 0, day = 28) => new Date(2026, 10, day, h, m).getTime();
@@ -39,6 +39,9 @@ test("the Basil app's WebView is an in-app station; Chrome isn't", () => {
   const chrome = "Mozilla/5.0 (Linux; Android 16; SM-X230) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36";
   assert.equal(inAppStation(wv), true);
   assert.equal(inAppStation(chrome), false);
+  // the phone app takes "; wv" out: its page keeps its own talk button
+  assert.equal(inPhoneApp(`${chrome} TactwellApp/0.2.3`) && !inAppStation(`${chrome} TactwellApp/0.2.3`), true);
+  assert.equal(inPhoneApp(chrome) || inPhoneApp(wv), false);
 });
 
 test("the caption band: live words, then the last reply for a while, then quiet", () => {

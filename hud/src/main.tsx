@@ -5,6 +5,7 @@ import App from "./App";
 import { fillScreenOnFirstClick } from "./install";
 import { failedTap } from "./api";
 import { installHaptics } from "./haptics";
+import { mayReload } from "./heartbeat";
 import { toast } from "./components/Toasts";
 
 fillScreenOnFirstClick();
@@ -20,11 +21,7 @@ window.addEventListener("unhandledrejection", (event) => {
 // the current build and the last week). Vite reports that as a preload error: reload once onto the current build instead
 // of leaving a blank page. At most once a minute, so a real outage can't loop.
 window.addEventListener("vite:preloadError", (event) => {
-  try {
-    const last = Number(sessionStorage.getItem("basil.buildReload") ?? 0);
-    if (Date.now() - last < 60_000) return;
-    sessionStorage.setItem("basil.buildReload", String(Date.now()));
-  } catch { /* private mode: reload anyway */ }
+  if (!mayReload()) return;
   event.preventDefault();
   location.reload();
 });
@@ -32,6 +29,9 @@ window.addEventListener("vite:preloadError", (event) => {
 // Installable phone app: the service worker only registers on HTTPS or localhost (browsers require it).
 if ("serviceWorker" in navigator && window.isSecureContext) {
   window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
+  // the first visit ran before the worker could keep anything: tell it which of the app's own files were used
+  void navigator.serviceWorker.ready.then((r) => window.setTimeout(() => r.active?.postMessage({ type: "keep",
+    files: performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((p) => /^\/(assets|fonts)\//.test(p)) }), 4000));
 }
 
 createRoot(document.getElementById("root")!).render(

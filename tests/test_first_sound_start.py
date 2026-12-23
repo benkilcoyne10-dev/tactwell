@@ -47,10 +47,10 @@ async def test_the_prompt_starts_the_same_every_turn(monkeypatch) -> None:  # ty
 async def test_the_same_tools_are_on_offer_as_with_the_switch_off(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.delenv("BASIL_FAST_FIRST_SOUND", raising=False)
     off = await _requests()
-    assert len({json.dumps(b["tools"][:3]) for b in off}) > 1  # switched off, the list starts with the turn's picks
+    assert _names(off[0])[:3] == list(prune.EVERYDAY[:3])  # switched off, the list starts with the everyday tools
     monkeypatch.setenv("BASIL_FAST_FIRST_SOUND", "1")
     on = await _requests()
     for a, b in zip(off, on):
         assert sorted(_names(a)) == sorted(_names(b))
         picks = [n for n in _names(a) if n not in prune.CORE and n != prune.SEARCH]
-        assert [n for n in _names(b) if n in picks] == picks  # the picks keep their order, best first
+        assert [n for n in _names(b) if n in picks] == picks  # the picks keep their order

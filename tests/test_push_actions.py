@@ -42,7 +42,7 @@ def test_only_small_inward_actions_can_be_minted(db) -> None:  # type: ignore[no
             tokens.mint(kind, "x")
     # confirm_cancel only ever cancels a pending unlock/open (keeps the house shut); confirming is never a token
     # liberty_undo reverses one thing Basil did on his own; an undo never unlocks, opens or disarms (test_undo.py)
-    assert ALLOWED == {"plan_done", "reminder_snooze", "loop_close", "confirm_cancel", "liberty_undo"}
+    assert ALLOWED == {"plan_done", "reminder_done", "reminder_snooze", "loop_close", "confirm_cancel", "liberty_undo"}
     assert not any("confirm" in k and k != "confirm_cancel" for k in ALLOWED)
     assert not any(w in k for k in ALLOWED for w in ("lock", "garage", "alarm", "send", "pay", "delete"))
 

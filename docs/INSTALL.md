@@ -179,7 +179,7 @@ Set a PIN for unlocking doors, opening the garage and approving skills:
 ```
 
 On macOS or Linux, use `./start.sh` the same way (`bash start.sh` if it came from a zip). On Debian and Ubuntu,
-install `python3-venv` first. Linux is checked in a container, from source and with Docker; a Mac is not checked. Linux steps, from
+install `python3-venv` first. Linux is checked in a container, from source and with Docker. A Mac has its own one-line install, checked on GitHub's Mac machines and not yet on a person's own Mac: [installer/mac/README.md](../installer/mac/README.md). Linux steps, from
 source and with Docker: [LINUX.md](../LINUX.md).
 
 ### Free local chat (no key)
@@ -470,7 +470,7 @@ stands in for Claude, the clock is frozen, and the house is simulated.
 
 ## Known limitations
 
-This is an early beta (0.2.2.1). What to expect:
+This is an early beta (0.2.3). What to expect:
 
 - **Setup needs developer tools.** Python 3.11 or newer and Node.js 22 LTS, and an internet connection for the
   first start. The latest clean install was tried on Windows 11 with Python 3.14 and Node 26 only.

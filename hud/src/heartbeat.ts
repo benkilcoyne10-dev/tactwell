@@ -22,6 +22,15 @@ export function shouldReload(mine: string, server: string, onAmbient: boolean, b
   return !!mine && !!server && mine !== server && onAmbient && !busy;
 }
 
+/** At most one reload a minute: a kept page that is a build behind can't loop. */
+export function mayReload(now = Date.now()): boolean {
+  try {
+    if (now - Number(sessionStorage.getItem("basil.buildReload") ?? 0) < 60_000) return false;
+    sessionStorage.setItem("basil.buildReload", String(now));
+  } catch { /* private mode: reload anyway */ }
+  return true;
+}
+
 // Any other tab (a laptop, a phone) asks /api/build this often, and when it's shown or focused again.
 export const BUILD_CHECK_MS = 5 * 60_000;
 

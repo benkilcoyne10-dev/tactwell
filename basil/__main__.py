@@ -140,28 +140,14 @@ def cmd_serve(settings: Settings, args: argparse.Namespace) -> int:
                    "Nothing was started."))
         return 1
     except Exception as exc:
+        from .atomic import disk_full
+
         if not disk_full(exc):
             raise
         print(said(f"The disk is full, so {NAME} couldn't start. Free some space on this drive, then start {NAME} "
                    "again."))
         return 4
     return 0
-
-
-def disk_full(exc: BaseException | None) -> bool:
-    """A full disk, as SQLite or the file system reports it, anywhere in the chain of causes."""
-    import errno
-    import sqlite3
-
-    seen = 0
-    while exc is not None and seen < 10:
-        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-            return True
-        if isinstance(exc, sqlite3.Error) and ("disk is full" in str(exc) or
-                                               getattr(exc, "sqlite_errorcode", None) == 13):  # SQLITE_FULL
-            return True
-        exc, seen = exc.__cause__ or exc.__context__, seen + 1
-    return False
 
 
 async def _chat_loop(settings: Settings, lines: Sequence[str] | None = None) -> int:

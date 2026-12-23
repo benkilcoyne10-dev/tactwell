@@ -13,11 +13,13 @@ SUB = {"sub": {"endpoint": "https://push.example/abc", "keys": {"p256dh": "x", "
 def test_buttons_only_for_notices_about_one_thing(db) -> None:  # type: ignore[no-untyped-def]
     tokens = ActionTokens(db)
     snooze = buttons_for("reminder", {"reminder_id": 7}, tokens)
-    assert [b["title"] for b in snooze] == ["Snooze 10 min", "Snooze 1 h"]
+    assert [b["title"] for b in snooze] == ["✓ Done", "Not now (1 h)"]
     assert all(b["url"].startswith(ACT_PATH) for b in snooze)
     assert tokens.use(snooze[1]["url"][len(ACT_PATH):]) == {"kind": "reminder_snooze", "ref": "7", "minutes": 60}
     done = buttons_for("fresh_start", {"plan_key": "utilities"}, tokens)
-    assert [b["title"] for b in done] == ["✓ Done"]
+    assert [b["title"] for b in done] == ["✓ Done", "Not now"]
+    shown = push_payload("Next step", "Call Xcel", buttons=done)  # Not now closes the notification and calls nothing
+    assert [a["action"] for a in shown["actions"]] == ["done", "later"] and list(shown["acts"]) == ["done"]
     assert buttons_for("loop", {"loop_id": 3}, tokens)[0]["action"] == "close"
     # a heads-up, a check-in or a reminder with no id gets no buttons: tapping just opens the HUD
     assert buttons_for("heads_up", {}, tokens) == [] and buttons_for("reminder", None, tokens) == []
@@ -50,7 +52,7 @@ async def test_on_notification_mints_buttons_only_with_a_phone(db, tmp_path) -> 
     assert "buttons" not in sent[-1]  # nobody subscribed: no tokens minted for nothing
     db.set_setting("push.subscriptions", __import__("json").dumps([SUB]))
     await push.on_notification(ev)
-    assert [b["title"] for b in sent[-1]["buttons"]] == ["Snooze 10 min", "Snooze 1 h"]
+    assert [b["title"] for b in sent[-1]["buttons"]] == ["✓ Done", "Not now (1 h)"]
     await push.on_notification(Event("notification", {"kind": "fresh_start", "text": "Next step: call Xcel.",
                                                       "ref": {"plan_key": "utilities"}}))
     assert sent[-1]["title"] == "Next step" and sent[-1]["buttons"][0]["action"] == "done"
@@ -64,6 +66,22 @@ async def test_snooze_brings_a_reminder_back(db, bus, clock) -> None:  # type: i
     again = rem.snooze(first["id"], 60)
     assert again["text"] == "Stretch" and again["repeat"] == "" and 59 <= again["due_in_min"] <= 60
     assert rem.get(first["id"])["repeat"] == "daily"  # the repeating one keeps its schedule
+
+
+async def test_done_on_a_reminder_stops_only_that_one(db, bus, clock) -> None:  # type: ignore[no-untyped-def]
+    from basil.tools.reminders import ReminderService
+
+    rem = ReminderService(db, bus, clock)
+    rang, daily, waiting = rem.add("Bins", "in 1 minute"), rem.add("Pills", "in 1 minute", repeat="daily"), rem.add("Tea", "in 9 minutes")
+    db.execute("UPDATE reminders SET status='fired', fired_at=1 WHERE id=?", (rang["id"],))
+    db.execute("UPDATE reminders SET fired_at=1 WHERE id=?", (daily["id"],))
+    for r in (rang, daily, waiting):
+        assert rem.settle(r["id"])["text"] == r["text"]
+    assert [rem.get(r["id"])["status"] for r in (rang, daily, waiting)] == ["cancelled", "pending", "pending"]
+    rem.until_done(waiting["id"])
+    db.execute("UPDATE reminders SET fired_at=1 WHERE id=?", (waiting["id"],))
+    rem.settle(waiting["id"])
+    assert rem.get(waiting["id"])["status"] == "cancelled" and rem.done() == []
 
 
 async def test_perform_runs_each_action(db, bus, clock) -> None:  # type: ignore[no-untyped-def]

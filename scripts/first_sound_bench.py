@@ -265,6 +265,7 @@ async def run(on: bool, turns: list[tuple[str, str | None, dict[str, Any], str]]
     from basil.skills.registry import ToolResult
 
     from basil.brain import local_engine
+    from basil.voice.pipeline import CALLED
 
     old, debounce = os.environ.get(SWITCH), getattr(local_engine, "PREFILL_DEBOUNCE_S", None)
     os.environ[SWITCH] = "1" if on else "0"
@@ -293,6 +294,7 @@ async def run(on: bool, turns: list[tuple[str, str | None, dict[str, Any], str]]
                     prefill = getattr(mind, "prefill", None)
                     if on and callable(prefill):  # the wake word was heard: the person is still talking
                         await prefill()
+                    CALLED.set(True)  # said after the wake word, like every request here
                     reply = await app.brain.ask(said, session=session, source="voice", room=SESSION_ROOM)
                     out["answers"].append({"said": said, "text": reply.text,
                                            "tools": [c["name"] for c in reply.tool_calls]})

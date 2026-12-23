@@ -54,7 +54,7 @@ async def test_the_server_locks_one_device_out(settings, fake_client) -> None:  
         locked = await client.get("/api/state", headers={**phone, "X-Basil-Token": "s3cret-token"})
         assert locked.status == 429 and int(locked.headers["Retry-After"]) > 800  # even the right token waits
         assert (await client.get("/api/state", headers={**tablet, "X-Basil-Token": "s3cret-token"})).status == 200
-        assert (await client.get(f"/api/state?ticket={ticket}", headers=phone)).status == 200  # tickets unaffected
+        assert (await client.get(f"/api/cameras/thumbs/no.jpg?ticket={ticket}", headers=phone)).status == 404  # tickets unaffected
         assert (await client.post("/api/push/act/expired", headers=phone)).status != 429  # push actions too
         assert (await client.get("/api/ping", headers=phone)).status == 200
         assert (await client.get("/api/state", headers={"Host": "127.0.0.1:8765"})).status == 200  # this PC

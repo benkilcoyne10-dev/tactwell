@@ -93,6 +93,30 @@ async def test_a_claim_after_a_tool_that_worked_is_spoken() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("asked, spoken", [
+    ("turn on the kitchen lights", UNBACKED_REPLY),  # Dec 22: it read the house state and said it was done
+    ("can you turn on the kitchen lights?", UNBACKED_REPLY),
+    ("Is the kitchen light on? If not, turn it on.", UNBACKED_REPLY),
+    ("check the house and turn on the kitchen lights", UNBACKED_REPLY),
+    ("did you lock up and turn off the lights?", "The kitchen lights are now on."),
+    ("are the kitchen lights on?", "The kitchen lights are now on."),  # a question: the look is what backs it
+    ("remind me what the kitchen lights are doing", "The kitchen lights are now on."),
+])
+async def test_a_look_backs_an_answer_but_not_a_change(asked: str, spoken: str) -> None:
+    bus, speakers = EventBus(), QueueSpeakers()
+    s = SentenceSpeaker(bus, WavTTS(), speakers, ROOM, SESSION)
+    s.turn_text = asked
+    s.start()
+    await bus.publish("brain.tool_end", {"session": SESSION, "name": "get_house_state", "ok": True})
+    await _stream(bus, "The kitchen lights are now on.")
+    await s.finish()
+    assert speakers.spoken == [spoken]
+    pipe, one_shot = _pipe(Brain("The kitchen lights are now on.", [{"name": "get_house_state", "ok": True}]))
+    await pipe.handle_text(asked, room=ROOM)
+    assert one_shot.spoken == [spoken]
+
+
+@pytest.mark.asyncio
 async def test_a_preamble_waits_for_its_tool_and_keeps_its_place() -> None:
     """Claude often says what it's about to do, then calls the tool: held, then spoken in order once it works."""
     bus, speakers = EventBus(), QueueSpeakers()

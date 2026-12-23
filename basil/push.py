@@ -20,6 +20,7 @@ from urllib.parse import quote
 
 from .atomic import write_text
 from .brand import INTERNAL, assistant, said
+from .feedback import ISSUES_URL  # Apple refuses a push whose contact is no real address (iPhone)
 
 log = logging.getLogger(__name__)
 
@@ -55,7 +56,7 @@ OPENS = {"checkin": "Inbox", "reminder": "Open loops", "scout": "Tasks", "anomal
 
 
 class PushService:
-    def __init__(self, db: Any, data_dir: Path, contact: str = "mailto:basil@localhost") -> None:
+    def __init__(self, db: Any, data_dir: Path, contact: str = ISSUES_URL.removesuffix("/issues/new")) -> None:
         self.db = db
         self.key_file = Path(data_dir) / "push_vapid.json"
         self.contact = contact
@@ -291,16 +292,16 @@ class PushService:
 
 
     async def confirm_request(self, action: dict[str, Any], ttl_left: float, cancel_token: str = "") -> int:
-        """A pending unlock/open reaches the phone: Confirm opens the HUD's confirm sheet (where the gate and
-        the PIN apply as always); Cancel cancels it right from the notification. Nothing here can confirm."""
+        """A pending unlock/open reaches the phone: Approve opens the HUD's confirm sheet (where the gate and
+        the PIN apply as always); Not now cancels it right from the notification. Nothing here can confirm."""
         from .push_actions import ACT_PATH
 
         aid = str(action.get("id", ""))
         if not CONFIRM_URL.fullmatch(f"/?confirm={aid}") or ttl_left <= 5:
             return 0
-        buttons = [{"action": "confirm", "title": "Confirm…", "url": f"/?confirm={aid}"}]
+        buttons = [{"action": "confirm", "title": "Approve…", "url": f"/?confirm={aid}"}]
         if cancel_token:
-            buttons.append({"action": "cancel", "title": "Cancel", "url": ACT_PATH + cancel_token})
+            buttons.append({"action": "cancel", "title": "Not now", "url": ACT_PATH + cancel_token})
         mins = max(1, round(ttl_left / 60))
         return await self.send("Confirm?", f"{action.get('description', 'A request')}. Waiting for your yes for "
                                f"{mins} min; nothing happens until you confirm in Basil.",
@@ -323,15 +324,15 @@ def push_payload(title: str, body: str, tag: str = "basil", url: str = "/", play
         data["silent"] = True
     if play_url.startswith("/"):
         data["play_url"] = play_url
-        data["actions"] = [{"action": "play", "title": "▶ Play in Basil's voice"}]
+        data["actions"] = [{"action": "play", "title": said("▶ Play in Basil's voice")}]
     acts = {b["action"]: b["url"] for b in (buttons or [])
             if str(b.get("url", "")).startswith(ACT_PATH) and b.get("action") and b["action"] != "play"}
     # a button may also just open the HUD on a confirm sheet, never anything else
     opens = {b["action"]: b["url"] for b in (buttons or [])
              if CONFIRM_URL.fullmatch(str(b.get("url", ""))) and b.get("action") and b["action"] not in acts}
-    if acts or opens:
+    if acts or opens:  # "later" (Not now) has no address: it only closes the notification
         data["actions"] = (data.get("actions", []) + [{"action": b["action"], "title": b["title"]} for b in buttons or []
-                                                      if b.get("action") in acts or b.get("action") in opens])[:2]
+                                                      if b.get("action") in {*acts, *opens, "later"}])[:2]
     if acts:
         data["acts"] = acts
     if opens:

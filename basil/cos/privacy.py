@@ -164,6 +164,7 @@ class Privacy:
             self.db.execute(f"DELETE FROM {table}")
         if key == "conversations":
             self.forget_traces()
+        self.db.scrub()
         return gone
 
     def forget_traces(self, term: str | None = None) -> None:

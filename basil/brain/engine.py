@@ -515,21 +515,27 @@ class Brain:
                 self.memory.log_episode(session, "user", shown, {"source": source, "room": room})
             self._drop_old_photos(convo.messages, 0 if images else 1)
             self._retire_context(convo.messages)
+            earlier_outside = taint.in_history(convo.messages)  # a mail read a turn or two ago can still steer this one
             start_index = len(convo.messages)
             convo.messages.extend(self._user_message(text, images, context))
             user_end = len(convo.messages)
             await self.bus.publish("brain.turn_start", {"session": session, "source": source, "text": shown,
                                                         "turn_id": turn_id, "effort": chosen_effort})
+            from ..voice.pipeline import CALLED
+
             ctx = ToolContext(session=session, source=source, room=room, turn_id=turn_id,
+                              called=source == "voice" and CALLED.get(),
                               user_text=said, request="" if outside or not heard else text, read_outside=(outside,) if outside else (),
                               # replies read back after a restart count like the ones carried from another
                               # surface (cos/thread.py fences those): they may repeat a mail or an invite
-                              context_outside=taint.CONTEXT_MARK in context or picked_up)
+                              context_outside=taint.CONTEXT_MARK in context or picked_up or earlier_outside)
             from .linkguard import LinkGuard
 
             ctx.links = LinkGuard(f"{text}\n{context}",  # a shared item is the message itself: its links can be quoted
                                   said=asking, seen=f"{context}\n{secretguard.history_text(convo.messages[:start_index])}")
-            ctx.links.active = bool(outside)
+            if earlier_outside:  # what it read then can still be quoted, and still can't shape a new address
+                ctx.links.read(str(convo.messages[:start_index]), False)
+            ctx.links.active = bool(outside) or earlier_outside
             backup = self.backup if self.backup is not None and self.backup.ready else None
             from .backup import ClaudeUnavailable, claude_unreachable
 
@@ -916,7 +922,7 @@ class Brain:
         ctx.saw_outside = ctx.saw_outside or bool(seen)
         held = taint.should_hold(name, self.registry.get(name), seen, ctx.user_text, ctx.source, block.get("input"))
         if not held and ctx.context_outside and taint.context_holds(name, block.get("input"), ctx.user_text,
-                                                                    ctx.source):
+                                                                    ctx.source, self.registry.get(name)):
             held, seen = True, [*seen, taint.CONTEXT_SOURCE]
         if held:
             await self.bus.publish("brain.held", {"session": ctx.session, "id": block["id"], "name": name,

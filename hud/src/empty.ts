@@ -53,7 +53,7 @@ export const EMPTY = {
   motion: (wit: Wit = "light") => pick(wit,
     "No motion yet. The last time someone moved here shows once a sensor reports."),
   freshStart: (wit: Wit = "light") => pick(wit,
-    "No plan yet. This page shows a step-by-step plan, like one for a move, with a date for each step. There is nothing to do here until you have one."),
+    "No plan yet. A step lands here when you approve one from an email, or add a move from your weekly review."),
 };
 
 export type EmptyKey = keyof typeof EMPTY;

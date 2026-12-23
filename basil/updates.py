@@ -309,7 +309,8 @@ class Updater:
 
     # ------------------------------------------------------------------ check
     def due(self) -> bool:
-        return self.now() - float(self.state().get("checked") or 0) >= DAY_S
+        since = self.now() - float(self.state().get("checked") or 0)
+        return not 0 <= since < DAY_S  # below 0: the clock was ahead then, and waiting for that day could take years
 
     async def check(self, force: bool = False) -> dict[str, Any]:
         """Look for a newer signed release and download it. At most once a day unless forced."""

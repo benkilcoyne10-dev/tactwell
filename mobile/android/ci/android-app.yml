@@ -1,0 +1,74 @@
+# The Android app, built from nothing on GitHub's runner. NOT active here: a workflow runs only from .github/workflows,
+# and it is started by hand there. It makes an UNSIGNED bundle: no signing key is made, used or asked for.
+name: android-app
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00   # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@ac638b010cf58a27ee6c972d7336334ccaf61c96   # v4.4.1
+        with:
+          gradle-version: "8.11.1"
+      - name: The speech model, checked against its pinned SHA-256
+        run: python3 mobile/android/get_model.py
+      - name: The listening rules
+        run: |
+          mkdir -p "$RUNNER_TEMP/ear" && cd mobile/android
+          S=app/src/main/java/app/tactwell
+          javac -Xlint:all -Werror -d "$RUNNER_TEMP/ear" $S/Gate.java $S/Words.java $S/Rules.java $S/Ear.java checks/EarCheck.java
+          java -cp "$RUNNER_TEMP/ear" app.tactwell.EarCheck
+          mkdir -p "$RUNNER_TEMP/prefs"
+          javac -Xlint:all -Werror -d "$RUNNER_TEMP/prefs" checks/stubs/android/content/*.java checks/stubs/android/net/*.java $S/Prefs.java $S/Rules.java checks/PrefsCheck.java
+          java -cp "$RUNNER_TEMP/prefs" app.tactwell.PrefsCheck
+      - name: Build
+        run: gradle -p mobile/android --no-daemon :app:lintRelease :app:assembleDebug :app:bundleRelease
+      - name: Google Play's 16 KB page rule
+        run: python3 mobile/android/check_16kb.py mobile/android/app/build/outputs/bundle/release/app-release.aab
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        with:
+          name: tactwell-android
+          path: |
+            mobile/android/app/build/outputs/bundle/release/app-release.aab
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 5
+
+  # The same build on an emulator whose memory pages are 16 KB: see checks/phone_check.sh for what it tries.
+  phone:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
+        with:
+          name: tactwell-android
+          path: built
+      - name: Let the emulator use the runner's processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis_ps16k
+          arch: x86_64
+          disable-animations: true
+          ram-size: 4096M   # with 2 GB Android itself ends the app to free memory
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          script: bash mobile/android/checks/phone_check.sh built/apk/debug/app-debug.apk "$RUNNER_TEMP/phone"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        if: always()
+        with:
+          name: tactwell-android-on-emulator
+          path: ${{ runner.temp }}/phone
+          retention-days: 5

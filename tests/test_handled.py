@@ -40,6 +40,12 @@ class Inbox:
     def _known(self, item):  # type: ignore[no-untyped-def]
         return item["sender"].startswith("Dana")
 
+    def answered_before(self, item):  # type: ignore[no-untyped-def]
+        return True
+
+    async def reply_to(self, msg_id):  # type: ignore[no-untyped-def]
+        return self.rows[msg_id]["sender"]
+
     def gmail_link(self, item):  # type: ignore[no-untyped-def]
         return f"https://mail.google.com/mail/u/0/#all/{item['msg_id']}"
 

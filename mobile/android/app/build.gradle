@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.tactwell'
+    compileSdk sdk.toInteger()
+
+    defaultConfig {
+        applicationId 'app.tactwell'
+        minSdk 29
+        targetSdk sdk.toInteger()
+        versionCode 1
+        versionName '0.2.3'
+        ndk {
+            // the phones in use, and the 64-bit emulator
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // No signing keys in this project: a release bundle comes out unsigned, and its owner signs it.
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    androidResources {
+        noCompress += ['fst', 'mdl', 'int', 'conf']
+    }
+}
+
+dependencies {
+    // the wake words, heard on the phone itself (Apache 2.0); JNA is how it reaches its native library
+    implementation "com.alphacephei:vosk-android:${vosk}@aar"
+    implementation "net.java.dev.jna:jna:${jna}@aar"
+}

@@ -425,6 +425,7 @@ class InboxAgent:
                         kind = "fyi"  # someone he already deals with is never "cold", whatever the model thought
                     raws = [r for r in (v.get("proposals") or []) if isinstance(r, dict)][:3]
                     props = [p for p in (_clean_proposal(raw, n) for n, raw in enumerate(raws)) if p]
+                    props = [p for p in props if p["type"] != "draft_reply" or self._safe_draft(p, item, batch)]
                     status = "open" if props else "quiet"
                     if kind == "cold_sales" or (kind == "cold_recruiter" and self.filter_recruiters()):
                         props, status = [], "cold"  # never reaches Needs you: the weekly digest has it
@@ -438,6 +439,22 @@ class InboxAgent:
         await self._emit()
         return {"triaged": len(todo) - waiting, "actionable": len(actionable)}
 
+    def _safe_draft(self, p: dict[str, Any], item: dict[str, Any], batch: list[dict[str, Any]]) -> bool:
+        """The reply without anything this mail didn't hold (draftguard.py); False: not fit to offer."""
+        from .draftguard import clean
+
+        others = "\n".join(f"{i['subject']}\n{i['snippet']}" for i in batch if i["msg_id"] != item["msg_id"])
+        p["draft"] = clean(p["draft"], f"{item['sender']}\n{item.get('sender_addr') or ''}\n{item['subject']}\n"
+                           f"{item['snippet']}", f"{others}\n{self._told()}")
+        return bool(p["draft"])
+
+    def _told(self) -> str:
+        """What the user has told Basil in answers, for triage."""
+        try:
+            return str(self.notes_fn() or "") if self.notes_fn is not None else ""
+        except Exception:  # noqa: BLE001
+            return ""
+
     # ---------------------------------------------------------------- cold outreach
     def filter_recruiters(self) -> bool:
         return self.db.get_setting(FILTER_RECRUITERS, "0") == "1"
@@ -448,20 +465,26 @@ class InboxAgent:
 
     def _known(self, item: dict[str, Any]) -> bool:
         """The user already deals with this sender: an open loop names them, or they replied to them before."""
+        if self.answered_before(item):
+            return True
         name, addr = _sender(item)
         addr, name = addr.lower(), name.strip().lower()
-        if addr and self.db.one("SELECT 1 AS x FROM inbox_items WHERE lower(sender) LIKE ? AND replied != '' "
-                                "AND msg_id != ? LIMIT 1", (f"%{addr}%", item.get("msg_id", ""))):
-            return True
-        if item.get("thread_id") and self.db.one("SELECT 1 AS x FROM inbox_items WHERE thread_id=? AND replied != '' "
-                                                 "LIMIT 1", (item["thread_id"],)):
-            return True
         if self.db.one("SELECT name FROM sqlite_master WHERE type='table' AND name='open_loops'"):
             for r in self.db.query("SELECT who FROM open_loops WHERE who != ''"):
                 who = str(r["who"]).strip().lower()
                 if len(who) > 2 and (who in name or (addr and who in addr)):
                     return True
         return False
+
+    def answered_before(self, item: dict[str, Any]) -> bool:
+        """The user wrote back to this very address, or in this thread. A name proves nothing: anyone can use it."""
+        addr = _sender(item)[1].lower()
+        if addr and any(_sender(r)[1].lower() == addr for r in self.db.query(
+                "SELECT sender, sender_addr FROM inbox_items WHERE replied != '' AND msg_id != ? "
+                "AND instr(lower(sender || ' ' || coalesce(sender_addr, '')), ?)", (item.get("msg_id", ""), addr))):
+            return True
+        return bool(item.get("thread_id") and self.db.one(
+            "SELECT 1 AS x FROM inbox_items WHERE thread_id=? AND replied != '' LIMIT 1", (item["thread_id"],)))
 
     def cold_digest(self, days: int = 7) -> dict[str, Any]:
         """Cold outreach filed in the last week, grouped: who pitched what, which recruiters wrote."""
@@ -519,12 +542,7 @@ class InboxAgent:
     async def _ask(self, batch: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         emails = [{"id": i["msg_id"], "from": i["sender"], "subject": i["subject"], "date": i["received"],
                    "text": i["snippet"][:1500]} for i in batch]
-        told = ""
-        if self.notes_fn is not None:
-            try:
-                told = str(self.notes_fn() or "")
-            except Exception:  # noqa: BLE001
-                told = ""
+        told = self._told()
         told_block = (f"\nWhat the user has told Basil (his own words; use it to judge what matters, and don't push "
                       f"things he has declined):\n{told}\n") if told else ""
         prompt = (f"Today is {self.clock.now():%A %Y-%m-%d %H:%M}.\n{self._plan_context()}\n{told_block}\n"

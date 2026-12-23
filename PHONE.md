@@ -3,7 +3,19 @@
 No app store, no developer account, nothing to download from us: your phone's browser puts the screens on its home
 screen. Tactwell keeps running on your PC, so the PC has to be on and awake.
 
-**Tried so far:** automated tests only. Not yet tried on a real Android phone or iPhone.
+**Tried so far:** automated tests, and Chrome on a PC set to a phone's size: signing in, a wrong key, opening with the
+PC off, and a message that waits and goes out by itself. Not yet tried on a real Android phone or iPhone.
+
+## What you get
+
+- **Home**: the orb (hold it to talk, let go to send, with your words shown as you speak), what was handled for you,
+  the one next step, and a line to put a thought down.
+- **Your PC is off**: the app still opens, says so, and keeps what you write or photograph. It goes out by itself when
+  the PC is back.
+- **Notifications** with buttons on Android: Done, Not now, or Approve. Saying yes to something that sends, spends or
+  unlocks always opens the app first. iPhone shows the notification without buttons.
+- **Share** a text, a link or a photo into the assistant (Android).
+- **Hold the icon** for Talk, Capture and Chat (Android).
 
 ## The private way: Tailscale (recommended)
 
@@ -57,8 +69,16 @@ Systems, Device keys. The button only works on the PC itself.
 **Android (Chrome):** open the address, then menu (three dots), **Install app** or **Add to Home screen**.
 
 **iPhone and iPad (Safari):** open the address, then **Share**, **Add to Home Screen**.
-The home-screen app does not share Safari's sign-in, so it asks once. Paste the full link or the token. To copy the
-link, point the Camera at the QR code, press and hold the link it shows, and choose Copy Link.
+The home-screen app does not share Safari's sign-in, so it asks once. The page in Safari has a button that copies your
+link first; paste it when the app asks. Then turn on notifications from inside the app (iOS 16.4 or later).
+
+On an iPhone the assistant can't listen for its name in the background: Apple allows no ordinary app to. Open the app
+and hold the orb, or let the Shortcuts app open your address in Safari with `/?talk` at the end, and put that on the Action button.
+
+## Listening with the phone locked (Android app)
+
+`mobile/` holds a small Android app that listens for the name by itself, and an iPhone app with a Siri phrase. Neither
+is in a store yet. See `mobile/README.md` for what they do, what listening costs and how to build them.
 
 ## What needs https
 

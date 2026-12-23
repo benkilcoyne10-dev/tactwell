@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.2.3
+
+A phone screen made for a phone, and a first install for the Mac.
+
+- **A home screen on your phone:** your assistant's picture, the one next step, and what was handled in the last day. Hold to talk and see your words as you say them, or type one line to capture a thought.
+- **Works with the PC off:** Tactwell on your phone's Home Screen opens from its own copy, once it has been opened with the PC on, and says the PC can't be reached. The iPhone app in the source doesn't do this. Photos and notes you add wait on the phone and go to the PC when it is back, also across an app update.
+- **Done and Not now on notifications**, and sharing from another app into your assistant (Android, with the app installed from the browser).
+- **A clearer phone sign-in:** a link is tried once, and a wrong or used link says why.
+- **Mac, first version:** one Terminal line installs Tactwell, adds an app with its icon, and can start it when you sign in. The same line with `--uninstall` removes it. Checked on GitHub's Mac machines, Apple silicon and Intel, not yet on a person's own Mac. It is not signed, and it does not update by itself.
+- **A model on your PC** has the common jobs (lights, timers, reminders, your day) on offer in every answer. It says less often that something is on or off after only looking. In 44 test orders with one model, a false "done" went from 16 to 1, so it can still happen: check what matters. Asked to lock a door, that model asked for a yes in its own words and locked nothing, so check the lock.
+- **Safety and repairs:** some attempts by an email or invite to change a setting or a memory, or to set up a send, are now blocked. Most still depend on your assistant asking before it acts, so read what it asks before you say yes. A drafted reply gets a blank for most codes, long numbers, addresses and links the mail itself didn't hold; read it before you send it. A link made for pictures and sound opens nothing else. A PC clock that was wrong and is right again no longer holds up reminders, backups or updates, and a full disk is said in plain words.
+- **An update that is cut short** (the power goes) now puts the databases back together with the app files. This was tested by script, not by pulling the plug. A database held open by another program no longer makes the same update start over every time.
+- **"Forget this"** now also overwrites the saved facts it deletes in the database file. What you asked it to forget stays on a short list so it isn't learned again, and past chats and older backups can still hold it.
+- **The fixes of 0.2.2.1** are in it too; they are listed below.
+
+The phone screens were checked in a browser at phone size and the Android app on an emulator, not yet on a real phone. The Android and iPhone apps are in the source (`mobile/`). They build on GitHub and are not in a store yet.
+
+Three older notes below say more than our tests show: that an invite can't make your assistant act (0.1.6), that it never says an action was done unless a tool worked (0.1.4), and that nothing is called done when it isn't (0.2.2.1). Those fixes made it rarer. It can still happen.
+
 ## v0.2.2.1
 
 Fixes only, most of them for reminders.

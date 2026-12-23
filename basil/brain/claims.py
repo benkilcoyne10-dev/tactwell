@@ -58,14 +58,48 @@ def claims_action(text: str) -> bool:
     return False
 
 
-def backed(tool_calls: Iterable[dict[str, Any]] | None) -> bool:
-    """A tool that succeeded this turn."""
-    return any(isinstance(c, dict) and c.get("ok") for c in tool_calls or ())
+# The user told the assistant to change something ("turn on the kitchen lights", "can you set a timer for ten minutes"),
+# not a question about it ("are the lights on?", "remind me what's on Friday"). Narrow on purpose: it decides whether
+# a turn that only looked something up may say "done".
+_ORDER = re.compile(
+    r"(?:^\W*|\b(?:and|then) )(?:(?:hey|hi|ok|okay|please|now|then|and|just|go ahead and|can you|could you|would you|will you|i want you to|"
+    r"i need you to)\W+)*(?:(?:turn|switch|dim|brighten|lock|unlock|set|add|send|cancel|schedule|move|change|create|"
+    r"pause)\b|(?:open|close|shut)\b.*\b(?:door|garage|blinds?|curtains?|shades?)\b|"
+    r"(?:start|stop|make)\b.*\b(?:timer|alarm|reminder|lights?|lamp|warmer|cooler|brighter|dimmer)\b|"
+    r"remind me (?!what|when|who|where|which|why|how|of)\b)", re.I)
 
 
-def unbacked(text: str, tool_calls: Iterable[dict[str, Any]] | None) -> bool:
+_QUESTION = re.compile(r"^\W*(?:did|do|does|is|are|was|were|has|have|what|when|which|who|where|why|how)\b", re.I)
+
+
+def orders_change(asked: str) -> bool:
+    """In any part of it: "is the kitchen light on? If not, turn it on"."""
+    parts = re.split(r"[.!?;,]\s+", (asked or "").replace("\u2019", "'"))
+    return any(_ORDER.search(p) and not _QUESTION.match(p) for p in parts)
+
+
+def only_looks(name: str) -> bool:
+    """A tool that reads and changes nothing: the house state, a list, a search for a tool."""
+    from ..staff.policy import READS
+    from .prune import SEARCH
+
+    return name == SEARCH or (name in READS and name not in ("write_note", "append_to_file"))
+
+
+def backs(name: str, asked: str = "") -> bool:
+    """May a success of this tool stand behind "done"? A look doesn't when a change was asked for: the local model read
+    the house state and said "The kitchen lights are now on." (Dec 22)."""
+    return not (only_looks(name) and orders_change(asked))
+
+
+def backed(tool_calls: Iterable[dict[str, Any]] | None, asked: str = "") -> bool:
+    """A tool that succeeded this turn, and did more than look when the user asked for a change."""
+    return any(isinstance(c, dict) and c.get("ok") and backs(str(c.get("name") or ""), asked) for c in tool_calls or ())
+
+
+def unbacked(text: str, tool_calls: Iterable[dict[str, Any]] | None, asked: str = "") -> bool:
     """A claimed action with nothing behind it: never said out loud."""
-    return not backed(tool_calls) and claims_action(text)
+    return not backed(tool_calls, asked) and claims_action(text)
 
 
 def log_blocked(text: str, where: str) -> None:

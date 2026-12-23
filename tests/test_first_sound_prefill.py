@@ -27,7 +27,7 @@ async def test_the_prompts_start_is_read_while_the_person_talks(monkeypatch) -> 
     assert await eng.prefill() is True
     assert await eng.prefill() is False  # the wake word and the finished clip: read once
     convo = Conversation("voice:office", messages=[user("Turn on the kitchen light.", "now: Monday")])
-    await eng.turn(convo, ToolContext(session="voice:office", source="voice", user_text="Turn on the kitchen light."),
+    await eng.turn(convo, ToolContext(session="voice:office", source="voice", called=True, user_text="Turn on the kitchen light."),
                    voice=True)
     ahead, turn = fake.chats[0]["body"], fake.chats[1]["body"]
     assert ahead["options"]["num_predict"] == 1 and ahead["stream"] is False
@@ -35,7 +35,7 @@ async def test_the_prompts_start_is_read_while_the_person_talks(monkeypatch) -> 
     assert ahead["keep_alive"] == -1  # the compact model's own stay, never shortened
     assert ahead["messages"] == turn["messages"][:1]  # the very system prompt the turn sends
     names = [t["function"]["name"] for t in ahead["tools"]]
-    assert names == [n for n in prune.CORE if n in NAMES] + [prune.SEARCH]
+    assert names == [*(n for n in prune.CORE if n in NAMES), prune.SEARCH, *(n for n in prune.EVERYDAY if n in NAMES)]
     assert set(names) <= {t["function"]["name"] for t in turn["tools"]}  # they ride on the turn too
 
 

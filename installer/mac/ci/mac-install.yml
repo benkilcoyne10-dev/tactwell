@@ -3,13 +3,30 @@
 #
 # For each chip it builds the download, runs the one-line install the way a person would (curl | bash) with
 # Gatekeeper on, checks signatures and quarantine marks, answers one chat with a pretend model, starts Tactwell from
-# its app, runs the test suite, and uninstalls. Nothing is uploaded: the build stays inside the run. The facts the
-# run measured are printed at the end and in the run summary.
+# its app and as a login item, runs the test suite, and uninstalls. A build that passed all of it is kept with the
+# run for five days, as a zip. The facts the run measured are printed at the end and in the run summary.
 # The tarballs come from this run, not from a release, so the install reads them from a file:// address
 # (TACTWELL_TEST=1). Everything else is the script a person runs.
 name: mac-install
 on:
   workflow_dispatch:
+    inputs:
+      runners:
+        description: Which of GitHub's Macs, as a JSON list (each minute on one counts ten times on a private repo)
+        default: '["macos-26", "macos-15-intel"]'
+      suite:
+        description: Run the whole test suite too (about 5 minutes on Apple silicon, 12 on Intel)
+        type: boolean
+        default: true
+      version:
+        description: The version written into the download (a release build names the real one, such as 0.2.3)
+        default: 0.2.3-ci
+      repo:
+        description: The repo whose release install.sh downloads from (empty means this one)
+        default: ''
+      tag:
+        description: That release's tag, such as v0.2.3-beta.1 (empty means "v" plus the version)
+        default: ''
 permissions:
   contents: read
 defaults:
@@ -20,11 +37,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, macos-15-intel]   # Apple silicon (macOS 26), Intel (macOS 15)
+        runner: ${{ fromJSON(inputs.runners || '["macos-26", "macos-15-intel"]') }}   # Apple silicon (macOS 26), Intel (macOS 15)
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:
-      VERSION: 0.2.0-ci
+      VERSION: ${{ inputs.version || '0.2.3-ci' }}
       HARDWARE_MODE: simulator
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
@@ -75,6 +92,9 @@ jobs:
             echo "minimum macOS: $(cat "$OUT/$a.min-macos")"; } >> "$FACTS"
 
       - name: Write install.sh for this download
+        env:
+          REPO: ${{ inputs.repo || github.repository }}
+          TAG: ${{ inputs.tag }}
         run: bash scripts/build_mac_bundle.sh render "$VERSION" "$OUT" > "$OUT/install.sh" && grep -n '^SHA_\|^MIN_\|^NEED' "$OUT/install.sh"
 
       - name: Gatekeeper is on, as on a person's Mac
@@ -96,6 +116,25 @@ jobs:
           echo "install time: $(( $(date +%s) - t0 )) s (local file, no download time)" | tee -a "$FACTS"
           test -x "$HOME/Applications/Tactwell.app/Contents/MacOS/Tactwell"
           curl -fs -o /dev/null http://127.0.0.1:8765/
+
+      - name: The first page opens in a browser
+        run: |
+          # the runner's own Chrome, without a window: the page has to draw itself, not only arrive
+          chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          test -x "$chrome"
+          "$chrome" --headless=new --disable-gpu --no-first-run --user-data-dir="$RUNNER_TEMP/chrome" \
+            --virtual-time-budget=15000 --dump-dom http://127.0.0.1:8765/ > "$RUNNER_TEMP/first-page.html" 2>"$RUNNER_TEMP/chrome.log" || { tail -20 "$RUNNER_TEMP/chrome.log"; exit 1; }
+          python3 - "$RUNNER_TEMP/first-page.html" <<'EOF'
+          import re, sys
+          page = open(sys.argv[1], encoding="utf-8").read()
+          drawn = re.search(r'<div id="root">(.*)', page, re.S)
+          words = re.sub(r"<[^>]+>", " ", drawn.group(1) if drawn else "")
+          words = " ".join(words.split())
+          print("the page says:", words[:300])
+          if len(words) < 40:
+              raise SystemExit("the first page stayed empty")
+          EOF
+          echo "first page in Chrome: drawn" >> "$FACTS"
 
       - name: Signatures and quarantine marks on what was installed
         run: |
@@ -136,19 +175,40 @@ jobs:
           echo "$reply"
           case "$reply" in *FAKE-MODEL-OK*) echo "chat with a pretend model: answered" >> "$FACTS" ;; *) exit 1 ;; esac
 
+      - name: A task is saved
+        run: |
+          curl -fs -X POST http://127.0.0.1:8765/api/tasks -H 'Content-Type: application/json' \
+            -d '{"title":"Water the fig tree (install test)","next_action":"Fill the can"}'
+          curl -fs http://127.0.0.1:8765/api/tasks | grep -q "Water the fig tree (install test)"
+
       - name: Start from the app, as a double-click does
         run: |
           export HOME="$RUNNER_TEMP/home"
           "$HOME/Library/Application Support/Tactwell/tactwell" stop
           open -W "$HOME/Applications/Tactwell.app"   # it also opens the runner's browser, as it would for a person
           for i in $(seq 1 60); do
-            curl -fs -o /dev/null http://127.0.0.1:8765/ && { echo "start from the app: running" >> "$FACTS"; exit 0; }
+            curl -fs -o /dev/null http://127.0.0.1:8765/ && { echo "start from the app: running" >> "$FACTS"; break; }
             sleep 2
           done
-          exit 1
+          # the task from before the stop is still there: it was saved, not only shown
+          curl -fs http://127.0.0.1:8765/api/tasks | grep -q "Water the fig tree (install test)"
+          echo "a task: saved, and still there after a stop and a start" >> "$FACTS"
+
+      - name: Start as a login item, as signing in does
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          T="$HOME/Library/Application Support/Tactwell/tactwell"
+          P="$HOME/Library/LaunchAgents/app.tactwell.login.plist"
+          "$T" stop && "$T" login on && plutil -lint "$P" "$HOME/Applications/Tactwell.app/Contents/Info.plist"
+          test -s "$HOME/Applications/Tactwell.app/Contents/Resources/Tactwell.icns" && echo "app icon: made" >> "$FACTS"
+          launchctl bootstrap "gui/$(id -u)" "$P"
+          for i in $(seq 1 60); do "$T" status && break; sleep 2; done
+          sleep 5 && "$T" status      # it stays up after the login item itself has finished
+          launchctl bootout "gui/$(id -u)/app.tactwell.login"
+          echo "start as a login item: running" >> "$FACTS"
 
       - name: Test suite, with the installed Python
-        if: success() || failure()
+        if: (success() || failure()) && inputs.suite != false
         run: |
           R="$RUNNER_TEMP/home/Library/Application Support/Tactwell"
           "$R/python/bin/python3" -m pip install -q --require-hashes --only-binary=:all: -r requirements-mac-test.lock
@@ -179,6 +239,14 @@ jobs:
           test ! -e "$HOME/Library/Application Support/Tactwell" && test ! -e "$HOME/Applications/Tactwell.app"
           ! curl -fs -m 2 -o /dev/null http://127.0.0.1:8765/
           echo "uninstall: nothing left" >> "$FACTS"
+
+      - name: Keep the build that passed
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2, makes the zip itself
+        with:
+          name: tactwell-mac-${{ matrix.runner }}
+          path: ${{ runner.temp }}/out
+          retention-days: 5
 
       - name: Facts
         if: always()

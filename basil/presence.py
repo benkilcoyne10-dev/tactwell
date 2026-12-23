@@ -165,8 +165,11 @@ class Presence:
     def _load(self) -> dict[str, Any] | None:
         if self.db is None:
             return None
-        saved = json.loads(self.db.get_setting("presence.last", "") or "null")
-        return saved if saved and saved.get("state") in ("home", "away") else None
+        try:
+            saved = json.loads(self.db.get_setting("presence.last", "") or "null")
+        except ValueError:
+            return None  # damaged: as after a first start, not an app that doesn't start
+        return saved if isinstance(saved, dict) and saved.get("state") in ("home", "away") else None
 
     def _remember(self) -> None:
         if self.db is not None:

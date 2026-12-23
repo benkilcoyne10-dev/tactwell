@@ -27,6 +27,18 @@ def test_a_key_is_shown_once_and_kept_only_as_a_hash(db) -> None:  # type: ignor
     assert keys.list()[0]["revoked"] == 1600
 
 
+def test_a_new_phones_first_use_shows_at_once(db) -> None:  # type: ignore[no-untyped-def]
+    now = [1000.0]
+    keys = DeviceKeys(db, time_fn=lambda: now[0])
+    made = keys.mint("Phone")
+    now[0] = 1002.0  # "Connect a phone" is on the screen, waiting to see it
+    keys.check(made["key"])
+    assert keys.list()[0]["last_seen"] == 1002
+    now[0] = 1010.0
+    keys.check(made["key"])
+    assert keys.list()[0]["last_seen"] == 1002  # from then on at most every five minutes
+
+
 async def test_the_server_takes_device_keys_alongside_the_master_token(settings, fake_client) -> None:  # type: ignore[no-untyped-def]
     from basil.app import BasilApp
     from basil.server import create_app
@@ -90,7 +102,7 @@ async def test_revoking_cuts_off_what_the_device_already_holds(settings, fake_cl
         await ws.receive_json(timeout=10)  # hello
         sub = {"endpoint": "https://push.example/abc", "keys": {"p256dh": "a", "auth": "b"}}
         assert (await client.post("/api/push/subscribe", json={"subscription": sub}, headers=own)).status == 200
-        assert (await client.get(f"/api/state?ticket={link}", headers=PHONE)).status == 200
+        assert (await client.get(f"/api/cameras/thumbs/no.jpg?ticket={link}", headers=PHONE)).status == 404  # let in
 
         assert (await client.post(f"/api/devices/{dev}/revoke", headers=master)).status == 200
         closed = await ws.receive(timeout=10)
@@ -98,7 +110,7 @@ async def test_revoking_cuts_off_what_the_device_already_holds(settings, fake_cl
             closed = await ws.receive(timeout=10)
         assert closed.type in (WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.CLOSING, WSMsgType.ERROR)
         assert app.push.subscriptions() == []
-        assert (await client.get(f"/api/state?ticket={link}", headers=PHONE)).status == 401
+        assert (await client.get(f"/api/cameras/thumbs/no.jpg?ticket={link}", headers=PHONE)).status == 401
         with pytest.raises(WSServerHandshakeError):
             await client.ws_connect(f"/ws?ticket={once}", headers=PHONE)
     finally:

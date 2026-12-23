@@ -8,9 +8,11 @@ import Console from "./components/Console";
 import Confirmations from "./components/Confirmations";
 import ReplyNews from "./components/ReplyNews";
 import SinceLeft from "./components/SinceLeft";
-import Today from "./components/Today";
 import { WIDE_QUERY, sidePage, wideColumns } from "./wide";
 
+// Today is its own file, asked for at once: the shell paints first and Today lands with the first answer.
+const todayCode = import("./components/Today");
+const Today = lazy(() => todayCode);
 // Everything but Today and the chat loads on first visit: a smaller first paint on the phone.
 const HomePage = lazy(() => import("./components/HomePage"));
 const Tasks = lazy(() => import("./components/Tasks"));
@@ -45,7 +47,7 @@ import { openSection } from "./components/Sections";
 import { briefingToPlay, goChord, onBasilsPc, queueBriefing, roomFromUrl, wantsCapture } from "./lib";
 import { driftMinutes, startDrift } from "./drift";
 import { wallRemainingMs, wallScreen, wallThrow, type WallScreen } from "./wall";
-import { BUILD_CHECK_MS, HEARTBEAT_MS, heartbeatBody, ownBuild, shouldReload, tabShouldReload } from "./heartbeat";
+import { BUILD_CHECK_MS, HEARTBEAT_MS, heartbeatBody, mayReload, ownBuild, shouldReload, tabShouldReload } from "./heartbeat";
 import { api, post, signInNeeded } from "./api";
 import { useDaylight } from "./useDaylight";
 import { setSoundContext } from "./sounds";
@@ -61,6 +63,11 @@ const KeyboardHelp = lazy(() => import("./components/KeyboardHelp"));
 const BrainDump = lazy(() => import("./components/BrainDump"));
 const MilestoneMoment = lazy(() => import("./components/MilestoneMoment"));
 import InstallButton from "./components/InstallButton";
+import TalkButton from "./components/TalkButton";
+import { startTalk, useTalk, type Talk } from "./useTalk";
+const TalkSheet = lazy(() => import("./components/TalkSheet"));
+// the phone's own first screen: asked for together with Today, so one round trip draws it
+if (typeof matchMedia === "function" && !matchMedia("(min-width: 1024px)").matches) void import("./components/PhoneHome");
 
 // Core tabs are always in view; the rest live under "More" (sidebar) and the command palette.
 const TABS = [
@@ -98,9 +105,9 @@ const TAB_HUE: Record<string, string> = {
   Today: "hue-basil", "Fresh start": "hue-basil", "Mind map": "hue-violet", Home: "hue-amber", Tasks: "hue-sky",
   Missions: "hue-rose", Basil: "hue-violet", Health: "hue-rose", Connections: "hue-gray",
 };
-// the phone's floating tab bar: four pages in a pill, Basil's own talk button beside it (lean / Lovi pattern)
-const BAR: readonly (readonly [string, string, string])[] = [["Today", "sun", "Today"], ["Fresh start", "walk", "Plan"],
-  ["Mind map", "mindmap", "Map"], ["More", "more", "More"]];
+// the phone's floating tab bar: two places on each side of the talk button, all under the thumb
+const BAR: readonly (readonly [string, string, string])[] = [["Today", "sun", "Today"], ["Chat", "chat", "Chat"],
+  ["Fresh start", "walk", "Plan"], ["More", "more", "More"]];
 const HAS_VT = typeof document !== "undefined" && "startViewTransition" in document;
 const CORE = TABS.filter((t) => t.core).map((t) => t.key);
 const TAB_KEY = "basil.tab";
@@ -173,9 +180,9 @@ export default function App() {
   }, []);
   const [moreOpen, setMoreOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false); // the "?" shortcuts sheet
-  const [dumpAsked, setDumpAsked] = useState(false); // the brain dump's code loads on the first ask
+  const [dumpAsked, setDumpAsked] = useState(false), dumpText = useRef(""); // the brain dump's code loads on the first ask
   useEffect(() => {
-    const on = () => setDumpAsked(true);
+    const on = (e: Event) => { dumpText.current ||= String((e as CustomEvent).detail ?? ""); setDumpAsked(true); };
     window.addEventListener("basil:braindump", on);
     return () => window.removeEventListener("basil:braindump", on);
   }, []);
@@ -247,11 +254,12 @@ export default function App() {
     }
     queueBriefing(briefingToPlay(location.search)); // the morning push's Play button
     // the home-screen "Capture" tile (?capture): straight into the brain dump, nothing else in the way
-    if (wantsCapture(location.search)) { setGlance(false); setAmbient(false); setTimeout(openBrainDump, 300); }
+    if (wantsCapture(location.search)) { setGlance(false); setAmbient(false); setTimeout(() => openBrainDump(), 300); }
+    if (params.has("talk")) { setGlance(false); setAmbient(false); setTimeout(startTalk, 400); }
     // a "Confirm?" push: straight to the confirm sheet for that request
     const confirmId = params.get("confirm");
     if (confirmId) { setGlance(false); setAmbient(false); setMobileChat(false); setTimeout(() => focusConfirm(confirmId), 300); }
-    const used = ["tab", "chat", "share_title", "share_text", "share_url", "share_images", "share_note", "play", "glance", "confirm", "capture"].filter((k) => params.has(k));
+    const used = ["tab", "chat", "share_title", "share_text", "share_url", "share_images", "share_note", "play", "glance", "confirm", "talk", "capture"].filter((k) => params.has(k));
     if (used.length) {
       used.forEach((k) => params.delete(k));
       history.replaceState(history.state, "", location.pathname + (params.toString() ? `?${params}` : "") + location.hash);
@@ -265,17 +273,26 @@ export default function App() {
       if (TABS.some((t) => t.key === asked)) { setTab(asked as Tab); setMobileChat(false); setAmbient(false); }
     };
     window.addEventListener("basil:tab", openTab);
+    const follow = (url: string) => {
+      const target = new URL(url, location.origin), q = target.searchParams;
+      const asked = q.get("tab");
+      if (asked && (ALIASES[asked] || TABS.some((t) => t.key === asked))) { setTab(asked); setMobileChat(false); setAmbient(false); }
+      if (wantsCapture(target.search)) { setGlance(false); setAmbient(false); openBrainDump(); }
+      if (q.has("talk")) { setGlance(false); setAmbient(false); startTalk(); }
+      if (q.has("chat")) { setGlance(false); setAmbient(false); openChat(); }
+      queueBriefing(briefingToPlay(target.search));
+      const cid = q.get("confirm");
+      if (cid) { setGlance(false); setAmbient(false); setMobileChat(false); focusConfirm(cid); }
+    };
+    // a home-screen shortcut pressed while the app is open: Chrome brings the app forward and hands the address here
+    let first = true; // the launch that opened this page was already read from its own address above
+    const opened = performance.getEntriesByType("navigation")[0]?.name;
+    (window as { launchQueue?: { setConsumer: (f: (p: { targetURL?: string }) => void) => void } }).launchQueue
+      ?.setConsumer((p) => { if (p.targetURL && !(first && p.targetURL === opened)) follow(p.targetURL); first = false; });
     const sw = navigator.serviceWorker;
     if (!sw) return () => { window.removeEventListener("basil:prefill", openChat); window.removeEventListener("basil:tab", openTab); };
     const onMessage = (e: MessageEvent) => {
-      if (e.data?.type !== "basil:open") return;
-      const target = new URL(String(e.data.url ?? "/"), location.origin);
-      const asked = target.searchParams.get("tab");
-      if (asked && (ALIASES[asked] || TABS.some((t) => t.key === asked))) { setTab(asked); setMobileChat(false); setAmbient(false); }
-      if (wantsCapture(target.search)) { setGlance(false); setAmbient(false); openBrainDump(); }
-      queueBriefing(briefingToPlay(target.search));
-      const cid = target.searchParams.get("confirm");
-      if (cid) { setGlance(false); setAmbient(false); setMobileChat(false); focusConfirm(cid); }
+      if (e.data?.type === "basil:open") follow(String(e.data.url ?? "/"));
     };
     sw.addEventListener("message", onMessage);
     return () => { sw.removeEventListener("message", onMessage); window.removeEventListener("basil:prefill", openChat); window.removeEventListener("basil:tab", openTab); };
@@ -286,12 +303,15 @@ export default function App() {
   // view and selection before it instead of out of the app. Seeded after the URL tidy above, which keeps the state.
   const viewRef = useRef<View>({ tab, chat: mobileChat });
   const poppedRef = useRef<View | null>(null);
+  const talkRef = useRef<Talk | null>(null), talkEntry = useRef(false);
   useEffect(() => {
     try { history.replaceState(withView(history.state, viewRef.current), ""); } catch { /* sandboxed frame */ }
     const onPop = (e: PopStateEvent) => {
       const v = viewIn(e.state);
       if (!v || !TABS.some((t) => t.key === v.tab)) return; // not an entry of ours: Back does what it always did
       setMoreOpen(false);
+      talkEntry.current = false;
+      if (talkRef.current?.open) talkRef.current.close();
       if (sameView(v, viewRef.current)) return;
       poppedRef.current = v;
       // straight to the view, no page glide: a transition would land the tab after the chat and push a stray entry
@@ -320,6 +340,18 @@ export default function App() {
   }, []);
   // the on-screen keyboard is up: the floating tab bar steps aside so the composer sits right above the keys
   const typing = usePhoneTyping();
+  // the phone's talk button. Something to approve closes the talk screen, so the question is never behind it.
+  const talk = useTalk(basil);
+  const pendingN = basil.state?.pending?.length ?? 0;
+  useEffect(() => { if (pendingN) talk.close(); }, [pendingN]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Back closes the talk screen: it gets a history entry of its own, taken away again when it closes any other way
+  talkRef.current = talk;
+  useEffect(() => {
+    if (!talk.open || STATION) return;
+    try { history.pushState(withView(null, viewRef.current), ""); } catch { return; }
+    talkEntry.current = true;
+    return () => { if (talkEntry.current) { talkEntry.current = false; history.back(); } };
+  }, [talk.open]);
 
   useEffect(() => {
     let pendingAt: number | null = null; // waiting for the second key of "g …"
@@ -451,12 +483,13 @@ export default function App() {
       void api<{ build?: string }>("/api/build").then((r) => {
         serverBuild.current = r?.build ?? "";
         const s = { hidden: document.hidden, shown, onAmbient: holding.current.ambient, busy: holding.current.busy };
-        if (tabShouldReload(mine, serverBuild.current, s)) location.reload();
+        if (tabShouldReload(mine, serverBuild.current, s) && mayReload()) location.reload();
       }).catch(() => { /* offline or signed out: ask again later */ });
     };
     const onVisible = () => { if (!document.hidden) check(true); };
     const onFocus = () => check(true);
     const id = STATION ? 0 : window.setInterval(() => check(false), BUILD_CHECK_MS); // a station has its heartbeat
+    if (!STATION) check(true); // the phone opens from its own copy, which can be a build behind
     document.addEventListener("visibilitychange", onVisible);
     document.addEventListener("resume", onFocus); // a frozen tab woke up (Page Lifecycle)
     window.addEventListener("focus", onFocus);
@@ -508,7 +541,7 @@ export default function App() {
           <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
             <TactwellMark size={28} />
             <span className="truncate font-[family-name:var(--font-display)] text-[17px] font-semibold tracking-[-0.02em]">
-              {mobileChat ? CHAT_LABEL : current.label}
+              {mobileChat ? "Chat" : current.label}
             </span>
           </div>
           <div className="hidden lg:block">
@@ -519,7 +552,7 @@ export default function App() {
             <InstallButton />
             <button className="chip hidden hover:border-edge-strong hover:text-text sm:inline-flex" onClick={() => window.dispatchEvent(new Event("basil:palette"))}
               title="Command palette (Ctrl+K)">
-              <Icon name="spark" size={13} /> <kbd className="font-mono text-[10px] text-faint">Ctrl K</kbd>
+              <Icon name="spark" size={13} /> <kbd className="font-mono text-[10px] text-faint [@media(pointer:coarse)]:hidden">Ctrl K</kbd>
             </button>
             <NotificationDrawer basil={basil} swipeTarget={headerRef}
               onTab={(t) => { setTab(t); setMobileChat(false); setMoreOpen(false); }} />
@@ -556,7 +589,7 @@ export default function App() {
         </header>
 
         <div className={`flex min-h-0 flex-1 flex-col gap-4 p-3 sm:p-4 lg:overflow-hidden lg:p-6 lg:pb-6 ${typing ? "pb-2 sm:pb-2" : "pb-[calc(104px+env(safe-area-inset-bottom))] sm:pb-[calc(104px+env(safe-area-inset-bottom))]"} ${mobileChat ? "overflow-hidden" : "overflow-y-auto"}`}>
-          <OfflineBanner basil={basil} />
+          <OfflineBanner basil={basil} quiet={tab === "Today" && !mobileChat} />
           <UpdateBanner version={basil.version} />
           <Confirmations basil={basil} />
           <ReplyNews messages={basil.messages} />
@@ -569,8 +602,8 @@ export default function App() {
             {/* On a phone the chat is its own screen; it stays mounted so hands-free talk keeps running. */}
             <div className={`min-h-0 min-w-0 ${mobileChat ? "chat-grow flex flex-col" : "hidden"} ${chatOpen ? "lg:flex" : "lg:hidden"} lg:flex-col`}><Console basil={basil} onCollapse={() => setChatOpen(false)} /></div>
             <section key={tab} data-page style={{ viewTransitionName: "page" }} className={`min-h-0 min-w-0 ${HAS_VT ? "" : "animate-rise"} lg:block lg:overflow-y-auto lg:pr-1 ${mobileChat ? "hidden" : ""} ${chatOpen ? "" : "lg:mx-auto lg:w-full lg:max-w-[1180px]"}`}>
-              {tab === "Today" && <Today basil={basil} onTab={(t) => { setTab(t as Tab); setMobileChat(false); }} />}
               <Suspense fallback={<div className="deck-card h-64 animate-pulse" />}>
+                {tab === "Today" && <Today basil={basil} onTab={(t) => { setTab(t as Tab); setMobileChat(false); }} />}
                 {tab === "Home" && <HomePage basil={basil} />}
                 {tab === "Fresh start" && <FreshStart basil={basil} />}
                 {tab === "Tasks" && <Tasks basil={basil} />}
@@ -583,40 +616,40 @@ export default function App() {
             </section>
             {wide && (
               <aside className="min-h-0 min-w-0 overflow-y-auto pr-1" aria-label="Side column">
-                {sidePage(tab) === "Today" ? <Today basil={basil} onTab={(t) => setTab(t as Tab)} />
-                  : <Suspense fallback={null}><HomePage basil={basil} /></Suspense>}
+                <Suspense fallback={null}>
+                  {sidePage(tab) === "Today" ? <Today basil={basil} onTab={(t) => setTab(t as Tab)} /> : <HomePage basil={basil} />}
+                </Suspense>
               </aside>
             )}
           </main>
         </div>
       </div>
 
-      {/* the phone's floating tab bar (phones and small tablets): four pages in a pill, Basil's talk button beside it */}
-      <nav className={`fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(10px+env(safe-area-inset-bottom))] lg:hidden ${typing ? "hidden" : ""}`} aria-label="Main">
-        <div className="mx-auto flex max-w-md items-center gap-2.5">
-          <div className="flex h-[62px] min-w-0 flex-1 items-center rounded-full bg-raised/85 px-1.5 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.95)] ring-1 ring-white/[0.08] backdrop-blur-xl">
-            {BAR.map(([key, icon, label]) => {
-              const active = key === "More" ? moreOpen || (!mobileChat && !["Today", "Mind map", "Fresh start"].includes(tab))
-                : !mobileChat && !moreOpen && tab === key;
+      {talk.open && <Suspense fallback={null}><TalkSheet basil={basil} talk={talk} onChat={() => { talkEntry.current = false; talk.close(); setMobileChat(true); }} /></Suspense>}
+      {/* the phone's floating tab bar (phones and small tablets): the talk button in the middle, two pages on each side */}
+      <nav className={`fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-ink from-25% to-transparent px-3 pb-[calc(10px+env(safe-area-inset-bottom))] lg:hidden ${typing ? "hidden" : ""}`} aria-label="Main">
+        <div className="relative mx-auto max-w-md">
+          <div className={`flex h-[64px] items-center rounded-full bg-raised/85 px-1.5 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.95)] ring-1 ring-white/[0.08] backdrop-blur-xl ${talk.open ? "invisible" : ""}`}>
+            {BAR.map(([key, icon, label], i) => {
+              const active = key === "More" ? moreOpen || (!mobileChat && !["Today", "Fresh start"].includes(tab))
+                : key === "Chat" ? mobileChat && !moreOpen : !mobileChat && !moreOpen && tab === key;
               return (
                 <button key={key} aria-current={active ? "page" : undefined}
-                  className={`relative flex h-[50px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-semibold transition-colors duration-150 ${active ? "bg-white/[0.09] text-text" : "text-faint"}`}
+                  className={`relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors duration-150 ${i === 2 ? "ml-[84px]" : ""} ${active ? "bg-white/[0.09] text-text" : "text-faint"}`}
                   onClick={() => {
                     if (key === "More") setMoreOpen((o) => !o);
+                    else if (key === "Chat") { setMobileChat(true); setMoreOpen(false); }
                     else { setTab(key as Tab); setMobileChat(false); setMoreOpen(false); }
                   }}>
-                  <Icon name={key === "More" ? "spark" : icon} size={20} className={active ? "text-glow" : ""} />
+                  <Icon name={icon} size={20} strokeWidth={key === "More" ? 3 : 1.7} className={active ? "text-glow" : ""} />
                   {label}
+                  {key === "Chat" && basil.busy && <span className="absolute right-[26%] top-2 h-2 w-2 animate-pulse rounded-full bg-sky" />}
                   {key === "More" && waiting > 0 && <span className="absolute right-[26%] top-2 h-2 w-2 rounded-full bg-warn"><span className="sr-only">, {waiting} waiting on you</span></span>}
                 </button>
               );
             })}
           </div>
-          <button aria-label={`Open ${CHAT_LABEL}`} aria-pressed={mobileChat} onClick={() => { setMobileChat(true); setMoreOpen(false); }}
-            className={`relative grid h-[62px] w-[62px] shrink-0 place-items-center rounded-full bg-raised shadow-[0_18px_40px_-14px_rgba(0,0,0,0.95)] transition-transform duration-150 active:scale-[0.97] ${mobileChat ? "ring-2 ring-glow/70" : "ring-1 ring-white/[0.08]"}`}>
-            <TactwellMark size={28} label="" />
-            {basil.busy && <span className="absolute right-2.5 top-2.5 h-2.5 w-2.5 animate-pulse rounded-full bg-sky" />}
-          </button>
+          <TalkButton talk={talk} />
         </div>
       </nav>
       {moreOpen && (
@@ -624,21 +657,21 @@ export default function App() {
           <div className="absolute inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] rounded-3xl bg-panel p-3 shadow-2xl ring-1 ring-white/[0.08] animate-rise"
             onClick={(e) => e.stopPropagation()}>
             <div className="grid grid-cols-3 gap-1.5">
-              {tabs.filter((t) => !["Today", "Mind map", "Fresh start"].includes(t.key)).map((t) => (
+              {tabs.filter((t) => !["Today", "Fresh start"].includes(t.key)).map((t) => (
                 <button key={t.key} onClick={() => { setTab(t.key); setMobileChat(false); setMoreOpen(false); }}
                   className={`press relative flex flex-col items-center gap-2 rounded-2xl px-2 py-3.5 text-[12.5px] font-medium ${tab === t.key && !mobileChat ? "bg-raised text-text" : "text-dim"}`}>
                   <span className={`icon-tile ${TAB_HUE[t.key] ?? "hue-gray"}`}><Icon name={t.icon} size={18} /></span> {t.label}
                   {t.key === "Tasks" && waiting > 0 && <span className="absolute right-[30%] top-2.5 h-2 w-2 rounded-full bg-warn"><span className="sr-only">, {waiting} waiting on you</span></span>}
                 </button>
               ))}
-              <button onClick={() => { setMoreOpen(false); setAmbient(true); }} className="press flex flex-col items-center gap-2 rounded-2xl px-2 py-3.5 text-[12.5px] font-medium text-dim">
+              <button onClick={() => { setMoreOpen(false); setAmbient(true); }} className="press hidden min-[700px]:flex flex-col items-center gap-2 rounded-2xl px-2 py-3.5 text-[12.5px] font-medium text-dim">
                 <span className="icon-tile hue-sky"><Icon name="expand" size={18} /></span> Wall display
               </button>
-              <GuestButton basil={basil} onDone={() => setMoreOpen(false)} className="press flex flex-col items-center gap-2 rounded-2xl px-2 py-3.5 text-[12.5px] font-medium text-dim">
+              <GuestButton basil={basil} onDone={() => setMoreOpen(false)} className="press hidden min-[700px]:flex flex-col items-center gap-2 rounded-2xl px-2 py-3.5 text-[12.5px] font-medium text-dim">
                 <span className="icon-tile hue-gray"><Icon name="shield" size={18} /></span> Guest mode
               </GuestButton>
               <button onClick={() => { setMoreOpen(false); window.dispatchEvent(new Event("basil:palette")); }} className="press flex flex-col items-center gap-2 rounded-2xl px-2 py-3.5 text-[12.5px] font-medium text-dim">
-                <span className="icon-tile hue-gray"><Icon name="spark" size={18} /></span> Commands
+                <span className="icon-tile hue-gray"><Icon name="skills" size={18} /></span> Commands
               </button>
             </div>
           </div>
@@ -674,7 +707,7 @@ export default function App() {
       )}
       <Toasts basil={basil} lift={moreOpen} />
       {/* the Hybrid look: Today and the wall or monitor display. A station's own wall home draws it (it knows what the app hears) */}
-      {(ambient ? !STATION : tab === "Today" && !mobileChat && !glance && !room) && <Suspense fallback={null}><SpokenLayer basil={basil} /></Suspense>}
+      {(ambient ? !STATION : tab === "Today" && !mobileChat && !glance && !room && !talk.open) && <Suspense fallback={null}><SpokenLayer basil={basil} /></Suspense>}
       <GuestCurtain basil={basil} />
       {/* long-press or right-click a card or chip: Pin to Today (not on the wall display or a room panel) */}
       <Suspense fallback={null}>
@@ -683,7 +716,7 @@ export default function App() {
       </Suspense>
       {keysOpen && <Suspense fallback={null}><KeyboardHelp open={keysOpen} onClose={() => setKeysOpen(false)} core={CORE} /></Suspense>}
       {!ambient && !glance && !room && <Suspense><PullToRefresh onRefresh={basil.refresh} /></Suspense>}
-      {dumpAsked && <Suspense fallback={null}><BrainDump openNow /></Suspense>}
+      {dumpAsked && <Suspense fallback={null}><BrainDump openNow first={dumpText.current} /></Suspense>}
       {/* the morning debrief: once a night on a screen someone holds, never on the wall display */}
       {!ambient && !glance && !room && !kiosk && (
         <Suspense fallback={null}>

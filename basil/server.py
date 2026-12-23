@@ -37,6 +37,7 @@ import aiohttp.web_fileresponse as _fileresponse
 from . import measure
 from . import generic
 from .app import BasilApp
+from .atomic import disk_full
 from .automations import web as automations_web
 from .companion import host as beside_host
 from .cos import billcheck, docsin
@@ -64,7 +65,8 @@ from .hal.offline import HouseOffline
 from .integrations import health_import
 from .memory.store import light_action
 from .screens import Screen
-from .security import ConfirmationError, verify_pin, OWN_CODE
+from .redact import redact
+from .security import ConfirmationError, same_secret, verify_pin, OWN_CODE
 from .unblock import Unblock
 
 log = logging.getLogger(__name__)
@@ -250,9 +252,14 @@ def _through_lockout(app: web.Application, header: str, token: str) -> bool:
     A short token keeps the full lockout."""
     if not header:
         return False
-    if strong_token(token) and secrets.compare_digest(header, token):
+    if strong_token(token) and same_secret(header, token):
         return True
     return _device_key(app, header) is not None
+
+
+# what a link's ticket opens: the pictures and sound a page can only name by URL (hud/src/api.ts withToken). It used to
+# open every read, so ten minutes of one leaked camera link was the user's memories, health and live chat (Dec 22).
+TICKET_PATHS = re.compile(r"/api/(?:cameras/thumbs/[^/]+|cameras/[^/]+/frame\.jpg|briefing/episodes/[^/]+|home/photo/[^/]+)")
 
 
 @web.middleware
@@ -290,7 +297,7 @@ async def auth_middleware(request: web.Request, handler: Any) -> web.StreamRespo
                                      status=429, headers={"Retry-After": str(wait)})
         harmless = False  # refused, but not a guess at the token: never counted toward a lockout
         if header:
-            ok = secrets.compare_digest(header, token)
+            ok = same_secret(header, token)
             if ok:
                 request[AUTH_KEY] = "master"
             elif (device := _device_key(request.app, header)) is not None:
@@ -302,7 +309,7 @@ async def auth_middleware(request: web.Request, handler: Any) -> web.StreamRespo
                 ok = request.path == "/ws" and book.spend(given, request.method)
                 request[AUTH_KEY] = "socket" if ok else ""
             else:
-                ok = book.valid(given, request.method)
+                ok = bool(TICKET_PATHS.fullmatch(request.path)) and book.valid(given, request.method)
                 request[AUTH_KEY] = "ticket" if ok else ""
             if ok and (owner := book.device_of(given)):
                 if request.app[APP_KEY].device_keys.revoked(owner):  # revoking a device voids its tickets (SR7)
@@ -314,11 +321,11 @@ async def auth_middleware(request: web.Request, handler: Any) -> web.StreamRespo
             harmless = not ok
         else:  # the old ?token= on URLs: accepted until the grace date, so tablets and phones can update
             given = request.query.get("token", "")
-            ok = bool(given) and query_token_allowed() and secrets.compare_digest(given, token)
+            ok = bool(given) and query_token_allowed() and same_secret(given, token)
             request[AUTH_KEY] = "master" if ok else ""
             # the right token past the grace date, or a device's own key (a page builds its first links before
             # its first ticket arrives): refused, since a key never goes in a URL, but it isn't a guess
-            harmless = not ok and bool(given) and (secrets.compare_digest(given, token)
+            harmless = not ok and bool(given) and (same_secret(given, token)
                                                    or _device_key(request.app, given) is not None)
         if not ok:
             if knocks is not None and not harmless:  # Garlic counts these (never the token tried)
@@ -464,10 +471,15 @@ async def error_middleware(request: web.Request, handler: Any) -> web.StreamResp
     except (ValueError, ConfirmationError, PermissionError) as exc:
         return _error(str(exc), 400)
     except Exception as exc:  # noqa: BLE001
-        from .redact import redact
-
         log.exception("request failed: %s", request.path)
-        return _error(redact(f"{type(exc).__name__}: {exc}"), 500)  # an error body never carries a secret
+        return _error(_failed(exc), 507 if disk_full(exc) else 500)
+
+
+def _failed(exc: BaseException) -> str:
+    """What broke, for the person who asked: a full disk in plain words, and never a secret."""
+    if disk_full(exc):
+        return "This PC's disk is full, so nothing was saved. Free some space, then ask again."
+    return redact(f"{type(exc).__name__}: {exc}")
 
 
 # Every response carries these (threat model: no other site can frame the HUD or run script in it, and a URL
@@ -500,6 +512,9 @@ SECURITY_HEADERS = {
                           "payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=(), "
                           "browsing-topics=(), interest-cohort=()",
 }
+
+
+PARTIAL_MAX_BYTES = 32_000 * 30 + 44  # 30 s of 16 kHz mono, 16-bit
 
 
 HOST_OK = re.compile(r"^[A-Za-z0-9.\-]+(:\d{1,5})?$|^\[[0-9a-fA-F:]+\](:\d{1,5})?$")
@@ -576,10 +591,7 @@ def create_app(basil: BasilApp) -> web.Application:
                     screen.send(json.dumps({"type": "error", "error": "bad JSON"}))
                     continue
                 if data.get("type") == "chat" and str(data.get("text", "")).strip():
-                    if request.get(AUTH_KEY) == "ticket":  # a link's ticket listens, it never speaks (SR6)
-                        screen.send(json.dumps({"type": "error", "error": "this screen can only listen: reload it, "
-                                                                          "then send that again"}))
-                    elif first_time(data):
+                    if first_time(data):
                         basil.bus.spawn(_chat_task(screen, data), name="ws-chat")
                 elif data.get("type") == "ping":
                     screen.send(json.dumps({"type": "pong"}))
@@ -612,10 +624,8 @@ def create_app(basil: BasilApp) -> web.Application:
             reply = await basil.chat(str(data["text"]), session=data.get("session", "console"), source="hud")
             screen.send(json.dumps({"type": "reply", "reply": reply}, default=str))  # after the turn's events
         except Exception as exc:  # noqa: BLE001
-            from .redact import redact
-
             seen_chats.pop(str(data.get("id") or "")[:64], None)  # it failed: sending it again is fine
-            screen.send(json.dumps({"type": "error", "error": redact(f"{type(exc).__name__}: {exc}")}))
+            screen.send(json.dumps({"type": "error", "error": _failed(exc)}))
         finally:
             CURRENT_CLIENT.reset(token)
 
@@ -854,14 +864,34 @@ def create_app(basil: BasilApp) -> web.Application:
         # a clip from the HUD's follow-up mic (opened by itself after a spoken answer): answered only if it was
         # meant for Basil, not someone else in the room
         follow = request.query.get("follow", "0") in ("1", "true", "yes")
+        # the talk button: with neither this nor ``wake`` a clip can be hands-free listening, which hears the room too
+        pressed = not wake and not follow and request.query.get("pressed") == "1"
         try:
             result = await basil.voice.handle_audio(audio, room=room, require_wake=wake,
-                                                    **({"implicit": True} if follow else {}))
+                                                    **({"implicit": True} if follow else {}),
+                                                    **({"pressed": True} if pressed else {}))
         finally:
             ASKED_AT_PC.reset(at_pc)
             CURRENT_CLIENT.reset(token)
         await heard_at_station(station, result.handled_by)
         return _json(result.to_dict())
+
+    partial_busy = asyncio.Lock()  # one half-finished clip at a time: the words so far never slow the real answer
+
+    async def voice_partial(request: web.Request) -> web.Response:
+        """The words so far while a phone's talk button is held: a WAV in, its text out. Transcribed on this PC and
+        forgotten: nothing is saved, answered or acted on. Busy, too long or no speech engine: no words this time."""
+        if partial_busy.locked() or (request.content_length or 0) > PARTIAL_MAX_BYTES:
+            return _json({"text": ""})
+        async with partial_busy:
+            audio = await request.read()
+            if not audio or len(audio) > PARTIAL_MAX_BYTES:
+                return _json({"text": ""})
+            try:
+                return _json({"text": (await basil.voice.stt.transcribe(audio)).strip()})
+            except Exception as exc:  # noqa: BLE001 - live words are a nicety; the whole clip still gets its answer
+                log.info("no live words this time (%s)", type(exc).__name__)
+                return _json({"text": ""})
 
     async def heard_at_station(station: str, handled_by: str) -> None:
         """The user was answered at a station, so announcements follow them there. "phone" is their pocket, not a station."""
@@ -887,7 +917,7 @@ def create_app(basil: BasilApp) -> web.Application:
             try:
                 heard = (await basil.voice.stt.transcribe(audio)).strip()
             except Exception as exc:  # noqa: BLE001
-                return _json({"heard": "", "reply": "", "handled_by": "error", "error": f"{type(exc).__name__}: {exc}"})
+                return _json({"heard": "", "reply": "", "handled_by": "error", "error": _failed(exc)})
             if not heard or basil.voice.duplicate(heard) or not await wake_heard(request, basil.voice, heard, room):
                 return _json({"heard": heard, "reply": "", "handled_by": "ignored"})
             if request.query.get("wake") == "follow" and not await basil.voice.addressed(heard, room):
@@ -1033,7 +1063,7 @@ def create_app(basil: BasilApp) -> web.Application:
             heard = on_device if on_device is not None else (await basil.voice.stt.transcribe(audio)).strip()
         except Exception as exc:  # noqa: BLE001
             await send({"type": "done", "heard": "", "reply": "", "handled_by": "error",
-                        "error": f"{type(exc).__name__}: {exc}"})
+                        "error": _failed(exc)})
             return resp
         if not heard or basil.voice.duplicate(heard) or not await wake_heard(request, basil.voice, heard, room):
             await send({"type": "done", "heard": heard, "reply": "", "handled_by": "ignored"})
@@ -1174,6 +1204,7 @@ def create_app(basil: BasilApp) -> web.Application:
 
     r.add_post("/api/chat", chat)
     r.add_post("/api/voice", voice)
+    r.add_post("/api/voice/partial", voice_partial)
     r.add_post("/api/voice/text", voice_text)
     r.add_post("/api/voice/interrupt", voice_interrupt)
     r.add_post("/api/voice/phone", voice_phone)
@@ -2549,7 +2580,9 @@ def create_app(basil: BasilApp) -> web.Application:
         return _json(basil.learning.review_queue())
 
     async def delete_memory(request: web.Request) -> web.Response:
-        return _json({"deleted": basil.memory.forget(int(request.match_info["id"]))})
+        gone = basil.memory.forget(int(request.match_info["id"]))
+        basil.db.scrub()
+        return _json({"deleted": gone})
 
     async def answer_memory(request: web.Request) -> web.Response:
         data = await _body(request)
@@ -3113,6 +3146,12 @@ def create_app(basil: BasilApp) -> web.Application:
             return _error("this PC only", 403)
         return _json({"armed": basil.welcome.armed()})
 
+    async def handled_get(request: web.Request) -> web.Response:
+        """The phone's "Handled for you": the last day's finished work, read from records (basil/cos/ownwork.py)."""
+        from .cos.ownwork import own_work
+
+        return _json(own_work(basil.db, basil.ladder.done()))
+
     async def installplan_get(request: web.Request) -> web.Response:
         return _json(basil.installplan.plan())
 
@@ -3140,6 +3179,7 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/notifications/seen", seen)
     r.add_get("/api/notifications/drawer", notification_drawer)
     r.add_post("/api/notifications/{id}/feedback", notice_feedback)
+    r.add_get("/api/handled", handled_get)
     r.add_get("/api/missed", missed_get)
     r.add_post("/api/missed/seen", missed_seen)
     r.add_post("/api/since-left", since_left_post)

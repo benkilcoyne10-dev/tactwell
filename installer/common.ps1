@@ -588,7 +588,7 @@ $UpdateWaits = $false   # set by Install-StagedUpdate when the update only has t
 
 function Remove-PreviousVersion([string]$Root) {
     Remove-Item -LiteralPath (Join-Path $Root "data\updates\$UndoMarker") -Force -ErrorAction SilentlyContinue
-    Remove-UpdateFolders $Root @('previous', 'failed')
+    Remove-UpdateFolders $Root @('previous', 'failed', 'db-backup')
 }
 
 # Run at every start: trash an earlier start couldn't delete, and a previous\ or failed\ nothing can be undone from.
@@ -613,7 +613,7 @@ function Clear-UpdateTrash([string]$Root) {
     if ($app -and $ready -match '^\d+(\.\d+){1,3}$' -and ([version]$ready -le [version]$app)) {
         Remove-UpdateFiles $Root $ready $true
     }
-    Remove-UpdateFolders $Root @('previous', 'failed')
+    Remove-UpdateFolders $Root @('previous', 'failed', 'db-backup')
 }
 
 # Unpacks the release zip without its top folder. A path that could leave the folder stops it; your own files
@@ -672,7 +672,8 @@ function Move-AppItems([string]$From, [string]$To, [switch]$InstallerFirst) {
 
 # Puts back the version in data\updates\previous, only while can-undo says it is one. What it replaces goes to
 # data\updates\failed first. An item that can't move (a file held open) is skipped and previous\ is kept, so the next
-# start finishes the job; returns $false.
+# start finishes the job; returns $false. The databases go back too, last: the new version may have changed them
+# before the power went, and the version put back can't be trusted with a newer one.
 function Restore-AppFiles([string]$Root) {
     $u = Join-Path $Root 'data\updates'
     if (-not (Test-Path -LiteralPath (Join-Path $u $UndoMarker))) { return $true }   # nothing that may be put back
@@ -695,8 +696,24 @@ function Restore-AppFiles([string]$Root) {
             $whole = $false
         }
     }
+    if ($whole) {
+        try { Restore-Databases $Root } catch { $whole = $false }   # held open: can-undo and db-backup stay too
+    }
     if ($whole) { Remove-PreviousVersion $Root }
     return $whole
+}
+
+function Restore-Databases([string]$Root) {
+    $backup = Join-Path $Root 'data\updates\db-backup'
+    if (-not (Test-Path -LiteralPath $backup)) { return }
+    $data = Join-Path $Root 'data'
+    Get-ChildItem -LiteralPath $backup -File | Where-Object { $_.Name -match '\.db$' } | ForEach-Object {
+        foreach ($sfx in @('-wal', '-shm')) {
+            $side = Join-Path $data ($_.Name + $sfx)
+            if (Test-Path -LiteralPath $side) { Remove-Item -LiteralPath $side -Force -ErrorAction Stop }
+        }
+    }
+    Get-ChildItem -LiteralPath $backup -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $data -Force -ErrorAction Stop }
 }
 
 # An install or undo that was cut short (the power went, a file was held open) left can-undo and previous\.
@@ -772,7 +789,7 @@ function Install-StagedUpdate([string]$Root, [string]$Python) {
 function Remove-UpdateFiles([string]$Root, [string]$Version, [bool]$KeepPrevious = $false) {
     $u = Join-Path $Root 'data\updates'
     if (-not $KeepPrevious) { Remove-PreviousVersion $Root }
-    Remove-UpdateFolders $Root @('staging', 'db-backup')
+    Remove-UpdateFolders $Root @('staging')
     foreach ($name in @(($Version + '.zip'), 'update.json', 'update.json.sig', 'approved', ('ok-' + $Version), 'ready.json')) {
         $p = Join-Path $u $name
         if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
@@ -794,20 +811,8 @@ function Add-SkippedVersion([string]$Root, [string]$Version) {
 # The new version never said it started: the old files and databases go back, and this version is skipped.
 # $false when a file couldn't move back (still in use): the app must not start on that mix; the next start finishes.
 function Undo-StagedUpdate([string]$Root, [string]$Version) {
-    $u = Join-Path $Root 'data\updates'
     Stop-AppProcesses $Root
     $whole = Restore-AppFiles $Root
-    $backup = Join-Path $u 'db-backup'
-    if (Test-Path -LiteralPath $backup) {
-        $data = Join-Path $Root 'data'
-        Get-ChildItem -LiteralPath $backup -File | Where-Object { $_.Name -match '\.db$' } | ForEach-Object {
-            foreach ($sfx in @('-wal', '-shm')) {
-                $side = Join-Path $data ($_.Name + $sfx)
-                if (Test-Path -LiteralPath $side) { Remove-Item -LiteralPath $side -Force }
-            }
-        }
-        Get-ChildItem -LiteralPath $backup -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $data -Force }
-    }
     Add-SkippedVersion $Root $Version
     Remove-UpdateFiles $Root $Version (-not $whole)
     return $whole

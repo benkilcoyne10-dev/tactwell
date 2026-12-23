@@ -1,7 +1,7 @@
-import { NAME } from "../brand";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post } from "../api";
-import { encodeWav, rms, toMono16k } from "../lib";
+import { encodeWav } from "../lib";
+import { describeMicError, openMic, type Mic } from "../recorder";
 import Icon from "./Icon";
 import Sheet from "./Sheet";
 import { toast } from "./Toasts";
@@ -17,32 +17,31 @@ const KINDS: { kind: Kind; icon: string; label: string; where: string }[] = [
 ];
 const meta = (k: Kind) => KINDS.find((x) => x.kind === k) ?? KINDS[2];
 
-/** Open the brain dump sheet from anywhere (the orb's quick actions, the command palette). */
-export const openBrainDump = () => window.dispatchEvent(new CustomEvent("basil:braindump"));
-
 /** Brain dump: hold the mic and ramble (or type), Basil sorts it into tasks, reminders, notes and moments,
  * The user flips a kind or drops a line, then one tap files it all. */
-// openNow: mounted by the first ask, whose event has already gone by
-export default function BrainDump({ openNow = false }: { openNow?: boolean }) {
+// openNow: mounted by the first ask, whose event has already gone by; first: the words that came with it
+export default function BrainDump({ openNow = false, first = "" }: { openNow?: boolean; first?: string }) {
   const [open, setOpen] = useState(openNow);
   const [phase, setPhase] = useState<"idle" | "recording" | "sorting" | "review" | "saving">("idle");
   const [typed, setTyped] = useState("");
   const [sorted, setSorted] = useState<Sorted | null>(null);
   const [err, setErr] = useState("");
   const [level, setLevel] = useState(0);
-  const rec = useRef<{ ctx: AudioContext; stream: MediaStream; node: ScriptProcessorNode; chunks: Float32Array[] } | null>(null);
-  const wantStop = useRef(false);
+  const rec = useRef<Mic | null>(null);
 
   useEffect(() => {
-    const on = () => { setOpen(true); setErr(""); }; // an accidental close loses nothing: only filing or Redo clears
+    const take = (text: string) => { if (text) { setTyped(text); void sortWith({ method: "POST", json: { text } }); } };
+    const on = (e: Event) => { setOpen(true); setErr(""); take(String((e as CustomEvent).detail ?? "")); }; // an accidental close loses nothing: only filing or Redo clears
+    take(first);
     window.addEventListener("basil:braindump", on);
     return () => window.removeEventListener("basil:braindump", on);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const close = useCallback(() => {
-    const r = rec.current;
-    if (r) { rec.current = null; r.node.disconnect(); r.stream.getTracks().forEach((t) => t.stop()); void r.ctx.close(); }
-    setOpen(false); setPhase((p) => (p === "recording" ? "idle" : p));
+  const close = useCallback((stay = false) => {
+    void rec.current?.stop();
+    rec.current = null;
+    if (!stay) setOpen(false);
+    setPhase((p) => (p === "recording" ? "idle" : p));
   }, []);
 
   async function sortWith(init: RequestInit & { json?: unknown }) {
@@ -55,39 +54,22 @@ export default function BrainDump({ openNow = false }: { openNow?: boolean }) {
     }
   }
 
-  async function start() {
+  function start() {
     if (rec.current || phase === "recording") return;
-    setErr(""); wantStop.current = false;
-    const ctx = new AudioContext(); // inside the gesture, or Android leaves it suspended
-    void ctx.resume();
+    setErr("");
+    let m: Mic;
+    try { m = openMic((l) => { if (rec.current === m) setLevel(l); }); } // straight from the press (recorder.ts)
+    catch (e) { setErr(describeMicError(e)); return; }
+    rec.current = m;
     setPhase("recording");
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      await ctx.resume();
-      const source = ctx.createMediaStreamSource(stream);
-      const node = ctx.createScriptProcessor(4096, 1, 1);
-      const chunks: Float32Array[] = [];
-      node.onaudioprocess = (e) => { const d = new Float32Array(e.inputBuffer.getChannelData(0)); chunks.push(d); setLevel(rms(d)); };
-      source.connect(node); node.connect(ctx.destination);
-      rec.current = { ctx, stream, node, chunks };
-      if (wantStop.current) void stop();
-    } catch (e) {
-      void ctx.close(); setPhase("idle");
-      const name = (e as DOMException)?.name;
-      setErr(!window.isSecureContext ? `The mic needs ${NAME}'s https (Tailscale) address.`
-        : name === "NotAllowedError" ? "Microphone permission is blocked for this site." : "Microphone unavailable.");
-    }
+    m.ready.catch((e) => { if (rec.current !== m) return; close(true); setErr(describeMicError(e)); });
   }
 
   async function stop() {
-    wantStop.current = true;
-    const r = rec.current;
-    if (!r) return;
+    const m = rec.current;
+    if (!m) return;
     rec.current = null; setLevel(0);
-    r.node.disconnect(); r.stream.getTracks().forEach((t) => t.stop());
-    const rate = r.ctx.sampleRate;
-    await r.ctx.close();
-    const samples = toMono16k(r.chunks, rate);
+    const samples = await m.stop();
     if (samples.length < 16000) { setPhase("idle"); setErr("That was too short. Hold the mic while you talk."); return; }
     const wav = encodeWav(samples, 16000);
     await sortWith({ method: "POST", body: new Blob([wav.buffer as ArrayBuffer], { type: "audio/wav" }), headers: { "Content-Type": "audio/wav" } });
@@ -112,11 +94,11 @@ export default function BrainDump({ openNow = false }: { openNow?: boolean }) {
   const cycle = (k: Kind): Kind => KINDS[(KINDS.findIndex((x) => x.kind === k) + 1) % KINDS.length].kind;
 
   return (
-    <Sheet open={open} onClose={close} eyebrow="Brain dump" title={phase === "review" ? "Here's how I sorted it" : "Get it out of your head"}>
+    <Sheet open={open} onClose={() => close()} eyebrow="Capture" title={phase === "review" ? "Here's how I sorted it" : "Get it out of your head"}>
       {phase !== "review" && phase !== "saving" && (
         <div className="flex flex-col items-center gap-4 py-2">
           <button type="button" aria-label="Hold to talk"
-            onPointerDown={(e) => { e.preventDefault(); void start(); }} onPointerUp={() => void stop()}
+            onPointerDown={(e) => { e.preventDefault(); start(); }} onPointerUp={() => void stop()}
             onPointerLeave={() => phase === "recording" && void stop()} onPointerCancel={() => void stop()}
             onContextMenu={(e) => e.preventDefault()} disabled={phase === "sorting"}
             className={`relative flex h-24 w-24 select-none items-center justify-center rounded-full border transition-colors [touch-action:none] ${phase === "recording" ? "border-glow bg-glow/15 text-glow" : "border-edge bg-white/[0.03] text-dim hover:text-glow"}`}>
@@ -129,7 +111,7 @@ export default function BrainDump({ openNow = false }: { openNow?: boolean }) {
           </p>
           {phase === "idle" && (
             <div className="flex w-full gap-2">
-              <textarea aria-label="Brain dump" value={typed} onChange={(e) => setTyped(e.target.value)} rows={2} placeholder="…or type it"
+              <textarea aria-label="Type what is on your mind" value={typed} onChange={(e) => setTyped(e.target.value)} rows={2} placeholder="…or type it"
                 className="min-w-0 flex-1 resize-none rounded-xl border border-edge bg-white/[0.02] px-3 py-2 text-[14px] outline-none focus:border-glow/40" />
               <button className="btn self-end px-3 py-2" disabled={!typed.trim()}
                 onClick={() => void sortWith({ method: "POST", json: { text: typed } })}>Sort</button>
@@ -144,7 +126,7 @@ export default function BrainDump({ openNow = false }: { openNow?: boolean }) {
               const m = meta(it.kind);
               return (
                 <li key={i} className="flex items-start gap-2.5 rounded-xl border border-edge bg-white/[0.02] px-3 py-2.5">
-                  <button className="chip shrink-0 py-1 text-[11px] hover:text-glow" title="Tap to change what this is"
+                  <button className="chip tap shrink-0 py-1 text-[11px] hover:text-glow" title="Tap to change what this is"
                     onClick={() => update(i, { kind: cycle(it.kind) })}>
                     <Icon name={m.icon} size={12} /> {m.label}
                   </button>
@@ -154,14 +136,14 @@ export default function BrainDump({ openNow = false }: { openNow?: boolean }) {
                       {it.kind === "reminder" && it.when ? `${it.when} · ` : ""}{it.who ? `${it.who} · ` : ""}to {m.where}
                     </span>
                   </span>
-                  <button className="shrink-0 px-1 text-faint hover:text-bad" aria-label="Leave this out" onClick={() => drop(i)}>
+                  <button className="tap shrink-0 px-1 text-faint hover:text-bad" aria-label="Leave this out" onClick={() => drop(i)}>
                     <Icon name="close" size={14} />
                   </button>
                 </li>
               );
             })}
           </ul>
-          {sorted.sorted_by === "local" && <p className="mt-2 text-[11.5px] text-faint">Sorted on the PC without Claude: check the kinds.</p>}
+          {sorted.sorted_by === "local" && <p className="mt-2 text-[11.5px] text-faint">Sorted by simple rules on your PC: check the kinds.</p>}
           <div className="mt-4 flex items-center gap-2">
             <button className="btn-primary px-5 py-2.5" disabled={phase === "saving" || !sorted.items.length} onClick={() => void save()}>
               File {sorted.items.length} {sorted.items.length === 1 ? "thing" : "things"}

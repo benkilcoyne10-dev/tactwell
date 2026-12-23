@@ -17,7 +17,7 @@ globalThis.history = { state: null, replaceState: () => { location.search = ""; 
 const sent = [];
 globalThis.fetch = async (path, init) => {
   sent.push(init.headers.get("X-Basil-Token"));
-  return new Response('{"ticket":"t"}', { status: STATUS });
+  return new Response('{"ticket":"t"}', { status: path === "/api/ws-ticket" ? TICKET : STATUS });
 };
 const { api } = await import(URL_OF_API);
 await api(PATH).catch(() => {});
@@ -27,11 +27,11 @@ console.log(JSON.stringify({ sent, savedAfterFirst }));
 """
 
 
-def run(saved: dict, status: int, path: str = "/api/ws-ticket") -> dict:
+def run(saved: dict, status: int, path: str = "/api/ws-ticket", ticket: int = 0) -> dict:
     node = shutil.which("node")
     if not node:
         pytest.skip("node isn't installed")
-    js = (JS.replace("SAVED", json.dumps(saved)).replace("STATUS", str(status))
+    js = (JS.replace("SAVED", json.dumps(saved)).replace("STATUS", str(status)).replace("TICKET", str(ticket or status))
           .replace("URL_OF_API", json.dumps(API.as_uri())).replace("PATH", json.dumps(path)))
     out = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
@@ -49,7 +49,13 @@ def test_a_link_that_works_replaces_the_saved_sign_in() -> None:
 
 
 def test_a_route_anyone_can_call_does_not_prove_a_token() -> None:
-    assert run({"basil.token": "good"}, 200, "/api/ping")["savedAfterFirst"] == "good"
+    # the ticket is what proves it: here the PC can't give one, and the open route's answer counts for nothing
+    assert run({"basil.token": "good"}, 200, "/api/ping", ticket=500)["savedAfterFirst"] == "good"
+
+
+def test_a_link_is_tried_once_before_anything_else_is_sent() -> None:
+    got = run({"basil.token": "good"}, 200, "/api/ping", ticket=401)
+    assert got == {"sent": ["new", "good", "good"], "savedAfterFirst": "good"}
 
 
 def test_a_first_sign_in_is_saved_at_once() -> None:

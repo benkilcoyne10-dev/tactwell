@@ -223,6 +223,7 @@ class LearningMemory:
         if term not in forgotten:
             forgotten.append(term)
             self.db.set_setting("memory.forgotten", json.dumps(forgotten))
+        self.db.scrub()
         result = {"forgot": target, "deleted": len(deleted), "items": [d["content"] for d in deleted]}
         await self._emit("memory.forgotten", result)
         return result
