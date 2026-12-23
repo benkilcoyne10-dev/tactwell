@@ -11,6 +11,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 
 from basil.app import NO_MODEL_REPLY, BasilApp
+from basil.brand import assistant
 from basil.config import Settings
 
 
@@ -81,7 +82,12 @@ async def fresh(tmp_path: Path, url: str) -> BasilApp:
 async def test_with_no_model_the_reply_only_promises_what_works(tmp_path: Path, loopback_only: list[str]) -> None:
     app = await fresh(tmp_path, "")
     try:
-        assert (await app.chat("how are you"))["text"] == NO_MODEL_REPLY
+        reply = await app.chat("how are you")
+        assert reply["text"] == NO_MODEL_REPLY and reply["setup"] == "model"  # the screen's one button
+        for said in ("hello", "Hi there!", f"good morning {assistant()}"):
+            reply = await app.chat(said)
+            assert reply["text"].startswith(f"Hello! I'm {assistant()}.") and reply["setup"] == "model", said
+        assert (await app.chat("hello world peace"))["text"] == NO_MODEL_REPLY  # not a greeting to it
         for said in ("set a timer for 10 minutes", "remind me to call mom at 5pm", "add a task to buy milk",
                      "what time is it"):
             reply = await app.chat(said)
@@ -127,5 +133,44 @@ async def test_a_local_model_chats_and_the_gates_still_hold(tmp_path: Path, loop
         assert (await app.chat("tell me more"))["engine"] == "local"
         assert set(loopback_only) <= {"127.0.0.1", "localhost", "::1"}
     finally:
+        await app.stop()
+        await server.close()
+
+
+@pytest.mark.parametrize(("status", "body", "says"), [
+    (500, '{"error":{"message":"model requires more system memory (5.6 GiB) than is available (3.1 GiB)"}}', "enough free memory"),
+    (404, '{"error":{"message":"model \\"tactwell\\" not found, try pulling it first"}}', "press Check"),
+    (0, "", "Open Ollama"),  # it answered a moment ago and has been closed since
+])
+async def test_a_model_that_cannot_answer_says_why_in_plain_words(tmp_path: Path, loopback_only: list[str],
+                                                                  status: int, body: str, says: str) -> None:
+    """0.2.3 told people with no Claude account "I couldn't reach Claude" or showed them the raw error."""
+    from aiohttp.test_utils import TestClient
+
+    from basil.server import create_app
+
+    async def broken(_: web.Request) -> web.Response:
+        return web.Response(status=status, text=body, content_type="application/json")
+
+    model, server_app = StandIn(), web.Application()
+    server_app.router.add_get("/v1/models", model.models)
+    server_app.router.add_post("/v1/chat/completions", broken)
+    server_app.router.add_post("/api/generate", model.warm)
+    server = TestServer(server_app, host="127.0.0.1")
+    await server.start_server()
+    app = await fresh(tmp_path, f"http://127.0.0.1:{server.port}/v1")
+    client = TestClient(TestServer(create_app(app)))
+    await client.start_server()
+    shown: list[dict[str, Any]] = []
+    app.bus.subscribe("brain.error", lambda e: shown.append(e.data))
+    try:
+        if not status:
+            assert await app.brain.local.ready()
+            await server.close()
+        error = (await (await client.post("/api/chat", json={"text": "tell me a story"})).json())["error"]
+        assert says in error and "Error" not in error and "Claude" not in error
+        assert shown == [{"session": "console", "error": error, "plain": True}]
+    finally:
+        await client.close()
         await app.stop()
         await server.close()

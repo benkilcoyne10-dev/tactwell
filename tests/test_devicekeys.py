@@ -6,7 +6,7 @@ import json
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from basil.devicekeys import KEY, PREFIX, DeviceKeys
+from basil.devicekeys import KEY, MAX_DEVICES, PREFIX, DeviceKeys
 
 PHONE = {"Host": "pc.tail1.ts.net", "X-Forwarded-For": "100.64.0.7"}
 TABLET = {"Host": "pc.tail1.ts.net", "X-Forwarded-For": "100.64.0.8"}
@@ -37,6 +37,25 @@ def test_a_new_phones_first_use_shows_at_once(db) -> None:  # type: ignore[no-un
     now[0] = 1010.0
     keys.check(made["key"])
     assert keys.list()[0]["last_seen"] == 1002  # from then on at most every five minutes
+
+
+def test_codes_nobody_scanned_never_block_a_new_phone(db) -> None:  # type: ignore[no-untyped-def]
+    now = [1000.0]
+    keys = DeviceKeys(db, time_fn=lambda: now[0])
+    used = keys.mint("Phone")
+    now[0] += 1
+    assert keys.check(used["key"])
+    made = []
+    for _ in range(25):  # 0.2.3: "20 devices already have keys; revoke one first" on the 20th press
+        now[0] += 1
+        made.append(keys.mint("Phone"))
+    assert keys.check(used["key"]) and keys.check(made[-1]["key"]) and keys.check(made[0]["key"]) is None
+    assert len(keys.list()) == MAX_DEVICES
+    for m in made[-(MAX_DEVICES - 1):]:
+        now[0] += 1
+        assert keys.check(m["key"])
+    with pytest.raises(ValueError, match="revoke one first"):  # all in use: nobody is cut off
+        keys.mint("Phone")
 
 
 async def test_the_server_takes_device_keys_alongside_the_master_token(settings, fake_client) -> None:  # type: ignore[no-untyped-def]

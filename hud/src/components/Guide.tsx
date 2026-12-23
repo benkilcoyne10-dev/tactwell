@@ -17,7 +17,8 @@ const CSS = `.tg-p{position:relative;width:40px;height:40px;display:grid;place-i
 @keyframes tg-w{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
 @media(prefers-reduced-motion:reduce){.tg-p,.tg-c{animation:none!important;transition:none;transform:none!important}}`;
 
-export default function Guide({ input, listening }: { input: RefObject<HTMLInputElement | null>; listening: boolean }) {
+/** `hold`: "What should I call you?" is still open (or not known yet). The tour starts when that is answered. */
+export default function Guide({ input, listening, hold }: { input: RefObject<HTMLInputElement | null>; listening: boolean; hold: boolean }) {
   const [s, setS] = useState(get);
   const [step, setStep] = useState(-1); // tour step; -1: no tour
   const [tip, setTip] = useState(-1);
@@ -29,6 +30,7 @@ export default function Guide({ input, listening }: { input: RefObject<HTMLInput
   useEffect(() => {
     const sync = () => setS(get());
     const tour = () => {
+      if (hold) return;
       if (document.documentElement.dataset.setupCard === "open") return; // Today's setup card is still open: its Done starts the tour
       try { if (localStorage.getItem(TOUR_KEY) !== "go") return; localStorage.removeItem(TOUR_KEY); } catch { return; }
       setStep(0); setAct("hop"); go(TOUR[0].tab);
@@ -39,7 +41,7 @@ export default function Guide({ input, listening }: { input: RefObject<HTMLInput
     tour();
     addEventListener(KEY, sync); addEventListener("tactwell:tour", tour); addEventListener("keydown", key); addEventListener("tactwell:guide", react);
     return () => { removeEventListener(KEY, sync); removeEventListener("tactwell:tour", tour); removeEventListener("keydown", key); removeEventListener("tactwell:guide", react); };
-  }, []);
+  }, [hold]);
 
   useEffect(() => {
     if (tip >= 0 || step >= 0) return;

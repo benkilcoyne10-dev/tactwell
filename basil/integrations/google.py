@@ -648,7 +648,7 @@ class GoogleWorkspace(GoogleProvider):
     #------------------------------------------------------------------ writes (need BASIL_GOOGLE_WRITE)
     def _require_write(self) -> None:
         if not self.can_write:
-            raise PermissionError("Basil only has read access to Google. Set BASIL_GOOGLE_WRITE=true in .env and "
+            raise PermissionError("Basil only has read access to Google. Set the GOOGLE_WRITE line in .env to true and "
                                   "run: python -m basil google-auth")
 
     def _gmail_svc(self) -> Any:

@@ -797,4 +797,4 @@ def garmin_sign_in(email: str, tokenstore: str) -> None:
     Path(tokenstore).mkdir(parents=True, exist_ok=True)
     client = Garmin(email, password, prompt_mfa=lambda: input("Garmin verification code: ").strip())
     client.login(tokenstore)
-    print(f"Signed in. Garmin tokens saved to {tokenstore}; Basil will sync on its own from now on.")
+    print(f"Signed in. Garmin tokens saved to {tokenstore}. It syncs on its own from now on.")

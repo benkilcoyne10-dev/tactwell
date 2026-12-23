@@ -1,6 +1,6 @@
 # The phone apps
 
-The phone page (`PHONE.md`) is the main phone app: it installs from the browser, needs no store and does the most.
+The phone page (`docs/PHONE.md`) is the main phone app: it installs from the browser, needs no store and does the most.
 These two projects are thin native apps around the same screens, for the things a page can't do.
 
 | | Android (`android/`) | iPhone (`ios/`) |

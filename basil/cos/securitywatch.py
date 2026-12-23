@@ -296,7 +296,7 @@ def check_exposure(netstat_text: str, basil_port: int) -> list[dict[str, Any]]:
         out.append(check("exposure_basil", "Basil on the network", "bad",
                          f"Basil is listening on every network (port {basil_port}), so anyone on this Wi-Fi can reach "
                          "his API and try tokens.",
-                         "Set BASIL_HOST back to 127.0.0.1 in .env (the user edits .env) and restart Basil; the phone "
+                         "Set the HOST line in .env back to 127.0.0.1 (the user edits .env) and restart Basil; the phone "
                          "keeps working through Tailscale."))
     else:
         out.append(check("exposure_basil", "Basil on the network", "ok",
@@ -344,9 +344,9 @@ def check_tailscale(run: Run, basil_port: int, exe: Path = TAILSCALE) -> dict[st
 def check_token(token: str, query_until: str | None, today: date) -> list[dict[str, Any]]:
     name = "The API token"
     if not token:
-        main = check("token", name, "bad", "Basil's API has no token, so anything that reaches him through "
-                     "Tailscale can use him.",
-                     "Put a long random BASIL_API_TOKEN in .env (the user edits .env) and restart Basil.")
+        main = check("token", name, "bad", "This PC has no access key yet. Your other devices can't sign in, and a "
+                     "port forward on this PC would have no lock.",
+                     "Press Connect a phone (Connections, This phone): it makes the key.")
     elif len(token) < 24:
         main = check("token", name, "warn", "Basil's API token is short enough to guess.",
                      "Make a new one of 32 or more random characters in .env (the user edits .env), then update the "

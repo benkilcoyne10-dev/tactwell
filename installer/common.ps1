@@ -178,6 +178,7 @@ $PartNames = @{
     startup   = 'Start at sign-in'
     phone     = 'Pair your phone'
 }
+$UsualParts = @('chat', 'startup')   # what Enter sets up: no license to read, no account, no administrator, no open mic
 $PartWhat = @{
     voice     = 'Supertonic, a natural voice that runs on this PC. A 267 MB download from Supertone; you see its license and say yes first.'
     mic       = "Listens on this PC's microphone for ""hey $AppName"" and answers out loud. The wake word is heard by a small model on this PC (Vosk, about 40 MB from alphacephei.com); nothing is sent anywhere to listen."
@@ -327,6 +328,13 @@ function Test-OllamaHostLocal {
     $h = $env:OLLAMA_HOST
     if (-not $h) { return $true }
     return ($h -match '^(https?://)?(127\.0\.0\.1|localhost|\[::1\])(:\d+)?/?$')
+}
+
+# True when this account runs every program as administrator (UAC is off, or it is the built-in Administrator):
+# double-clicking "normally" is then elevated too, so the installer can't ask for that. $Lua and $Filter are the
+# EnableLUA and FilterAdministratorToken values under Policies\System; empty means Windows' default.
+function Test-AlwaysAdmin([string]$Sid, $Lua, $Filter) {
+    return ("$Lua" -eq '0') -or ($Sid -like 'S-1-5-21-*-500' -and "$Filter" -ne '1')
 }
 
 function Say([string]$Text) { Write-Host $Text }

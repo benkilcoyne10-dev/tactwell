@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from . import brand
+from .feedback import TOLD_KEY
 from .voice.wakeword import for_name
 
 # drawn by the HUD (hud/src/components/Avatar.tsx); "mark" is the product's own
@@ -15,7 +16,7 @@ def read(app: Any) -> dict[str, Any]:
     name = brand.assistant()
     avatar = app.db.get_setting("assistant.avatar", "mark")
     own_model = Path(app.settings.wake_model).suffix.lower() == ".onnx" if app.settings.wake_model else False
-    note = ("The wake-word model set in BASIL_WAKE_MODEL only knows the word it was trained on. A new name does not "
+    note = ("Your own wake-word model only knows the word it was trained on. A new name does not "
             "change that.") if own_model else ""
     return {"name": name, "product": brand.NAME, "avatar": avatar if avatar in AVATARS else "mark",
             "avatars": list(AVATARS), "asked": bool(app.db.get_setting("assistant.asked")),
@@ -37,5 +38,7 @@ def save(app: Any, data: dict[str, Any]) -> dict[str, Any]:
         app.voice.wake = for_name(brand.assistant(), bool(getattr(app.settings, "wake_by_name", False)))
     if avatar is not None:
         app.db.set_setting("assistant.avatar", avatar)
+    if data.get("install_count_told") is True:  # the welcome card named the count; in one request, as the page reloads next
+        app.db.set_setting(TOLD_KEY, "1")
     app.db.set_setting("assistant.asked", "1")
     return read(app)

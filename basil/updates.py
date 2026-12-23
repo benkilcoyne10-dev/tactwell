@@ -39,6 +39,8 @@ HOSTS = frozenset({"api.github.com", "github.com", "objects.githubusercontent.co
                    "release-assets.githubusercontent.com"})
 CHECK_KEY, AUTO_KEY = "updates.check", "updates.auto_install"
 DAY_S = 24 * 3600
+RETRY_S = 3600  # after a check the network cut short: a laptop still joining its Wi-Fi must not wait a whole day
+DOWNLOAD_S = 6 * 3600  # the zip is about 145 MB: half an hour was too short below 650 kbit/s, every day again
 SMALL = 64 * 1024  # the release list's page, update.json and its signature are far smaller
 LIST_MAX = 4 * 1024 * 1024
 TEST_FEED_ENV = "TACTWELL_UPDATE_FEED"
@@ -182,7 +184,8 @@ def restart_command(root: Path, pids: list[int]) -> list[str]:
 
 
 def spawn_restart(root: Path) -> None:
-    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    # not DETACHED_PROCESS: Windows PowerShell with no console at all ends at once and runs nothing
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     subprocess.Popen(restart_command(root, [os.getpid(), os.getppid()]), cwd=str(root), close_fds=True,  # noqa: S603
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=flags)
@@ -309,8 +312,10 @@ class Updater:
 
     # ------------------------------------------------------------------ check
     def due(self) -> bool:
-        since = self.now() - float(self.state().get("checked") or 0)
-        return not 0 <= since < DAY_S  # below 0: the clock was ahead then, and waiting for that day could take years
+        st = self.state()
+        since = self.now() - float(st.get("checked") or 0)
+        # below 0: the clock was ahead then, and waiting for that day could take years
+        return not 0 <= since < (RETRY_S if st.get("cut_short") else DAY_S)
 
     async def check(self, force: bool = False) -> dict[str, Any]:
         """Look for a newer signed release and download it. At most once a day unless forced."""
@@ -323,21 +328,24 @@ class Updater:
         async with self._lock:
             self.folder.mkdir(parents=True, exist_ok=True)
             self._mirror_auto()
-            try:
-                import aiohttp
+            cut_short = False
+            import aiohttp
 
-                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=1800, sock_read=120),
+            try:
+                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=DOWNLOAD_S, sock_read=120),
                                                  headers={"User-Agent": f"{NAME}-updater"}) as session:
                     await self._check(session)
             except (UpdateError, OSError, asyncio.TimeoutError, ValueError) as exc:
+                cut_short = isinstance(exc, (aiohttp.ClientConnectionError, asyncio.TimeoutError))
                 with contextlib.suppress(OSError):
                     self._save_state(error=str(exc) or type(exc).__name__)
-            except Exception as exc:  # noqa: BLE001 - aiohttp's own errors: one line, tried again tomorrow
+            except Exception as exc:  # noqa: BLE001 - aiohttp's own errors: one line, tried again later
+                cut_short = isinstance(exc, (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError))
                 with contextlib.suppress(OSError):
                     self._save_state(error=f"{type(exc).__name__}: {exc}"[:200])
             finally:
                 try:
-                    self._save_state(checked=self.now())
+                    self._save_state(checked=self.now(), cut_short=cut_short)
                 except OSError as exc:  # a full disk: say so, and the daily loop tries again tomorrow
                     log.warning("couldn't save the update check's state: %s", exc)
         return self.status()

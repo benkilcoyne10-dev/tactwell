@@ -303,6 +303,14 @@ class LiftLog:
         first = self.add(exercise, reps, weight)
         return [first] + [self.add(exercise, reps, weight) for _ in range(int(sets) - 1)]
 
+    def add_each(self, exercise: str, reps: list[int], weight: float = 0.0) -> list[dict[str, Any]]:
+        """"5, 5, 4 at 185" is three sets that differ; all of them are checked before the first is saved."""
+        if not 1 <= len(reps) <= 12:
+            raise ValueError("sets must be 1–12")
+        if not all(1 <= int(r) <= MAX_REPS for r in reps):
+            raise ValueError(f"reps must be 1–{MAX_REPS}")
+        return [self.add(exercise, r, weight) for r in reps]
+
     def next_for(self, exercise: str) -> dict[str, Any] | None:
         """The next progression for an exercise, from its most recent session (today's counts once logged)."""
         ex = norm_exercise(exercise)

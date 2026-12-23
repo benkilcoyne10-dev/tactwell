@@ -251,12 +251,13 @@ class FakeBrain:
         self.reply, self.fail, self.available = reply, fail, available
         self.asked: list[dict[str, Any]] = []
         self.turns: dict[str, int] = {}
+        self.ran: list[dict[str, Any]] = []  # the tools behind the reply: an answer that says "done" needs one
 
     async def ask(self, text: str, session: str, source: str, room: str) -> Any:
         self.asked.append({"text": text, "session": session, "source": source, "room": room})
         if self.fail:
             raise RuntimeError("api down")
-        return SimpleNamespace(text=self.reply)
+        return SimpleNamespace(text=self.reply, tool_calls=self.ran)
 
     def current_turn(self, session: str) -> int:
         return self.turns.get(session, 0)
@@ -301,6 +302,7 @@ def make(bus, brain=None, stt=None, **kwargs):  # type: ignore[no-untyped-def]
 async def test_push_to_talk_goes_to_brain_and_speaks_bahzil(bus) -> None:  # type: ignore[no-untyped-def]
     rec = Recorder(bus)
     brain = FakeBrain("Basil here. Lights are off.")
+    brain.ran = [{"name": "set_light", "ok": True, "result": {"room": "kitchen", "on": False}}]
     pipe, speakers, _ = make(bus, brain, FakeSTT("turn off the lights"))
     result = await pipe.handle_audio(pcm_to_wav(np.zeros(1600)), room="kitchen")
     assert result.handled_by == "brain" and brain.asked[0] == {"text": "turn off the lights", "session": "voice:kitchen",

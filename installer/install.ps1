@@ -55,7 +55,12 @@ if ($PSVersionTable.PSVersion.Major -lt 5) { Fail 'This needs Windows PowerShell
 
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if ($me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -and -not ($DryRun -or $AllowAdmin)) {
-    Fail "Please double-click Install $AppName.cmd normally, not with Run as administrator. $AppName installs for your user only."
+    # Select-Object: most PCs don't have the second value, and under StrictMode reading a missing one stops the script
+    $uac = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue |
+        Select-Object EnableLUA, FilterAdministratorToken
+    if (-not (Test-AlwaysAdmin $me.Identity.User.Value $uac.EnableLUA $uac.FilterAdministratorToken)) {
+        Fail "Please double-click Install $AppName.cmd normally, not with Run as administrator. $AppName installs for your user only."
+    }
 }
 
 $absent = @('start.ps1', 'pyproject.toml', '.env.example', $LIVE_NAMES.Module, $LIVE_NAMES.DashboardDir) |
@@ -84,6 +89,12 @@ if ($synced) {
     Say ("Note: OneDrive syncs this folder, so your $AppName settings file (with any keys you add) and your data folder " +
          'would be copied to the cloud too, and OneDrive can lock or duplicate files while the app uses them. To keep them ' +
          "on this PC only, move the folder to $env:USERPROFILE\$AppName and run Install from there.")
+}
+# where Explorer's Extract All puts it, and the folder people empty
+if ("$Root\" -match '\\Downloads\\') {
+    Say ("Note: this folder is in Downloads. $AppName runs from this folder and keeps your chats, memories and settings in it, " +
+         "so emptying Downloads would delete them. To keep them, close this window, move the folder to $env:USERPROFILE\$AppName " +
+         'and run Install from there.')
 }
 if ($Root.Length -gt 150) {
     Say 'Note: this folder path is long. If building the dashboard fails, move the folder somewhere with a shorter path.'
@@ -269,7 +280,7 @@ foreach ($p in $PartOrder) {
     if ($Offer -contains $p) {
         $n++
         $Number[[string]$n] = $p
-        Say ("  {0}  {1}: to set up" -f $n, $PartNames[$p])
+        Say ("  {0}  {1}: {2}" -f $n, $PartNames[$p], $(if ($UsualParts -contains $p) { 'set up with Enter' } else { 'only if you pick it' }))
     } elseif ($State[$p] -eq 'done') {
         Say ("     {0}: already set up" -f $PartNames[$p])
         continue
@@ -283,6 +294,8 @@ foreach ($p in $PartOrder) {
     Say ('       ' + $PartWhat[$p])
 }
 
+$Asked = $false   # the parts question also covers "go on", so nobody has to come back after the downloads to press Enter
+$Usual = @($Offer | Where-Object { $UsualParts -contains $_ })
 $Want = @{}
 foreach ($p in $PartOrder) { $Want[$p] = $false }
 if ($Offer.Count -eq 0) {
@@ -294,25 +307,31 @@ if ($Offer.Count -eq 0) {
     Say '  Dry run, would ask which parts to keep. Every step is shown below as if all were kept.'
     foreach ($p in $Offer) { $Want[$p] = $true }
 } else {
+    $Asked = $true
     Say ''
-    Say 'Press Enter to set up all the parts marked "to set up".'
-    Say 'To leave some out, type their numbers (for example: 1 4). Type none for none of them.'
+    if (-not $Missing) { Say "Enter also adds $AppName to the Start menu, starts it and opens it in your browser." }
+    if ($Usual.Count -gt 0) { Say "Press Enter to set up: $(($Usual | ForEach-Object { $PartNames[$_] }) -join ', ')." }
+    else { Say 'Press Enter for none of them.' }
+    Say 'To choose yourself, type the numbers of the parts you want (for example: 1 3), all or none.'
     for ($try = 0; $try -lt 3; $try++) {
         $answer = "$(Read-Host 'Your choice')".Trim().ToLower()
-        $out = @()
+        $keep = @()
         $ok = $true
-        if ($answer -eq 'none') {
-            $out = $Offer
-        } elseif ($answer -ne '') {
+        if ($answer -eq '') {
+            $keep = $Usual
+        } elseif ($answer -eq 'all') {
+            $keep = $Offer
+        } elseif ($answer -ne 'none') {
             foreach ($word in ($answer -split '[\s,]+')) {
-                if ($Number.ContainsKey($word)) { $out += $Number[$word] } else { $ok = $false }
+                if ($Number.ContainsKey($word)) { $keep += $Number[$word] } else { $ok = $false }
             }
         }
         if ($ok) { break }
-        Say "I didn't understand that. Press Enter for all, type numbers from the list, or type none."
-        $out = $Offer   # three answers that weren't understood: nothing is set up
+        Say "I didn't understand that. Press Enter, type numbers from the list, all, or none."
+        $keep = @()   # three answers that weren't understood: nothing is set up
     }
-    foreach ($p in $Offer) { $Want[$p] = -not ($out -contains $p) }
+    foreach ($p in $Offer) { $Want[$p] = $keep -contains $p }
+    if (-not $Missing) { Say "To add a part later, double-click Install $AppName.cmd again." }
 }
 # a part left out now isn't offered again after an update; one set up now is off that list
 if (-not $DryRun) {
@@ -367,10 +386,10 @@ if ($Want['mic']) {
         & $PyApp -m $LIVE_NAMES.Module wake-download --yes
     }
     if ($DryRun -or (Test-Path -LiteralPath (Join-Path $Root "voices\$VoskName\am"))) {
-        Invoke-Change 'turn the hands-free mic on: BASIL_LOCAL_MIC=true in your .env settings file' {
+        Invoke-Change 'turn the hands-free mic on in your .env settings file' {
             Set-EnvValue $Root 'BASIL_LOCAL_MIC' 'true'
             $script:Changed += 'mic'
-            Say 'The hands-free mic is on. To turn it off, set BASIL_LOCAL_MIC=false in .env and restart.'
+            Say 'The hands-free mic is on. To turn it off, set the LOCAL_MIC line in .env to false and restart.'
             Say 'If Windows asks whether apps may use the microphone, that answer is yours (Settings, Privacy, Microphone).'
         }
     } else {
@@ -537,7 +556,7 @@ Say "  - add a Start menu shortcut called $AppName"
 if ($Want['startup']) { Say "  - add a shortcut in your Startup folder, so $AppName starts when you sign in" }
 if (-not $NoLaunch) { Say "  - start $AppName and open $AppUrl in your browser" }
 Say 'Nothing outside this folder changes apart from those shortcuts and anything you chose to install above.'
-if (-not ($DryRun -or $Yes -or $already)) {
+if (-not ($DryRun -or $Yes -or $already -or $Asked)) {
     [void](Read-Host 'Press Enter to go on, or close this window to stop')
 }
 
@@ -697,5 +716,13 @@ if ($Missing -and -not $DryRun) {   # its own window, opened after an update: ke
     Say ''
     Say "Done. To add a part later, double-click Install $AppName.cmd in $Root."
     [void](Read-Host 'Press Enter to close this window')
+}
+if ($Asked -and -not $Missing) {   # the window closes by itself now, unless something in it still has to be read
+    $lost = @($PartOrder | Where-Object { $Want[$_] -and $_ -ne 'phone' -and (Get-PartState $Root $_ $Launch) -eq 'missing' })
+    if ($lost.Count -gt 0) {
+        Say ''
+        Say "Not set up yet: $(($lost | ForEach-Object { $PartNames[$_] }) -join ', '). The reason is above. Double-click Install $AppName.cmd to try again."
+        [void](Read-Host 'Press Enter to close this window')
+    }
 }
 exit 0

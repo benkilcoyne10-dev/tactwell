@@ -101,6 +101,9 @@ test("the talk button: the mic opens inside the press, never stays open behind t
   assert.match(talk, /setPointerCapture/);
   assert.match(app, /if \(pendingN\) talk\.close\(\)/);
   assert.match(src("components/TalkButton.tsx"), /\{\.\.\.talk\.press\}/);
+  assert.match(src("useTalk.ts"), /\/api\/voice\?[^`]*&pressed=1`/); // a press, not hands-free listening: it always gets an answer
+  assert.match(src("components/PhoneHome.tsx"), /"\/api\/handled\/own"/);
+  assert.match(src("components/TokenGate.tsx"), /if \(wrong\) \{ setText\(t\);/); // the clipboard is already empty
 });
 
 test("a phone shows what was handled once: the top card leaves its own lines to the phone's list, and the talk screen has a sideways layout", () => {

@@ -58,7 +58,9 @@ New in Settings:
 
 Packs are off until you pick them, on first run or in Settings: **Home by voice** (house rules with a 14-day
 dry run, sign-ins for others at home, the phone without a connection), **Life admin** (Documents in, a business
-desk with drafts only, search everything on this PC) and **Fitness** (workouts logged by voice).
+desk with drafts only, search everything on this PC) and **Fitness** (a training plan by
+week that moves on by what you lifted, and workouts logged by voice). Try "make me a training plan, three days a week,
+with dumbbells, to get stronger", then "what's my workout today" and "bench 40 for 8, 8, 7". No AI account needed.
 
 For an encrypted copy of your data to keep somewhere else, run `python -m basil.offsite make`. The passphrase
 is never stored.
@@ -98,7 +100,7 @@ Nothing does without a key of your own. With one:
 
 - The app listens only on this PC (`127.0.0.1`) unless you change `BASIL_HOST`.
 - With a key, what you ask, plus the context needed to answer it, goes to Anthropic.
-- Services you switch on get what they need: [PRIVACY.md](../PRIVACY.md) lists each one and what it is sent.
+- Services you switch on get what they need: [PRIVACY.md](PRIVACY.md) lists each one and what it is sent.
 - Setup downloads Python and npm packages from their usual registries.
 - **Install count.** The one-click install sends one request a day to Tactwell's site so we know how many
   installs are in use: a random id made for this install (in `data/install-id`, not taken from your PC or you) and
@@ -129,7 +131,7 @@ Before you start:
 - If Smart App Control is on, it can block unsigned files inside Python packages. We have not tested which.
   If something is blocked, send us the message. Don't turn Windows protections off for this app.
 - By default the server listens on `127.0.0.1` only, so it needs no firewall rule. Tactwell adds or changes none.
-  A phone reaches it through Tailscale: Connections, This phone, **Connect a phone** (see [PHONE.md](../PHONE.md)).
+  A phone reaches it through Tailscale: Settings, This phone, **Connect a phone** (see [PHONE.md](PHONE.md)).
   Without Tailscale you'd change `BASIL_HOST` (which also needs `BASIL_API_TOKEN`). Windows Firewall may then ask.
   Allow private networks only.
 - While the PC is asleep or off, nothing runs: no reminders, no notifications, and no other device can
@@ -140,9 +142,10 @@ Before you start:
 for the Microsoft files inside. Then it lists the optional parts, each with what it does and how big it is: a natural
 voice (Supertonic, 267 MB, its license shown first), the hands-free mic ("hey Tactwell", a 40 MB wake-word model),
 free local chat (Ollama and the `tactwell-fast` model, about 2.5 GB), phone access with Tailscale (Windows asks for an
-administrator once), starting at sign-in, and pairing your phone. Press Enter to set them all up, or type the numbers
-of the ones to leave out. Nothing is installed or downloaded that the list didn't name. It adds a Start menu shortcut,
-opens Tactwell and ends with a QR code your phone scans to open the app, already signed in. After an update, the
+administrator once), starting at sign-in, and pairing your phone. Press Enter for the usual two, free local
+chat and starting at sign-in, or type the numbers of the parts you want, `all` or `none`. Nothing is installed or
+downloaded that the list didn't name. It adds a Start menu shortcut, opens Tactwell and closes its own window. If you
+picked the phone, it first shows a QR code your phone scans to open the app, already signed in. After an update, the
 parts that version can add are offered once. To remove it, use **Uninstall Tactwell.cmd** in the `installer` folder.
 
 Otherwise:
@@ -180,7 +183,7 @@ Set a PIN for unlocking doors, opening the garage and approving skills:
 
 On macOS or Linux, use `./start.sh` the same way (`bash start.sh` if it came from a zip). On Debian and Ubuntu,
 install `python3-venv` first. Linux is checked in a container, from source and with Docker. A Mac has its own one-line install, checked on GitHub's Mac machines and not yet on a person's own Mac: [installer/mac/README.md](../installer/mac/README.md). Linux steps, from
-source and with Docker: [LINUX.md](../LINUX.md).
+source and with Docker: [LINUX.md](LINUX.md).
 
 ### Free local chat (no key)
 
@@ -419,7 +422,7 @@ Before the first start, copy `.env.example` to `.env` and set two things in it:
 
 - `BASIL_API_TOKEN`, a long random string, because the container listens on its own network.
 - `BASIL_TIMEZONE`, such as `America/New_York`. A container has no time zone, so without it
-  reminders and briefings run on UTC. More in [LINUX.md](../LINUX.md).
+  reminders and briefings run on UTC. More in [LINUX.md](LINUX.md).
 
 The port is published on 127.0.0.1 only. Open `http://127.0.0.1:8765/?token=YOUR_TOKEN`.
 `data/`, `config/` and `voices/` are mounted from this folder, and the container runs as user id 1000
@@ -451,11 +454,11 @@ and not as "this PC":
 
 ## On your phone
 
-The screens install on Android and iPhone from the browser. See [PHONE.md](../PHONE.md).
+The screens install on Android and iPhone from the browser. See [PHONE.md](PHONE.md).
 
 ## Hosting it on a server
 
-See [HOSTING.md](../HOSTING.md) (weeny.cloud). Read what goes to that server before you do it.
+See [HOSTING.md](HOSTING.md) (weeny.cloud). Read what goes to that server before you do it.
 
 ## Tests
 
@@ -470,7 +473,7 @@ stands in for Claude, the clock is frozen, and the house is simulated.
 
 ## Known limitations
 
-This is an early beta (0.2.3). What to expect:
+This is an early beta (0.2.4). What to expect:
 
 - **Setup needs developer tools.** Python 3.11 or newer and Node.js 22 LTS, and an internet connection for the
   first start. The latest clean install was tried on Windows 11 with Python 3.14 and Node 26 only.

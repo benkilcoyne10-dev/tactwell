@@ -6,6 +6,7 @@ import json
 import logging
 import re
 from calendar import monthrange
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable
 
@@ -325,6 +326,8 @@ def next_repeat(moment: datetime, repeat: str) -> datetime | None:
     return None
 
 
+# when a message that waited on the phone was written: "in 10 minutes" in it counts from then, not from when it arrived
+WRITTEN: ContextVar[datetime | None] = ContextVar("message_written", default=None)
 NotifyFn = Callable[[dict[str, Any]], Awaitable[Any]]
 MISSED_AFTER_S = 600  # later than this, a reminder is reported as missed instead of rung
 UNTIL_KEY, AGAIN_S, AGAIN_TIMES = "reminders.until_done", 600, 3  # {id: repeats left}, only where the user asked
@@ -370,12 +373,18 @@ class ReminderService:
             log.info("put %d repeating reminder(s) back on schedule after an older version ran", len(back))
         return back
 
-    def add(self, text: str, when: str | datetime, kind: str = "reminder", repeat: str = "",
+    def add(self, text: str, when: str | datetime | timedelta, kind: str = "reminder", repeat: str = "",
             room: str | None = None) -> dict[str, Any]:
         if repeat not in REPEATS:
             raise ValueError(f"repeat must be one of {', '.join(REPEATS[1:])}")
         now = self.clock.now()
-        due = when if isinstance(when, datetime) else parse_when(when, now)
+        written = WRITTEN.get()
+        if isinstance(when, datetime):
+            due = when
+        else:
+            due = after(written or now, when.total_seconds()) if isinstance(when, timedelta) else parse_when(when, written or now)
+            if written and due <= now:  # its time passed while it waited on the phone: it rings at once, never lost
+                due = parse_when(str(when), now) if repeat else now + timedelta(seconds=1)
         if due <= now - timedelta(seconds=1):
             raise ValueError("that time has already passed")
         while repeat == "weekdays" and due.weekday() >= 5:  # "every weekday" said on a Friday starts Monday
@@ -388,7 +397,8 @@ class ReminderService:
             "INSERT INTO reminders(kind, text, due_at, repeat, room, status, created_at) VALUES(?,?,?,?,?,?,?)",
             (kind, text, due.timestamp(), repeat, room, "pending", now.timestamp()))
         if kind == "timer":  # its set length, for "the same timer again"; added or paused time isn't part of it
-            self.db.set_setting(LAST_TIMER_KEY, json.dumps([text, round(due.timestamp() - now.timestamp())]))
+            self.db.set_setting(LAST_TIMER_KEY, json.dumps(
+                [text, round(when.total_seconds() if isinstance(when, timedelta) else due.timestamp() - now.timestamp())]))
         return self.get(int(cursor.lastrowid))  # type: ignore[return-value]
 
     def last_timer(self) -> "tuple[str, int] | None":
@@ -695,9 +705,7 @@ def register_reminder_tools(registry: ToolRegistry, service: ReminderService, jo
         seconds = float(a.get("minutes", 0)) * 60 + float(a.get("seconds", 0))
         if seconds <= 0:
             raise ValueError("give minutes or seconds")
-        now = service.clock.now()
-        due = after(now, seconds)
-        row = service.add(a.get("label") or "Timer", due, kind="timer", room=a.get("room") or c.room)
+        row = service.add(a.get("label") or "Timer", timedelta(seconds=seconds), kind="timer", room=a.get("room") or c.room)
         await remember("reminder_cancel", f"timer: {row['text']}", {"id": row["id"], "what": "timer"}, c)
         return row
 

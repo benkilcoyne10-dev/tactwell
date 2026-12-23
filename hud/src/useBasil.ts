@@ -27,6 +27,8 @@ export type AnswerCard =
   | { kind: "whatif"; names: string[]; rows: { label: string; cells: string[]; same: boolean }[]; facts: string[]; note: string };
 export type Msg = { role: "you" | "basil"; text: string; ts: number; streaming?: boolean; error?: boolean; cost?: number; qid?: string;
   actions?: Action[]; session?: string; source?: string; backup?: boolean; engine?: string;
+  /** no model answered: the reply gets a button to set up the free one */
+  setup?: boolean;
   /** one conversation everywhere: said on another device ("phone", "upstairs tablet"), and loaded from the thread */
   where?: string; past?: boolean;
   /** written to the socket under this id; becomes `qid` if the link dies before Basil has it */
@@ -115,7 +117,7 @@ export function useBasil() {
   const post = useCallback((items: Outboxed[]) => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN || !linkRef.current || !items.length) return false;
-    for (const item of items) ws.send(JSON.stringify({ type: "chat", text: item.text, session: "console", client: CLIENT_ID, id: item.id }));
+    for (const item of items) ws.send(JSON.stringify({ type: "chat", text: item.text, session: "console", client: CLIENT_ID, id: item.id, written: item.ts }));
     linkRef.current.ping(items.map((i) => i.id));
     return true;
   }, []);
@@ -282,8 +284,9 @@ export function useBasil() {
         const cost = typeof usage.cost_usd === "number" ? usage.cost_usd : undefined;
         const backup = Boolean(d.backup); // answered by the backup brain on the PC: Claude couldn't be reached
         const engine = d.engine ? String(d.engine) : undefined; // "local": Basil's own model answered, not Claude
-        setMessages((m) => patchStreaming(m, (msg) => ({ ...msg, text: text || msg.text, streaming: false, cost, backup, engine }),
-          text ? { role: "basil", text, ts: ev.ts, cost, session, backup, engine } : undefined));
+        const setup = d.setup === "model";
+        setMessages((m) => patchStreaming(m, (msg) => ({ ...msg, text: text || msg.text, streaming: false, cost, backup, engine, setup }),
+          text ? { role: "basil", text, ts: ev.ts, cost, session, backup, engine, setup } : undefined));
       } else if (ev.topic === "brain.tool_call" || ev.topic === "brain.tool_end" || (ev.topic === "brain.tool_start" && d.server)) {
         // Attach what Basil did to the reply being written, so the chat shows it as cards.
         const id = String(d.id ?? "");
@@ -306,7 +309,8 @@ export function useBasil() {
         setBusy(busySessions.current.size > 0);
         setBusyMine([...busySessions.current].some(isMine));
         const why = String(d.error ?? "something went wrong");
-        const friendly = /RateLimit|429/.test(why) ? "I'm being rate-limited by the API. Give me a minute and try again."
+        const friendly = d.plain ? why // the PC's own model: already in plain words, and not about Claude
+          : /RateLimit|429/.test(why) ? "I'm being rate-limited by the API. Give me a minute and try again."
           : /Overloaded|529|503/.test(why) ? "Claude is overloaded right now. Try again in a moment."
           : /Connection|Timeout|getaddrinfo|Network/i.test(why) ? "I couldn't reach Claude. Check the internet connection."
           : /Authentication|401|api.key/i.test(why) ? "The API key was rejected. Check it in Assistant, Settings."

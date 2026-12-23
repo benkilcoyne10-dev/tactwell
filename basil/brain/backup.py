@@ -69,6 +69,24 @@ def claude_unreachable(exc: BaseException) -> bool:
     return isinstance(exc, (ConnectionError, TimeoutError))
 
 
+class LocalTrouble(RuntimeError):
+    """The model on this PC couldn't answer. The text is for the user as it stands."""
+
+
+def local_trouble(exc: BaseException) -> str:
+    """What is wrong with the model on this PC and what to do about it; "" when it isn't one of the known ones."""
+    text = str(exc).lower()
+    if "memory" in text:
+        return "This PC doesn't have enough free memory for its AI model right now. Close a few programs, then ask again."
+    if "not found" in text:
+        return "The AI model is missing from this PC. Open Settings and press Check under \"Runs on this PC\"."
+    if isinstance(exc, TimeoutError):
+        return "The AI model on this PC took too long. Ask again in a minute."
+    if isinstance(exc, ConnectionError) or type(exc).__name__.startswith(("ClientConnect", "ServerDisconnected")):
+        return "The AI model on this PC isn't running. Open Ollama, then ask again."
+    return ""
+
+
 def reason(exc: BaseException | None) -> str:
     """Why Claude isn't answering, in a few plain words."""
     if exc is None:

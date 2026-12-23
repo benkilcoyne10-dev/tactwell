@@ -1,4 +1,4 @@
-import { NAME } from "../brand";
+import { CHAT_LABEL, NAME } from "../brand";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFlags } from "./FlagSwitch";
 import { api, post } from "../api";
@@ -167,7 +167,7 @@ export default function CommandPalette({ basil, tabs, onTab, onAmbient }: {
                 <Icon name={c.icon} size={16} className={i === sel ? "text-glow" : "text-faint"} />
                 <span className="flex-1 truncate">{c.title}</span>
                 {c.hint && <span className="text-xs text-faint">{c.hint}</span>}
-                <span className="text-[12px] font-semibold text-faint">{c.group}</span>
+                <span className="text-[12px] font-semibold text-faint">{c.group === "Basil" ? CHAT_LABEL : c.group}</span>
               </button>
             </li>
           ))}

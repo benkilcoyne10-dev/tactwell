@@ -15,6 +15,12 @@ DAY_S = 24 * 3600
 SHOWN = 4
 
 
+def can_undo(db: Any, undo_id: Any, now: float) -> bool:
+    """Undo is offered only while it still works: not used yet and inside its window."""
+    return undo_id is not None and db.one(
+        "SELECT 1 AS x FROM undo_journal WHERE id=? AND status='pending' AND ts>?", (undo_id, now - WINDOW_S)) is not None
+
+
 def own_work(db: Any, done: list[dict[str, Any]], time_fn: Callable[[], float] = time.time) -> dict[str, Any]:
     """``done``: the ladder's log, newest first. The shape is {"items": [], "more": n, "own": [{text, undo_id?}]}."""
     now = time_fn()
@@ -27,8 +33,7 @@ def own_work(db: Any, done: list[dict[str, Any]], time_fn: Callable[[], float] =
         if at < now - DAY_S or not d.get("text"):
             continue
         row: dict[str, Any] = {"text": str(d["text"])}
-        if d.get("undo_id") is not None and db.one(
-                "SELECT 1 AS x FROM undo_journal WHERE id=? AND status='pending' AND ts>?", (d["undo_id"], now - WINDOW_S)):
+        if can_undo(db, d.get("undo_id"), now):
             row["undo_id"] = d["undo_id"]
         own.append(row)
     for r in db.query("SELECT title FROM tasks WHERE state='done' AND done_at>? ORDER BY done_at DESC LIMIT 20", (now - DAY_S,)):

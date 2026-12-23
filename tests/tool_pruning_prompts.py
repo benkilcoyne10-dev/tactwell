@@ -49,6 +49,8 @@ PROMPTS: list[tuple[str, str, str | tuple[str, ...]]] = [
     ("fitness", "bench 185 for 5", ("log_set", "log_workout")),
     ("fitness", "I ran 5k in 28 minutes", "log_workout"),
     ("fitness", "what did I bench last time", "lift_history"),
+    ("fitness", "build me a training plan with dumbbells, three days a week", "training_plan"),
+    ("fitness", "what is the next session in my plan", "training_plan"),
     ("fitness", "what should I squat next session", "lift_next"),
     ("fitness", "how did I sleep last night", "health_summary"),
     ("fitness", "should I train hard today", "training_today"),

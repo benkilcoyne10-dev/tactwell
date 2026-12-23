@@ -70,7 +70,7 @@ def _int(env: Mapping[str, str], key: str, default: int) -> int:
     try:
         return int(value)
     except ValueError:
-        raise ValueError(f"{key} must be a whole number, got {value.strip()[:40]!r}") from None
+        raise ValueError(f"{key.removeprefix('BASIL_')} in .env must be a whole number, got {value.strip()[:40]!r}") from None
 
 
 def _float(env: Mapping[str, str], key: str, default: float) -> float:
@@ -80,7 +80,7 @@ def _float(env: Mapping[str, str], key: str, default: float) -> float:
     try:
         return float(value)
     except ValueError:
-        raise ValueError(f"{key} must be a number, got {value.strip()[:40]!r}") from None
+        raise ValueError(f"{key.removeprefix('BASIL_')} in .env must be a number, got {value.strip()[:40]!r}") from None
 
 
 def _pairs(value: str) -> dict[str, str]:
@@ -244,7 +244,7 @@ class Settings:
         if self.hardware_mode not in {"simulator", "live", "off"}:
             raise ValueError(f"HARDWARE_MODE must be 'simulator', 'live' or 'off', got {self.hardware_mode!r}")
         if self.autonomy not in {"auto", "act", "suggest", "off"}:
-            raise ValueError("BASIL_AUTONOMY must be auto, act, suggest or off")
+            raise ValueError("The AUTONOMY line in .env must be auto, act, suggest or off")
 
     @property
     def effective_autonomy(self) -> str:

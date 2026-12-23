@@ -87,7 +87,7 @@ def main() -> None:
         wrong = [f"{v}: {t}" for t, v in near if listen(room(say(t, v), CLOSE, QUIET))["wakes"]]
         print(f"near misses: woke for {len(wrong)} of {len(near)} {wrong[:4]}", flush=True)
 
-        doc = re.sub(r"[`*#|\[\]()<>_]|https?://\S+", " ", (HERE.parents[2] / "PRIVACY.md").read_text(encoding="utf-8"))
+        doc = re.sub(r"[`*#|\[\]()<>_]|https?://\S+", " ", (HERE.parents[2] / "docs/PRIVACY.md").read_text(encoding="utf-8"))
         lines = [s.strip() for s in re.split(r"(?<=[.:])\s+", doc) if 40 < len(s.strip()) < 300][:60]
         talk = np.concatenate([room(say(s, VOICES[i % len(VOICES)]), ROOM, QUIET, 0, 0.6) for i, s in enumerate(lines)])
         spent[0] = 0

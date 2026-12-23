@@ -26,7 +26,7 @@
 <p align="center">
   <img alt="Status: early beta" src="https://img.shields.io/badge/status-early%20beta-d7a769?style=flat-square&labelColor=101d1b">
   <img alt="Platform: Windows, Linux and Docker" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20Docker-9db59a?style=flat-square&labelColor=101d1b">
-  <img alt="Version: 0.2.3 beta" src="https://img.shields.io/badge/version-0.2.3%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
+  <img alt="Version: 0.2.4 beta" src="https://img.shields.io/badge/version-0.2.4%20beta-7e9fd9?style=flat-square&labelColor=101d1b">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/benkilcoyne10-dev/tactwell?style=flat-square&labelColor=101d1b&color=9db59a"></a>
 </p>
 
@@ -55,12 +55,12 @@
 
 Windows 10 or 11, no administrator account. The [install guide](#install) covers warnings, updates, Linux and Docker.
 
-A Mac has a first version: one line in Terminal, on the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1). It's new, not signed, and hasn't been tried on a person's own Mac yet. There's no phone app in a store: you open Tactwell in your phone's browser over your own private Tailscale link, and that hasn't been tried on a real phone yet.
+A Mac has a first version: one line in Terminal, on the [0.2.3 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1). It's new, not signed, and hasn't been tried on a person's own Mac yet. There's no phone app in a store: you open Tactwell in your phone's browser over your own private Tailscale link, and that hasn't been tried on a real phone yet.
 
 **If you'd like to see this grow, [star the repo](https://github.com/benkilcoyne10-dev/tactwell#readme).** It's one developer's project, and a star is how other people find it.
 
 > [!IMPORTANT]
-> **The Tactwell 0.2.3 early beta is out**: a phone screen made for a phone, which can open with the PC off and keeps photos until it is back, and a first one-line install for the Mac (see the release notes). It still asks before it acts. On Windows, 0.1.3 and later install it by themselves. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1), then follow [Install](#install).
+> **The Tactwell 0.2.4 early beta is out**, for Windows: training plans that move up as you get stronger, and a shorter install. It still asks before it acts. 0.1.3 and later install it by themselves. If you press "Restart now" in 0.2.2.1 or 0.2.3, open Tactwell again from the Start menu. The Mac version is still 0.2.3. [Download it for Windows](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.4-beta.1), then follow [Install](#install).
 > It isn't code-signed, so Windows may warn you, and expect rough edges. To hear about new builds, click **Watch → Custom → Releases**.
 
 > [!NOTE]
@@ -141,7 +141,7 @@ Voice was tried with computer voices and recordings of one speaker. **No real sm
 ## Install
 
 > [!NOTE]
-> Get both zips from the [v0.2.3-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
+> Get both zips from the [v0.2.4-beta.1 release](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.4-beta.1). The install was run in a clean Windows Sandbox by script, not by hand, so tell us where the steps trip you up.
 
 **You'll need**
 
@@ -151,20 +151,20 @@ Voice was tried with computer voices and recordings of one speaker. **No real sm
 
 **The one-click way**
 
-1. Download **tactwell-beta-oneclick-899c3fc0.zip** (about 143 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1).
+1. Download **tactwell-beta-oneclick-ebe2bf1f.zip** (about 143 MB) from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.4-beta.1).
 2. Right-click the zip, choose **Extract All**, and pick a folder inside your user folder.
-3. Open the extracted folder and double-click **Install Tactwell.cmd**.
+3. Open the folder named **Tactwell** inside it and double-click **Install Tactwell.cmd**.
 4. If Windows shows "Windows protected your PC", click **More info**, check the file name, then **Run anyway**. Do this only for the zip from this repo's Releases page.
-5. Answer the questions. It checks the files and asks you to agree to short terms for the Microsoft files inside. Then it lists the optional parts (a natural voice, the hands-free mic, free local chat, Tailscale for your phone, starting at sign-in, pairing your phone), each with its size: press Enter to set them all up, or type the numbers of the ones to leave out. Tactwell then opens in your browser at **http://127.0.0.1:8765**, gets a Start menu shortcut and shows a QR code your phone can scan.
+5. Type **agree** to the short terms for the Microsoft files inside, then press Enter once. That sets up free local chat (about 2.5 GB) and starting at sign-in. To choose yourself, type the numbers of the parts you want (a natural voice, the hands-free mic, Tailscale for your phone, pairing your phone), **all** or **none**. Tactwell gets a Start menu shortcut and opens in your browser at **http://127.0.0.1:8765**.
 
 No Python or Node.js needed for this zip. With no API key, the app shows **Claude** selected: choose **Local** for free chat.
 
-**Already on an earlier beta?** Close Tactwell, extract the new zip over the same folder (replace files), then run **Install Tactwell.cmd** again. Your name, look, tasks, reminders and health data stay. Extracting into a new folder gives an empty install. The upgrade from 0.1.2 was tested by script in a clean Windows Sandbox. From 0.1.3 on, the one-click install checks for a newer version once a day and installs it the next time Tactwell starts, only if its signature checks out; see [Updates](docs/INSTALL.md#updates). That was tested by script in a clean Windows Sandbox with stand-in versions, not with a real release yet.
+**Already on an earlier beta?** Close Tactwell, extract the new zip, copy everything inside its **Tactwell** folder into your old Tactwell folder (replace files), then run **Install Tactwell.cmd** again. Your name, look, tasks, reminders and health data stay. Running it from a new folder gives an empty install. The upgrade from 0.1.2 was tested by script in a clean Windows Sandbox. From 0.1.3 on, the one-click install checks for a newer version once a day and installs it the next time Tactwell starts, only if its signature checks out; see [Updates](docs/INSTALL.md#updates). That was tested by script in a clean Windows Sandbox with stand-in versions, not with a real release yet.
 
 <details>
 <summary><b>The PowerShell way</b></summary>
 
-Download **tactwell-beta-test-899c3fc0.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
+Download **tactwell-beta-test-ebe2bf1f.zip** from the [release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.4-beta.1). It needs **Python 3.11 or newer** (tick **Add python.exe to PATH** in its installer) and **Node.js 22 LTS**.
 
 1. Right-click the zip, choose **Properties**, tick **Unblock** if it's there, then unzip it into a new folder of your own.
 2. Open PowerShell in that folder and run:
@@ -404,7 +404,7 @@ Tactwell itself is free. Anthropic bills you for chat on your own account, and y
 <details>
 <summary><b>Where's the download?</b></summary>
 
-On the [v0.2.3-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.3-beta.1). Most people want the one-click zip; see [Install](#install).
+On the [v0.2.4-beta.1 release page](https://github.com/benkilcoyne10-dev/tactwell/releases/tag/v0.2.4-beta.1). Most people want the one-click zip; see [Install](#install).
 </details>
 
 ## Contributing

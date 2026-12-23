@@ -42,3 +42,9 @@ test("the Settings panel never promises that Claude covers for a local model tha
   const panel = readFileSync(new URL("../src/components/BrainChoice.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(panel, /Claude (answers|covers|will answer)[^"`]*until/i);
 });
+
+test("what is wrong with the PC's own model is shown as it came, never as a Claude or internet problem", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/useBasil.ts", import.meta.url), "utf8");
+  assert.match(src, /const friendly = d\.plain \? why[^\n]*\n\s*: \/RateLimit/);
+});

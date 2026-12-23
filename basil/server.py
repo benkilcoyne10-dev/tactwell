@@ -55,6 +55,7 @@ from . import assistant_choice, feedback, garmin_link, house_choice, keybox, upd
 if sys.platform == "win32":
     _fileresponse.NOSENDFILE = True  # type: ignore[misc]
 from .brain import governor
+from .brain.backup import LocalTrouble
 from .brain.jobs import JOB_MODEL_KEY, job_costs
 from .brain.local_engine import NUM_CTX
 from .cos.discreet import PHONE_LABELS, SILENCE
@@ -205,15 +206,15 @@ def tokenless_refusal(request: web.Request) -> str | None:
     both. Basil's own pages on this PC are unaffected. Another device (a Tailscale name) always needs a token."""
     host = _host_name(request.headers.get("Host", ""))
     if host.endswith(".ts.net"):
-        return "set BASIL_API_TOKEN in .env to use Tactwell from another device"
+        return "to use Tactwell from another device, press Connect a phone in Tactwell on the PC first"
     # tokenless Tactwell listens on this PC only, so a caller anywhere else (a container, a host set by hand) is
     # never trusted on a Host header it wrote itself
     if request.remote not in LOOPBACK:
-        return "not on this PC: set BASIL_API_TOKEN in .env to use Tactwell from another device"
+        return "not on this PC: press Connect a phone in Tactwell on the PC first"
     # a proxy on this PC (Tailscale serve, a reverse proxy) connects from 127.0.0.1 and may pass a local Host,
     # but its own headers (or nginx's HTTP/1.0) say another device sent the request
     if os.environ.get("BASIL_BEHIND_PROXY") == "1" or proxied(request):
-        return "came through a proxy: set BASIL_API_TOKEN in .env to use Tactwell from another device"
+        return "came through a proxy: press Connect a phone in Tactwell on the PC first"
     if host not in LOCAL_HOSTS:
         return "unknown host (DNS rebinding?)"
     origin = (request.headers.get("Origin") or "").strip()
@@ -241,7 +242,7 @@ def _device_key(app: web.Application, header: str) -> str | None:
 
 def strong_token(token: str) -> bool:
     """Too long and varied to guess over the network: 32 or more characters, 10 or more different ones. What
-    Connect a phone and LINUX.md make (secrets.token_urlsafe(32)) has 43."""
+    Connect a phone and docs/LINUX.md make (secrets.token_urlsafe(32)) has 43."""
     return len(token) >= 32 and len(set(token)) >= 10
 
 
@@ -479,6 +480,8 @@ def _failed(exc: BaseException) -> str:
     """What broke, for the person who asked: a full disk in plain words, and never a secret."""
     if disk_full(exc):
         return "This PC's disk is full, so nothing was saved. Free some space, then ask again."
+    if isinstance(exc, LocalTrouble):
+        return str(exc)
     return redact(f"{type(exc).__name__}: {exc}")
 
 
@@ -616,8 +619,10 @@ def create_app(basil: BasilApp) -> web.Application:
         return True
 
     async def _chat_task(screen: Screen, data: dict[str, Any]) -> None:
+        from .cos import braindump
         from .voice.pipeline import CURRENT_CLIENT
 
+        braindump.WRITTEN.set(braindump.written_at(data.get("written"), basil.clock.now()))  # this task only
         # the HUD that typed it: "show me the plan" moves that screen only, and a spoken reply plays there
         token = CURRENT_CLIENT.set(str(data.get("client") or "")[:64] or None)
         try:
@@ -2066,7 +2071,7 @@ def create_app(basil: BasilApp) -> web.Application:
             return _error(keybox.BAD)
         keybox.save(basil.settings.env_file, key)  # a refusal is a ValueError whose words never hold the key
         keybox.forget_clients(basil)
-        out = keybox.status(basil.settings.env_file)
+        out = {**keybox.status(basil.settings.env_file), "mode": basil.brain.mode()}
         await basil.bus.publish("aikey.changed", {"set": out["set"]})  # so every screen's "No API key" chip updates
         return _json(out)
 
@@ -2745,7 +2750,7 @@ def create_app(basil: BasilApp) -> web.Application:
         data = await _body(request)
         out = basil.pipeline.capture(str(data.get("sentence", "")))
         if out is None:
-            return _error("say it like: talked to Mike at the YMCA about coaching, follow up Tuesday", 400)
+            return _error("say it like: talked to Mike at the gym about coaching, follow up Tuesday", 400)
         return _json({**out, "said": basil.pipeline.spoken(out)})
 
     async def pipeline_channel(request: web.Request) -> web.Response:
@@ -3146,7 +3151,7 @@ def create_app(basil: BasilApp) -> web.Application:
             return _error("this PC only", 403)
         return _json({"armed": basil.welcome.armed()})
 
-    async def handled_get(request: web.Request) -> web.Response:
+    async def handled_own(request: web.Request) -> web.Response:
         """The phone's "Handled for you": the last day's finished work, read from records (basil/cos/ownwork.py)."""
         from .cos.ownwork import own_work
 
@@ -3179,7 +3184,7 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/notifications/seen", seen)
     r.add_get("/api/notifications/drawer", notification_drawer)
     r.add_post("/api/notifications/{id}/feedback", notice_feedback)
-    r.add_get("/api/handled", handled_get)
+    r.add_get("/api/handled/own", handled_own)
     r.add_get("/api/missed", missed_get)
     r.add_post("/api/missed/seen", missed_seen)
     r.add_post("/api/since-left", since_left_post)

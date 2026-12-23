@@ -209,7 +209,7 @@ async def _setup(basil: Any, env: Any, find_exe: Any, start: Any) -> dict[str, A
         return {**out, **live(basil, out, environ)}
 
     if local is None:
-        return done("No local model server is set.", "Set BASIL_LOCAL_LLM_URL in the .env file, then restart.")
+        return done("No local model server is set.", "Put its address on the LOCAL_LLM_URL line in .env, then restart.")
     if await answering(local):
         out["ollama"] = "answering"
     else:
@@ -277,7 +277,7 @@ async def _setup(basil: Any, env: Any, find_exe: Any, start: Any) -> dict[str, A
                                            "local_model": out["model"]})
     await basil.bus.publish("localfirst.done", {"model": out["model"]})  # the HUD reloads its status light
     jobs = "Summaries and other text jobs now run on this PC." if out["jobs"] else \
-        "Text jobs were left as they are (BASIL_LOCAL_JOBS is off)."
+        "Text jobs were left as they are (they are switched off in .env)."
     return done(f"{model_router.base(out['model'])} answers on this PC and passed the tool test, so it's ready. {jobs}")
 
 

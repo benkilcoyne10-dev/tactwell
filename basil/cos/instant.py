@@ -1818,11 +1818,11 @@ class Instant:
         return await self._start_timer(label[:1].upper() + label[1:] + " timer" if label else "Timer", seconds)
 
     async def _start_timer(self, name: str, seconds: float) -> str:
-        due = self.clock.now() + timedelta(seconds=seconds)
-        row =self.reminders.add(name, due, kind="timer")
+        row =self.reminders.add(name, timedelta(seconds=seconds), kind="timer")
         if self.undo is not None:
             await self.undo.record("reminder_cancel", f"timer: {row['text']}", {"id": row["id"], "what": "timer"},
                                    source="voice")
+        due = datetime.fromtimestamp(row["due_at"], self.clock.now().tzinfo)
         return f"{name}: {_span(seconds)}, done at {_hm(due)}."
 
     def _timers(self, name: str | None = None) -> list[dict[str, Any]]:

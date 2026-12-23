@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.2.4
+
+Training plans, and answers that only say what really happened.
+
+- **Training plans** (Fitness pack): say your goal, days a week, equipment and limits, or fill in the short form on the Workouts page. You get eight weeks with sets, reps, effort and rest. Ask "what's my workout today", and log what you did by voice or typing: "bench 185 for 5, 5, 4". A coach can make one for one other person.
+- **It moves by a rule you can read:** when every set reaches the top of its rep range, the next time goes up one small step. In between, the weight stays. Two times short of the range, and it drops about 10 percent. A lift goes up once a week at most, every fourth week is easier, and after ten days or more away the first session is lighter. A missed day changes nothing.
+- **If something hurts, the plan stops** and suggests a doctor or physical therapist, until you say you were cleared. These are general training habits, not medical advice.
+- **Plans stay on your PC** and need no AI account: rules make them, not a model. Swap any exercise by saying so.
+- **Said means done:** an answer says something was locked, switched, sent or saved only when that really happened in the same turn. Otherwise it says plainly that it was not done. A sentence worded in a way the check doesn't know can still slip through, so check what matters.
+- **The guides** for the phone, Linux, hosting, music services and privacy were checked against the app and now live in `docs/`. The privacy list names two download sites it had left out.
+- **Updates:** a new Windows PC could fail to reach the update check; the app now brings its own list of certificate authorities. A check without internet is tried again in an hour, and a slow line has six hours for the download.
+- **Phone:** "Handled for you" shows finished work again, a note written while the PC was off is filed without an AI model, and "tomorrow" or "in 10 minutes" in it counts from when you wrote it. A reminder whose time passed while the PC was off rings as soon as the message arrives.
+- **Installing** asks less: after the short terms, one Enter sets up free local chat and starting at sign-in, and the other parts are there to pick. The window closes itself when all went well. The unzipped folder is called `Tactwell`. It also works on a PC where the account always runs as administrator.
+- **The first minute:** the welcome screen asks for a name and nothing else you have to decide. Say hello before a model is set up and you get an answer, with one button that takes you to the free one. A new install no longer shows a note about what is new in this version. "What should I call you?" and the short tour now come one after the other, and messages about settings use plain words.
+
+**If you have 0.2.2.1 or 0.2.3:** after you press "Restart now" for this update, open Tactwell from the Start menu. In those two versions the app closes and does not come back by itself. Nothing is lost, and the update is installed when you open it. If the app never offers it, download 0.2.4 and install it over the old one; your data stays. From 0.2.4 on, "Restart now" opens it again for you.
+
+The training plans were checked by automated tests and in a browser, not yet by people training with them for weeks.
+
 ## v0.2.3
 
 A phone screen made for a phone, and a first install for the Mac.
@@ -285,7 +304,7 @@ by ear.
 **New**
 
 - **Linux and Docker.** `./start.sh` sets up and starts Tactwell from source, and `docker compose up --build` runs it
-  in Docker, reachable from this computer only and only with your access token. See [LINUX.md](LINUX.md). Both were
+  in Docker, reachable from this computer only and only with your access token. See [LINUX.md](docs/LINUX.md). Both were
   run from a clean copy in a Linux container; not yet on a desktop Linux install.
 - **Philips Hue without Home Assistant.** Pair the bridge with `python -m basil hue-pair <bridge address>` and a press
   of its button. Lights only. Tactwell pins the bridge's certificate and only talks to addresses on your home network.
@@ -293,13 +312,13 @@ by ear.
   (it is GPL, so Tactwell doesn't ship it). Add each device with `python -m basil kasa-add <address>`. A plug counts
   as a light, so add only plugs that run lamps.
 - **Tactwell on your phone** from the browser, on Android and iPhone, with install steps for both in
-  [PHONE.md](PHONE.md). Any device other than this PC now needs your access token, a Tailscale address included.
+  [PHONE.md](docs/PHONE.md). Any device other than this PC now needs your access token, a Tailscale address included.
 - **A better free voice** that runs on your PC: the Supertonic model. `python -m basil voice-download` shows its
   license (Open RAIL-M, which forbids some uses) and asks before it downloads 267 MB. Tactwell never ships it.
 - **Use Haiku for scheduled write-ups**, a switch under Systems where you choose the brain. Rewind, the weekly review
   and the other scheduled write-ups get much cheaper and plainer. Your conversations keep the chat model. Off by
   default.
-- **Hosting on weeny.cloud**, for people who want Tactwell on a server: notes in [HOSTING.md](HOSTING.md) and a script
+- **Hosting on weeny.cloud**, for people who want Tactwell on a server: notes in [HOSTING.md](docs/HOSTING.md) and a script
   that shows what it would upload and sends nothing without `--push`. It never signs up, pays or handles a key.
   Read what lives on that server before you do it.
 - **A test package for Mac** (experimental): one double-click file that sets up Tactwell, checks it and saves a report

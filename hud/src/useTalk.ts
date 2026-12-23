@@ -60,7 +60,7 @@ export function useTalk(basil: Basil) {
     const say = (p: Phase, text: string) => { if (mine === run.current) { setPhase(p); setNote(text); } };
     if (!clip || clip.length < 16000 * 0.3) return say("trouble", "That was too short. Hold the button while you talk, or tap it and pause when you're done.");
     try {
-      const r = await api<Reply>(`/api/voice?room=living_room&client=${CLIENT_ID}`, wavBody(clip));
+      const r = await api<Reply>(`/api/voice?room=living_room&client=${CLIENT_ID}&pressed=1`, wavBody(clip));
       if (mine === run.current && r.heard) setWords(r.heard);
       if (r.handled_by === "error") say("trouble", r.reply || "Something went wrong on the PC.");
       else if (!r.heard) say("trouble", "I didn't catch that. Try again a little closer to the phone.");

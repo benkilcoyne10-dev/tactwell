@@ -298,11 +298,11 @@ async def test_a_switch_between_tool_rounds_waits_for_the_next_turn(settings, bu
             call = [{"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "c1", "function": {
                 "name": "calendar_events", "arguments": "{"}}]}}]}]
             fake.on_first = lambda: local.use("model-b")
-        fake.replies = [call, words("Done.")]
+        fake.replies = [call, words("Nothing today.")]
         b = make_brain(settings, bus, claude, local, "local")
         b.claude_fallback_fn = lambda: fallback
         reply = await b.ask("when?", session="s", source="chat")
-        assert (reply.engine, reply.text) == ("local", "Done.")
+        assert (reply.engine, reply.text) == ("local", "Nothing today.")
         assert [(r["model"], r["options"]["num_ctx"] >= 100_000) for r in fake.requests] == [("model-a", True)] * 2
         assert (await b.ask("again", session="s", source="chat")).engine == "local"
         assert (fake.requests[-1]["model"], fake.requests[-1]["options"]["num_ctx"] >= 100_000) == ("model-b", False)

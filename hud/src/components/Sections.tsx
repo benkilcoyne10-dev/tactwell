@@ -10,6 +10,23 @@ export function openSection(page: string, section: string) {
   window.dispatchEvent(new CustomEvent("basil:section", { detail: { page, section } }));
 }
 
+/** Set by the "Set up the free model" button: that click also runs the panel's first check, which finds the next step. */
+export const modelSetup = { asked: false };
+
+/** The chat's "Set up the free model": Settings, scrolled to "Runs on this PC" once that card is there. */
+export function openModelSetup() {
+  modelSetup.asked = true;
+  openSection("Basil", "settings");
+  window.dispatchEvent(new CustomEvent("basil:tab", { detail: "Basil" }));
+  let tries = 30;
+  const find = () => {
+    const card = document.getElementById("runs-on-this-pc");
+    if (card) card.scrollIntoView({ block: "start" });
+    else if (tries--) setTimeout(find, 100);
+  };
+  setTimeout(find, 100);
+}
+
 /** One page, several views: a segmented control on top and only the chosen view mounted.
  *  Keeps each page to one thing on screen instead of a long stack of panels. */
 export default function Sections({ id, items }: { id: string; items: Section[] }) {

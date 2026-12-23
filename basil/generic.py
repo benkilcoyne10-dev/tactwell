@@ -108,7 +108,7 @@ REWORD: tuple[tuple[str, str], ...] = (
      'moved the reading block to 4 PM'),
     ('tell Cayenne to tone it down',
      'tell them to keep it short'),
-    ('"Acmeco 2nd shift" vs "YMCA plus coaching"',
+    ('"Acmeco 2nd shift" vs "Gymco plus coaching"',
      '"night shift" vs "day job"'),
     ('(coaching, home, training, work, family, sleep)',
      '(missions, home, training, work, family, sleep)'),
@@ -143,8 +143,8 @@ def is_generic(db: Any, settings: Any) -> bool:
     return not settings.sample_data and db.get_setting(MARK, "") == "1"
 
 
-# under a hidden prefix, but every install has them: the fitness pack's workout log lives at /api/gym/log
-SHOWN = ("/api/gym/log",)
+# under a hidden prefix, but every install has them: the fitness pack's workout log and training plan
+SHOWN = ("/api/gym/log", "/api/gym/plan")
 
 
 def hidden_route(path: str) -> bool:

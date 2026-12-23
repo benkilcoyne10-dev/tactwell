@@ -17,7 +17,7 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from ..tools.reminders import parse_when
+from ..tools.reminders import WRITTEN, parse_when
 
 log = logging.getLogger(__name__)
 KINDS = ("task", "reminder", "note", "moment")
@@ -99,6 +99,13 @@ def clean_items(raw: list[Any], said: str | None = None) -> list[dict[str, str]]
     return out[:MAX_ITEMS]
 
 
+def written_at(ms: Any, now: datetime) -> datetime | None:
+    """The time a phone put on a message, when it waited over a minute (and at most 30 days: a wrong clock is ignored)."""
+    if not isinstance(ms, (int, float)) or not 60 < now.timestamp() - ms / 1000 < 30 * 86400:
+        return None
+    return datetime.fromtimestamp(ms / 1000, tz=now.tzinfo)
+
+
 def local_sort(text: str) -> list[dict[str, str]]:
     """The offline sorter: split into sentences and sort each by what it says."""
     parts = re.split(r"(?<=[.!?])\s+|\n+|\s*;\s*|,?\s+\b(?:and also|also|and then|oh and)\b\s+", text or "")
@@ -124,7 +131,8 @@ def local_sort(text: str) -> list[dict[str, str]]:
 
 
 # the car: said once, filed, one short line back. "note to self" stays the journal's (lessons)
-MEMO = re.compile(r"(?:(?:take|save|make|record) (?:a )?(?:voice )?memo|(?:voice )?memo(?!\s+(?:from|about|on|app|pad|is|was)\b))"
+# "Capture this: ..." is what a phone sends for a note written while the PC was away (hud/src/outbox.ts CAPTURE)
+MEMO = re.compile(r"(?:capture this(?=:)|(?:take|save|make|record) (?:a )?(?:voice )?memo|(?:voice )?memo(?!\s+(?:from|about|on|app|pad|is|was)\b))"
                   r"(?:\s*[,:.]|\s+that\b|\s+saying\b)?\s+(?P<msg>.+)", re.I)
 # right after a memo reminder: "make that Friday". A clock time said wins, else the old one stays
 MOVE = re.compile(r"(?:no,? )?(?:make|move|change) (?:that|it) (?:to |for )?(?P<when>.+)", re.I)
@@ -280,6 +288,8 @@ class BrainDump:
         if not items:
             raise ValueError("nothing to save")
         now = self.clock.now()
+        written = WRITTEN.get()
+        late = f", written {written:%b} {written.day}" if written else ""  # beside a time that is kept as words
         saved: list[dict[str, Any]] = []
         notes: list[str] = []
         for it in items:
@@ -287,18 +297,18 @@ class BrainDump:
             try:
                 if kind == "reminder" and self.reminders is not None:
                     try:
-                        r = self.reminders.add(text, it["when"])
+                        r = self.reminders.add(text, parse_when(it["when"], written or now))
                         saved.append({**it, "id": r["id"], "due": r["due"], "where": "Reminders"})
                         continue
                     except ValueError:
-                        kind, text = "task", f"{text} ({it['when']})"
+                        kind, text = "task", f"{text} ({it['when']}{late})"
                 if kind == "task" and self.loops is not None:
                     due = ""
                     if it["kind"] == "task" and it["when"]:  # "by Friday" is the date it's due
                         try:
-                            due = parse_when(it["when"], now).date().isoformat()
+                            due = parse_when(it["when"], written or now).date().isoformat()
                         except ValueError:
-                            text = f"{text} ({it['when']})"
+                            text = f"{text} ({it['when']}{late})"
                     lp = await self.loops.add(text, it.get("who") or "", "i_owe", due)
                     saved.append({**it, "kind": "task", "text": text, "id": lp.get("id"), "where": "Open loops"})
                     continue

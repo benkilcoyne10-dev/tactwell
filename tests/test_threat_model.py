@@ -26,7 +26,7 @@ def test_tokenless_refuses_dns_rebinding_and_cross_site():
     assert tokenless_refusal(_req({"Host": "localhost:8765", "Origin": "http://localhost:8765"})) is None
     assert tokenless_refusal(_req({"Host": "[::1]:8765"})) is None
     # over Tailscale serve it is another device: refused until a token is set
-    assert "BASIL_API_TOKEN" in tokenless_refusal(_req({"Host": "pc.tail1.ts.net", "Origin": "https://pc.tail1.ts.net"}))
+    assert "Connect a phone" in tokenless_refusal(_req({"Host": "pc.tail1.ts.net", "Origin": "https://pc.tail1.ts.net"}))
     # DNS rebinding: the page is "same origin" but the Host gives it away
     assert "rebinding" in tokenless_refusal(_req({"Host": "evil.example:8765", "Origin": "http://evil.example:8765"}))
     # plain CSRF from another site

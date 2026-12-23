@@ -210,7 +210,7 @@ async def test_api_without_a_site_points_at_github(client, monkeypatch) -> None:
 
 def test_disclosed_in_readme_privacy_and_notes() -> None:
     root = Path(__file__).resolve().parent.parent
-    for doc in ("README.md", "PRIVACY.md", "CHANGELOG.md"):
+    for doc in ("README.md", "docs/PRIVACY.md", "CHANGELOG.md"):
         text = (root / doc).read_text(encoding="utf-8")
         assert "install count" in text.lower() and "TACTWELL_NO_INSTALL_COUNT" in text, doc
     assert "Apart from those two" in (root / "README.md").read_text(encoding="utf-8")
@@ -266,8 +266,18 @@ async def test_api_marks_the_note_seen_and_can_turn_it_off_at_once(client, site:
     assert site.got == []  # none of this sends anything
 
 
+async def test_the_welcome_cards_answer_marks_the_count_seen_and_a_plain_name_change_doesnt(client) -> None:  # type: ignore[no-untyped-def]
+    async def told() -> bool:
+        return (await (await client.get("/api/feedback")).json())["install_count"]["told"]
+    assert (await client.post("/api/assistant", json={"name": "Maple"})).status == 200
+    assert await told() is False
+    assert (await client.post("/api/assistant", json={"skip": True, "install_count_told": True})).status == 200
+    assert await told() is True
+
+
 def test_the_first_run_screen_and_the_update_note_both_mark_it_seen() -> None:
     card = (Path(__file__).resolve().parent.parent / "hud" / "src" / "components" / "AssistantCard.tsx").read_text(
         encoding="utf-8")
+    assert "firstRun ? { ...body, install_count_told: true } : body" in card  # in the answer itself, or a reload loses it
     assert card.count("install_count_told: true") >= 2  # first run answered, and the one-time note after an update
     assert "function CountNote" in card

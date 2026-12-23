@@ -110,7 +110,7 @@ DEVICE: list[dict[str, Any]] = [
              "a pair for a heads-up. Always silent in quiet hours."},
     {"key": "daylight", "label": "Daylight tint", "kind": "bool", "where": "this screen",
      "what": "Warms the HUD's accent through the day from today's real sunrise and sunset. Off puts back "
-             "the plain basil green."},
+             "the plain green."},
     {"key": "debrief", "label": "Morning debrief", "kind": "bool", "where": "this screen",
      "what": "After 5 AM, open the full-screen walkthrough of what Basil built overnight, once per night. "
              "Never on a wall display."},

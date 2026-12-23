@@ -96,7 +96,7 @@ async def test_the_routes(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> N
 
         app.bus.subscribe("aikey.changed", heard)
         resp = await web.post("/api/ai-key", json={"key": MADE_UP})
-        assert resp.status == 200 and await resp.json() == {"set": True, "editable": True, "why": ""}
+        assert resp.status == 200 and await resp.json() == {"set": True, "editable": True, "why": "", "mode": "claude"}
         assert app.brain.available  # no restart
         await asyncio.sleep(0)
         assert told == [{"set": True}]  # the screens are told, and told nothing else
@@ -104,6 +104,12 @@ async def test_the_routes(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> N
         for path in ("/api/ai-key", "/api/state", "/api/settings"):
             assert MADE_UP not in await (await web.get(path)).text(), path
         assert MADE_UP not in redact(f"failed with {MADE_UP}")
+
+        # the model on this PC was set up first and keeps answering: the page must not promise that Claude will
+        app.db.set_setting("brain.mode", "local")
+        resp = await web.post("/api/ai-key", json={"key": MADE_UP})
+        assert (await resp.json())["mode"] == "local"
+        app.db.set_setting("brain.mode", "claude")
 
         resp = await web.post("/api/ai-key", json={"key": MADE_UP + "2"})
         assert resp.status == 200 and app.brain.client is not client  # the old key's client is gone

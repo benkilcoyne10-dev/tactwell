@@ -132,7 +132,7 @@ def run(model_dir: str, data_dir: Path, stream_factory: Callable[[str], Stream] 
     model; writes a 'blocked' result when the DLLs aren't all signed (the model is never loaded then)."""
     model_dir = (model_dir or "").strip()
     if not model_dir or not Path(model_dir).is_dir():
-        return {"ran": False, "reason": "no local model installed (BASIL_LOCAL_MODEL is blank or not a folder)"}
+        return {"ran": False, "reason": "no local model installed (its folder is not set, or not there)"}
     sig = check_signatures(list(runtime_dlls() if dlls is None else dlls), checker)
     result: dict[str, Any] = {"ran": False, "model": Path(model_dir).name, "signatures": sig,
                               "at": datetime.now().isoformat(timespec="minutes"), "jobs": []}

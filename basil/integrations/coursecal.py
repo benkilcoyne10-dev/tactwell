@@ -29,8 +29,8 @@ TTL_S = 3 * 3600
 DUE_SUFFIX = re.compile(r"\s*[-–:]\s*(due|availability ends|ends|end date)\s*$", re.I)
 LINK = re.compile(r"https://[^\s<>\"'\\]+", re.I)
 NOT_CONNECTED = ("The Brightspace calendar isn't connected, so there are no due dates or page links yet. Only the user can "
-                 "connect it: in Brightspace, Calendar → Subscribe, copy the link, and put it in Basil's .env file as "
-                 "BASIL_COURSE_ICS_URL=<link>, then restart Basil. Pasting it in chat does NOT connect it (you can't "
+                 "connect it: in Brightspace, Calendar → Subscribe, copy the link, and put it in Basil's .env file, on "
+                 "the COURSE_ICS_URL line, then restart Basil. Pasting it in chat does NOT connect it (you can't "
                  "write .env), so never ask him to paste it here. Say so briefly.")
 
 

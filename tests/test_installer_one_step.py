@@ -81,14 +81,25 @@ def test_each_step_runs_only_when_its_part_was_kept():
 
 def test_the_question_takes_enter_numbers_or_none_and_yes_never_answers_it():
     ask = section(INSTALL, "# ---- 2a.", "function Show-Part")
-    assert "Press Enter to set up all the parts" in ask and "type their numbers" in ask and "Type none" in ask
+    assert "Press Enter to set up: " in ask and "type the numbers of the parts you want" in ask and "all or none" in ask
+    # Enter takes only parts with no license to read, no account, no administrator and no open microphone
+    assert "$UsualParts = @('chat', 'startup')" in COMMON and "$keep = $Usual" in ask
     assert "$Yes" not in ask   # -Yes only skips "Press Enter to go on"
     # three answers that weren't understood set up nothing, rather than everything
-    assert "$out = $Offer   # three answers" in ask
+    assert "$keep = @()   # three answers" in ask
     # -Parts names them up front (automated runs, the Sandbox test) and never asks
     assert "[string[]]$Parts = @()" in INSTALL and "elseif ($Parts.Count -gt 0)" in ask
     # what was left out is remembered, so an update doesn't ask again
     assert "Set-SkippedParts $Root $left" in ask
+
+
+def test_one_enter_is_enough_and_the_window_closes_itself_when_all_went_well():
+    ask = section(INSTALL, "# ---- 2a.", "function Show-Part")
+    assert "$Asked = $true" in ask and "$Asked)) {\n    [void](Read-Host 'Press Enter to go on" in INSTALL
+    assert "Type agree and press Enter" in INSTALL   # the terms keep their own question
+    cmd = text("Install Tactwell.cmd")
+    assert cmd.index('if "%RC%"=="0" if "%~1"=="" exit /b 0') < cmd.index("\npause")   # a failure still waits
+    assert "Not set up yet: " in INSTALL[INSTALL.index("if ($Asked -and -not $Missing)"):]   # so does a missed part
 
 
 def test_a_dry_run_shows_every_step_and_changes_nothing():
@@ -109,7 +120,7 @@ def test_the_mic_is_turned_on_only_once_the_wake_word_model_is_here():
     mic = section(INSTALL, *STEPS["mic"])
     assert mic.index("wake-download") < mic.index("Test-Path -LiteralPath (Join-Path $Root \"voices\\$VoskName\\am\")")
     assert mic.index("voices\\$VoskName\\am") < mic.index("Set-EnvValue $Root 'BASIL_LOCAL_MIC' 'true'")
-    assert "BASIL_LOCAL_MIC=false" in mic   # says how to turn it off
+    assert "the LOCAL_MIC line in .env to false" in mic   # says how to turn it off
 
 
 def test_mic_models_have_one_name_everywhere():
@@ -426,6 +437,29 @@ def test_the_update_offer_opens_even_for_an_admin_account():
     assert "-Missing -AllowAdmin'" in text("installer/run-bundled.ps1")
 
 
+@pytest.mark.real_powershell
+@pytest.mark.skipif(shutil.which("powershell") is None, reason="needs Windows PowerShell")
+def test_an_account_that_is_always_administrator_can_install(tmp_path):
+    # 0.2.3 told it to double-click "normally", which is what it had done: there was no way in
+    fn = section(COMMON, "function Test-AlwaysAdmin", "\n}\n") + "\n}\n"
+    me, builtin = "S-1-5-21-1-2-3-1001", "S-1-5-21-1-2-3-500"
+    script = tmp_path / "t.ps1"
+    guard = section(INSTALL, "$me = New-Object", "$absent")
+    read = guard[guard.index("$uac = "):guard.index("if (-not (Test-AlwaysAdmin")]  # as install.ps1 reads this PC
+    script.write_text("Set-StrictMode -Version 2.0; $ErrorActionPreference = 'Stop'\n" + fn + read + f"""
+$null = Test-AlwaysAdmin '{me}' $uac.EnableLUA $uac.FilterAdministratorToken
+Test-AlwaysAdmin '{me}' 1 $null
+Test-AlwaysAdmin '{me}' $null $null
+Test-AlwaysAdmin '{me}' 0 $null
+Test-AlwaysAdmin '{builtin}' 1 $null
+Test-AlwaysAdmin '{builtin}' 1 1
+""", encoding="utf-8")
+    done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+                          capture_output=True, text=True, timeout=60)
+    assert done.stdout.split() == ["False", "False", "True", "True", "False"], done.stdout + done.stderr
+    assert guard.index("Test-AlwaysAdmin $me") < guard.index("not with Run as administrator")
+
+
 def test_downloads_use_the_ca_list_that_came_in_the_zip():
     # a new PC's Windows root store fills in on demand, so the bundled Python couldn't verify the download sites
     ask = section(INSTALL, "# ---- 2a.", "function Show-Part")
@@ -454,3 +488,17 @@ async def test_ready_right_after_the_pc_boots(bus, monkeypatch) -> None:  # type
         monkeypatch.setattr(_time, "monotonic", lambda: 12.0)
         eng = LocalEngine(bus, ToolRegistry(), fake.url, FAST_MODEL, lambda: "S")
         assert await eng.ready()
+
+
+@pytest.mark.real_powershell
+@pytest.mark.skipif(shutil.which("powershell") is None, reason="needs Windows PowerShell")
+def test_an_install_inside_downloads_says_what_emptying_it_would_delete(tmp_path):
+    note = section(INSTALL, "# where Explorer's Extract All puts it", "if ($Root.Length -gt 150)")
+    script = tmp_path / "t.ps1"
+    script.write_text("function Say([string]$Text) { $script:said++ }\n$AppName = 'Tactwell'\n"
+                      "foreach ($Root in 'C:\\Users\\a\\Downloads\\zip\\tactwell', 'C:\\Users\\a\\Downloads', "
+                      "'C:\\Users\\a\\Tactwell', 'C:\\Users\\a\\My Downloads kept\\t') {\n$said = 0\n" + note + "\n$said }\n",
+                      encoding="utf-8")
+    done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+                          capture_output=True, text=True, timeout=60)
+    assert done.stdout.split() == ["1", "1", "0", "0"], done.stdout + done.stderr

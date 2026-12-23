@@ -79,7 +79,7 @@ class WhisperSTT:
             kwargs = {"device": self.device, "compute_type": self.compute_type}
             try:  # already downloaded: load it without asking huggingface.co anything
                 self._model = WhisperModel(self.model_name, local_files_only=True, **kwargs)
-            except Exception:  # noqa: BLE001 - not in the local cache yet: the one-time download (see PRIVACY.md)
+            except Exception:  # noqa: BLE001 - not in the local cache yet: the one-time download (see docs/PRIVACY.md)
                 self._model = WhisperModel(self.model_name, **kwargs)
         return self._model
 

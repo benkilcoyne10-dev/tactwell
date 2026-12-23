@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NAME } from "../brand";
 import type { Msg } from "../useBasil";
 
 /** What a screen reader hears when Basil answers: the whole reply, once, when it's finished. The chat bubble
@@ -9,7 +10,7 @@ export default function ReplyNews({ messages }: { messages: Msg[] }) {
   const last = [...messages].reverse().find((m) => m.role === "basil" && !m.streaming && m.text);
   return (
     <div className="sr-only" aria-live="polite">
-      {last && last.ts >= since && <p key={last.ts}>Basil: {last.text}</p>}
+      {last && last.ts >= since && <p key={last.ts}>{NAME}: {last.text}</p>}
     </div>
   );
 }

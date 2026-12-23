@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { post } from "../api";
 import { type FirstRunStep, type LocalFirst, type PacksState, firstRunSteps, hardwareLine, onlineRows, pickLine, restartLine, setupStep, togglePack } from "../packs";
 import PackSamples from "./PackSamples";
+import { modelSetup } from "./Sections";
 import { Card, TileHead } from "./Tile";
 import { toast } from "./Toasts";
 import { REFRESH_EVENT, useData } from "./useData";
@@ -76,6 +77,10 @@ export function LocalFirstPanel({ version }: { version: number }) {
     setFast(!!step?.working);
     if (was.current && finished) void run(); // the install or the download just ended: test what's there now
     was.current = !!step?.working;
+    if (r && modelSetup.asked) {
+      modelSetup.asked = false;
+      if (!r.at) void run();
+    }
   });
   if (!r || !step) return null;
   const online = onlineRows(r.online);
@@ -126,8 +131,8 @@ export function LocalFirstPanel({ version }: { version: number }) {
         ))}
       </ul>
       <p className="mt-3 text-[11.5px] leading-snug text-faint">
-        Claude is an optional upgrade for harder questions and photos. To add it, put ANTHROPIC_API_KEY in the .env
-        file and restart; then pick Claude under Systems.
+        Claude is an optional upgrade for harder questions and photos. To add it, paste a key in Settings, under
+        API key, on this PC; then pick Claude under Systems.
       </p>
     </div>
   );

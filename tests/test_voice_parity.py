@@ -19,7 +19,7 @@ SPOKEN = {
     "chains/": "chain_step_done", "checkin": "run_checkin", "confirmations/": "confirm_action",
     "coursework/mark": "coursework_mark", "documents/read": "search_documents",
     "feature-of-the-day/dismiss": "set_feature_budget", "focus": "focus", "focus/stop": "focus", "focus/park": "focus", "focus/window": "focus",
-    "forget": "forget", "fresh-start/": "fresh_start_mark", "glossary": "glossary_define", "gym/lifts": "log_set", "gym/log": "log_workout", "gym/log/": "log_workout",
+    "forget": "forget", "fresh-start/": "fresh_start_mark", "glossary": "glossary_define", "gym/lifts": "log_set", "gym/log": "log_workout", "gym/log/": "log_workout", "gym/plan/": "training_plan",
     "gym/sessions/": "note_gym_session", "habits": "habit_add", "habits/": "habit_log",
     "headsup/snooze": "snooze_heads_up", "health/export/apply": "import_health_file", "health/recovery": "health_summary",
     "house/facts/": "house_fact_set", "house/maintenance/": "home_maintenance", "house/manual": "house_manual",

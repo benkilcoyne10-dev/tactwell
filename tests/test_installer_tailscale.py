@@ -93,8 +93,8 @@ def test_uninstaller_says_tailscale_stays():
 
 
 def test_phone_guide_mentions_the_installer_offer():
-    assert "Install Tactwell.cmd" in text("PHONE.md") and "offers to install Tailscale" in text("PHONE.md")
-    assert "QR code" in text("PHONE.md") and "phone-pair" not in text("PHONE.md")
+    assert "Install Tactwell.cmd" in text("docs/PHONE.md") and "offers to install Tailscale" in text("docs/PHONE.md")
+    assert "QR code" in text("docs/PHONE.md") and "phone-pair" not in text("docs/PHONE.md")
 
 
 def _run_step(tmp_path, exe, state, want=True, winget=False):

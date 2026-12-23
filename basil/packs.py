@@ -56,8 +56,9 @@ PACKS: dict[str, dict[str, Any]] = {
     },
     "fitness": {
         "title": "Fitness",
-        "blurb": "Workouts logged by voice, with records, progress and a rest timer.",
+        "blurb": "Training plans, and workouts logged by voice with records, progress and a rest timer.",
         "includes": ["\"Bench 185 for 3 sets of 5\" is a logged workout",
+                     "A training plan by week that follows what you lift",
                      "Records and progress over time",
                      "Matched with a watch when one is connected"],
         "flags": ("BASIL_TRAINING_LOG",),

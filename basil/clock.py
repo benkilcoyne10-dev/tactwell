@@ -107,5 +107,5 @@ def container_time_zone_note(timezone: str, env: dict[str, str] | None = None,
         in_container = Path("/.dockerenv").exists() or bool(env.get("container"))
     if not in_container or timezone or env.get("TZ"):
         return ""
-    return ("No time zone is set in this container, so times are in UTC. Add BASIL_TIMEZONE to .env "
+    return ("No time zone is set in this container, so times are in UTC. Fill in the TIMEZONE line in .env "
             "(for example America/New_York) and run docker compose up -d --force-recreate.")

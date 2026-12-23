@@ -45,7 +45,12 @@ class DeviceKeys:
     def mint(self, name: str) -> dict[str, Any]:
         """A new key for one device: returned once (with "key"), kept only as a hash."""
         data = self._load()
-        if sum(1 for d in data.values() if not d.get("revoked")) >= MAX_DEVICES:
+        live = [i for i, d in data.items() if not d.get("revoked")]
+        # every press of "Connect a phone" makes a key, so the oldest one no phone ever used gives way
+        unused = [i for i in live if data[i].get("last_seen") == data[i].get("created")]
+        if len(live) >= MAX_DEVICES and unused:
+            del data[min(unused, key=lambda i: float(data[i].get("created") or 0))]
+        elif len(live) >= MAX_DEVICES:
             raise ValueError(f"{MAX_DEVICES} devices already have keys; revoke one first")
         key = PREFIX + secrets.token_urlsafe(32)
         dev_id = secrets.token_hex(4)

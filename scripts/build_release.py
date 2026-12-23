@@ -80,9 +80,9 @@ DASHBOARD_DIR = "hud"
 
 PY_TAG = "314"                                  # the Python the app is tested on
 APP_DIRS = [APP_MODULE, DASHBOARD_DIR + "/dist", "config", "data", "samples", "voices", "scripts", "beta", "LICENSES"]
-APP_FILES = ["pyproject.toml", ".env.example", "README.md", "start.ps1", "LICENSE", "NOTICE.md", "PRIVACY.md",
-             "SECURITY.md", "CHANGELOG.md", "ADDING-A-SERVICE.md",
-             "HOSTING.md", "PHONE.md", "LINUX.md"]
+APP_FILES = ["pyproject.toml", ".env.example", "README.md", "start.ps1", "LICENSE", "NOTICE.md", "docs/PRIVACY.md",
+             "SECURITY.md", "CHANGELOG.md", "docs/ADDING-A-SERVICE.md",
+             "docs/HOSTING.md", "docs/PHONE.md", "docs/LINUX.md"]
 SKIP_PARTS = {"__pycache__", ".git", ".venv", "node_modules", "tests", ".pytest_cache", ".mypy_cache", ".ruff_cache",
               "supertonic"}  # voices/supertonic is the user's own download (Open RAIL-M), never shipped
 SKIP_NAMES = {".env", ".DS_Store", "Thumbs.db",

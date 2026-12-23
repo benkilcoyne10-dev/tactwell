@@ -1,4 +1,4 @@
-"""Put Tactwell on your own weeny.cloud server. Read HOSTING.md first.
+"""Put Tactwell on your own weeny.cloud server. Read docs/HOSTING.md first.
 
     python scripts/weeny_deploy.py              makes the upload folder and lists it; sends nothing
     python scripts/weeny_deploy.py --push       uploads it (you must already have run weeny's login and create)
@@ -25,7 +25,7 @@ python3 -m venv .venv
 .venv/bin/pip install -e .
 """
 START = f"""set -e
-[ -n "$BASIL_API_TOKEN" ] || {{ echo "Set BASIL_API_TOKEN first (HOSTING.md, step 4)."; exit 1; }}
+[ -n "$BASIL_API_TOKEN" ] || {{ echo "Set BASIL_API_TOKEN first (docs/HOSTING.md, step 4)."; exit 1; }}
 export BASIL_DATA_DIR="$WEENY_DATA_DIR" BASIL_BEHIND_PROXY=1 HARDWARE_MODE=off
 exec .venv/bin/python -m basil serve --host 127.0.0.1 --port {PORT}
 """
@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         done = subprocess.run([npx, "--yes", "weeny-cloud", "push", folder, APP, "--build", "sh weeny-build.sh",
                                "--", "sh", "weeny-start.sh"], check=False)
         if done.returncode == 0:
-            print("Uploaded. Next: HOSTING.md, step 4.")
+            print("Uploaded. Next: docs/HOSTING.md, step 4.")
         return done.returncode
 
 

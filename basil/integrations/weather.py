@@ -283,7 +283,7 @@ class Weather:
 
     async def get(self) -> dict[str, Any]:
         if not self.enabled:
-            return {"available": False, "reason": "set BASIL_WEATHER_LAT and BASIL_WEATHER_LON"}
+            return {"available": False, "reason": "your town isn't set (the WEATHER_LAT and WEATHER_LON lines in .env)"}
         async with self._lock:
             if self._cache and time.time() - self._cache[0] < TTL_S:
                 return self._cache[1]

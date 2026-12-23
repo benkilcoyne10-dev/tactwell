@@ -53,6 +53,13 @@ _TIME_UNIT = r"(?:hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)"  # a bare "m" 
 _DURATION = re.compile(rf"(?<![\w.])\d+(?:\.\d+)?\s*{_TIME_UNIT}\b(?:\s*(?:and\s+)?\d+(?:\.\d+)?\s*{_TIME_UNIT}\b)*")
 _CLOCK = re.compile(r"(?<![\w:.])(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\w:])")
 _NAME = re.compile(r"[a-z]+(?:[-'][a-z]+)*")
+# sets that differ: "bench 185 for 5, 5, 4", "bench 5-5-4 at 185", "5, 5 and 4 on bench at 185"
+_LIST = r"(?P<list>\d{1,3}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*[-/]\s*|\s+)\d{1,3}){1,11})(?:\s*reps?)?"
+_LB = r"(?:\s*(?:lbs?|pounds?))?"
+_LIFT = r"(?P<ex>[a-z][a-z '-]*[a-z])"
+_UNEVEN = (re.compile(rf"^{_LIFT}\s*,?\s*(?:at\s+)?{_NUM}{_LB}\s*,?\s*(?:for|x)\s*{_LIST}$"),
+           re.compile(rf"^{_LIFT}\s*,?\s*(?:\d{{1,2}}\s*sets?\s*(?:of|,)?\s*|for\s+)?{_LIST}(?:\s*,?\s*(?:at|@|with)\s*{_NUM}{_LB})?$"),
+           re.compile(rf"^{_LIST}\s+(?:of|on)\s+(?:the\s+)?{_LIFT}(?:\s*,?\s*(?:at|@|with)\s*{_NUM}{_LB})?$"))
 _FILLER = frozenset("i did do done just a an the of for in at with on my today set sets rep reps and then held hold "
                     "holding log logged went to each this morning tonight x by times it was lb lbs pound pounds".split())
 # a bare count with no "reps" is only read for moves counted that way: "20 push-ups", never "bench 185"
@@ -66,6 +73,7 @@ def spell_to_digits(text: str) -> str:
     """'three sets of ten' -> '3 sets of 10'; 'twenty five' and 'twenty-five' -> '25'."""
     def number(match: re.Match[str]) -> str:
         return str(sum(ONES.get(w, 0) + TENS.get(w, 0) for w in re.split(r"[\s-]+", match.group(0))))
+    text = re.sub(rf"\b({'|'.join(ONES)})\s+(?=(?:{'|'.join(ONES)})\b)", r"\1, ", text)  # "five five four" is three counts
     return _NUMBER_RUN.sub(number, text)
 
 
@@ -92,6 +100,21 @@ def _strength(exercise: str, sets: int, reps: int, weight: float, raw: str) -> d
             "distance_m": None, "duration_s": None, "said": "", "raw": raw}
 
 
+def uneven_sets(text: str) -> dict[str, Any] | None:
+    """"bench 185 for 5, 5, 4" as an entry with ``reps_list`` ([5, 5, 4]; ``reps`` is the best of them). The weight is None
+    when none was said for a lift that has one: the caller asks, or knows it from a plan."""
+    raw = " ".join(str(text or "").split())
+    line = _LEAD.sub("", spell_to_digits(raw.lower()).strip(" .!?"))
+    line = _KG.sub(lambda m: f"{round(float(m.group(1)) * LB_PER_KG, 1):g}", _BODYWEIGHT.sub(" ", line))
+    match = next((m for rx in _UNEVEN if (m := rx.match(" ".join(line.split())))), None)
+    if match is None or any(w in CARDIO and w != "row" for w in match["ex"].split()):
+        return None
+    reps = [int(n) for n in re.findall(r"\d+", match["list"])]
+    name, said = match["ex"], next((g for g in match.groups() if g and re.fullmatch(r"\d+(?:\.\d+)?", g)), None)
+    weight = float(said) if said else 0.0 if _COUNTED.search(name) else None
+    return {**_strength(name, len(reps), max(reps), 0.0, raw), "weight_lb": weight, "reps_list": reps}
+
+
 def parse_workout(text: str) -> dict[str, Any] | None:
     """One spoken or typed line as an entry, or None when it can't be read (the caller asks; nothing is guessed).
 
@@ -113,6 +136,10 @@ def parse_workout(text: str) -> dict[str, Any] | None:
     known = parse_sets(re.sub(r"(\d)\s*reps?\b(?:\s+of\b)?", r"\1", line))
     if known:
         return _strength(known["exercise"], known["sets"], known["reps"], known["weight"], raw)
+
+    several = uneven_sets(line)
+    if several and several["weight_lb"] is not None:
+        return {**several, "raw": raw}
 
     words = re.findall(r"[a-z]+", line)
     verb = next((CARDIO[w] for w in words if w in CARDIO), "")
@@ -189,6 +216,8 @@ def describe(entry: dict[str, Any]) -> str:
     name = entry.get("exercise") or "workout"
     if entry.get("kind") == "strength":
         sets = entry.get("sets") or 1
+        if entry.get("reps_list"):
+            return f"{name} {', '.join(map(str, entry['reps_list']))}" + (f" @ {entry['weight_lb']:g} lb" if entry.get("weight_lb") else "")
         text = f"{name} {sets}x{entry['reps']}" if sets > 1 else f"{name} {entry['reps']} reps"
         return text + (f" @ {entry['weight_lb']:g} lb" if entry.get("weight_lb") else "")
     bits = [name]
@@ -379,7 +408,10 @@ class WorkoutLog:
                 return {"logged": False, "heard": heard,
                         "say": "The lift log isn't running, so that set wasn't saved."}
             try:
-                self.lifts.add_many(entry["exercise"], entry["sets"], entry["reps"], entry["weight_lb"])
+                if entry.get("reps_list"):
+                    self.lifts.add_each(entry["exercise"], entry["reps_list"], entry["weight_lb"])
+                else:
+                    self.lifts.add_many(entry["exercise"], entry["sets"], entry["reps"], entry["weight_lb"])
             except ValueError as exc:  # 40 sets, 900 reps: a misheard number
                 return {"logged": False, "heard": heard, "say": f'I heard "{heard}". Not logged: {exc}.'}
         else:
@@ -407,6 +439,9 @@ class WorkoutLog:
         lift = None if self.lifts is None else self.db.one(
             "SELECT created_at FROM lift_sets WHERE day=? AND garmin_activity_id IS NULL ORDER BY created_at DESC, "
             "id DESC LIMIT 1", (day,))
+        plan = getattr(self.drafts, "plan", None)  # sets of the person the user coaches are in their plan, not in the log
+        if plan is not None and plan.newest() > max(lift["created_at"] if lift else 0, row["logged_at"] if row else 0):
+            return {"removed": True, "say": plan.take_back()}
         if lift and (row is None or lift["created_at"] >= row["logged_at"]):
             gone = self.lifts.undo_last()
             return {"removed": True, "say": f"Removed one set: {gone['exercise']} {set_text(gone)}."}
