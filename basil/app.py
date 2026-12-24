@@ -1825,6 +1825,14 @@ class BasilApp:
 
         # "we have company": the shared screens show only time and weather, company lights on; the user's requests only
         self.guest = GuestMode(self.db, self.bus, self.clock, self.scenes)
+
+        from .cos.mission_modes import MissionModes
+
+        # Multi-Surface Mission Modes: off until the user turns it on. Lights, speaker policy, HUD and phone only.
+        self.mission_modes = MissionModes(
+            self.db, self.bus, self.clock, self.hardware.home, self.hardware.speakers,
+            notifier=self.notifier, google=self.google, meetingprep=self.meetingprep, focus=self.focus)
+        self.notifier.mission_modes = self.mission_modes
         from .cos.alone import Alone
         from .cos.closeness import Closeness, register_closeness_tools
         from .cos.pushes import Pushes
@@ -1881,6 +1889,7 @@ class BasilApp:
         self.selfcheck.netwatch = self.netwatch
         self.instant.extras.append(self.selfcheck.instant)  # "what's your status?"
         self.instant.extras.append(self.focus.instant)  # "focus for 45 minutes", "be quiet for an hour"
+        self.instant.extras.append(self.mission_modes.instant)  # "start workshop", "end mission"
         self.instant.extras.append(self.weather.instant)  # "what's the weather", "will it snow tomorrow"
         self.instant.extras.append(self.briefing.instant)  # "what's new since the brief?"
         from .cos.intercom import Intercom
@@ -2140,6 +2149,13 @@ class BasilApp:
                 curtained = await guest.answer(text, _guest_source.get())
                 if curtained:
                     return curtained
+            missions_on = getattr(self, "mission_modes", None)
+            if missions_on is not None:  # "start workshop", "end mission": only after the user turns Mission Modes on
+                from .cos.hold import REQUEST_SOURCE as _mission_source
+
+                mission_said = await missions_on.answer(text, _mission_source.get())
+                if mission_said:
+                    return mission_said
             wall = getattr(self, "wall", None)
             if wall is not None:  # "put the plan on the wall": the stations show it for five minutes (the user only)
                 from .cos.hold import REQUEST_SOURCE
@@ -3167,6 +3183,7 @@ class BasilApp:
             "needs_name": self.needs_name(),
             "assistant_name": assistant(),
             "pc_mic": self.mic is not None,  # this PC's own listener owns its mic: a HUD here stays off it
+            "mission_modes": self.mission_modes.status() if getattr(self, "mission_modes", None) else {"enabled": False},
         }
 
     async def status_report(self, unasked: bool = False) -> str:
@@ -3736,6 +3753,7 @@ class BasilApp:
             self._begin(self.lockincl.start)
             self._begin(self.habackup.start)
             self._begin(self.focus.start_loop)
+            self._begin(self.mission_modes.start_loop)
             if self.settings.review_time:
                 self._begin(self.review.start)
             if self.settings.reflect_time:
@@ -3924,6 +3942,7 @@ class BasilApp:
             except Exception:  # noqa: BLE001
                 log.exception("stopping %s failed", type(service).__name__)
         await self.focus.shutdown()
+        await self.mission_modes.shutdown()
         await self.spotify.stop()  # drops a wait for the phone's Spotify, brings dipped music back up
         for name in ("_startup_task", "_warm_glance_task", "_mix_task"):
             task = getattr(self, name, None)

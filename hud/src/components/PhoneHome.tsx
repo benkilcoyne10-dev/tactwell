@@ -9,6 +9,7 @@ import { currentWeather } from "../reviewToday";
 import type { Basil } from "../useBasil";
 import { useReach } from "../useReach";
 import { startTalk } from "../useTalk";
+import { MissionRemote } from "./MissionModes";
 import Icon from "./Icon";
 import Orb from "./Orb";
 import RadialMenu from "./RadialMenu";
@@ -61,6 +62,7 @@ export default function PhoneHome({ feed, basil, w, onTab, onChange, children }:
           : busy ? <p className="mt-2 text-[14px] text-dim">{busy}</p> : <div className="-mt-1 min-h-6">{feed && !feed.read?.facts?.length ? <p className="text-[14px] text-faint">Tap to talk</p> : <DayRead read={feed?.read} onTab={onTab} />}</div>}
       </div>
 
+      <MissionRemote basil={basil} />
       {children ?? <NextStep feed={feed} now={now} down={!!gone} onTab={onTab} onChange={onChange} />}
       <Capture basil={basil} down={!!gone || !basil.connected} />
       {SAFARI_TAB && <Suspense fallback={null}><IphoneHome /></Suspense>}

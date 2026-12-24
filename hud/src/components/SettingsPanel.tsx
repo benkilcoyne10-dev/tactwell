@@ -7,6 +7,7 @@ import { play } from "../sounds";
 import type { Basil } from "../useBasil";
 import { LocalFirstPanel, PacksSetting } from "./FirstRun";
 import SunriseLamp from "./SunriseLamp";
+import { MissionModesSetting } from "./MissionModes";
 import AssistantCard from "./AssistantCard";
 import { GuideSwitch } from "./Guide";
 import KeyCard from "./KeyCard";
@@ -72,6 +73,11 @@ export default function SettingsPanel({ basil }: { basil: Basil }) {
         <div className="py-3"><HouseCard /></div>
       </Group>
       <SunriseLamp version={basil.version} />
+      <Card className="p-5">
+        <TileHead icon="spark" hue="violet" title="Mission Modes" />
+        <p className="mt-1 text-[11.5px] text-faint">Off until you turn it on. Coordinates bulbs, the speakerphone, this HUD and the phone.</p>
+        <MissionModesSetting version={basil.version} />
+      </Card>
       <Optional />
       <Updates version={basil.version} />
       <Feedback version={basil.version} />
