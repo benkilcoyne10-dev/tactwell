@@ -6,6 +6,7 @@ import { transit } from "./motion";
 import { STATION, useBasil, type Basil } from "./useBasil";
 import Console from "./components/Console";
 import Confirmations from "./components/Confirmations";
+import Continuity from "./components/Continuity";
 import ReplyNews from "./components/ReplyNews";
 import SinceLeft from "./components/SinceLeft";
 import { WIDE_QUERY, sidePage, wideColumns } from "./wide";
@@ -592,6 +593,7 @@ export default function App() {
           <OfflineBanner basil={basil} quiet={tab === "Today" && !mobileChat} />
           <UpdateBanner version={basil.version} />
           <Confirmations basil={basil} />
+          <Continuity basil={basil} />
           <ReplyNews messages={basil.messages} />
           <SinceLeft onMore={() => { setTab("Today" as Tab); setMobileChat(false); }} />
           <Suspense><TwoMinuteTimer version={basil.version} /></Suspense>

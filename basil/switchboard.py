@@ -75,6 +75,21 @@ SERVER: dict[str, dict[str, Any]] = {
                      "what": "When your phone reads away, the lights and plugs listed for it go off, and you get one "
                              "private push if a door reads open. Coming home after dark turns the ones listed for "
                              "that on. Locks, the garage, the alarm and cameras are never touched."},
+    "continuity": {"label": "Walk-in continuity", "kind": "choice", "choices": ["off", "on"],
+                   "what": "Hand the current thread, notes and waiting approvals from your phone to the desk HUD, "
+                           "or take them back to your pocket. Off until you turn it on. Handoff never sends, "
+                           "spends, unlocks or deletes; a waiting yes still waits for you."},
+    "continuity_auto": {"label": "Continuity follows presence", "kind": "choice", "choices": ["off", "on"],
+                        "what": "When walk-in continuity is on, arriving home or sitting back down at the PC can "
+                                "hand off to the desk, and leaving or the PC going idle can switch to pocket mode. "
+                                "Off until you opt in."},
+    "continuity_scene": {"label": "Desk lighting scene", "kind": "choice",
+                         "choices": ["none", "focus", "work", "reading", "cozy", "evening"],
+                         "what": "Optional lights for a walk-in handoff. None leaves the bulbs alone. A scene only "
+                                 "sets lights in the desk room; it never touches locks, the garage or the alarm."},
+    "continuity_room": {"label": "Desk lighting room", "kind": "choice",
+                        "choices": ["living_room", "kitchen", "bedroom", "gym"],
+                        "what": "Which room's lights the desk scene uses, when you picked a scene."},
     "glow": {"label": "Light level", "kind": "number", "min": 5, "max": 100, "step": 5, "unit": "%",
              "what": "How bright a light comes on when nobody names a level: the soft warm glow."},
     "music_near": {"label": "Music speaker's room", "kind": "choice", "choices": list(MUSIC_NEAR),
@@ -205,6 +220,10 @@ class Switchboard:
             "door_open_alert": float(getattr(rules, "door_open_minutes", 10) or 0),
             "sensor_lights": "on" if getattr(getattr(self.app, "motion_lights", None), "enabled", True) else "off",
             "leave_arrive": "on" if getattr(getattr(self.app, "leave_arrive", None), "enabled", True) else "off",
+            "continuity": "on" if getattr(getattr(self.app, "continuity", None), "enabled", lambda: False)() else "off",
+            "continuity_auto": "on" if getattr(getattr(self.app, "continuity", None), "auto_opted", lambda: False)() else "off",
+            "continuity_scene": getattr(getattr(self.app, "continuity", None), "desk_scene", lambda: "none")(),
+            "continuity_room": getattr(getattr(self.app, "continuity", None), "desk_room", lambda: "living_room")(),
             "glow": float((self._glow() or {}).get("brightness_pct", 100)),
             "music_near": str(getattr(self.app.voice, "music_near", getattr(s, "music_near", "pc")) or "pc"),
             "morning_mix": "off" if _override(self.db, "morning_mix") == "off" else "on",

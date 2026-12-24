@@ -3134,6 +3134,28 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_get("/api/receipts", receipts_get)
     r.add_post("/api/receipts/{id}", receipt_answer)
 
+    # Walk-In Continuity (basil/cos/continuity.py): token required like every /api route.
+    # Tickets stay read-only pictures/sound; POST handoff is never ticket-open. Off until the user enables it.
+    async def continuity_get(request: web.Request) -> web.Response:
+        context = await basil.continuity.snapshot() if basil.continuity.enabled() else None
+        return _json(basil.continuity.status(context))
+
+    async def continuity_desk(request: web.Request) -> web.Response:
+        data = await _body(request)
+        how = str(data.get("how") or "tap")
+        out = await basil.continuity.to_desk(how=how, speak=data.get("speak") is not False)
+        return _json(out, 200 if out.get("ok") else 409)
+
+    async def continuity_phone(request: web.Request) -> web.Response:
+        data = await _body(request)
+        how = str(data.get("how") or "tap")
+        out = await basil.continuity.to_phone(how=how)
+        return _json(out, 200 if out.get("ok") else 409)
+
+    r.add_get("/api/continuity", continuity_get)
+    r.add_post("/api/continuity/desk", continuity_desk)
+    r.add_post("/api/continuity/phone", continuity_phone)
+
     # the welcome-home surprise (basil/cos/welcome.py): this PC only, so only someone at the desk sets it off
     async def welcome_here(request: web.Request) -> web.Response:
         """The HUD on this PC saw a touch or a key: The user's at the desk, so he's home."""

@@ -77,6 +77,7 @@ class Notifier:
         self.flight: Any = None  # flight legs from the calendar (quiet while flying), set by the app
         self.focus: Any = None  # a focus block the user started (cos/focus.py), set by the app
         self.light_show: Any = None  # light show 2 playing (cos/lightshow.py): nothing non-urgent is said, set by the app
+        self.continuity: Any = None  # pocket mode (cos/continuity.py): non-urgent desk speech waits, set by the app
         # Burst folding: non-urgent notices that would be spoken are gathered for ``fold_window_s`` after the
         # last one (never past ``fold_cap_s`` from the first). ``fold_min`` or more go out as one line; fewer go
         # out one by one as usual. 0 turns it off (the default here; the app turns it on).
@@ -122,6 +123,13 @@ class Notifier:
             return bool(self.light_show is not None and self.light_show.hushing())
         except Exception:  # noqa: BLE001
             log.debug("light show check failed", exc_info=True)
+            return False
+
+    def pocketed(self) -> bool:
+        try:  # Walk-In Continuity pocket mode: the user is on the phone, so the desk speaker stays quiet
+            return bool(self.continuity is not None and self.continuity.pocket())
+        except Exception:  # noqa: BLE001
+            log.debug("continuity pocket check failed", exc_info=True)
             return False
 
     def focusing(self) -> bool:
@@ -234,7 +242,8 @@ class Notifier:
                 self._learn(kind, text, item["id"])
             return item
         spoken = False
-        if speak and not manual and not held and not cooled:
+        pocketed = self.pocketed() and not urgent and not manual
+        if speak and not manual and not held and not cooled and not pocketed:
             token = URGENT.set(urgent)  # an urgent one plays on every station too
             try:
                 spoken = await self._say(text, room)

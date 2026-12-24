@@ -1821,6 +1821,11 @@ class BasilApp:
         self.scenes = Scenes(self.db, self.hardware.home, self.undo,
                              simulated=bool(getattr(self.hardware, "simulated", False)))
 
+        from .cos.continuity import Continuity
+
+        # Phone-to-desk continuity: off until the user turns it on. Moves context and attention only.
+        self.continuity = Continuity(self)
+
         from .cos.guest import GuestMode
 
         # "we have company": the shared screens show only time and weather, company lights on; the user's requests only
@@ -3167,6 +3172,8 @@ class BasilApp:
             "needs_name": self.needs_name(),
             "assistant_name": assistant(),
             "pc_mic": self.mic is not None,  # this PC's own listener owns its mic: a HUD here stays off it
+            "continuity": self.continuity.status() if getattr(self, "continuity", None) is not None else
+            {"enabled": False, "mode": ""},
         }
 
     async def status_report(self, unasked: bool = False) -> str:
@@ -3558,6 +3565,7 @@ class BasilApp:
         self._unsubs.extend(self.gym.presence.attach())
         self._unsubs.extend(self.motion_lights.attach())
         self._unsubs.extend(self.leave_arrive.attach())
+        self._unsubs.extend(self.continuity.attach())
         self._unsubs.extend(self.camera_memory.attach(self.bus))
         if self.mindmap.is_empty():
             seeded = await import_seed(self.mindmap, self.settings.mindmap_seed, self.profile,
@@ -3885,6 +3893,8 @@ class BasilApp:
             await self.notifier.stop_folding()
         except Exception:  # noqa: BLE001
             log.debug("flushing gathered notices on stop failed", exc_info=True)
+        if getattr(self, "continuity", None) is not None:
+            self.continuity.detach()
         for unsub in self._unsubs:
             unsub()
         self.rules.stop()

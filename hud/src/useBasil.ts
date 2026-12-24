@@ -363,7 +363,7 @@ export function useBasil() {
       }
       if (ev.topic.startsWith("brain.")) setTrace((t) => foldTrace(t, ev));
       // persona: the wit picker shows the new level at once; staff: the Team page and Cayenne's card follow the work
-      if (/^(automations|docsin|device|scene|confirmation|tasks|loops|gym|mcp|anomaly|autonomy|memory|skill|notification|checkin|briefing|reminder|mindmap|presence|inbox|freshstart|habits|curiosity|alert|review|health|focus|promise|persona|staff|twominute|flags|driving|discreet|pins|missions|weekplan|packages|packs|localfirst|aikey|senses)/.test(ev.topic)) {
+      if (/^(automations|docsin|device|scene|confirmation|tasks|loops|gym|mcp|anomaly|autonomy|memory|skill|notification|checkin|briefing|reminder|mindmap|presence|inbox|freshstart|habits|curiosity|alert|review|health|focus|promise|persona|staff|twominute|flags|driving|discreet|pins|missions|weekplan|packages|packs|localfirst|aikey|senses|continuity)/.test(ev.topic)) {
         bump();
       }
     },
