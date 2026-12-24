@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { api, post } from "../api";
-import { continuityOn, deskMode, handoffLabel, pocketCards, pocketMode, type ContinuityStatus } from "../continuity";
-import { onBasilsPc } from "../lib";
+import { continuityOn, deskMode, pocketCards, pocketMode, type ContinuityStatus } from "../continuity";
 import type { Basil } from "../useBasil";
 import { toast } from "./Toasts";
 
-const phoneScreen = () => typeof matchMedia === "function" && !matchMedia("(min-width: 1024px)").matches && !onBasilsPc();
+const phoneScreen = () => typeof matchMedia === "function" && !matchMedia("(min-width: 1024px)").matches;
 
 /** One-tap phone ↔ desk handoff. Hidden until the user turns Walk-in continuity on in Settings. */
 export default function Continuity({ basil }: { basil: Basil }) {
@@ -36,32 +35,21 @@ export default function Continuity({ basil }: { basil: Basil }) {
   };
 
   const cards = pocketCards(status?.context);
-  const showPocket = phone && pocketMode(status);
-  const showDesk = !phone && deskMode(status);
+  const showPocket = pocketMode(status);
+  const showDesk = deskMode(status);
 
   return (
     <section aria-label="Walk-in continuity" className="deck-card flex flex-col gap-3 p-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <p className="min-w-0 flex-1 text-[13px] text-dim">
           {status?.mode === "pocket" ? "Pocket mode: the desk speaker stays quiet for anything that can wait."
             : status?.mode === "desk" ? (status.catch_up || "Desk has the current thread.")
             : "Hand the current thread between your phone and the desk."}
         </p>
-        {phone ? (
-          <button className="btn h-10 px-4" onClick={() => void go("/api/continuity/desk")}>
-            {handoffLabel(true, status?.mode)}
-          </button>
-        ) : (
-          <button className="btn h-10 px-4" onClick={() => void go("/api/continuity/phone")}>
-            {handoffLabel(false, status?.mode)}
-          </button>
-        )}
-        {phone && status?.mode !== "pocket" && (
-          <button className="btn h-10 px-4" onClick={() => void go("/api/continuity/phone")}>Take to phone</button>
-        )}
-        {!phone && status?.mode !== "desk" && (
+        <div className="flex flex-wrap gap-2">
           <button className="btn h-10 px-4" onClick={() => void go("/api/continuity/desk")}>Hand off to desk</button>
-        )}
+          <button className="btn h-10 px-4" onClick={() => void go("/api/continuity/phone")}>Take to phone</button>
+        </div>
       </div>
       {showPocket && (
         <div className="flex flex-col gap-2" aria-label="Pocket context">
@@ -81,6 +69,9 @@ export default function Continuity({ basil }: { basil: Basil }) {
           {status.context.topic && <p className="text-[15px] leading-snug">{status.context.topic}</p>}
           {!!(status.context.notes ?? []).length && (
             <PocketList title="Notes" items={(status.context.notes ?? []).map((n) => n.title || "Note")} />
+          )}
+          {!!cards.tasks.length && phone && (
+            <PocketList title="Checklist" items={cards.tasks.map((t) => t.title || "Task")} />
           )}
           {!!cards.pending.length && (
             <PocketList title="Waiting for your yes" items={cards.pending.map((p) => p.description || "Approval")} />

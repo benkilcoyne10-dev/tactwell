@@ -6,7 +6,6 @@ import { transit } from "./motion";
 import { STATION, useBasil, type Basil } from "./useBasil";
 import Console from "./components/Console";
 import Confirmations from "./components/Confirmations";
-import Continuity from "./components/Continuity";
 import ReplyNews from "./components/ReplyNews";
 import SinceLeft from "./components/SinceLeft";
 import { WIDE_QUERY, sidePage, wideColumns } from "./wide";
@@ -58,6 +57,7 @@ import { usePhoneTyping } from "./usePhoneTyping";
 // rarely on screen: loaded after first paint so the entry bundle stays inside its budget
 // only attaches touch listeners, so it can arrive after the first paint (keeps the entry inside its budget)
 const TwoMinuteTimer = lazy(() => import("./components/TwoMinute"));
+const Continuity = lazy(() => import("./components/Continuity"));
 const PullToRefresh = lazy(() => import("./components/PullToRefresh"));
 const PinMenu = lazy(() => import("./components/Pins"));
 const KeyboardHelp = lazy(() => import("./components/KeyboardHelp"));
@@ -593,7 +593,7 @@ export default function App() {
           <OfflineBanner basil={basil} quiet={tab === "Today" && !mobileChat} />
           <UpdateBanner version={basil.version} />
           <Confirmations basil={basil} />
-          <Continuity basil={basil} />
+          <Suspense fallback={null}><Continuity basil={basil} /></Suspense>
           <ReplyNews messages={basil.messages} />
           <SinceLeft onMore={() => { setTab("Today" as Tab); setMobileChat(false); }} />
           <Suspense><TwoMinuteTimer version={basil.version} /></Suspense>

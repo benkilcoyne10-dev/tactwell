@@ -22,6 +22,6 @@ test("pocket cards keep checklist, loops and pending approvals at the top", () =
 
 test("handoff labels name the one-tap action for phone and desk", () => {
   assert.equal(handoffLabel(true, ""), "Hand off to desk");
-  assert.equal(handoffLabel(false, "desk"), "At the desk");
-  assert.equal(handoffLabel(false, ""), "Take to phone");
+  assert.equal(handoffLabel(false, "desk"), "Take to phone");
+  assert.equal(handoffLabel(false, ""), "Hand off to desk");
 });

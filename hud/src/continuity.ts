@@ -44,6 +44,6 @@ export function pocketCards(context: ContinuityContext | null | undefined): {
 }
 
 export function handoffLabel(phone: boolean, mode: string | undefined): string {
-  if (phone) return mode === "pocket" ? "On your phone" : "Hand off to desk";
-  return mode === "desk" ? "At the desk" : "Take to phone";
+  if (phone) return mode === "pocket" ? "Take to phone" : "Hand off to desk";
+  return mode === "desk" ? "Take to phone" : "Hand off to desk";
 }
