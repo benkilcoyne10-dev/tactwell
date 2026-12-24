@@ -30,6 +30,7 @@ const Debrief = lazy(() => import("./components/Debrief"));
 const CommandPalette = lazy(() => import("./components/CommandPalette")); // Ctrl+K: mounted just after first paint
 import Toasts from "./components/Toasts";
 import GuestCurtain, { GuestButton } from "./components/GuestCurtain";
+const MissionChip = lazy(() => import("./components/MissionModes").then((m) => ({ default: m.MissionChip })));
 import { openBrainDump } from "./braindump";
 import Boot from "./components/Boot";
 const NamePrompt = lazy(() => import("./components/NamePrompt")); // first run only
@@ -563,6 +564,7 @@ export default function App() {
                 <Icon name="speaker" size={13} /> Discreet
               </button>
             )}
+            <Suspense fallback={null}><MissionChip basil={basil} /></Suspense>
             {driving.data?.active && (
               <button className="chip chip-glow py-1" title="Driving mode: short, spoken answers. Tap to end it."
                 onClick={async () => { await post("/api/driving", { on: false }); await driving.reload(); }}>

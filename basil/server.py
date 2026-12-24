@@ -1170,6 +1170,46 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_get("/api/guest", guest_get)
     r.add_post("/api/guest", guest_post)
 
+    async def mission_modes_get(request: web.Request) -> web.Response:
+        return _json(basil.mission_modes.status())
+
+    async def mission_modes_post(request: web.Request) -> web.Response:
+        """HUD, phone and chat surfaces: enable, start, switch, pause, extend, note, exit, undo."""
+        body = await _body(request)
+        action = str(body.get("action") or "").strip().lower()
+        source = "hud"
+        mm = basil.mission_modes
+        try:
+            if action in ("enable", "on") or body.get("enabled") is True:
+                return _json(await mm.set_enabled(True, source))
+            if action in ("disable", "off") or body.get("enabled") is False:
+                return _json(await mm.set_enabled(False, source))
+            if action in ("start", "switch"):
+                return _json(await mm.start(str(body.get("id") or ""), source, body.get("minutes"),
+                                            str(body.get("task") or "")))
+            if action in ("exit", "stop", "end"):
+                return _json(await mm.exit(source))
+            if action == "undo":
+                return _json(await mm.undo(source))
+            if action == "pause":
+                return _json(await mm.pause(source))
+            if action == "resume":
+                return _json(await mm.resume(source))
+            if action == "extend":
+                return _json(await mm.extend(source, int(body.get("minutes") or 10)))
+            if action == "note":
+                return _json(await mm.note(str(body.get("text") or ""), source))
+            if action == "config":
+                return _json(await mm.configure(str(body.get("id") or ""), body.get("minutes"), source))
+        except PermissionError as exc:
+            return _error(str(exc), 403)
+        except (TypeError, ValueError) as exc:
+            return _error(str(exc), 400)
+        return _error("action must be enable, disable, start, switch, exit, undo, pause, resume, extend, note or config")
+
+    r.add_get("/api/mission-modes", mission_modes_get)
+    r.add_post("/api/mission-modes", mission_modes_post)
+
     async def stations_get(request: web.Request) -> web.Response:
         """Stations Basil knows about; `?station=` is this tablet's heartbeat."""
         from .voice.stations import clean_name

@@ -76,6 +76,7 @@ class Notifier:
         self.insights: Any = None  # confirmed patterns (training window), set by the app
         self.flight: Any = None  # flight legs from the calendar (quiet while flying), set by the app
         self.focus: Any = None  # a focus block the user started (cos/focus.py), set by the app
+        self.mission_modes: Any = None  # a multi-surface mission (cos/mission_modes.py), set by the app
         self.light_show: Any = None  # light show 2 playing (cos/lightshow.py): nothing non-urgent is said, set by the app
         # Burst folding: non-urgent notices that would be spoken are gathered for ``fold_window_s`` after the
         # last one (never past ``fold_cap_s`` from the first). ``fold_min`` or more go out as one line; fewer go
@@ -101,7 +102,29 @@ class Notifier:
     def quiet(self) -> bool:
         if in_quiet_hours(self.clock.now(), self.quiet_start, self.quiet_end):
             return True
-        return self.flying() or self.training() or self.focusing() or self.showing() or self.sleeping()
+        return (self.flying() or self.training() or self.focusing() or self.showing() or self.sleeping()
+                or self.mission_hushing())
+
+    def mission_hushing(self) -> bool:
+        try:  # a mission the user started: workshop/sprint hush the speakerphone; decompress pauses work notices
+            return bool(self.mission_modes is not None and self.mission_modes.hushing())
+        except Exception:  # noqa: BLE001
+            log.debug("mission-modes hush check failed", exc_info=True)
+            return False
+
+    def mission_holds(self, kind: str, urgent: bool, text: str) -> bool:
+        try:
+            return bool(self.mission_modes is not None and self.mission_modes.holds(kind, urgent, text))
+        except Exception:  # noqa: BLE001
+            log.debug("mission-modes hold check failed", exc_info=True)
+            return False
+
+    def mission_pauses_phone(self, kind: str, urgent: bool) -> bool:
+        try:
+            return bool(self.mission_modes is not None and self.mission_modes.pauses_phone(kind, urgent))
+        except Exception:  # noqa: BLE001
+            log.debug("mission-modes phone pause check failed", exc_info=True)
+            return False
 
     def sleeping(self) -> bool:
         try:  # an early night or a late morning: the house is asleep outside quiet hours too
@@ -199,7 +222,9 @@ class Notifier:
                 await self.flight.refresh()
             except Exception:  # noqa: BLE001
                 log.debug("flight refresh failed", exc_info=True)
-        held = self.quiet() and not urgent
+        held = (self.quiet() or self.mission_holds(kind, urgent, text)) and not urgent
+        if not manual and self.mission_pauses_phone(kind, urgent):
+            push = False
         cooled = False
         if self.cooldowns is not None and speak and not manual and not held and not urgent:
             try:  # a kind the user keeps marking "not useful" waits longer between raises

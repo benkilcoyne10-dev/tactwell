@@ -41,6 +41,7 @@ import { toast } from "./Toasts";
 import Sparkline, { useTrends, type Trends } from "./Sparkline";
 import RadialMenu, { FocusChip, type FocusState } from "./RadialMenu";
 import FocusTunnel from "./FocusTunnel";
+import { MissionHud, MissionLauncher, MissionRemote } from "./MissionModes";
 import NearView from "./NearView";
 import { useFlags } from "./FlagSwitch";
 // shown only while a step-by-step chain is running: loaded after first paint
@@ -821,6 +822,7 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
   const trends = useTrends(basil.version);
   // the focus tunnel: while a block runs, Today is just the step, the ring and "park a thought"
   const focus = useData<FocusState & { parked?: number }>("/api/focus", basil.version, 30000);
+  const mission = useData<{ enabled: boolean; active: boolean }>("/api/mission-modes", basil.version, 8000);
   const [showAll, setShowAll] = useState<string | null>(null); // the block's start the user chose "show everything" for
   const flags = useFlags(basil.version);
   // At rest Today is the clock and one line. A big screen (the tablet, the desktop, the monitor) keeps everything
@@ -846,6 +848,16 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
       </div>
     );
   }
+  const phoneNow = typeof matchMedia === "function" && !matchMedia(BIG_QUERY).matches && !STATION;
+  if (mission.data?.enabled && mission.data.active) {
+    return (
+      <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
+        <CardBoundary name="MissionHud">
+          {phoneNow ? <MissionRemote basil={basil} /> : <MissionHud basil={basil} />}
+        </CardBoundary>
+      </div>
+    );
+  }
   const go = (t: string) => { if (t !== "Today") onTab(t); };
   // overwhelm mode with a single next thing: that card and a travel day only. Active with nothing to single out
   // (all caught up), the day shows as usual instead of an empty screen.
@@ -862,6 +874,7 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
       {/* first run only: pick the packs, then check the model on this PC. Above the rest view so a new
           install sees it; it draws nothing once a pick is saved, so Today at rest stays the clock and one line */}
       {own("FirstRun", FirstRunCard, basil.version)}
+      <CardBoundary name="MissionLauncher"><MissionLauncher basil={basil} phone={phone} /></CardBoundary>
       {/* what is finished for the user; nothing finished draws nothing, so Today at rest stays the clock and one line. Mail
           and calendar in words: never on the living-room tablet */}
       {!STATION && <CardBoundary name="Handled"><Suspense fallback={null}><HandledCard version={basil.version} own={!phone} /></Suspense></CardBoundary>}

@@ -335,6 +335,8 @@ export function useBasil() {
         if (STATION) window.dispatchEvent(new CustomEvent("basil:wallscreen", { detail: d }));
       } else if (ev.topic === "guest.changed") {
         window.dispatchEvent(new Event("basil:guest")); // the curtain goes up or down at once (GuestCurtain)
+      } else if (ev.topic === "mission.changed" || ev.topic === "mission.speak") {
+        window.dispatchEvent(new Event("basil:mission"));
       } else if (ev.topic === "hud.navigate") {
         // "Basil, show me the plan": only the screen that asked moves (never on a guess)
         if (d.client && String(d.client) === CLIENT_ID && d.tab) {
@@ -363,7 +365,7 @@ export function useBasil() {
       }
       if (ev.topic.startsWith("brain.")) setTrace((t) => foldTrace(t, ev));
       // persona: the wit picker shows the new level at once; staff: the Team page and Cayenne's card follow the work
-      if (/^(automations|docsin|device|scene|confirmation|tasks|loops|gym|mcp|anomaly|autonomy|memory|skill|notification|checkin|briefing|reminder|mindmap|presence|inbox|freshstart|habits|curiosity|alert|review|health|focus|promise|persona|staff|twominute|flags|driving|discreet|pins|missions|weekplan|packages|packs|localfirst|aikey|senses)/.test(ev.topic)) {
+      if (/^(automations|docsin|device|scene|confirmation|tasks|loops|gym|mcp|anomaly|autonomy|memory|skill|notification|checkin|briefing|reminder|mindmap|presence|inbox|freshstart|habits|curiosity|alert|review|health|focus|promise|persona|staff|twominute|flags|driving|discreet|pins|missions|mission|weekplan|packages|packs|localfirst|aikey|senses)/.test(ev.topic)) {
         bump();
       }
     },
