@@ -4,6 +4,7 @@ import type { Basil } from "../useBasil";
 import HomeMap from "./HomeMap";
 import Protocols from "./Protocols";
 import LightShows from "./LightShows";
+import RoomPulse from "./RoomPulse";
 import { photoUrl } from "./homePhotos";
 import Icon from "./Icon";
 import { useAction, useData } from "./useData";
@@ -111,6 +112,7 @@ export default function Floorplan({ basil }: { basil: Basil }) {
 
       <Protocols basil={basil} />
       <LightShows />
+      <RoomPulse version={basil.version} />
       <HomeMap basil={basil} />
 
       {/* rooms */}

@@ -2175,6 +2175,22 @@ def create_app(basil: BasilApp) -> web.Application:
         except (HouseOffline, PermissionError) as exc:
             return _error(str(exc), 502)
 
+    async def room_pulse_get(request: web.Request) -> web.Response:
+        return _json(await basil.roompulse.status())
+
+    async def room_pulse_set(request: web.Request) -> web.Response:
+        try:
+            return _json(await basil.roompulse.save(await _body(request)))
+        except (ValueError, TypeError, PermissionError) as exc:
+            return _error(str(exc))
+
+    async def room_pulse_preview(request: web.Request) -> web.Response:
+        data = await _body(request)
+        try:
+            return _json(await basil.roompulse.preview(str(data.get("cue") or "")))
+        except (ValueError, TypeError, PermissionError) as exc:
+            return _error(str(exc))
+
     async def wake_light_get(request: web.Request) -> web.Response:
         return _json({**basil.wakelight.status(), "choices": await basil.wakelight.choices()})
 
@@ -2416,6 +2432,9 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/sunrise-lamp", sunrise_set)
     r.add_get("/api/wake-light", wake_light_get)
     r.add_post("/api/wake-light", wake_light_set)
+    r.add_get("/api/room-pulse", room_pulse_get)
+    r.add_post("/api/room-pulse", room_pulse_set)
+    r.add_post("/api/room-pulse/preview", room_pulse_preview)
     r.add_get("/api/errors", log_errors)
     r.add_get("/api/roadmap", roadmap_get)
     r.add_post("/api/roadmap/star", roadmap_star)
