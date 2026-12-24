@@ -102,6 +102,20 @@ SERVER: dict[str, dict[str, Any]] = {
                           "0 means no cap."},
     "paid_background": {"label": "Paid background jobs", "kind": "choice", "choices": ["off", "on"],
                         "what": ""},  # written by page(), with today's cap in it
+    "proactive_low_recovery": {"label": "Low recovery and a packed day", "kind": "choice", "choices": ["off", "on"],
+                               "what": "When recovery or sleep is low and today's calendar is packed, offer to scale "
+                                       "back today's training or start wind-down lighting early. Off until you turn "
+                                       "it on. It only offers; nothing happens until you say yes."},
+    "proactive_late_meetings": {"label": "Late meetings near bedtime", "kind": "choice", "choices": ["off", "on"],
+                                "what": "When back-to-back meetings run late into the evening near bedtime, offer to "
+                                        "shift non-urgent evening tasks to tomorrow and ease the lights into a gentler "
+                                        "wind-down. Off until you turn it on. It only offers; nothing happens until "
+                                        "you say yes."},
+    "proactive_high_strain": {"label": "Heavy training before an early morning", "kind": "choice",
+                              "choices": ["off", "on"],
+                              "what": "When a heavy workout is logged and tomorrow has an early first calendar event, "
+                                      "offer an earlier wind-down lighting cue and a morning buffer reminder. Off until "
+                                      "you turn it on. It only offers; nothing happens until you say yes."},
 }
 
 DEVICE: list[dict[str, Any]] = [
@@ -212,7 +226,16 @@ class Switchboard:
             "confirm_device_state": "on" if _override(self.db, "confirm_device_state") == "on" else "off",
             "spend_cap": float(getattr(s, "daily_budget_usd", 0) or 0),
             "paid_background": "off" if paid.state(self.db) == "off" else "on",
+            **self._proactive_values(),
         }
+
+    def _proactive_values(self) -> dict[str, str]:
+        rules = getattr(self.app, "proactive_rules", None)
+        if rules is not None:
+            return rules.switches()
+        from .cos.proactive_rules import PREFIX, RULES
+        return {r.switch: ("on" if (self.db.get_setting(PREFIX + r.switch, "off") or "off") == "on" else "off")
+                for r in RULES}
 
     def _glow(self) -> dict[str, Any] | None:
         """The entity map's light_default, where the house adapter reads it. None in the simulator."""
@@ -223,9 +246,10 @@ class Switchboard:
         vals = self.values()
         server = []
         for key, spec in SERVER.items():
+            saved_here = key in ("wit", "voice_speed", "proactive_low_recovery", "proactive_late_meetings",
+                                 "proactive_high_strain") or _override(self.db, key) is not None
             row = {"key": key, **spec, "value": vals[key],
-                   "where": "Basil's settings table" if key in ("wit", "voice_speed") or _override(self.db, key) is not None
-                   else "default (.env) until you change it"}
+                   "where": "Basil's settings table" if saved_here else "default (.env) until you change it"}
             if key == "paid_background":
                 row["what"] = paid_words(vals["spend_cap"])
             if key == "autonomy":
@@ -278,6 +302,14 @@ class Switchboard:
             self.db.set_setting(paid.KEY, v)
         elif key == "voice_speed":  # where it always lived (voice.speed), applied to the voice at once
             voice_speed.set_speed(self.db, getattr(self.app, "tts", None), v)
+        elif key in ("proactive_low_recovery", "proactive_late_meetings", "proactive_high_strain"):
+            from .cos.proactive_rules import PREFIX as PROACTIVE
+            from .cos.proactive_rules import RULE_BY_SWITCH
+            rules = getattr(self.app, "proactive_rules", None)
+            if rules is not None:
+                rules.set_enabled(RULE_BY_SWITCH[key].id, v == "on")
+            else:
+                self.db.set_setting(PROACTIVE + key, v)
         else:
             self.db.set_setting(PREFIX + key, json.dumps(v))
         self._apply(key, v)
@@ -291,8 +323,9 @@ class Switchboard:
             self._use_voice(str(voice.get("id", "")))
             applied.append("cloud_voice")
         for key in SERVER:
-            if key in ("wit", "voice_speed", "paid_background"):  # these live in their own rows, read where they're used
-                continue
+            if key in ("wit", "voice_speed", "paid_background",
+                       "proactive_low_recovery", "proactive_late_meetings", "proactive_high_strain"):
+                continue  # these live in their own rows, read where they're used
             saved = _override(self.db, key)
             if saved is None:
                 continue
@@ -314,7 +347,8 @@ class Switchboard:
             app.voice.night_volume = float(v)
         elif key == "quiet_hours":
             s.quiet_start, s.quiet_end = v["start"], v["end"]
-            for part in (getattr(app, "notifier", None), getattr(app, "station_health", None)):
+            for part in (getattr(app, "notifier", None), getattr(app, "station_health", None),
+                         getattr(app, "proactive_rules", None)):
                 if part is not None:
                     part.quiet_start, part.quiet_end = v["start"], v["end"]
         elif key == "autonomy":
@@ -347,3 +381,5 @@ class Switchboard:
             s.daily_budget_usd = float(v)
         elif key == "music_near":
             s.music_near = app.voice.music_near = str(v)
+        elif key in ("proactive_low_recovery", "proactive_late_meetings", "proactive_high_strain"):
+            pass  # saved and applied in set(); the rules read the row on the next tick

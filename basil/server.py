@@ -2184,6 +2184,35 @@ def create_app(basil: BasilApp) -> web.Application:
         except (ValueError, TypeError, PermissionError) as exc:
             return _error(str(exc))
 
+    async def proactive_get(request: web.Request) -> web.Response:
+        """Cross-domain proactive rules: which are on, and today's waiting offers."""
+        await basil.proactive_rules.tick(speak=False)
+        return _json(basil.proactive_rules.page())
+
+    async def proactive_set(request: web.Request) -> web.Response:
+        data = await _body(request)
+        try:
+            if "id" in data and "on" in data:
+                return _json(basil.proactive_rules.set_enabled(str(data.get("id", "")), bool(data.get("on"))))
+            raise ValueError("send {\"id\": a rule id, \"on\": true or false}")
+        except ValueError as exc:
+            return _error(str(exc))
+
+    async def proactive_accept(request: web.Request) -> web.Response:
+        data = await _body(request)
+        try:
+            return _json(await basil.proactive_rules.accept(
+                str(data.get("id", "")), str(data.get("choice", "")), yes=data.get("yes") is True))
+        except (ValueError, PermissionError) as exc:
+            return _error(str(exc))
+
+    async def proactive_dismiss(request: web.Request) -> web.Response:
+        data = await _body(request)
+        try:
+            return _json(await basil.proactive_rules.dismiss(str(data.get("id", ""))))
+        except ValueError as exc:
+            return _error(str(exc))
+
     async def rewind_strip(request: web.Request) -> web.Response:
         return _json({"days": basil.rewind.strip(int(request.query.get("days", 14)))})
 
@@ -2416,6 +2445,10 @@ def create_app(basil: BasilApp) -> web.Application:
     r.add_post("/api/sunrise-lamp", sunrise_set)
     r.add_get("/api/wake-light", wake_light_get)
     r.add_post("/api/wake-light", wake_light_set)
+    r.add_get("/api/proactive-rules", proactive_get)
+    r.add_post("/api/proactive-rules", proactive_set)
+    r.add_post("/api/proactive-rules/accept", proactive_accept)
+    r.add_post("/api/proactive-rules/dismiss", proactive_dismiss)
     r.add_get("/api/errors", log_errors)
     r.add_get("/api/roadmap", roadmap_get)
     r.add_post("/api/roadmap/star", roadmap_star)

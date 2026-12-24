@@ -178,6 +178,11 @@ and announcements nobody asked for play only there for 20 minutes, then on every
 * `headsup.py`: the morning and evening heads-up lines (weather, recovery, what arrives
   tomorrow). Every proactive line must carry something the user can't easily see himself;
   `tests/test_not_naggy.py` pins that.
+* `proactive_rules.py`: cross-domain offers that combine health, calendar, tasks, training
+  and lighting. Every rule is off until the user turns it on in Settings. A rule explains
+  itself in one sentence and only offers; accepting needs an explicit yes, and even then
+  nothing is sent, spent, unlocked or deleted. Quiet hours hold the spoken line, and each
+  rule fires at most once a day. `/api/proactive-rules`, HUD Today.
 * `packages.py`: reads shipping emails by rules (no model call), keeps one row per
   package with its status and a late flag, and rescans every 30 minutes. It serves
   `/api/packages`, the `arriving` list on `/api/today`, and the `packages` and
