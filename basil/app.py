@@ -1585,6 +1585,12 @@ class BasilApp:
                                flags=self.flags, sign=lambda: self.settings.display_name)
         self.briefing.__dict__.setdefault("extra_facts", {})["handled_for_you"] = self.handled.brief_fact
         register_handled_tools(self.registry, self.handled)
+        from .cos.roompulse import RoomPulse
+
+        # Room Pulse: off until the user turns it on; lights only, each cue restores the bulb's snapshot
+        self.roompulse = RoomPulse(self.db, self.clock, self.hardware.home, self.bus, google=self.google,
+                                   focus=self.focus, confirmations=self.confirmations, handled=self.handled,
+                                   quiet_start=self.settings.quiet_start, quiet_end=self.settings.quiet_end)
         from .cos.people import People, register_people_tools
 
         self.people = People(self.db, self.clock, seed=SAMPLE_PEOPLE if self.settings.sample_data else ())  # birthdays, gift ideas, last talked; nudges only if asked
@@ -3551,6 +3557,7 @@ class BasilApp:
             await self._start_ha_mcp()
         self.gym.attach()
         self.wakelight.attach()  # motion for the wake light when senses is off, whether or not it is on
+        self.roompulse.attach()  # reminder whispers; does nothing while Room Pulse is off
         rooms = getattr(self.hardware.home, "map", None) or {}
         gym_map = rooms.get("rooms", {}).get(self.settings.gym_room) or {}
         self.gym.presence.door = str(gym_map.get("door") or "")
@@ -3660,6 +3667,7 @@ class BasilApp:
                 self._begin(self.presence.start)
             self._begin(self.wake.start)
             self._begin(self.wakelight.start)  # looks every 30 s; does nothing while the setting is off
+            self._begin(self.roompulse.start)  # looks every 15 s; does nothing while the setting is off
             if self.settings.fresh_start_time:
                 self._begin(self.daily_move.start)
             self._begin(self.inbox.start)
@@ -3911,7 +3919,7 @@ class BasilApp:
         except Exception:  # noqa: BLE001
             log.exception("watchdog stop failed")
         for service in (self.reminders, self.skills, self.gym, self.briefing, self.checkins, self.scout, self.presence,
-                        self.wake, self.wakelight, self.vision, self.daily_move, self.inbox, self.curiosity, self.bridge, self.vitals, self.review,
+                        self.wake, self.wakelight, self.roompulse, self.vision, self.daily_move, self.inbox, self.curiosity, self.bridge, self.vitals, self.review,
                         self.mindmap_updater, self.headsup, self.rewind, self.backups, self.packages, self.flight,
                         self.utilities, self.utilitybills, self.subscriptions, self.vahub, self.taxdocs, self.usps, self.lockpin, self.lockincl, self.habackup, self.awaiting, self.selfcheck,
                         self.station_health, self.power, self.screens, self.milestones, self.leaveby, self.travelcard, self.staff,
