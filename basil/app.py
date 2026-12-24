@@ -1301,6 +1301,13 @@ class BasilApp:
                                    away=lambda: getattr(getattr(self, "presence", None), "state", "") == "away",
                                    senses=lambda: getattr(self, "senses", None))
         register_wake_light_tools(self.registry, self.wakelight)
+        from .cos.proactive_rules import ProactiveRules
+
+        # cross-domain offers: every rule stays off until the user turns it on; a tick only offers
+        self.proactive_rules = ProactiveRules(
+            self.db, self.clock, google=self.google, health=self.health, board=self.board,
+            home=self.hardware.home, training=None, reminders=self.reminders, notifier=self.notifier,
+            bus=self.bus, quiet_start=self.settings.quiet_start, quiet_end=self.settings.quiet_end)
         from .cos.unsubscribe import register_newsletter_tools
 
         register_newsletter_tools(self.registry, self.newsletters)
@@ -1336,6 +1343,8 @@ class BasilApp:
         # a plan by week from a goal, with the next session taken from what was lifted; same switch as the voice log
         self.training_plan = self.workout_drafts.plan = TrainingPlan(self.db, self.clock, self.workout_drafts.on)
         register_plan_tools(self.registry, self.training_plan)
+        if getattr(self, "proactive_rules", None) is not None:
+            self.proactive_rules.training = self.training_plan
         self.briefing.training = self.workout_log  # the morning brief says what he trained yesterday
         from .cos.strengthtargets import StrengthTargets, register_strength_target_tools
 
@@ -3660,6 +3669,7 @@ class BasilApp:
                 self._begin(self.presence.start)
             self._begin(self.wake.start)
             self._begin(self.wakelight.start)  # looks every 30 s; does nothing while the setting is off
+            self._begin(self.proactive_rules.start)  # does nothing while every rule is off
             if self.settings.fresh_start_time:
                 self._begin(self.daily_move.start)
             self._begin(self.inbox.start)
@@ -3917,7 +3927,8 @@ class BasilApp:
                         self.station_health, self.power, self.screens, self.milestones, self.leaveby, self.travelcard, self.staff,
                         self.pricewatch, self.pagewatch, self.missionteams, self.programradar, self.namegrowth, self.nightshift, self.flightwatch, self.conditional,
                         self.bluetooth, self.garmin_sync, self.receipts, self.netwatch, self.claude_watch, self.surround,
-                        self.localeval, self.jobradar, self.skillwriter, self.silent, self.handled):
+                        self.localeval, self.jobradar, self.skillwriter, self.silent, self.handled,
+                        self.proactive_rules):
             try:
                 if service is not None:
                     await service.stop()

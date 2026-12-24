@@ -27,7 +27,7 @@ PROACTIVE = ["cos/headsup.py", "cos/inactivity.py", "cos/first_arrival.py", "cos
              "cos/checkins.py", "cos/bond.py", "cos/fresh_start.py", "cos/rewind.py", "cos/review.py",
              "presence.py", "autonomy/rules.py", "autonomy/reactor.py", "autonomy/escalate.py", "protocols.py",
              "tools/briefing.py", "app.py", "lockpin.py", "lockinclusion.py", "cos/bedtime.py", "cos/morningplan.py",
-             "habackup.py"]
+             "habackup.py", "cos/proactive_rules.py"]
 NAGGING = re.compile(r"\b(pack and|charge (everything|your)|don'?t forget|remember to|make sure (you|to)|bring your|"
                      r"grab your|drink (some )?water|stay hydrated|extra time on the roads?|leave early|safe travels|"
                      r"drive safe|you'?ve got this)\b", re.IGNORECASE)

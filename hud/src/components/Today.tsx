@@ -15,6 +15,7 @@ const WeekendCard = lazy(() => import("./WeekendCard"));
 import { MoodLine } from "./MoodLine";
 import MissedDigest from "./MissedDigest";
 import MorningCard from "./MorningCard";
+import ProactiveOffers from "./ProactiveOffers";
 import OvernightCard from "./OvernightCard";
 // below the first screen: loaded and mounted only when scrolled near (NearView)
 const KeyDatesHorizon = lazy(() => import("./KeyDatesHorizon"));
@@ -877,6 +878,7 @@ export default function Today({ basil, onTab }: { basil: Basil; onTab: (tab: str
           : <Hero feed={data} basil={basil} w={weather.data} onHealth={() => onTab("Health")} onUs={() => onTab("Us")} onTab={go} />}
       </CardBoundary>
       <CardBoundary name="MorningCard"><MorningCard version={basil.version} /></CardBoundary>
+      <CardBoundary name="ProactiveOffers"><ProactiveOffers version={basil.version} /></CardBoundary>
       {/* the one thing that matters now comes right under the greeting; in overwhelm mode it's that single next thing */}
       {!narrowed && (
         <CardBoundary name="MissionOneThing"><Suspense fallback={null}>
