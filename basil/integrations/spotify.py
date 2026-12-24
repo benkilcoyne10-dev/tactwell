@@ -53,7 +53,7 @@ CLIENT_KEY, TOKENS_KEY, ACCOUNT_KEY = "spotify.client_id", "spotify.tokens", "sp
 HOMEWORK_KEY = "spotify.homework"  # [track uri]: the calm ones from the user's Liked Songs, picked for studying
 _HOMEWORK_Q = re.compile(r"(?:(?:my|the) )?(?:homework|study(?:ing)?) (?:mix|playlist|songs|music)", re.I)
 # {"Morning Mix": "spotify:playlist:37i9..."}: names the user gave Spotify's made-for-you mixes. Spotify hides its own
-# playlists from a dev-mode app's search and playlist reads, but plays them by URI (Dec 11)
+# playlists from a dev-mode app's search and playlist reads, but plays them by URI
 ALIASES_KEY = "spotify.aliases"
 _URI = re.compile(r"spotify:(?P<k>playlist|album|artist|track):(?P<id>[A-Za-z0-9]{22})"
                   r"|open\.spotify\.com/(?:intl-[a-zA-Z-]+/)?(?P<k2>playlist|album|artist|track)/(?P<id2>[A-Za-z0-9]{22})")
@@ -61,10 +61,9 @@ _FILLER = {"my", "the", "a", "an", "playlist", "please", "some"}
 _LISTY = re.compile(r"\b(?:playlist|mix)\b", re.I)  # asked for a playlist or a mix: never a single track
 STATE_TTL_S = 600
 PLAYER_TTL_S = 8
-CONFIRM_TRIES = 3       # looks at the player after a play or a move, before saying it's playing (Dec 7)
+CONFIRM_TRIES = 3       # looks at the player after a play or a move, before saying it's playing
 CONFIRM_WAIT_S = 1.0    # between those looks
-# Spotify's player shows the old music for a moment after a play (Dec 11: Morning Mix started, the first look still
-# said Jack Johnson): looks before "it's playing something else" is said
+# Spotify's player shows the old music for a moment after a play: looks before "it's playing something else" is said
 OFF_TARGET_LOOKS = 6
 PERSON_SOURCES = {"chat", "voice", "hud", "cli", "user"}
 CALLBACK_PATH = "/oauth/spotify/callback"
@@ -117,7 +116,7 @@ def _body_for(uri: str) -> dict[str, Any]:
 
 def _best_playlist(items: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
     """The search result whose name shares the most of the asked-for words, at least half of them. Spotify's own
-    order is no guide: "my Morning Mix playlist" once came back with "Dope The Playlist" first (Dec 11)."""
+    order is no guide: "my Morning Mix playlist" can come back with "Dope The Playlist" first."""
     want = set(name.split())
     best, score = None, 0.5
     for p in items:
@@ -411,8 +410,8 @@ class Spotify:
             return ""
 
     def _music_speaker(self) -> str:
-        """The Edifier while it's on this PC's Bluetooth, even when Windows plays through something else (Dec 14:
-        the LG monitor had become the default, and "on the Edifier" then meant the sleeping phone). Its name, or ""."""
+        """The Edifier while it's on this PC's Bluetooth, even when Windows plays through something else (a monitor can
+        be the default, and "on the Edifier" must not then mean the sleeping phone). Its name, or ""."""
         try:
             d = self.music_speaker_fn() if self.music_speaker_fn is not None else None
         except Exception:  # noqa: BLE001 - no Bluetooth reading: as if it isn't there
@@ -425,8 +424,8 @@ class Spotify:
 
     async def _to_speaker(self, hint: str, target: dict[str, Any] | None) -> tuple[str, str] | None:
         """The user asked for the Edifier and the music is on this PC, which plays through whatever Windows' default
-        speaker is. Dec 14: the headset dropped, Windows chose the LG monitor, and Basil said "on the Edifier" while
-        the monitor played. So the Edifier is made the default for sound and music (never for calls: that's Basil's
+        speaker is: when a headset drops, that can be a monitor.
+        So the Edifier is made the default for sound and music (never for calls: that's Basil's
         EMEET), and then Windows is asked where Spotify's sound really comes out. (where to say it's playing, what
         isn't right or ""); None when this isn't a request for the speaker on this PC."""
         spk = self._music_speaker()
@@ -700,7 +699,7 @@ class Spotify:
             off = _off_target(body, now)
             if not off:
                 break
-        if off:  # Dec 11: "Playing ..." was said while Spotify played something else
+        if off:  # never "Playing ..." while Spotify plays something else
             return f"I asked Spotify for {label}{where}, but it's playing {off} instead."
         if shuffle:
             dev_id = target["id"] if target else (now.get("device") or {}).get("id")
@@ -751,7 +750,7 @@ class Spotify:
 
     # ------------------------------------------------------------------ said only once it's true
     async def _playing_on(self, device_id: str | None) -> dict[str, Any] | None:
-        """Spotify answers 204 to a play or a move and sometimes nothing starts (Dec 7: "moved" and silence). Only
+        """Spotify answers 204 to a play or a move and sometimes nothing starts. Only
         when it reports is_playing on that device (any device, when none was named) is it called playing: then what
         the player shows, else None."""
         for i in range(CONFIRM_TRIES):
@@ -853,8 +852,8 @@ class Spotify:
                 "seconds": (t.get("duration_ms") or 0) / 1000}
 
     async def morning_mix(self) -> str:
-        """The user's Morning Mix on the Edifier, for right after the morning briefing (the owner, Dec 14: "every am after his
-        announcment he should start that morning mix on edifer"). "Morning Mix" is his saved name for Spotify's own
+        """The user's Morning Mix on the Edifier, for right after the morning briefing.
+        "Morning Mix" is his saved name for Spotify's own
         daily mix. Never over music that's already playing anywhere (the Pixel in the truck), and only with the
         Edifier on this PC's Bluetooth: nothing is left waiting for his phone. What was said, or "" when skipped."""
         if not self.connected or not self._music_speaker():
@@ -894,7 +893,7 @@ class Spotify:
     def playing_on_pc(self, within_s: float = 180.0) -> bool:
         """A song playing on this PC (out of the main speaker), as Spotify last said within ``within_s``: no call out, so the
         voice checks can ask it mid-turn. Lines of the song in the follow-up window ("Oh, everything is
-        an eye.", "Where's the case we used to be?") were taken for the user answering Basil, six times in a row."""
+        an eye.", "Where's the case we used to be?") can pass for the user answering Basil."""
         at, p = self._player
         if not p or self._time() - at > within_s or not p.get("is_playing"):
             return False
@@ -952,7 +951,7 @@ class Spotify:
         if (last and last["device"] == device_id and self._time() - last["at"] < RESTORE_MEMORY_S
                 and abs(vol - last["level"]) <= 3 and last["restore"] > vol):
             # the volume read is the last dip's own level (a dip that began as the one before was coming back up):
-            # The user's volume is the one that dip saved. Nov 29, 14:12: the music was left at 5 of his 61.
+            # The user's volume is the one that dip saved, or the music would stay at the dip's level.
             return last["restore"]
         return vol
 
@@ -1095,7 +1094,7 @@ class Spotify:
         (re.compile(r"^(?:previous|last|go back a|play the last|play the previous) (?:song|track)$", re.I), "previous"),
         (re.compile(r"^(?:shuffle (?:my |the )?music|turn on shuffle)$", re.I), "shuffle_on"),
     ]
-    # "..., the whole playlist on shuffle" after the device: not part of the name or the device (Dec 11)
+    # "..., the whole playlist on shuffle" after the device: not part of the name or the device
     _EXTRA = re.compile(r"(?:,|\s+(?:and|with))?\s+(?:(?:the whole|the entire|all of the) (?:playlist|mix|album|thing),?\s*)?"
                         r"(?:(?:on|in) shuffle(?: mode)?|shuffled)?\s*$", re.I)
     _SAVE = re.compile(r"^(?:save|remember) (?:this|that|this (?:playlist|mix|album)|what'?s playing) as "

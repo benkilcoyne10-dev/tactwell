@@ -1,6 +1,6 @@
 """A fake Ollama that answers the eval cases and makes the mistakes small local models make. No network.
 
-The right answer comes from the case file (as the D11-4 stub does). Then, with a chance that shrinks as the
+The right answer comes from the case file. Then, with a chance that shrinks as the
 model gets bigger, one fault is put in. The faults are the kinds reported for small models doing tool calls:
 
   text faults (JSON mode only): prose_wrap, fence, single_quotes, trailing_comma, cut_end, cut_in_string,

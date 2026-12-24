@@ -1,5 +1,4 @@
-"""Tests for basil.brain.warm, from Claude Duet package D14-5 (its client and timing tests dropped with its client;
-voice keep_alive on tiers 2-4 is -1)."""
+"""Tests for basil.brain.warm (voice keep_alive on tiers 2-4 is -1)."""
 import unittest
 from basil.brain import warm as W
 

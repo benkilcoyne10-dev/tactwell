@@ -1,4 +1,4 @@
-"""D27-3: a request that names one clear device and room acts; it doesn't ask or refuse."""
+"""A request that names one clear device and room acts; it doesn't ask or refuse."""
 import pytest
 
 from basil.brain.taint import CONTEXT_ACTS

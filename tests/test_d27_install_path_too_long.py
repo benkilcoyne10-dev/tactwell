@@ -1,4 +1,4 @@
-"""D27-8: a folder path too long for the release's deepest files gets its own message.
+"""A folder path too long for the release's deepest files gets its own message.
 
 Explorer's Extract All, and Python without long paths turned on, stop at 259 characters. The deepest files in
 runtime\\python\\Lib\\site-packages need about 156 of them after the release folder, so a deep OneDrive Desktop

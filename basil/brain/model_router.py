@@ -1,7 +1,7 @@
 """Which local model answers: one for spoken turns, one for background summaries, per hardware tier.
 
-From Claude Duet's router (package D14-1), with the table taken from the Dec 10 open-models research
-(hud/research/gemini-dr-2026-12-10-open-models.md) and the Dec 8 tool test on this PC:
+The table comes from open-models research (hud/research/gemini-dr-2026-12-10-open-models.md) and a tool test on a
+laptop:
 
 * A spoken turn goes to a fast model with thinking off (under a second to the first word is the goal).
 * Email, calendar and health summaries may use a larger model, but only one that's already on this PC.
@@ -30,7 +30,7 @@ TABLE: dict[int, dict[str, tuple[str, ...]]] = {
     4: {"voice": ("qwen3.6:35b", "qwen3.5:35b", "qwen3.5:4b") + QWEN3_4B,
         "background": ("gpt-oss:120b", "qwen3.5:122b", "gemma4:26b")},
 }
-# what onboarding offers to download (the first voice tag per tier: measured on the Dec 8 tool test where we could)
+# what onboarding offers to download (the first voice tag per tier, measured on a tool test where possible)
 RECOMMEND = {1: "qwen3:4b-instruct-2507-q4_K_M", 2: "qwen3:4b-instruct-2507-q4_K_M", 3: "qwen3.5:4b",
              4: "qwen3.5:35b"}
 DOWNLOAD_GB = {"qwen3:4b-instruct-2507-q4_K_M": 2.5, "qwen3.5:4b": 3.4, "qwen3.5:35b": 24.0}
@@ -66,8 +66,8 @@ def _params_b(info: dict[str, Any]) -> float:
 
 
 def tool_ok(info: dict[str, Any]) -> bool:
-    """Good enough to be offered tools: says it has them, and isn't a small llama or a gemma3 (Dec 8 test:
-    llama3.2 passed 2-4 of 33; gemma3 has no tool support)."""
+    """Good enough to be offered tools: says it has them, and isn't a small llama or a gemma3 (llama3.2 passes 2-4
+    of 33 tool tests; gemma3 has no tool support)."""
     family = str(info.get("family") or "").lower()
     caps = info.get("capabilities")
     if caps is not None and "tools" not in caps:

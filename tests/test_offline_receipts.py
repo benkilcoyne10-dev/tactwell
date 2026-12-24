@@ -1,5 +1,5 @@
-"""Offline, Basil only runs the tools he was offered and says what he did from the tool calls themselves
-(Dec 7 research, round 2: "honesty cannot be prompted; speak only deterministic execution receipts")."""
+"""Offline, Basil only runs the tools he was offered and says what he did from the tool calls themselves: a prompt
+can't make a model honest, a record of what ran can."""
 from __future__ import annotations
 
 from typing import Any

@@ -196,7 +196,7 @@ class Settings:
     wake_by_name: bool = False  # wake on the chosen name without "hey" too (basil/voice/byname.py)
     follow_up_s: float = 8.0
     wake_model: str = ""          # openWakeWord .onnx for "basil" (hands-free mic only)
-    wake_threshold: float = 0.7       # openWakeWord: 0.65-0.85 with two frames in a row (Dec 7 research)
+    wake_threshold: float = 0.7       # openWakeWord: 0.65-0.85 with two frames in a row
     silero_vad_model: str = ""    # Silero VAD .onnx: turns start on a voice and end when it stops (hands-free mic)
     smart_turn_model: str = ""    # Pipecat Smart Turn .onnx (hands-free mic only)
 

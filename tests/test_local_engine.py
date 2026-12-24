@@ -166,7 +166,7 @@ async def test_a_turn_with_a_tool_round_trip(bus, recorder) -> None:  # type: ig
     assert "".join(e["delta"] for e in recorder.of("brain.text")) == "You fly at 5:33 PM."
     sent = fake.requests[0]
     assert sent["model"] == "gpt-oss:20b" and sent["stream"] is True
-    # tool pruning (Dec 14, brain/prune.py): every registered tool is in reach, and so is the search for more
+    # tool pruning (brain/prune.py): every registered tool is in reach, and so is the search for more
     assert [t["function"]["name"] for t in sent["tools"]] == ["calendar_events", "unlisted_tool", "search_tools"]
 
 
@@ -392,7 +392,7 @@ async def test_a_background_draft_may_outlast_the_silence_limit(bus, monkeypatch
 
 
 async def test_done_after_only_looking_is_asked_for_once_and_never_believed(bus, recorder) -> None:  # type: ignore[no-untyped-def]
-    """It read the house state and said "The kitchen lights are now on." with nothing turned on (Dec 22)."""
+    """It read the house state and said "The kitchen lights are now on." with nothing turned on."""
     ran: list[str] = []
 
     def house() -> ToolRegistry:

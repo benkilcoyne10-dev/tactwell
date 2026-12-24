@@ -1,4 +1,4 @@
-"""D27-7: a room the house doesn't have asks which room, from the rooms with a light, and switches nothing."""
+"""A room the house doesn't have asks which room, from the rooms with a light, and switches nothing."""
 import pytest
 
 from basil.events import EventBus

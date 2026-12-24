@@ -1,5 +1,5 @@
-"""D12-2: the D11-29 twin changed to follow LAYOUT.md. Python twin of backup2.ps1 and restore2.ps1, so the rules can be tested on real files here
-(there is no PowerShell on the machine that wrote this). Standard library only.
+"""Python twin of backup2.ps1 and restore2.ps1, following LAYOUT.md, so the rules can be tested on real files here
+(a machine without PowerShell can run them). Standard library only.
 
 Layout (LAYOUT.md): user data sits beside the version folders (data, voices, .env). An install that has not had a
 safe update yet still has it inside app (app/data, app/voices, app/.env). Paths in the map and in the zip are

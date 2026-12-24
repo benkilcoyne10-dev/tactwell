@@ -1,8 +1,8 @@
 """Short-lived tickets for URLs, so the long-lived API token never sits in a URL.
 
-A WebSocket can't carry a header from the browser, and an ``<img>``/``<audio>`` src can't either, so the HUD
-used to put ``?token=`` on those URLs, where it lands in browser history, proxy logs and screenshots of the
-address bar. Instead the HUD asks ``POST /api/ws-ticket`` (with the token in the header) for a ticket that:
+A WebSocket can't carry a header from the browser, and an ``<img>``/``<audio>`` src can't either. A ``?token=`` on
+those URLs would land in browser history, proxy logs and screenshots of the
+address bar. So the HUD asks ``POST /api/ws-ticket`` (with the token in the header) for a ticket that:
 * expires after ``TTL_S`` (10 minutes),
 * is single-purpose: it only opens the pictures and sound a page names by URL (server.TICKET_PATHS), never
   another read, a POST, PATCH or DELETE,

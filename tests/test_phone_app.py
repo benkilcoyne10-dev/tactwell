@@ -99,8 +99,8 @@ async def test_the_app_download(settings, clock, monkeypatch, tmp_path) -> None:
 
 
 async def test_the_first_clip_starts_with_silence_and_keeps_every_word(settings, clock) -> None:  # type: ignore[no-untyped-def]
-    """Dec 11, "First half of his first sentence is cut off a lot": the station's EMEET wakes on the clip's own first
-    samples. The first clip now leads with silence, and the speech after it is all there."""
+    """The station's EMEET wakes on the clip's own first samples and swallows them, so the first clip
+    leads with silence, and the speech after it is all there."""
     import json
 
     import numpy as np

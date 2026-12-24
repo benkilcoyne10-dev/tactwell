@@ -1,4 +1,4 @@
-"""D12-4: every way a voice turn can fail maps to exactly one short fallback, and no failure ends in silence.
+"""Every way a voice turn can fail maps to exactly one short fallback, and no failure ends in silence.
 
 A voice turn moves through these states:
 

@@ -1,4 +1,4 @@
-"""Wordings the Dec 14 probe found going to the paid model."""
+"""Everyday wordings that must be answered without the paid model."""
 from basil.app import BasilApp
 
 

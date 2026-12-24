@@ -7,7 +7,7 @@
 
 normalize_<source>(days) maps one importer's output to the schema. combine() makes one row per day, taking
 each field from the first source in PREFER that has it, and says which source it came from.
-The importers are the fixed copies in importers/fixed (importers/orig holds the Round 11 versions unchanged).
+The importers are the fixed copies in importers/fixed (importers/orig holds the originals unchanged).
 """
 import argparse
 import datetime as dt
@@ -67,7 +67,7 @@ def whole(v):
 
 
 def workout(source_type, start, offset, minutes, km, kcal):
-    """start must be 'YYYY-MM-DDTHH:MM'. A bare 'HH:MM' (Round 11 output) is refused: its day is unknown."""
+    """start must be 'YYYY-MM-DDTHH:MM'. A bare 'HH:MM' (the original importers' output) is refused: its day is unknown."""
     if not (isinstance(start, str) and re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$", start)):
         raise ValueError("workout start has no date: %r" % (start,))
     return {"type": activity_type(source_type), "source_type": source_type, "start_local": start,

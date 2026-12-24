@@ -9,7 +9,7 @@ build: files in name order, one fixed date, fixed permissions, no folder entries
 (each file's path, size and SHA-256). It leaves out caches, editor and system files, and tests/ folders unless
 --with-tests (test fixtures look like secrets to the release check). It refuses links, names Windows can't
 hold or that differ only in case, and an existing out.zip. Next to the zip it writes out.zip.sha256. Then it
-runs the release zip check (package 140) and exits 1 if anything must come out.
+runs the release zip check and exits 1 if anything must come out.
 Same Python and zlib give the same bytes; --store (no compression) gives the same bytes on any machine.
 
 verify: the MANIFEST and the .sha256 file match the zip. compare: what was added, removed or changed between two

@@ -9,13 +9,13 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "workout"))
 
 import fuzz_import  # noqa: E402
-import fuzz as wfuzz  # noqa: E402  (the D11-27 fuzzer, copied)
+import fuzz as wfuzz  # noqa: E402  (the workout parser's fuzzer)
 
 ENV = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
 
 
 class SavedCrashes(unittest.TestCase):
-    """Every crash input the fuzzer found is a test: it fails the D12-1 copy the same way and passes the fix."""
+    """Every crash input the fuzzer found is a test: it fails the original copy the same way and passes the fix."""
 
     def setUp(self):
         self.corpus = fuzz_import.read_corpus()
@@ -75,7 +75,7 @@ class Rules(unittest.TestCase):
 
 
 class Workout(unittest.TestCase):
-    """The D11-27 fuzzer, run again on the D11-12 workout parser."""
+    """The fuzzer, run on the workout parser."""
 
     def test_known_bug_still_in_original_and_fixed_copy_clean(self):
         out, bucket, _ = wfuzz.run_one("workout", "ran 10 miles in 99:99", fixed=False)

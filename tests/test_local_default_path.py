@@ -1,4 +1,4 @@
-"""Tactwell's local Ollama path as the main path (Dec 11): the router picks the model per hardware tier, thinking is
+"""Tactwell's local Ollama path as the main path: the router picks the model per hardware tier, thinking is
 switched off and never shown, written-out tool calls are recovered only when whole, arguments are cleaned, a change
 after untrusted text waits for the user's yes, and the voice model loads on the wake word."""
 from __future__ import annotations
@@ -150,7 +150,7 @@ async def test_structured_call_arguments_are_cleaned(bus) -> None:  # type: igno
 
 
 async def test_a_change_after_untrusted_text_waits_for_a_yes(bus) -> None:  # type: ignore[no-untyped-def]
-    # even though the message asks for it: the words around it came from an email (Duet D14-4)
+    # even though the message asks for it: the words around it came from an email
     ran: list[Any] = []
     confirmations = ConfirmationManager()
     async with Ollama([tool_call("set_light", {"room": "office", "on": True}), words("I'll wait for your yes.")],

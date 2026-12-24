@@ -1,4 +1,4 @@
-"""D16-7 milestone 3: automations in the app: the hook-up, the dry run, the routes and the automation tool."""
+"""Automations in the app: the hook-up, the dry run, the routes and the automation tool."""
 from __future__ import annotations
 
 from dataclasses import replace

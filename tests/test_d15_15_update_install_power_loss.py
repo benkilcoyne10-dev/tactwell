@@ -1,4 +1,4 @@
-"""D15-15: the update install after a cut-short launch or with too little disk space, run for real in Windows
+"""The update install after a cut-short launch or with too little disk space, run for real in Windows
 PowerShell (like test_update_install_ps.py). Skipped where Windows PowerShell isn't there."""
 from __future__ import annotations
 

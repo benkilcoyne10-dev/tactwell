@@ -1,7 +1,7 @@
 """The brain dump opens on the first ask (read from the source: the HUD can't be built here).
 
 Its code now loads only when someone first asks for it, so the sheet mounts after that ask's event has already
-gone by. It used to start closed and wait for the next event: the first tap on "Brain dump" did nothing."""
+gone by. So it starts open: waiting for the next event would make the first tap on "Brain dump" do nothing."""
 from __future__ import annotations
 
 import re

@@ -1,4 +1,4 @@
-"""Hardening, Dec 22: the web server seen from outside, against the real app and every route it has."""
+"""The web server seen from outside, against the real app and every route it has."""
 from __future__ import annotations
 
 import asyncio

@@ -1,8 +1,8 @@
 """Music on the Edifier, for real: makes one speaker Windows' default for sound and music, then looks at Windows'
 own sound sessions to see where an app's sound actually comes out.
 
-Dec 14, 9:57: the G321 headset dropped off Bluetooth, Windows made the LG monitor its default speaker, and Spotify on
-this PC played out of the monitor while Basil said "on the Edifier". Spotify plays wherever Windows' default is, so
+When a headset drops off Bluetooth, Windows may make a monitor its default speaker, and Spotify on this PC then plays
+out of the monitor. Spotify plays wherever Windows' default is, so
 when the user asks for the Edifier and it's connected, it becomes the default for the console and multimedia roles. The
 communications role is never touched: that one is Basil's own voice on the EMEET.
 

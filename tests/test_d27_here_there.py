@@ -1,4 +1,4 @@
-"""D27-7: "in here" is the room that heard it; "in there" is the room said a turn ago, which only the model knows."""
+""""In here" is the room that heard it; "in there" is the room said a turn ago, which only the model knows."""
 import pytest
 
 from basil.cos.hold import ASKED_ROOM

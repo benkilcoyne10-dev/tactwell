@@ -341,7 +341,7 @@ def push_payload(title: str, body: str, tag: str = "basil", url: str = "/", play
 
 
 def _cut(text: str, most: int) -> str:
-    """At most ``most`` characters, cut at a word and ended with "…" so the phone shows it was cut (D15-10)."""
+    """At most ``most`` characters, cut at a word and ended with "…" so the phone shows it was cut."""
     if len(text) <= most:
         return text
     head = text[:most - 1]
@@ -359,7 +359,7 @@ def _pem_to_vapid(pem: str) -> str:
 
 
 def _cut(text: str, most: int) -> str:
-    """At most ``most`` characters, cut at a word and ended with "…" so the phone shows it was cut (D15-10)."""
+    """At most ``most`` characters, cut at a word and ended with "…" so the phone shows it was cut."""
     if len(text) <= most:
         return text
     head = text[:most - 1]

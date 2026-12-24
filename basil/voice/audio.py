@@ -45,8 +45,8 @@ def wav_to_pcm(data: bytes) -> tuple[np.ndarray, int]:
 
 
 # Silence ahead of a clip played on a speaker that has gone quiet. The station's speakerphone (USB or Bluetooth) is woken by
-# the clip's own first samples and swallows them: the start of Basil's first sentence went missing (Dec 11: "First
-# half of his first sentence is cut off a lot"). The PC's speakerphone has a stream that stays open for the same reason
+# the clip's own first samples and swallows them, so the start of Basil's first sentence would go missing.
+# The PC's speakerphone has a stream that stays open for the same reason
 # (StandingStream in hal/simulator.py, with the same 0.25 s lead plus its buffer); a clip sent away can't keep one.
 COLD_LEAD_S = 0.4
 
@@ -112,7 +112,7 @@ class EnergyVAD:
     end_of_turn: Any = None
     max_hold_ms: int = 2500
     # Optional "is this a voice?" check per frame (Silero VAD, voice/turns.py): a clip starts only on a voice, and a
-    # loud frame that isn't one (the song by the desk) counts as part of the pause that ends the turn (Dec 7).
+    # loud frame that isn't one (a song by the desk) counts as part of the pause that ends the turn.
     voice_check: Any = None
     # Audio kept from just before speech crossed ``start_rms``: a soft first word ("Hey Ba-" across the room on the speakerphone) starts under the line, and without it the utterance began mid-"Basil". 0 keeps none.
     pre_roll_ms: int = 0
@@ -150,8 +150,8 @@ class EnergyVAD:
         """Feed audio; returns any utterances that just finished."""
         done: list[np.ndarray] = []
         chunk = np.asarray(chunk, dtype=np.float32).reshape(-1)
-        # every frame counted as frame_ms must be that long: a 100 ms mic block used to count as 120 (a 10 ms tail
-        # counted as 30), so a long sentence was cut at 12.5 s instead of 15
+        # every frame counted as frame_ms must be that long: a 100 ms mic block counted as 120 (or a 10 ms tail
+        # as 30) would cut a long sentence at 12.5 s instead of 15
         chunk = np.concatenate([self._rest, chunk])
         whole = len(chunk) - len(chunk) % self.frame_len
         self._rest = chunk[whole:].copy()

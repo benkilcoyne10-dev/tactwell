@@ -23,7 +23,7 @@ from tests.test_feedback_and_install_count import Db, Site, client, counter, sit
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# The site's tables, as created in the tactwell repo's migrations (Dec 7-8 2026). If those change, change these.
+# The site's tables, as created in the tactwell repo's migrations. If those change, change these.
 SITE_MESSAGE_MAX = 2000  # feedback.message: char_length(message) <= 2000
 SITE_EMAIL_MAX = 254  # feedback.email: char_length(email) <= 254 and email like '%_@_%.__%'
 SITE_EMAIL_LIKE = re.compile(r".+@.+\..{2,}", re.S)  # that LIKE pattern, as a regex

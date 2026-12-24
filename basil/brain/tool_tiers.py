@@ -1,7 +1,7 @@
-"""Which tools ride on every Claude turn, and which wait to be found (Dec 15).
+"""Which tools ride on every Claude turn, and which wait to be found.
 
-Basil registers about 300 tools, about 37,000 tokens of schemas. The owner, Dec 15: "Trim what it doesn't need, what
-doesn't help me or I haven't used. But keep it if you think I should be using it."
+Basil registers about 300 tools, about 37,000 tokens of schemas. What isn't needed or used is trimmed; what is worth
+using stays.
 
 * **Always**: sent on every Claude turn, in name order, ahead of everything else, so the cached prefix holds.
 * **Dormant**: still registered, still callable. Sent with ``defer_loading: true``, which keeps them out of the

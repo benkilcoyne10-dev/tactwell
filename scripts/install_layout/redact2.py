@@ -1,10 +1,10 @@
-"""Stricter log redaction: package 68's redactor plus the rules the D11-28 audit found missing.
+"""Stricter log redaction: redact68.py's rules plus the ones it lacks.
 
     from redact2 import Redactor2
     clean = Redactor2().redact(line)
 
-redact68.py is package 68's redact.py, unchanged (packages 119, 136 and 144 ship the same file). Redactor2
-keeps every rule it has and adds these, found by running rules.json through it (23 of 46 samples got past):
+redact68.py is shared unchanged with other tools. Redactor2
+keeps every rule it has and adds these:
 
   [secret]   Tailscale, Hugging Face, GitLab and Google OAuth token shapes; Slack and Discord webhook URLs;
              name=value and Bearer written percent-encoded (%3D, %3A, %20); a long value after
@@ -42,7 +42,7 @@ NOT_STREET = {"a", "an", "the", "of", "on", "in", "to", "my", "your", "for", "an
               "no", "not", "half", "right", "wrong", "one", "two", "more", "less", "new", "old", "done", "failed"}
 PHONE_FIELDS = r"phone(?:[_-]?(?:number|no))?|tel|telephone|mobile|cell|fax|sms"
 ADDRESS_FIELDS = r"(?:home|street|mailing|billing|shipping|postal)?[_-]?(?:address(?:[_-]?line[_-]?\d)?|addr|street)"
-# Values that are already masked (package 94 writes <SECRET>, <USER> ...) or are only a small count.
+# Values that are already masked (<SECRET>, <USER> ...) or are only a small count.
 OTHER_MASK = re.compile(r"(?i)^(?:<[A-Z_]+>|\*{3,}|x{4,}|redacted|\[redacted\]|\d{1,3})$")
 LABELS = {"secret": "token", "private key": "token", "email": "email", "phone": "phone", "address": "address",
           "user": "home path", "card": "card", "id": "id", "ip": "ip", "mac": "mac", "name": "name"}

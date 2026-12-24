@@ -36,7 +36,7 @@ class SpeakerWatch:
         self._pushed_at: dict[str, float] = {}  # speaker name -> its last drop that reached the phone
         self._quiet_drop = ""  # the drop kept off the phone, so its "it's back" stays off too
         self.on_drop: Callable[[], Awaitable[Any]] | None = None  # e.g. Spotify follows the speaker to the phone
-        # False while Basil's own voice is pinned to the EMEET (the owner, Dec 2): a drop then moves only the music, which
+        # False while Basil's own voice is pinned to the EMEET: a drop then moves only the music, which
         # the user hears for themselves, so it's a quiet notice and never claims his announcements went anywhere
         self.voice_follows = True
 

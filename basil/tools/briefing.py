@@ -440,7 +440,7 @@ class BriefingService:
 
     def _quiet_items(self, data: dict[str, Any], scheduled: bool) -> None:
         """Leave out of the brief what the user muted, and (on the morning one they didn't ask for) what was already said
-        unasked twice this week with nothing changed, or whose own date is long gone (Dec 11: "a broken record")."""
+        unasked twice this week with nothing changed, or whose own date is long gone."""
         from ..cos import mutes
 
         headsup = getattr(self, "headsup", None)

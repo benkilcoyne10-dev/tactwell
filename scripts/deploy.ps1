@@ -83,7 +83,7 @@ try {
     # 7. Restart Basil: end him, and his supervisor starts the new code with its output in data\logs\basil.log.
     #    A supervisor that's already running does that within seconds, and the one started here exits at once;
     #    with none running, this one takes over. Never a bare "basil serve": nothing would log or watch it.
-    #    Not while the user is talking to him (Dec 14: a restart cut off a reply): waits for quiet, 10 minutes at most.
+    #    Not while the user is talking to him (a restart cuts off a reply): waits for quiet, 10 minutes at most.
     & $py -m basil.supervise wait-quiet | Out-Null
     Get-CimInstance Win32_Process |
         Where-Object { $_.CommandLine -match '-m basil serve' } |

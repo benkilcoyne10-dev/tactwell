@@ -1,4 +1,4 @@
-"""Earcons (Dec 8, JARVIS research round 1, "Brief Mode"): a light or plug switched by voice gets a short "done"
+"""Earcons: a light or plug switched by voice gets a short "done"
 tone on the speaker that heard it instead of a spoken confirmation. The words still go to the HUD. Anything with
 news in it (a time, a failure, a question, the simulator's note) is still spoken. BASIL_EARCONS=0 turns it off."""
 from __future__ import annotations

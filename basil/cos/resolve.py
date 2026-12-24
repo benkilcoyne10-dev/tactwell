@@ -1,8 +1,9 @@
-"""'I already did that': close a topic everywhere at once (the owner, Dec 11).
+"""'I already did that': close a topic everywhere at once.
 
-The user had their license and their car for weeks while Basil still asked about the DMV and rides to another state. The plan,
-the license chain, an open loop, curiosity questions, mind-map cards and memories each kept their own copy of the
-old to-do, and nothing closed them together. ``resolve_topic`` does: from a few words for the thing ("car", "DMV",
+The plan,
+the license chain, an open loop, curiosity questions, mind-map cards and memories each keep their own copy of an
+old to-do, so one finished in life would still be asked about by the others. ``resolve_topic`` closes them together:
+from a few words for the thing ("car", "DMV",
 "state license") and the user's own words, it marks matching plan steps and chain steps done (a later chain step
 done means the ones before it are too), closes matching open loops, skips matching curiosity questions, archives
 matching map cards, retires matching memories that describe a pending state ("rides until he has a car", never

@@ -283,8 +283,8 @@ async def test_a_hung_source_sits_out_alone(db, monkeypatch):
 
 
 async def test_a_cancelled_refresh_leaves_nothing_unawaited(db):
-    """A caller's own limit (the chat's 2.5 s glance) cancelling mid-refresh used to leave every source after the hung
-    one never awaited: "coroutine 'HeadsUp._training' was never awaited", and those heads-ups were gone."""
+    """A caller's own limit (the chat's 2.5 s glance) cancelling mid-refresh must not leave the sources after the hung
+    one unawaited ("coroutine 'HeadsUp._training' was never awaited"), or their heads-ups are gone."""
     import asyncio
     import gc
     import warnings

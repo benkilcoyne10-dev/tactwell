@@ -1,5 +1,5 @@
-"""Picking a local model on Systems: a test run that writes tokens but no words is a failed run (BASIL issue 1,
-Dec 13 review). The model is not switched to and the error says why."""
+"""Picking a local model on Systems: a test run that writes tokens but no words is a failed run.
+The model is not switched to and the error says why."""
 from __future__ import annotations
 
 import pytest

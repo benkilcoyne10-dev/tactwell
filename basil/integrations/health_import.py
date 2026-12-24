@@ -44,7 +44,7 @@ NAP_WAKE_HOURS = range(10, 21)     # ...when it ends between 10:00 and 20:59 loc
 RANGES = {"sleep_hours": (0, 20), "sleep_score": (0, 100), "resting_hr": (20, 220), "hrv": (1, 400),
           "steps": (0, 200000), "sleep_deep_hours": (0, 20), "sleep_rem_hours": (0, 20),
           "sleep_light_hours": (0, 20), "sleep_awake_hours": (0, 20)}
-WORKOUT_RANGES = {"avg_hr": (20, 250), "calories": (0, 20000)}  # a workout's own numbers (D15-8)
+WORKOUT_RANGES = {"avg_hr": (20, 250), "calories": (0, 20000)}  # a workout's own numbers
 CHUNK = 1 << 20
 NAP_GAP = timedelta(hours=2)       # sleep samples further apart than this are separate sessions
 

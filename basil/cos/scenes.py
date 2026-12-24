@@ -26,8 +26,7 @@ MOODS: dict[str, tuple[int, str]] = {
     "game day": (90, "white"), "off": (0, "warm"), "dark": (0, "warm"),
     "evening": (45, "warm"), "workout": (100, "daylight"),
 }
-# a mode that belongs to one room when none is named. Dec 11: "Turn on reading mode in the living room" wasn't
-# understood, Basil guessed 80%, and the user asked for "a warm 35": reading is the living room, 2700 K ("warm"), 35%.
+# a mode that belongs to one room when none is named: reading is the living room, 2700 K ("warm"), 35%.
 HOME_ROOM = {"reading": "living room"}
 # everyday words ("evening", "get my workout"): a scene only for a named room, or when lights or a mode are mentioned
 _EVERYDAY = {"evening", "workout"}

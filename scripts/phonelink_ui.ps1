@@ -4,8 +4,8 @@ Basil's hands on Phone Link (basil/telephony.py): call a number, text one, look 
 is on.
 
 .DESCRIPTION
-This uses Windows UI Automation on Phone Link's own window (process PhoneExperienceHost). It was worked out against
-Phone Link 1.26101.119.0 on this PC on Nov 29, 2026. It never clicks at screen positions.
+This uses Windows UI Automation on Phone Link's own window (process PhoneExperienceHost), as laid out in
+Phone Link 1.26101.119.0. It never clicks at screen positions.
 
 * call: the Calls tab's dialpad. It presses Backspace until Call goes grey, types the digits with real key presses
   (pressing the keypad buttons through UI Automation drops digits), and presses Call only when the dialer shows

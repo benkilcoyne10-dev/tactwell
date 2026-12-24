@@ -1,4 +1,4 @@
-"""D16-7 milestone 4: what the hostile self-review found, each pinned by a test."""
+"""Automations against hostile or broken input: each weak spot pinned by a test."""
 from __future__ import annotations
 
 from datetime import datetime

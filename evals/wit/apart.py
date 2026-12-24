@@ -65,7 +65,7 @@ def main() -> None:
     for m in rows:
         facts = [wit.Fact(f["kind"], f["text"]) for f in m["facts"]]
         offered = wit.choose(m["said"], m["data"], facts, "full")
-        old_cue = wit.Cue(True, "", facts[0])  # what the exam's cue gave every turn: a fact to be dry about
+        old_cue = wit.Cue(True, "", facts[0])  # a cue on every turn: a fact to be dry about
         res: dict[str, Any] = {"id": m["id"], "welcome": m["welcome"], "offered": offered.allowed}
         for way, line in (("cue", old_cue.line()), ("plain", wit.Cue(False, "").line())):
             msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": m["said"]},

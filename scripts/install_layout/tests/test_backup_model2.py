@@ -1,4 +1,4 @@
-"""Runs the Python twin of backup2.ps1 / restore2.ps1 (D11-29 tests, carried over) on real files in temp folders."""
+"""Runs the Python twin of backup2.ps1 / restore2.ps1 on real files in temp folders."""
 import io
 import json
 import os

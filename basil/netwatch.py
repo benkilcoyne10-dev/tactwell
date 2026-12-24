@@ -13,8 +13,8 @@ at once and nothing said why. So Basil watches the line himself:
 
 "Is the internet down?" is answered in code. The last outages are kept for Systems.
 
-Offline mode, Dec 7 (DNS out for an hour): the 5-minute check left Basil trying Claude and sitting through the DNS
-wait for minutes, and a cloud ask got a made-up answer. So there's also a cheap line check every FAST_EVERY_S
+Offline mode: with DNS out, the 5-minute check alone would leave Basil trying Claude and sitting through the DNS
+wait for minutes, and a cloud ask could get a made-up answer. So there's also a cheap line check every FAST_EVERY_S
 seconds (a name lookup and a TCP connect, no TLS, nothing downloaded): FAST_MISSES misses in a row and Basil is
 offline at once; while offline, the first good one runs the full check, so "back" is known in seconds. Offline, a
 cloud ask (mail, Docs, calendar, Spotify, the web, weather) gets OFFLINE_REPLY in code instead of a model's guess.

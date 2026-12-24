@@ -1,5 +1,5 @@
-"""Health patterns: Garmin days cross-referenced with training, habits and the calendar (the owner, Dec 15: "analyze my
-data from Garmin and cross reference it to habits, my schedule to see what stresses me, what's good for me").
+"""Health patterns: Garmin days cross-referenced with training, habits and the calendar, to show what goes with
+stress and what goes with good days.
 
 * ``build_days`` makes one row per day: Garmin's stress, sleep, HRV, resting HR, body battery peak and steps; the
   day's workout (kind, minutes, strength sets and volume); the habits logged; and, given calendar events, the day's

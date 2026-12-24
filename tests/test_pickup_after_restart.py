@@ -1,7 +1,7 @@
-"""A restart no longer wipes the conversation (brain/pickup.py).
+"""A restart doesn't wipe the conversation (brain/pickup.py).
 
-Replays Dec 14, scrubbed: Basil gave a plan and asked for a yes, an upgrade restarted him, and "save it" reached a
-process that had never seen the plan. It happened twice that day, and a third ask got no answer at all."""
+When Basil gives a plan and asks for a yes, and an upgrade restarts him, "save it" reaches a
+process that has never seen the plan."""
 from __future__ import annotations
 
 from basil.brain import pickup, taint

@@ -1,11 +1,11 @@
 """Permission policy with a "minimal" default: most home actions just happen. Standard library only.
 
-New file on top of D14-16 (safety.py and guard.py are copied unchanged). Every rule is a setting.
+Builds on safety.py (the action table) and guard.py (outside text). Every rule is a setting.
 
 Default ("minimal"):
   act, no question:  timers, scenes, lights, plugs, thermostat, media, reminders (and reading)
   ask first:         sending messages or making calls; anything that spends or moves money;
-                     any action proposed after this turn read email, web or file text (D14-4 guard)
+                     any action proposed after this turn read email, web or file text (guard.py)
   refused:           locks, garage doors and gates, alarm, cameras (read-only)
   ask:               anything not in the table (scripts, unknown tools, odd names)
 
@@ -111,7 +111,7 @@ def _cls_entity(ent, service):
 
 
 def classify(action, scene_members=None):
-    """(class, targets). Adds climate, scene, timer and reminder rows to D14-16's table."""
+    """(class, targets). Adds climate, scene, timer and reminder rows to safety.py's table."""
     if not isinstance(action, dict):
         return "unknown", []
     name = safety._norm(action.get("name", ""))
@@ -181,7 +181,7 @@ def check(action, settings=None, scene_members=None):
 
 
 def decide(action, turn=None, settings=None, scene_members=None):
-    """check() plus the D14-4 guard (when its setting is on). The stricter answer wins."""
+    """check() plus the outside-text guard (when its setting is on). The stricter answer wins."""
     settings = settings or merged({})
     d = check(action, settings, scene_members)
     if turn is None or d.verdict == "refuse":

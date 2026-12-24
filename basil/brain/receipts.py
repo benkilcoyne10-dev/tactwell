@@ -1,5 +1,5 @@
-"""Offline, what Basil says after doing something comes from code, not from the model (Dec 7 research, round 2:
-"honesty cannot be prompted; speak only deterministic execution receipts").
+"""Offline, what Basil says after doing something comes from code, not from the model: a prompt can't make a model
+honest, a record of what ran can.
 
 A small local model that just turned a light on can still say it also checked the weather. So while offline, when
 a turn ran an action tool, the spoken reply is built here from the tool calls themselves: what ran, with what, and

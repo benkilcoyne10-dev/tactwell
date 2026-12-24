@@ -265,5 +265,5 @@ def test_the_install_command_is_printed_and_nothing_is_registered(tmp_path: Path
 def test_a_deploy_restarts_basil_through_the_supervisor() -> None:
     script = (ROOT / "scripts" / "deploy.ps1").read_text(encoding="utf-8")
     assert "-ArgumentList '-m', 'basil.supervise'" in script
-    assert "'-m', 'basil', 'serve'" not in script  # a bare copy: no log, nothing watching it (Dec 11)
+    assert "'-m', 'basil', 'serve'" not in script  # a bare copy: no log, nothing watching it
     assert "$_.CommandLine -match '-m basil serve'" in script  # ends Basil, never his supervisor

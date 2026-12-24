@@ -1,4 +1,4 @@
-"""D15-8: a workout's impossible calories or heart rate are left out, not saved (an Apple export with -1 kcal was)."""
+"""A workout's impossible calories or heart rate are left out, not saved (an Apple export with -1 kcal was)."""
 from __future__ import annotations
 
 from basil.db import Database

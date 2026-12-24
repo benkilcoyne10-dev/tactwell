@@ -1,6 +1,6 @@
 """Wit a small local model can carry (0.2.0): plain code picks the moment, the model gets one real fact to be dry about.
 
-Told "be witty", a 4B model reaches for the same few lines every time (the Dec 16 comparison, evals/wit). What works is
+Told "be witty", a 4B model reaches for the same few lines every time (evals/wit). What works is
 narrower: this module decides, in plain code, whether this turn may carry a joke at all, and if so hands the model one
 concrete fact from the person's own day ("third timer since lunch", "the kitchen light has been on since 6 AM"). The
 model answers first and may add one short dry remark about that fact, or nothing. Every other turn says: no jokes.
@@ -206,7 +206,7 @@ def _stems(text: str) -> set[str]:
     return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", (text or "").lower())} - _STOP
 
 
-# The remark is made apart from the answer (Dec 17): the answer is written with wit off, so it is as complete as any
+# The remark is made apart from the answer: the answer is written with wit off, so it is as complete as any
 # plain turn, and a second short call that sees only the fact writes one aside to go after it. One that fails its
 # check is dropped: a plain answer is never worse than a weak joke.
 REMARK_SYSTEM = (

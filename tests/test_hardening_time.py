@@ -1,4 +1,4 @@
-"""Hardening, Dec 22: a clock that was wrong and is right again, the hour a clock change skips or repeats, February 29."""
+"""A clock that was wrong and is right again, the hour a clock change skips or repeats, February 29."""
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta

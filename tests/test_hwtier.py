@@ -1,5 +1,4 @@
-"""Tests for basil.brain.hwtier, from Claude Duet package D14-2 (its read-only and CLI tests replaced: detect() runs
-two read-only queries, and the CLI prints JSON for the installer)."""
+"""Tests for basil.brain.hwtier (detect() runs two read-only queries, and the CLI prints JSON for the installer)."""
 import io, contextlib, json, os, unittest
 from unittest import mock
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "local_models")

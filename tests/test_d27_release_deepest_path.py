@@ -1,4 +1,4 @@
-"""D27-8: the release build says how deep its deepest file is, and flags it when a deep folder can't hold it.
+"""The release build says how deep its deepest file is, and flags it when a deep folder can't hold it.
 
 Windows stops at 259 characters for a full path, so the deeper the zip's own paths, the less room is left for
 the folder the user extracts it in. The build now reports that room, so a new package with a very long file name

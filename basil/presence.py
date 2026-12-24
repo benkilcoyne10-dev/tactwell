@@ -138,8 +138,8 @@ class Presence:
         self.autonomy = autonomy
         self.interval = interval
         self.leave_minutes = leave_minutes
-        # Dec 10: 13 of 13 "away" spells had motion at home. A sleeping phone drops off Tailscale's direct path for
-        # hours, so away now takes the phone gone for this long with the house quiet the whole time...
+        # A sleeping phone drops off Tailscale's direct path for
+        # hours, so away takes the phone gone for this long with the house quiet the whole time...
         self.confirm_minutes = confirm_minutes
         # ...and, in a house with door sensors, a door opened or closed within this long before the phone went
         self.door_window_minutes = door_window_minutes
@@ -158,7 +158,7 @@ class Presence:
         self.phone = "unknown"  # the phone's own reading, before the house has its say
         self.phone_since = time.time()
         # the house's own sensors saw someone in the last few minutes (set by the app): async () -> bool. The phone
-        # drops off Bluetooth in the garage gym while the user is still here (Dec 4), so the phone alone never means away.
+        # can drop off Bluetooth in a garage gym while the user is still here, so the phone alone never means away.
         self.occupied_fn: Any = None
         self._saved = self._load()  # home or away before the restart, used by the first sighting
 
@@ -254,7 +254,7 @@ class Presence:
 
     async def _left_by_door(self, gone_since: float) -> bool:
         """A door opened or closed shortly before the phone went (always True in a house with no door sensors). A door
-        whose sensor hasn't changed in days (Dec 10: the front door read open since Dec 9) shows no way out, so the
+        whose sensor hasn't changed in days (one stuck on open) shows no way out, so the
         phone alone never means away there."""
         try:
             doors = (await self.home.get_state()).get("doors") or {}
@@ -503,7 +503,7 @@ class Presence:
                 except Exception:  # noqa: BLE001
                     log.exception("welcome-home report failed")
             # across a restart the house is still put back and the notice kept, but nothing is said aloud: Basil
-            # coming back up is not the user coming home (Dec 4: "random announcements ... every time it's reset")
+            # coming back up is not the user coming home
             await self.notifier.notify("presence", f"{lead} {report}".strip(), speak=not restarted)
 
     def describe(self) -> str:

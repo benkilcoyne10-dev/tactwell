@@ -185,7 +185,7 @@ def _ago(ts: float | None, now: float) -> str:
 class Bluetooth:
     """The PC's Bluetooth, scanned every two minutes in the background (and on demand)."""
 
-    _exe: str | None = None  # found once: searching PATH on the loop stalled it 115-130 ms (Dec 12)
+    _exe: str | None = None  # found once: searching PATH on the loop stalls it 115-130 ms
 
     def __init__(self, db: Any = None, bus: Any = None, clock: Any = None, runner: Any = None, platform: str = sys.platform,
                  time_fn: Any = time.time) -> None:
@@ -270,16 +270,16 @@ class Bluetooth:
 
     def music_speaker(self) -> dict[str, Any] | None:
         """The speaker music belongs on (the Edifier D12), while it's connected to this PC's Bluetooth, whether or not
-        Windows plays through it right now: Dec 14, the LG monitor had become Windows' default and Spotify played there
-        while the Edifier sat connected. Never a headset or earbuds, never the EMEET Basil talks through."""
+        Windows plays through it right now: Windows' default can be a monitor while the Edifier sits connected.
+        Never a headset or earbuds, never the EMEET Basil talks through."""
         return next((d for d in self.connected() if d["kind"] == "audio" and not _NOT_FOR_MUSIC.search(d["name"])), None)
 
     _last_speaker: tuple[str, float] = ("", 0.0)  # the last speaker sound played through, and when it was seen
 
     def recent_speaker(self, within_s: float = 600.0) -> str:
-        """The speaker sound played through until a few minutes ago, though it's off the PC's Bluetooth right now: Nov
-        29, 10:39, the user carried the main speaker to the kitchen and it was gone for 100 s; "put the music back on the main speaker"
-        then meant the phone. Its name, or ""."""
+        """The speaker sound played through until a few minutes ago, though it's off the PC's Bluetooth right now: one
+        carried to another room can be gone for a minute or two, and "put the music back on the main speaker" must
+        still mean it, not the phone. Its name, or ""."""
         if self.speaker() is not None:
             return self._last_speaker[0]
         name, at = self._last_speaker

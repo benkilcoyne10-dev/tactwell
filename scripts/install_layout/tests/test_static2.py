@@ -1,4 +1,4 @@
-"""D11-29's static checks, carried over to backup2.ps1 and restore2.ps1, plus the layout checks. Reads them as text (no PowerShell on this machine) and checks them against the twin."""
+"""Static checks on backup2.ps1 and restore2.ps1, plus the layout checks. Reads them as text (needs no PowerShell) and checks them against the twin."""
 import ast
 import json
 import os

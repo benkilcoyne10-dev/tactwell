@@ -1,4 +1,4 @@
-"""One synthetic week (from D12-1 make_same.py) as text, keyed by file name.
+"""One synthetic week as text, keyed by file name.
 
 Kept as Python, not as export files, so a release zip holds nothing shaped like a real health export.
 No real person's data.

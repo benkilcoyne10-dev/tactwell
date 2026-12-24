@@ -1,10 +1,10 @@
 """Speak a reply clip by clip while it's still being written, without gaps between the clips.
 
 The brain streams text deltas on the bus; this cuts them into clips, renders each with the TTS backend and
-hands them to the HUD, which plays them back to back. Why the sizes matter: Kokoro on the user's PC renders at
+hands them to the HUD, which plays them back to back. Why the sizes matter: Kokoro on a laptop renders at
 about 0.6 s of work per second of speech plus ~0.6 s per clip, so a one-line first clip
-("It's quiet.", 0.8 s of audio) was over before a long second clip finished rendering, and the user heard the
-first sentence, a long pause, then the rest. Now:
+("It's quiet.", 0.8 s of audio) would be over before a long second clip finished rendering, and the user would hear
+the first sentence, a long pause, then the rest. So:
 
 * the first clip is at least FIRST_MIN characters (a short opening sentence takes the next one, or its
   first clause, along), so it plays long enough to cover the next render;
@@ -37,7 +37,7 @@ CLAUSE_MIN = 24     # a clause cut leaves at least this much in the clip (tiny c
 CLAUSE_AFTER = 70   # this much text with no full stop yet: a clause end will do
 MAX_CLIP = 260      # never render more than this at once
 MARGIN = 0.25       # finish each render this long before the queued audio runs out
-# A tool round on the local model is a second prefill before any words (2 s or more on this PC, Dec 16): when a tool
+# A tool round on the local model is a second prefill before any words (2 s or more on a laptop): when a tool
 # starts and nothing has been said ACK_AFTER_S later, a short acknowledgment plays from a clip rendered once per voice.
 ACK = "One moment."
 ACK_AFTER_S = 0.3
@@ -118,7 +118,7 @@ class SentenceSpeaker:
         # replies competed with a song at full volume
         self.duck: Any = None
         self._duck_task: asyncio.Task[Any] | None = None
-        # No claimed action without a tool result (Dec 7: "Opening a fresh Google Docs tab", and nothing had run). A
+        # No claimed action without a tool result ("Opening a fresh Google Docs tab" when nothing has run). A
         # clip that says it did something waits, with everything after it, until a tool succeeds in this turn; if
         # none does, it's never spoken and Basil says so instead (brain/claims.py).
         self.backed = False

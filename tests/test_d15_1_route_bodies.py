@@ -1,4 +1,4 @@
-"""D15-1: a JSON body of the wrong shape gets a 400 with a plain reason, never a 500.
+"""A JSON body of the wrong shape gets a 400 with a plain reason, never a 500.
 
 A fake Claude client, a temporary data folder and a loopback test server (this PC, so no token is needed).
 """

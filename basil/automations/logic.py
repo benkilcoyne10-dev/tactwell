@@ -1,4 +1,4 @@
-"""When a rule fires and whether its conditions hold (D16-7). Pure functions over plain data, so the live engine
+"""When a rule fires and whether its conditions hold. Pure functions over plain data, so the live engine
 and the 14-day dry run use exactly the same code.
 
 A "world" is what a condition needs: the moment, the house state ({rooms, locks, garage, thermostat, mode}), the

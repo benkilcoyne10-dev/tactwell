@@ -320,9 +320,8 @@ _IDEA = re.compile(r"\d+\.\s+\S.*\n\s*https://github\.com/")  # one idea as _not
 def keep_ideas(old: str, new: str) -> str:
     """A progress note on the scout's task goes under the idea list, never over it.
 
-    The Tasks page builds its idea cards and their buttons from this note. The first "Try this" used to end with
-    Basil replacing the whole list by one status line, and the other ideas left the page with it (Dec 14, and the
-    two lists before that). A note that brings its own idea list still replaces the old one."""
+    The Tasks page builds its idea cards and their buttons from this note, so replacing the whole list by one status
+    line would take the other ideas off the page. A note that brings its own idea list still replaces the old one."""
     ideas = [b.strip("\n") for b in re.split(r"\n\s*\n", old or "") if _IDEA.match(b.strip())]
     if not ideas or _IDEA.search(new or ""):
         return new

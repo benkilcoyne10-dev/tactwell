@@ -329,7 +329,7 @@ def test_the_time_zone_stand_in_reaches_nothing_and_the_folder_stays_unlisted(tm
 
 
 # enum.global_enum writes names into any loaded module: here it replaced the box's own plain_copy, so the next import
-# handed over the real json module and, through it, a way to open any file (found Dec 12 on this repo's old box).
+# handed over the real json module and, through it, a way to open any file.
 OWN_HELPER_PROBE = """import enum
 got = []
 class P:

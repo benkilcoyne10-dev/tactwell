@@ -1,4 +1,4 @@
-"""D12-22's quiet-hours vectors run against the app's own rule (basil.cos.checkins.in_quiet_hours)."""
+"""The quiet-hours vectors run against the app's own rule (basil.cos.checkins.in_quiet_hours)."""
 import json
 import os
 import unittest
@@ -10,7 +10,7 @@ from basil.cos.checkins import in_quiet_hours
 HERE = os.path.dirname(os.path.abspath(__file__))
 CENTRAL = ZoneInfo("America/Chicago")
 
-# Known gap: D12-22 says a window that ends inside the repeated November hour (1:00-1:59 shown twice) runs to the
+# Known gap: the vectors say a window that ends inside the repeated November hour (1:00-1:59 shown twice) runs to the
 # last time the clock shows its end. The app compares wall-clock minutes, so it ends at the first one. Decide the
 # rule before changing either side; any other difference fails.
 KNOWN = {

@@ -49,7 +49,7 @@ from .wakeword import WakeWordMatcher
 
 log = logging.getLogger(__name__)
 
-# Right after a bare-time alarm (Dec 8): these take that alarm back, for this long
+# Right after a bare-time alarm: these take that alarm back, for this long
 ALARM_TAKE_BACK = {"no", "nope", "no no", "cancel", "cancel that", "cancel it", "no cancel that", "no cancel it",
                    "never mind", "nevermind", "no never mind", "undo", "undo that", "undo it", "wrong", "that's wrong",
                    "thats wrong", "no that's wrong", "no thats wrong", "scratch that", "no scratch that", "no alarm",
@@ -100,8 +100,8 @@ ADDRESSED_RULES = (
     "\"shush, please\") is basil: he may still be talking. A stop, wait or never mind about anything else (\"stop "
     "moving that box\", \"wait until I come back\", \"never mind, I found it\"), a line that narrates (\"the judge "
     "interrupted\"), or one that gives a reason about other people (\"the meeting is beginning\") is other.")
-# A wake the mic was sure of ("hey basil" heard whole) but whose words don't have the name in them. Vosk took a
-# song's "hey baby" and the tablet took the user's mom's "it's really good" for a whole "hey basil", and Basil answered both.
+# A wake the mic was sure of ("hey basil" heard whole) but whose words don't have the name in them. Vosk can take a
+# song's "hey baby" or talk in the room for a whole "hey basil".
 WAKE_CHECK_RULES = (
     "A home voice assistant named Basil wakes when its microphone hears \"hey basil\". It just woke, but the words it "
     "then heard don't have Basil's name in them. The wake may have come from a song's lyrics, a TV, or people talking "
@@ -111,9 +111,9 @@ WAKE_CHECK_RULES = (
     "test\", \"can you hear me\"), or the user giving it something to keep: an appointment, a date or time of his own, a "
     "reminder or a note (\"I have an appointment on the ninth at three forty-five\"); other when they sound like "
     "lyrics, a TV, or people talking to each other.")
-# The same two checks while a song plays on this PC (Spotify through the main speaker). Right after the user's "This
-# is a test of your voice capabilities." the follow-up check took six lines of the song for the user ("When in doubt, reply
-# basil"), and Basil answered the lyrics. With a song on, doubt goes the other way: The user can always say "hey basil".
+# The same two checks while a song plays on this PC (Spotify through the main speaker). Lines of the song ("When in
+# doubt, reply ...") can pass for the user talking to Basil.
+# With a song on, doubt goes the other way: The user can always say "hey basil".
 ADDRESSED_RULES_SONG = (
     "A home voice assistant named Basil just finished answering the user out loud. A few seconds later its microphone "
     "picked up one more sentence without Basil's name in it. A song with lyrics is playing near the microphone right "
@@ -515,8 +515,8 @@ class VoicePipeline:
         (a person, a call, a pet, the TV)? The small model decides from Basil's last answer and the words, in well
         under a second, for a fraction
         of a cent. When it's unsure, the words aren't his. When it can't be asked (no brain, offline, the call fails or times
-        out, no word back), they aren't his either, unless they come right after a wake the mic was sure of (Dec 7: with
-        DNS out for an hour, every line of room talk in a follow-up window counted as his and got answered).
+        out, no word back), they aren't his either, unless they come right after a wake the mic was sure of: with DNS
+        out, every line of room talk in a follow-up window would otherwise count as his and get answered.
         Words that weren't for Basil close the follow-up window: what comes next needs "hey basil". ``fresh``: a wake
         the mic was sure of, but the words have no "hey basil" in them (a song's "hey baby"); Basil's last answer
         doesn't come into it."""
@@ -578,7 +578,7 @@ class VoicePipeline:
         except paid.Refused as exc:  # no check, no answer: answering would bill for words that may be room talk
             log.info("voice: couldn't pay to check who words in %s were meant for (%s); not answered", room, exc)
             return False
-        except Exception:  # noqa: BLE001 - slow or down: fail closed (Dec 7), except right after a sure wake
+        except Exception:  # noqa: BLE001 - slow or down: fail closed, except right after a sure wake
             if strict or not unchecked:  # a song, a run of unanswered lines, or no wake just now: not answered
                 log.info("voice: couldn't check who %r in %s was meant for; not answered without \"hey basil\"",
                          text[:60], room)
@@ -641,10 +641,10 @@ class VoicePipeline:
             self.overheard_at = self._time()
 
     def own_echo(self, text: str, room: str) -> bool:
-        """Basil's last reply in this room, heard back through a mic there (the speakerphone on the PC heard the main
-        speaker say "It's 8:47 PM", took it for the user and Basil answered himself three times). Most of what was heard
-        runs in the same order as something he just said: word pairs, not single words. By single words, one of the
-        user's tries was dropped as an echo of a long story full of the same little words. Words that start with
+        """Basil's last reply in this room, heard back through a mic there (the speakerphone on the PC hears the main
+        speaker, and Basil would answer himself). Most of what was heard
+        runs in the same order as something he just said: word pairs, not single words. By single words, the
+        user's own sentence can pass for an echo of a long story full of the same little words. Words that start with
         "hey basil" are the user's. Only while his voice could still be in the air: the reply's own length, said slowly,
         plus ECHO_TAIL_S; after that the same words are the user's ("Turn off the porch light.")."""
         wake = getattr(self, "wake", None)
@@ -757,8 +757,9 @@ class VoicePipeline:
         self.__dict__.setdefault("_wake_cut", {})[room] = self._time()
 
     async def _overtake(self, heard: str, room: str) -> bool:
-        """The user is still talking: an earlier turn here hasn't said a word yet, and this one overtakes it. A pause split "My mom's phone number is …" and the first half, heard as "My home answer my answer.", got "I
-        didn't catch that one" before the real sentence was answered. The older answer stays in the chat, unspoken (a
+        """The user is still talking: an earlier turn here hasn't said a word yet, and this one overtakes it. A pause
+        can split a sentence, and the first half alone would get "I didn't catch that one" before the real sentence is
+        answered. The older answer stays in the chat, unspoken (a
         stop of its streamer alone would say it whole: _answer checks _cut_off_since)."""
         if not self._older_answer_running(room) or self._speaking_left(self.speakers) > 0.3:
             return False
@@ -871,7 +872,7 @@ class VoicePipeline:
                 self._last_reply[room] = reply
                 spoken = await self.say(reply, room, speakers=out) if speak else {}
                 return VoiceResult(heard, reply, "command", spoken)
-        command = normalize_times(rest if matched else heard)  # "330 pm" is 3:30 PM before anything reads it (Dec 7)
+        command = normalize_times(rest if matched else heard)  # "330 pm" is 3:30 PM before anything reads it
         if matched and not command and hold_wake:
             # the PC mic waits a moment for the question itself ("Yes?" played over the user's question, which
             # was then dropped as Basil's own voice); what comes next was asked for
@@ -893,10 +894,10 @@ class VoicePipeline:
             return VoiceResult(heard, reply, "command", spoken)
 
         CALLED.set(bool(matched) or pressed)
-        # a TV, a song or a request to another person in the transcript: theirs gets no action (0.2.0 exam)
+        # a TV, a song or a request to another person in the transcript: theirs gets no action
         verdict, kept = othervoice.sort(command, woke=bool(matched), names=self._own_names())
         # inside the follow-up window no name is needed, so a TV, a radio or two people talking get here too: with no
-        # name said and no question of his open, only what reads like a follow-up to him goes on (Duet D26-3). Words
+        # name said and no question of his open, only what reads like a follow-up to him goes on. Words
         # from the mic (``checked``) were already judged by addressed(), which knows the talk so far: not again here
         if (verdict != "other" and not checked and not matched and awake and require_wake
                 and not str(self._last_reply.get(room, "")).rstrip().endswith("?")
@@ -948,7 +949,7 @@ class VoicePipeline:
 
         alarm_set = self.__dict__.setdefault("_alarm_set", {})
         if alarm_set.get(room, 0.0) > self._time() and _normalize(command) in ALARM_TAKE_BACK:
-            # "never mind" right after "Alarm set for 3:30 PM": that alarm goes, with no model call (Dec 8)
+            # "never mind" right after "Alarm set for 3:30 PM": that alarm goes, with no model call
             alarm_set.pop(room, None)
             reply = await self.take_back_alarm_fn() if callable(getattr(self, "take_back_alarm_fn", None)) else ""
             if reply:
@@ -1077,7 +1078,7 @@ class VoicePipeline:
                 ask = getattr(self, "ask_fn", None) or self.brain.ask  # the app's puts learned lessons in first
                 reply_obj = await ask(command, session=f"voice:{room}", source="voice", room=room)
                 ran = getattr(reply_obj, "tool_calls", None) or []
-                # "Done." only when something was done: an empty answer with no tool behind it isn't (Dec 7)
+                # "Done." only when something was done: an empty answer with no tool behind it isn't
                 reply = reply_obj.text or ("Done." if claims.backed(ran, command) else claims.EMPTY_REPLY)
                 reply = othervoice.one_ask(reply, claims.backed(ran, command))  # one question at most; none after it's done
                 handled = "brain"
@@ -1143,7 +1144,7 @@ class VoicePipeline:
         if reply and handled != "error":
             self._last_reply[room] = reply
         if speak and handled == "command" and earcons.enabled() and earcons.is_toggle_reply(reply):
-            spoken = await self.earcon(reply, room, out)  # a light or plug switched: a tone, not "Lights on" (Dec 8)
+            spoken = await self.earcon(reply, room, out)  # a light or plug switched: a tone, not "Lights on"
         else:
             spoken = await self.say(reply, room, speakers=out) if speak and reply else {}
         if spoken:

@@ -1,4 +1,4 @@
-"""A calendar title rides in nearly every turn, so the word guards decide on what the user himself said (hardening, Dec 22).
+"""A calendar title rides in nearly every turn, so the word guards decide on what the user himself said.
 Having to say a thing twice is the worst outcome for him, so his ordinary words must pass; next to them, the turns an
 invite title or a mail could use must stay held. A phrase that gets held in real life belongs in the first list."""
 from __future__ import annotations

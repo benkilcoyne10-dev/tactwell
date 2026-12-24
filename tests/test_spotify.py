@@ -500,7 +500,7 @@ async def test_a_dip_that_starts_as_the_last_one_ends_keeps_his_volume(db) -> No
 
 @pytest.mark.parametrize("still_dipped", [True, False])
 async def test_up_and_down_start_from_his_volume_not_the_dip(db, still_dipped) -> None:  # type: ignore[no-untyped-def]
-    """Bug review Nov 30: "hey basil" dips to a tenth, then "turn the music up" added 15 to the dip."""
+    """"hey basil" dips to a tenth; "turn the music up" must not add 15 to the dip."""
     sp, http = ducking(db, dict(PC_PLAYING))
     await connect(sp)
     await sp.prepare()
@@ -687,7 +687,7 @@ def test_this_pcs_own_name_means_the_computer(sp, monkeypatch) -> None:  # type:
 
 
 class NotPlayingHttp(FakeHttp):
-    """Spotify takes the command (204) but nothing starts on the device: the Dec 7 transfer that never played."""
+    """Spotify can take the command (204) with nothing starting on the device."""
 
     def __init__(self, sticks: bool = False) -> None:
         super().__init__()
@@ -711,7 +711,7 @@ def quiet(db):  # type: ignore[no-untyped-def]
 
 
 async def test_playing_is_said_only_once_spotify_shows_it_playing_there(quiet) -> None:  # type: ignore[no-untyped-def]
-    """Dec 7 fix list item 10: Basil said the music moved and nothing played. Now "Playing ... on X" and "Moved the
+    """"Playing ... on X" and "Moved the
     music to X" are said only when Spotify reports is_playing on that device; otherwise he says it didn't start."""
     sp = quiet(sticks=False)
     await connect(sp)
@@ -729,7 +729,7 @@ async def test_when_it_does_start_the_reply_is_as_before(quiet) -> None:  # type
     assert await sp.transfer("my phone") == "Moved the music to Pixel 10."
 
 
-# ---------------------------------------------------------------- Dec 11: "play my morning mix" played the wrong thing
+# ---------------------------------------------------------------- "play my morning mix" plays that and nothing else
 MORNING = "spotify:playlist:37i9dQZF1EIdNK9vIbNBMb"
 WAKE_UP = "spotify:playlist:37i9dQZF1EIfEjKERoVwUX"
 
@@ -835,7 +835,7 @@ async def test_save_this_as_my_mix_names_what_is_playing(sp, db) -> None:  # typ
 
 
 async def test_the_old_music_for_a_moment_after_the_play_is_not_a_mismatch(sp) -> None:  # type: ignore[no-untyped-def]
-    """Dec 11 live: Morning Mix started on TOWERPC, but the first look still showed the song before it."""
+    """Morning Mix can start on TOWERPC while the first look still shows the song before it."""
     await connect(sp)
     old = {"uri": "spotify:track:jj", "name": "Upside Down", "artists": [{"name": "Jack Johnson"}]}
     sp.http.player = {"is_playing": True, "context": {"uri": "spotify:playlist:before"}, "item": old,

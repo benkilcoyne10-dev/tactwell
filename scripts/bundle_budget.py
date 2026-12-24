@@ -17,36 +17,22 @@ import sys
 from pathlib import Path
 
 DIST = Path(__file__).resolve().parent.parent / "hud" / "dist"
-# Baseline: entry 439 KB raw / 134 KB gzip, largest lazy chunk 8.7 KB gzip, all JS 621 KB raw.
-# Total_raw 800 -> 820 KB for a lazy-loaded chunk (805 KB with it). The entry budgets the
-# phone pays on first paint are unchanged; no dead code was left to trim (react-dom alone is 202 KB).
-# HUD 2.0: total_raw 820 -> 840 KB for Today's week strip, glance tiles, vital tiles and timeline (825 KB
-# with them). The entry the phone pays on first paint went DOWN, 149.5 -> 144.9 KB gzip, because Needs you, the habits
-# dock and the inbox sheet moved to their own lazy chunk (TodayMore).
-# Later: total_raw 840 -> 1000 KB. The total is every page's code, and a
-# page's chunk only downloads when that page is opened, so it isn't what the phone waits for; the entry budgets above
-# are, and they stay. The server now also sends each file brotli-compressed (about a third of these raw sizes) and
+# The entry budgets are what the phone pays on first paint, so they stay tight: Needs you, the habits dock and the
+# inbox sheet sit in their own lazy chunk (TodayMore). react-dom alone is 202 KB raw.
+# total_raw is every page's code, and a page's chunk only downloads when that page is opened, so it isn't what the
+# phone waits for. The server sends each file brotli-compressed (about a third of these raw sizes) and
 # lets the phone keep it for good (hud/scripts/precompress.mjs, basil/server.py ASSET_CACHE).
 # build_raw is the WHOLE current build, everything index.html reaches: every JS chunk, every
-# stylesheet (index CSS + lazy pages' CSS) and index.html itself. It measured 1,019 KB in 50 files (JS 903 + CSS 115
-# + HTML 1.2) after Tailwind was scoped to src/. The ceiling sits just above that so the current build passes and
-# nothing can grow it further; TARGET_BUILD is the goal the roadmap item works down to (1000 KB). Lower the ceiling as
-# the build shrinks; never raise it silently.
-# Then: build_raw and TARGET_BUILD 1,000 -> 1,020 KB, for the highlights reel and
-# mission cards. Entry budgets unchanged.
-# Then (Dec 7 2026, the owner's yes): build_raw and TARGET_BUILD 1,020 -> 1,024 KB, for the live sample house on Home
-# (1,021.9 KB with it). It loads with the Home page only; entry budgets unchanged.
-# Then (Dec 7 2026 evening, the owner's yes): build_raw and TARGET_BUILD 1,024 -> 1,536 KB (1.5 MB), room for the 0.1.5
-# HUD work and the avatar guide. Entry budgets (150 KB gzip) unchanged.
-# Then (same evening, the owner's yes): total_raw, all JS, 1,000 -> 2,000 KB, and on the owner's "make them the same" build_raw
-# and TARGET_BUILD 1,536 -> 2,000 KB too. Entry budgets unchanged.
+# stylesheet (index CSS + lazy pages' CSS) and index.html itself. Never raise a ceiling silently; lower it as the
+# build shrinks.
+# The build_raw, total_raw and TARGET_BUILD ceilings are 2,000 KB, with room for the live sample house on Home, the
+# highlights reel, the mission cards and the avatar guide; these load with their own pages, so the entry budgets
+# (150 KB gzip) stay.
 BUDGET = {"entry_gzip": 150_000, "entry_raw": 500_000, "chunk_gzip": 40_000, "total_raw": 2_000_000,
           "build_raw": 2_000_000}
-# 999.4 KB in 51 files, so build_raw dropped to the 1,000 KB target. The cuts: the build slims
-# Tailwind's CSS for current Chrome (hud/scripts/cssslim.mjs: color-mix and @property fallbacks, stale -webkit- copies,
-# spaces after commas; 115 -> 95 KB), Today's mood line no longer pulls the whole Us page into the entry (482 -> 463 KB
-# raw, 148.8 -> 144.1 KB gzip) and module preloading is off (-2.7 KB). A feature that needs room
-# trims something first.
+# What keeps the build small: it slims Tailwind's CSS for current Chrome (hud/scripts/cssslim.mjs: color-mix and
+# @property fallbacks, stale -webkit- copies, spaces after commas), Today's mood line doesn't pull the whole Us page
+# into the entry, and module preloading is off. A feature that needs room trims something first.
 TARGET_BUILD = 2_000_000
 
 

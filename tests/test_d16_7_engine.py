@@ -1,4 +1,4 @@
-"""D16-7 m2: the automations engine runs rules, says why it skipped, protects against loops and keeps undo."""
+"""The automations engine runs rules, says why it skipped, protects against loops and keeps undo."""
 from __future__ import annotations
 
 import json

@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 NAME = "vosk-model-small-en-us-0.15"
 URL = f"https://alphacephei.com/vosk/models/{NAME}.zip"
-SIZE = 41_205_931  # bytes of the zip (checked download, Dec 8 2026)
+SIZE = 41_205_931  # bytes of the zip
 SHA256 = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
 LICENSE = "Apache 2.0"
 TERMS = (f"The wake-word model is Vosk's small English model ({LICENSE}), made by Alpha Cephei, not part of Tactwell.\n"

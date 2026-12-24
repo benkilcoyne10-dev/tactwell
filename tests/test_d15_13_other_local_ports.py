@@ -1,4 +1,4 @@
-"""D15-13: a page from another port on this PC (another app, a dev server) can't open Basil's event socket or post
+"""A page from another port on this PC (another app, a dev server) can't open Basil's event socket or post
 to its API. Basil's own page and the HUD's dev server still can."""
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-# Which program is playing on which speaker right now (read-only). The user heard Basil from the main speaker instead of
+# Which program is playing on which speaker right now (read-only). For when Basil comes out of the main speaker instead of
 # the speakerphone; Windows' own audio sessions show where Basil's python is actually playing, with no one listening.
 #   powershell -ExecutionPolicy Bypass -File scripts\audio_sessions.ps1
 # Basil's conversation speaker keeps a stream open on the speakerphone once he has spoken there ("python ACTIVE" under

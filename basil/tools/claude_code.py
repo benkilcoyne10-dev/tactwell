@@ -41,7 +41,7 @@ _HANDOFF_VERBS = frozenset({"send", "ship", "queue"})
 
 def said_yes_to_handoff(text: str | None) -> bool:
     """The user's own words are a yes to the pending hand-off: a plain yes, a short yes that only names it, or the
-    hand-off's own verb on its own. Basil asked "Should I send it?", the user said "Send.", and it didn't count."""
+    hand-off's own verb on its own ("Send." after "Should I send it?")."""
     if said_yes(text):
         return True
     t = " ".join((text or "").split())

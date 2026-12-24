@@ -1,4 +1,4 @@
-"""The 14-day dry run (D16-7): before a rule can be switched on, replay the last 14 days of recorded events through
+"""The 14-day dry run: before a rule can be switched on, replay the last 14 days of recorded events through
 the same trigger and condition code the engine uses, and list when it would have run or been skipped, and why.
 
 The house state is rebuilt from the newest daily snapshot before the window and the device events after it. A rule's

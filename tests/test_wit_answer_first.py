@@ -1,4 +1,4 @@
-"""Moments that never welcome a joke, by class, and the check an aside must pass before it is said (Dec 17)."""
+"""Moments that never welcome a joke, by class, and the check an aside must pass before it is said."""
 from __future__ import annotations
 
 import pytest

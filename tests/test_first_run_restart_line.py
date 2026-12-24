@@ -1,7 +1,7 @@
 """The first-run card's last step must not say "no restart" when the server says a restart is needed.
 
 Picking Home by voice switches on House rules, which this build wires in at start-up, so /api/packs answers
-with restart == ["House rules"]. The card used to print "Your pick is on: no restart." whatever came back.
+with restart == ["House rules"]. "Your pick is on: no restart." would be wrong then.
 The HUD can't be built here, so the card is checked by reading its source."""
 
 import re

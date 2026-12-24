@@ -1,4 +1,4 @@
-"""Bill checker (D24-2): a medical bill beside the insurer's explanation of benefits. The lines read must add up to
+"""Bill checker: a medical bill beside the insurer's explanation of benefits. The lines read must add up to
 each printed total before anything is flagged; only what arithmetic and a line match prove is flagged, each with its
 line numbers; the letter and the call points come from a template, the model may only reword the letter, and
 nothing is sent or kept. Off unless BASIL_BILL_CHECK=on. Every case is invented (tests/billcheck_cases.py)."""
@@ -348,7 +348,7 @@ async def test_the_full_app_with_the_switch_off_is_as_before(api: Any, monkeypat
 
 
 def test_the_life_admin_pack_switches_it_on_and_no_other_pack_does() -> None:
-    # The owner's call (Dec 17): the bill checker is part of Life admin.
+    # The owner's call: the bill checker is part of Life admin.
     assert [k for k, p in packs.PACKS.items() if bc.ENV in p["flags"]] == ["life_admin"]
     assert packs.FEATURES[bc.ENV] == ("Bill checker", "")  # read on each request: never asks for a restart
     assert not packs.wired_at_start(bc.ENV)

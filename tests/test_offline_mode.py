@@ -1,6 +1,6 @@
-"""An honest offline mode (Dec 7, fix list item 2).
+"""An honest offline mode.
 
-Dec 7: DNS was out for about an hour. The internet watch only checked every 5 minutes (and waited 30 s more to be
+DNS was out for about an hour. The internet watch only checked every 5 minutes (and waited 30 s more to be
 sure), so for minutes every turn still tried Claude first and sat through the DNS wait, then the local model took
 137-143 s and once made up an action with a cloud tool it couldn't reach. Now:
 

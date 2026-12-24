@@ -1,4 +1,4 @@
-"""D15-15: a full disk while the update check saves its state doesn't end the daily update check."""
+"""A full disk while the update check saves its state doesn't end the daily update check."""
 from __future__ import annotations
 
 import asyncio

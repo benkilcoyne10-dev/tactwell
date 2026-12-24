@@ -1,4 +1,4 @@
-"""Dec 4: the user trains in the garage gym, out of the phone's Bluetooth range, and was welcomed home without leaving.
+"""The user trains in the garage gym, out of the phone's Bluetooth range, and was welcomed home without leaving.
 The house's own sensors veto "away", and a welcome across a restart is kept but not said aloud."""
 from __future__ import annotations
 

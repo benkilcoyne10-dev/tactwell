@@ -476,7 +476,7 @@ export default function Console({ basil, onCollapse }: { basil: Basil; onCollaps
       const extra = [shared.title, shared.text, shared.url].filter(Boolean).join("\n");
       const sent = shared;
       setShipping(true);
-      // the card stays until it has arrived: an offline or dropped send used to lose the picture
+      // the card stays until it has arrived, so an offline or dropped send never loses the picture
       void basil.sendImages(extra ? `${value.trim()}\n\n<shared_from_phone>\n${extra}\n</shared_from_phone>`.trim() : value, shots)
         .then((ok) => {
           setShipping(false);

@@ -1,4 +1,4 @@
-"""Documents in: the draft's safety (D17-3), ported onto the life admin pack's own routes. A broken or hostile file
+"""Documents in: the draft's safety, ported onto the life admin pack's own routes. A broken or hostile file
 never hangs or crashes the app (it is read in its own process, stopped after a time limit), its kind comes from its
 bytes, nothing is there while the switch is off (404), a file over the limit is refused before it is read (413),
 only the owner reads or drops documents (403), and two yeses at once add the task once. Made-up documents only."""

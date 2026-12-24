@@ -1,4 +1,4 @@
-"""D15-11: an invite title in the per-turn context can't change the house, write files, remove the user's records
+"""An invite title in the per-turn context can't change the house, write files, remove the user's records
 or hand work to Claude Code on a turn where the user asked for none of that."""
 from __future__ import annotations
 

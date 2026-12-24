@@ -1,4 +1,4 @@
-"""Dec 11, "intelligent learning within him": one test per loop. Outcomes of unasked notices and the quiet hold-back
+"""Silent learning, one test per loop. Outcomes of unasked notices and the quiet hold-back
 (A), the nightly user model in the brain's context, capped and kept through a failed model call (B), and predictions
 promoted to reliable only at 80% over 7+ checks (C)."""
 from __future__ import annotations

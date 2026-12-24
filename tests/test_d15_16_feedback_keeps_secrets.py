@@ -1,4 +1,4 @@
-"""D15-16: feedback goes to Tactwell's site, so a key, token or password pasted into it is blanked first."""
+"""Feedback goes to Tactwell's site, so a key, token or password pasted into it is blanked first."""
 from __future__ import annotations
 
 from basil import feedback, redact

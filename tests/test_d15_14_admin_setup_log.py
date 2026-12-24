@@ -1,4 +1,4 @@
-"""D15-14b: the elevated half of the admin setup writes its log where only administrators write.
+"""The elevated half of the admin setup writes its log where only administrators write.
 
 %TEMP% belongs to the user's account (and the account can point TEMP anywhere), so an administrator writing a
 fixed file name there is a write the account can aim at any file. PowerShell can't run here: this reads the script.

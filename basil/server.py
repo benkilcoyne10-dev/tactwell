@@ -122,7 +122,7 @@ DEV_ORIGIN_PORTS = frozenset({"5173"})
 
 
 def local_origin(origin: str, host_header: str) -> bool:
-    """A page on this PC, served by Basil itself (same port as the request) or the HUD's dev server (D15-13)."""
+    """A page on this PC, served by Basil itself (same port as the request) or the HUD's dev server."""
     origin = origin.strip()
     if not LOCAL_ORIGIN.match(origin):
         return False
@@ -258,8 +258,8 @@ def _through_lockout(app: web.Application, header: str, token: str) -> bool:
     return _device_key(app, header) is not None
 
 
-# what a link's ticket opens: the pictures and sound a page can only name by URL (hud/src/api.ts withToken). It used to
-# open every read, so ten minutes of one leaked camera link was the user's memories, health and live chat (Dec 22).
+# what a link's ticket opens: the pictures and sound a page can only name by URL (hud/src/api.ts withToken), and never
+# every read, or ten minutes of one leaked camera link would be the user's memories, health and live chat.
 TICKET_PATHS = re.compile(r"/api/(?:cameras/thumbs/[^/]+|cameras/[^/]+/frame\.jpg|briefing/episodes/[^/]+|home/photo/[^/]+)")
 
 
@@ -394,8 +394,8 @@ async def wake_heard(request: web.Request, voice: Any, heard: str, room: str) ->
 
 async def finished_wake_meant(request: web.Request, voice: Any, heard: str, room: str) -> bool:
     """A station sure of its "hey basil" (``?wake=finished``) whose words don't have the name in them: meant for Basil,
-    or a song, a TV, people talking? The tablet took the user's mom's "It's really good. You can model that
-    past certain" for a whole "hey basil" and Basil answered it. The app keeps 1.5 s from before the wake, so the user's own
+    or a song, a TV, people talking? Someone else's talk in the room can pass for a
+    whole "hey basil". The app keeps 1.5 s from before the wake, so the user's own
     "hey basil" is in the words almost always; that costs nothing, and only words without it are asked about."""
     if request.query.get("wake") != "finished":
         return True
@@ -1413,7 +1413,7 @@ def create_app(basil: BasilApp) -> web.Application:
 
     async def alerts_snooze(request: web.Request) -> web.Response:
         """Snooze one alert (or everything being chased) for ``minutes`` (default 60): quiet that long, then the rule
-        says it again if it's still true (Dec 8, alert manager)."""
+        says it again if it's still true."""
         data = await _body(request)
         try:
             minutes = float(data.get("minutes") or 60)
@@ -5162,7 +5162,7 @@ def _watch_listener(loop: asyncio.AbstractEventLoop) -> asyncio.Event:
 
 
 async def _record_stalls(path: Path, stall_s: float = 60.0) -> None:
-    """If the event loop stops for ``stall_s`` (Dec 10: Basil hung and nothing said why), every thread's stack goes
+    """If the event loop stops for ``stall_s`` (a hang that would otherwise leave no trace), every thread's stack goes
     to ``path``; once it moves again, basil.log dates the freeze. The PC sleeping reads the same way."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as out:

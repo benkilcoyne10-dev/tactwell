@@ -2,7 +2,7 @@
 source disagrees with the truth. Standard library only.
 
     python xcheck.py                 the fixed importers (importers/fixed)
-    python xcheck.py --orig          the Round 11 importers unchanged (importers/orig), for the before picture
+    python xcheck.py --orig          the original importers unchanged (importers/orig), for the before picture
     python xcheck.py --whoop-times local
 
 Exit 0 when nothing disagrees, 1 otherwise. Tolerances: minutes and bpm exact after rounding, km to 0.01.
@@ -23,7 +23,7 @@ HOME_TZ = dt.timedelta(hours=make_same.HOME)
 
 
 def lenient_orig(source, days):
-    """Round 11 output in the schema, the way a caller had to read it: a bare HH:MM start is put on the row's
+    """The original importers' output in the schema, the way a caller had to read it: a bare HH:MM start is put on the row's
     day, and Apple workouts have no start at all."""
     out = []
     for d in days:

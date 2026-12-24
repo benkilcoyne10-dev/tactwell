@@ -154,7 +154,7 @@ def _to_16k(samples: Any, rate: int) -> Any:
 
 _WAKE_PREFIX = re.compile(r"\b(hey|hay|hei|he|hee|heh|eh|ey|ay|hi|okay|ok|yo|hello)\b([,.!?]?\s+)([A-Za-z']+)",
                           re.IGNORECASE)
-# Parakeet's "He Basil" (one Kokoro voice in four) and "Eh Basil" (the user at the desk, 14:12, over Basil's voice)
+# Parakeet's "He Basil" (one Kokoro voice in four) and "Eh Basil" (said over Basil's own voice)
 _HEY_SOUNDS = ("hay", "hei", "he", "hee", "heh", "eh", "ey", "ay")
 
 # The user's names as Parakeet hears them (scripts/bench_stt.py --owner): "desk mic" as "E-Me", "eme", "emi"; Claude as

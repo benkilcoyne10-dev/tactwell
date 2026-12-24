@@ -1,8 +1,8 @@
 """Pick up where we left off: a restart no longer wipes the conversation.
 
-The live history lives in this process only, and Basil is restarted many times a day (every upgrade). The user's "yes,
-save it" kept landing on a fresh process that had never seen the plan it was about (Dec 14: twice in one day, and a
-third ask got no answer at all). The first turn a person takes in a conversation after a start now begins with that
+The live history lives in this process only, and Basil restarts on every upgrade, so the user's "yes,
+save it" can land on a fresh process that has never seen the plan it is about. The first turn a person takes in a
+conversation after a start therefore begins with that
 conversation's last few turns, read back from the history Basil already keeps (the episodes table).
 
 Nothing new is stored except the moment a chat was cleared or forgotten, so a cleared chat never comes back.

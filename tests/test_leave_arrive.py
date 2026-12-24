@@ -1,6 +1,6 @@
 """Leaving and arriving on the presence state, in the user's house: the downstairs bulbs and the office lamp (plug 4) go off
 when he leaves, one private push only if a door reads open, the lamp back on when he comes home after dark. Unknown
-does nothing; locks, the garage, the alarm and cameras are only read. The 13 logged "away" spells (Nov 29 to Dec 10)
+does nothing; locks, the garage, the alarm and cameras are only read. The 13 logged "away" spells
 are replayed through presence and this together."""
 from __future__ import annotations
 
@@ -124,4 +124,4 @@ async def test_the_logged_spells(spell, bus, clock, db, monkeypatch) -> None:  #
     if spell["label"] in TRIPS:
         assert offs[:2] == OFF
     elif not spans:
-        assert calls == []  # Dec 3 x3, Dec 10: the phone asleep in the house never darkened it
+        assert calls == []  # the phone asleep in the house never darkens it

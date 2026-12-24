@@ -29,7 +29,7 @@ GARAGE_ROOMS = ("garage", "gym")
 # alerts about something that stays true until fixed; never the auto-close, which acts
 MUTABLE = ("garage_open_", "unlocked_night:", "door_open:")
 MUTE_MAX_S = 12 * 3600  # in case no event showed it clearing: the next night speaks up again
-# The alert manager (Dec 8, JARVIS research round 1: "one mention per transition plus saturating backoff"). An alert
+# The alert manager: one mention per change, plus a backoff that grows and then levels off. An alert
 # that stays true is said when it starts, then again after the cooldown, twice that, four times that, and never more
 # often than REPEAT_CAP_S after that (cooldown 15 min: 0, 15, 45, 105, 165 ... minutes). Closing the door (or anything
 # in MUTABLE clearing) ends the episode, so a reopen is said at once. "Got it" mutes until it clears (mute()), and

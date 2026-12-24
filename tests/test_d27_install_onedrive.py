@@ -1,4 +1,4 @@
-"""D27-8: OneDrive is found from its own folders, and the note says what would sync.
+"""OneDrive is found from its own folders, and the note says what would sync.
 
 A Desktop moved into OneDrive, or a sync folder named "OneDrive - Company", is synced too; the old check only
 looked for "\\OneDrive" in the path and only mentioned the settings file, though the data folder (the

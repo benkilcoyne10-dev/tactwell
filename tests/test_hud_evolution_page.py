@@ -13,7 +13,7 @@ NIGHTS = SRC[SRC.index("function Nights("):SRC.index("function Row(")]
 
 def test_nights_read_the_evolution_api() -> None:
     assert 'useData<Evo>("/api/roadmap/evolution", version, 30 * 60000)' in NIGHTS
-    assert 'title={`How ${NAME} changed`}' in NIGHTS  # a HUD 2.0 tile header since Nov 29
+    assert 'title={`How ${NAME} changed`}' in NIGHTS  # a HUD 2.0 tile header
     assert "{evo?.line && <p" in NIGHTS  # the one-line "in N nights I've gone from ..." headline
 
 

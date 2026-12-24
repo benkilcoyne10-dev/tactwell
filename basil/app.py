@@ -633,12 +633,12 @@ class BasilApp:
         self.briefing.hush = self.notifier.hush  # type: ignore[attr-defined]
         from .repeats import RepeatGuard
 
-        # Dec 11, "a broken record": no unasked line is said a third time in a week with nothing changed
+        # no unasked line is said a third time in a week with nothing changed
         self.repeats = RepeatGuard(self.db, self.clock.now)
         self.notifier.repeats = self.repeats
         from .memory.silent import SilentLearning
 
-        # Dec 11, "intelligent learning within him": what the user does with unasked lines, their rhythms, checked guesses
+        # silent learning: what the user does with unasked lines, their rhythms, checked guesses
         self.silent = SilentLearning(self.db, self.clock, self.brain, self.google, settings.quiet_start)
         self.notifier.learner = self.silent
         self.briefing.repeats = self.repeats  # type: ignore[attr-defined]
@@ -835,7 +835,7 @@ class BasilApp:
         self.tts.on_quota = self.cloud_voice_quota
         self.tts.saver = CreditSaver(self.tts, self.db)
         self.netwatch.enabled_fn = lambda: self.flags.is_on("23-offline-mode")
-        if getattr(self.brain, "local", None) is not None:  # offline, the local mind gets no cloud tools (Dec 7)
+        if getattr(self.brain, "local", None) is not None:  # offline, the local mind gets no cloud tools
             self.brain.local.offline_fn = self.brain.is_offline
         self.netwatch.offline_help = OFFLINE_HELP if getattr(self.brain, "local", None) is not None else ""
         from . import music
@@ -2082,7 +2082,7 @@ class BasilApp:
                 n = self.escalator.acknowledge()
                 return f"Understood. I'll stop chasing {'that alert' if n == 1 else f'those {n} alerts'}."
             snooze_s = protocols.snooze_request(text)
-            if snooze_s:  # "snooze that for an hour": what's being chased, or what was said lately (Dec 8)
+            if snooze_s:  # "snooze that for an hour": what's being chased, or what was said lately
                 from .autonomy.snooze import NEVER as _never_snoozed
 
                 chased = {k: v.get("anomaly") or {} for k, v in self.escalator.open.items()}
@@ -2734,7 +2734,7 @@ class BasilApp:
             mode = ""
         lines = [first,
                  f"now: {self.clock.now().strftime('%A %Y-%m-%d %H:%M %Z').strip()}",
-                 # in words, with the part of the day: the model took "night" from old turns at 1 PM (Dec 7)
+                 # in words, with the part of the day: a model can take "night" from old turns in the afternoon
                  clock_line(self.clock.now(), heard_at(room) if source == "voice" else "", mode),
                  f"hardware: {self.hardware.mode}; autonomy policy: {self.settings.effective_autonomy}"]
         ladder = getattr(self, "ladder", None)
@@ -2767,7 +2767,7 @@ class BasilApp:
                              "Don't mention its lights, doors or rooms unless he asks about the house. " + house)
             else:
                 lines.append("house: " + house)
-            # the open front door was restated on every unrelated ask (Dec 7): the alerts say a change once
+            # the alerts say a change once, so an open front door isn't restated on every unrelated ask
             lines.append("The house state above is for answering questions about the house. Don't bring up an open "
                          "door, a lock or a light on your own: alerts already told the user once.")
         except Exception as exc:  # noqa: BLE001
@@ -3173,7 +3173,7 @@ class BasilApp:
         """A one-breath status readout (no model call): house, what needs you, what's next. JARVIS-style.
 
         ``unasked`` is the welcome-home line: past the house itself, each part leaves out what the user muted and what
-        the repeat guard has heard twice already with nothing changed (Dec 11: "a broken record")."""
+        the repeat guard has heard twice already with nothing changed."""
         state = await self.hardware.home.get_state()
         bits: list[str] = []
         unlocked = [info.get("name", d) for d, info in state.get("locks", {}).items() if info.get("locked") is False]
@@ -3750,7 +3750,7 @@ class BasilApp:
                 from .voice.turns import build_silero_vad, build_smart_turn, build_wake_gate
 
                 smart_turn = build_smart_turn(self.settings.smart_turn_model)
-                silero = build_silero_vad(self.settings.silero_vad_model)  # a voice, not just loudness (Dec 7)
+                silero = build_silero_vad(self.settings.silero_vad_model)  # a voice, not just loudness
                 vad = EnergyVAD(end_of_turn=smart_turn, silence_ms=300 if smart_turn else 700, pre_roll_ms=450,
                                 voice_check=silero) if smart_turn or silero else None
                 self.mic = LocalMicListener(self.voice, vad=vad,
@@ -3892,7 +3892,7 @@ class BasilApp:
         await self.escalator.stop()
         if self.mic is not None:
             await self.mic.stop()
-        try:  # a voice answer still being worked out doesn't outlive Basil (D15-6)
+        try:  # a voice answer still being worked out doesn't outlive Basil
             await self.voice.close()
         except Exception:  # noqa: BLE001
             log.exception("stopping voice answers failed")

@@ -1,6 +1,6 @@
 """A starting Frigate config for Reolink cameras, from names and IPs: ``python -m basil frigate-config``.
 
-Layout per docs.frigate.video (camera_specific "Reolink", object_detectors), read Dec 10, 2026: http-flv into go2rtc,
+Layout per docs.frigate.video (camera_specific "Reolink", object_detectors): http-flv into go2rtc,
 record the main stream, detect on the sub stream. The login is never written; Frigate fills the {FRIGATE_*}
 placeholders from its own environment.
 """

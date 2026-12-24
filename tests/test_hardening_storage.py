@@ -1,4 +1,4 @@
-"""Hardening, Dec 22: a full disk and damaged saved settings, on the real app."""
+"""A full disk and damaged saved settings, on the real app."""
 from __future__ import annotations
 
 import re

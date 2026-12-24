@@ -1382,7 +1382,7 @@ async def test_gaming_mode_leaves_the_desk_mic_out_and_off_puts_things_back(db) 
 
 
 async def test_surround_on_during_a_line_up_starts_when_it_ends(db) -> None:  # type: ignore[no-untyped-def]
-    """It used to answer "already on", then the line-up stopped the relay and nothing played (audit item 7)."""
+    """Answering "already on" would let the line-up stop the relay with nothing playing."""
     s, procs = _surround(db, GOOD, lineup=None)
     lining = asyncio.create_task(s.line_up("voice"))
     while not (procs and any(c.get("cmd") == "lineup" for c in procs[0].commands)):

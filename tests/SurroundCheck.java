@@ -139,7 +139,7 @@ public class SurroundCheck {
         yes(b.worst(5, 40, 0) < 1.5, "a fast speaker clock stays in line: " + b.worst(5, 40, 0));
         yes(b.tm.snaps() == 0, "by bending, not jumping");
 
-        // one stall on its own (Nov 29, 16:09: packets held 586 ms): a gap in the music and nothing more. It stays in
+        // one stall on its own (packets held for half a second): a gap in the music and nothing more. It stays in
         // line with the desk speaker, and the sound comes back in over 50 ms, not with a click
         World c = new World(340);
         c.net = t -> t >= 5.0 && t < 5.3 ? 0.400 : 0.012;
@@ -153,7 +153,7 @@ public class SurroundCheck {
         yes(c.meanPeak(5.62, 5.78) == 0, "the gap is silence: " + c.meanPeak(5.62, 5.78));
         yes(Math.abs(c.meanPeak(6.2, 8) / before - 1) < 0.05, "and the music is back after it: " + c.meanPeak(6.2, 8) / before);
 
-        // stalls that keep coming (Nov 30: the second had it playing 503 ms late): each is only a gap, and it never
+        // stalls that keep coming (a second one must not leave it playing half a second late): each is only a gap, and it never
         // leaves the desk speaker's line
         World c2 = new World(340);
         c2.net = t -> (t >= 5.0 && t < 5.3) || (t >= 8.0 && t < 8.3) || (t >= 15.0 && t < 15.7) ? 0.700 : 0.012;
@@ -173,7 +173,7 @@ public class SurroundCheck {
         yes(c3.tm.extraMs() == 0 && c3.worst(50, 60, 0) < 1.5,
             "all the way back in line: " + c3.tm.extraMs() + " / " + c3.worst(50, 60, 0));
 
-        // the same with hardly anything in hand to begin with (Nov 30: it stayed 13-35 ms late after a hiccup)
+        // the same with hardly anything in hand to begin with (it must not stay 13-35 ms late after a hiccup)
         World c4 = new World(235);
         c4.net = t -> t >= 5.0 && t < 12.0 ? 0.100 : 0.012;
         c4.run(11);

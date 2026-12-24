@@ -68,9 +68,9 @@ def _app(settings: Settings, **kwargs: Any) -> Any:
 
 
 def above_normal_priority() -> bool:
-    """Basil's voice is the interactive thing on this PC: a step above other work there (a test run, a Claude Code
-    session), so his first words don't wait on it. His opening clip took 0.6-1.2 s, but 2.0-2.6 s while other
-    work ran (10:25-10:35, one of them a Claude Code run Basil had filed). Windows' ABOVE_NORMAL class, not HIGH: his
+    """Basil's voice is the interactive thing on this PC: a step above other work there (a test run, a build), so his
+    first words don't wait on it. His opening clip takes 0.6-1.2 s on an idle PC and 2.0-2.6 s beside heavy work.
+    Windows' ABOVE_NORMAL class, not HIGH: his
     work comes in short bursts and nothing else is starved. False anywhere else, or if Windows says no."""
     if sys.platform != "win32":
         return False
@@ -79,7 +79,7 @@ def above_normal_priority() -> bool:
 
         kernel = ctypes.WinDLL("kernel32")  # type: ignore[attr-defined]  # its own copy: argtypes set here stay here
         # handles are pointer-sized: left as ctypes' default int, GetCurrentProcess's -1 came out cut to 32 bits and
-        # the call failed quietly (13:01 restart: still Normal)
+        # the call failed quietly
         kernel.GetCurrentProcess.restype = ctypes.c_void_p
         kernel.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
         kernel.SetPriorityClass.restype = ctypes.c_int
@@ -130,7 +130,7 @@ def cmd_serve(settings: Settings, args: argparse.Namespace) -> int:
     if lock is None:
         print(f"{NAME} is already running from this folder: not starting a second copy.")
         return 3
-    try:  # a crash in native code (Dec 11: exit 0xC0000005, nothing in the log) leaves every thread's stack in the log
+    try:  # a crash in native code (exit 0xC0000005) logs nothing by itself: this puts every thread's stack in the log
         faulthandler.enable()
     except (RuntimeError, ValueError, OSError):  # no stderr to write to (pythonw)
         pass

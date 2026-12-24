@@ -89,7 +89,7 @@ MAX_STREAM_RETRIES = 2
 # stream the first number is the longest silence between pieces (pings arrive far more often than that).
 STREAM_SILENCE_S = 60.0
 COMPACT_TIMEOUT_S = 120.0
-CONNECT_TIMEOUT_S = 2.0  # was 5: with dead DNS each try (and its retries) sat the whole time (Dec 7)
+CONNECT_TIMEOUT_S = 2.0  # short: with dead DNS each try (and its retries) sits the whole time
 RESULT_PREVIEW = 2000
 NO_ANSWER = {"type": "text", "text": "(no answer)"}  # stands in for an empty turn: an empty block breaks the history
 
@@ -394,12 +394,12 @@ class Brain:
     @staticmethod
     def _retire_context(messages: list[dict[str, Any]]) -> None:
         """Earlier turns' context goes before a new turn: only the newest clock and house reach the model. Each old
-        context carried its own time and house (a front door open an hour ago), and the model read the time of day
-        and the open door off them ("night mode" at 1 PM, the door warning on every unrelated ask, Dec 7). Only the
+        context carries its own time and house (a front door open an hour ago), and the model would read the time of
+        day and the open door off them ("night mode" at 1 PM, the door warning on every unrelated ask). Only the
         last turn's request changes, so the cached prefix before it still holds.
 
         Earlier turns' thinking goes too: each block is signed against everything before it, so once a context is
-        removed the API refuses the next request (400, "bound to a different conversation", Dec 13)."""
+        removed the API refuses the next request (400, "bound to a different conversation")."""
         kept: list[dict[str, Any]] = []
         for m in messages:
             if m.get("role") == "system":
@@ -562,7 +562,7 @@ class Brain:
                     else:
                         if not self.available:
                             raise ClaudeUnavailable("Claude isn't set up on this PC")
-                        if self.is_offline():  # the line is down: no call, so no DNS wait (Dec 7)
+                        if self.is_offline():  # the line is down: no call, so no DNS wait
                             raise ClaudeUnavailable("The internet is down")
                         reply = await self._loop(convo, ctx, chosen_effort, start_index, purpose)
                     break
@@ -859,7 +859,7 @@ class Brain:
             piece = "".join(pending)
             pending.clear()
             flushed = True
-            if ctx.links is not None:  # after outside text, a link must be one it read (D15-12); the cues stay
+            if ctx.links is not None:  # after outside text, a link must be one it read; the cues stay
                 piece = ctx.links.feed(piece)
             if not piece:
                 return

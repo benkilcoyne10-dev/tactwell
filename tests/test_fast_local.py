@@ -1,6 +1,6 @@
-"""A faster local brain (Dec 7, fix list item 5).
+"""A faster local brain.
 
-Dec 7: local voice replies took 137-143 s: gpt-oss-20b thinking at its default (medium) effort on a laptop CPU, at a
+Local voice replies took 137-143 s: gpt-oss-20b thinking at its default (medium) effort on a laptop CPU, at a
 16k context. Now:
 
 * gpt-oss answers voice turns at low reasoning effort (``think: "low"`` on Ollama's own API; it can't switch
@@ -97,7 +97,7 @@ async def test_a_4k_qwen3_gets_a_compact_turn_with_offline_tools(bus, monkeypatc
         await eng.keep_warm()
     sent = fake.requests[0]
     names = [t["function"]["name"] for t in sent["tools"]]
-    # the tool router (Dec 8) shows 5 to 10 of the compact tier's tools: the lights among them
+    # the tool router shows 5 to 10 of the compact tier's tools: the lights among them
     assert 5 <= len(names) <= 10 and set(names) <= set(FAST_TOOLS) and "set_light" in names
     assert not set(names) & local_engine.CLOUD_TOOLS
     used = approx_tokens(sent["messages"][0]["content"]) + sum(approx_tokens(m) for m in sent["messages"][1:])
@@ -108,7 +108,7 @@ async def test_a_4k_qwen3_gets_a_compact_turn_with_offline_tools(bus, monkeypatc
 
 
 async def test_a_4k_tool_model_of_another_family_gets_the_compact_turn(bus) -> None:  # type: ignore[no-untyped-def]
-    # Dec 8 tool test: every tool-using model made with less than 16k gets the compact turn, whatever its family
+    # every tool-using model made with less than 16k gets the compact turn, whatever its family
     async with Ollama([words("Hello.")], "llama3.1:8b", "llama", 4096) as fake:
         fake.params = "8.0B"
         eng = LocalEngine(bus, _registry(), fake.url, "llama3.1:8b", lambda: "S")
@@ -116,7 +116,7 @@ async def test_a_4k_tool_model_of_another_family_gets_the_compact_turn(bus) -> N
 
 
 async def test_llama32_and_gemma3_only_chat(bus) -> None:  # type: ignore[no-untyped-def]
-    # weak at tools (llama3.2 3B: 2-4 of 33 on Dec 8) or without them (gemma3): never offered tools
+    # weak at tools (llama3.2 3B: 2-4 of 33) or without them (gemma3): never offered tools
     async with Ollama([words("Hi there.")], "llama3.2", "llama", 4096) as fake:
         fake.params = "3.2B"
         eng = LocalEngine(bus, _registry(), fake.url, "llama3.2", lambda: "S")

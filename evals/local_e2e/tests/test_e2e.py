@@ -1,4 +1,4 @@
-"""Tests for the local-stack end-to-end run (D12-3). Run from the package folder:
+"""Tests for the local-stack end-to-end run. Run from the package folder:
     python -m unittest discover -s tests -v
 """
 import ast

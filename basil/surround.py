@@ -603,7 +603,7 @@ class Surround:
             self._deaths = []
             if self.running:
                 self._set_on(True)
-                if self._quiet:  # said during a line-up: it starts for real when that's done (it used to be dropped)
+                if self._quiet:  # said during a line-up: it starts for real when that's done, never dropped
                     return {"ok": True, "said": "Surround comes on as soon as I've finished with the speakers."}
                 return {"ok": True, "said": "Surround's already on" + self._joined()}
             ok = await self._launch()

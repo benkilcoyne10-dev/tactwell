@@ -1,4 +1,4 @@
-"""D15-11: after reading a mail, "draft a reply saying thanks" no longer lets a mail put words on the house speakers,
+"""After reading a mail, "draft a reply saying thanks" no longer lets a mail put words on the house speakers,
 and "draft a note" no longer lets it write an offer one-pager (or save a term or a testimonial)."""
 from __future__ import annotations
 

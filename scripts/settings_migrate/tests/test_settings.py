@@ -57,7 +57,7 @@ class Steps(Base):
             self.assertIs(v4[k], True)
 
     def test_v4_matches_the_minimal_policy_shape(self):
-        # same keys as D14-16b's DEFAULTS, so its load_settings would read every one
+        # same keys as permissions/policy.py's DEFAULTS, so its load_settings would read every one
         perms = S.plan(dict(V1), 1)[0]["permissions"]
         want = {"profile", "act_without_asking", "confirm_messages_and_calls", "confirm_money",
                 "confirm_after_reading_outside_text", "block_locks", "block_garage", "block_alarm", "block_cameras"}

@@ -1,4 +1,4 @@
-"""The alert manager (Dec 8, JARVIS research round 1): an open door is said when it starts, then again at most
+"""The alert manager: an open door is said when it starts, then again at most
 on a widening schedule (cooldown, 2x, 4x, capped at an hour); "got it" stops it until it clears; "snooze that for
 an hour" quiets it for that long; and closing then reopening starts a fresh episode that is said at once."""
 from __future__ import annotations

@@ -1,7 +1,7 @@
-"""Times as speech to text writes them, tidied before anything reads them (Dec 7, fix list item 4).
+"""Times as speech to text writes them, tidied before anything reads them.
 
-Dec 7: "330 pm" came back from Basil as "What's 3:30 for?". Speech to text writes "330 pm", "3.30pm", "3 30 p.m.",
-and nothing downstream read those as a time. ``normalize_times`` turns each into "3:30 PM" (and "7pm" into "7 PM",
+Speech to text writes "330 pm", "3.30pm", "3 30 p.m.",
+and nothing downstream reads those as a time. ``normalize_times`` turns each into "3:30 PM" (and "7pm" into "7 PM",
 "at 3.30" into "at 3:30"). Only numbers with an AM/PM after them, or "at" before them, are touched: "it cost 3.30",
 "room 1145" and "version 1.2" stay as they are.
 """

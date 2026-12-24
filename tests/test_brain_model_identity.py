@@ -71,7 +71,7 @@ async def test_after_a_model_switch_choices_stay_and_a_local_turn_uses_the_new_m
                 return 100_000
 
             async def bench(model: str) -> dict[str, Any]:
-                return {"model": model, "write_tps": 5.0, "sample": "Ready."}  # a run that wrote words (Dec 13 check)
+                return {"model": model, "write_tps": 5.0, "sample": "Ready."}  # a run that wrote words
 
             local = basil.local_mind
             local.models, local.context_length, local.bench = models, context_length, bench

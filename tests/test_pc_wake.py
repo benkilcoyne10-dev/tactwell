@@ -675,7 +675,7 @@ def test_his_words_long_after_the_reply_or_by_push_to_talk_are_not_an_echo():
 
 @pytest.mark.asyncio
 async def test_a_phrase_reported_on_several_chunks_wakes_the_rest_of_basil_once() -> None:
-    """Wake refractory audit (Dec 15): the gate reports one "hey basil" on every chunk it holds; the tone and the
+    """Wake refractory audit: the gate reports one "hey basil" on every chunk it holds; the tone and the
     warm-up each count it once, and a new wake after a quiet gap counts again."""
     class Fired(SureGate):
         def feed(self, chunk: np.ndarray) -> bool:

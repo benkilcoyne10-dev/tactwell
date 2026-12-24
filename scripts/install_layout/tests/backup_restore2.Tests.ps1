@@ -1,4 +1,4 @@
-# Pester 3/4/5 tests for backup2.ps1 and restore2.ps1 (the D11-29 tests plus two layout cases). They build fake install folders in $TestDrive (a temp
+# Pester 3/4/5 tests for backup2.ps1 and restore2.ps1. They build fake install folders in $TestDrive (a temp
 # folder Pester removes afterwards). NOT RUN: there is no PowerShell on the machine that wrote them.
 # Run on Windows:  Invoke-Pester .\tests\backup_restore.Tests.ps1
 

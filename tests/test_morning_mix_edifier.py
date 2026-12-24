@@ -1,5 +1,5 @@
-"""Dec 14: "get spotify on edifer, basil couldnt. every am after his announcment he should start that morning mix on
-edifer". The Edifier is made Windows' default for sound and music (never for calls), Basil says where Spotify really
+"""Spotify on the Edifier, and the Morning Mix after the morning announcement.
+The Edifier is made Windows' default for sound and music (never for calls), Basil says where Spotify really
 plays, and the Morning Mix starts after the scheduled briefing. No sound here: Windows and Spotify are fakes."""
 from __future__ import annotations
 

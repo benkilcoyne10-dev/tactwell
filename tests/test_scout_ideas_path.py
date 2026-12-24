@@ -1,8 +1,8 @@
 """The GitHub ideas path, end to end: press "Try this", the plan is saved; the other ideas stay on the page; "Build
 it" reaches Claude Code and still waits for the user's yes.
 
-Replays three scout lists (Nov 29, Dec 6, Dec 14), scrubbed: nine plans asked for, two saved. The button's words
-never asked for the save, so the gate held it every time, and the first status note wiped the idea list."""
+The button's words must ask for the save, or the gate holds it every time; and a status note must not wipe the
+idea list."""
 from __future__ import annotations
 
 import re

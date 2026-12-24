@@ -179,7 +179,7 @@ def _plain(word: str) -> bool:
 
 def say_once(text: str) -> str:
     """"turn on the porch light light" said with "light" once: the meant name went in where its last word already
-    stood (D27-6). A house word (light, lamp, fan ...) and the same word again, or its plural, become the second
+    stood. A house word (light, lamp, fan ...) and the same word again, or its plural, become the second
     one; other words are left as said ("I had had enough")."""
     if not text:
         return text
@@ -966,8 +966,8 @@ class Corrections:
     @staticmethod
     def _no_echo(raw: str, start: int, end: int, right: str) -> tuple[int, int, str]:
         """Put "porch light" in for "outside" in "the outside light" without saying "light" twice: the word after the
-        spot, or "the light in" before it, already says what the meant name ends with (D27-6: "turn on the outside
-        light" came out "turn on the porch light light")."""
+        spot, or "the light in" before it, already says what the meant name ends with ("turn on the outside
+        light" must not come out "turn on the porch light light")."""
         words = right.split()
         if len(words) < 2:
             return start, end, right
@@ -1404,7 +1404,7 @@ class Corrections:
 
     async def _did_as_named(self, last: Turn) -> bool:
         """The request named a real thing outright and that very thing is what was acted on. The misread word found
-        in it ("porch" of "porch light") is part of a real name, not a word to point somewhere else (D27-6)."""
+        in it ("porch" of "porch light") is part of a real name, not a word to point somewhere else."""
         said = f" {' '.join(content(last.heard))} "
         named = {" ".join(content(n)) for n in await self._names(last.domain) if content(n)
                  and f" {' '.join(content(n))} " in said}

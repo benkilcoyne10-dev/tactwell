@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(os.path.dirname(HERE), "basil", "brain")  # Claude Duet D13-3
+ROOT = os.path.join(os.path.dirname(HERE), "basil", "brain")
 sys.path.insert(0, HERE)
 
 import toolparse_cases as cases  # noqa: E402

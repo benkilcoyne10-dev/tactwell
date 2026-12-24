@@ -7,8 +7,8 @@
 branch for "after"), so both modes run the app's own code, not a copy of it. Nothing is ever executed: tool calls
 are only scored. Only a local Ollama is used, and nothing is downloaded.
 
-* ``d14``: Claude Duet's D14-3 set (120 home requests, 8 tools; evals/local_models/cases.py, tools.json).
-* ``dec8``: the Dec 8 test (33 requests on Tactwell's own compact/full prompt), read from its folder.
+* ``d14``: 120 home requests, 8 tools (evals/local_models/cases.py, tools.json).
+* ``dec8``: 33 requests on Tactwell's own compact/full prompt, read from its folder.
 
 Time to first token is the time from sending the request to the first streamed piece that carries words or a tool
 call, measured on the wire (the same way in both modes). Before the first case the model is loaded and not timed.
@@ -94,13 +94,13 @@ def load_engine(repo: Path) -> Any:
 
 
 def d14_cases() -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
-    import tooleval  # D14-3, next to this file
+    import tooleval  # next to this file
 
     return tooleval.CASES, [{"type": "function", "function": t} for t in tooleval.TOOLS], tooleval.SYSTEM
 
 
 def d14_score(case: dict[str, Any], calls: list[dict[str, Any]]) -> dict[str, Any]:
-    """D14-3's own scoring (tooleval.score_case), given the calls the app accepted."""
+    """The d14 set's own scoring (tooleval.score_case), given the calls the app accepted."""
     import tooleval
 
     reply = "".join("<tool_call>%s</tool_call>" % json.dumps({"name": c["name"], "arguments": c["arguments"]})

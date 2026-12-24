@@ -1,4 +1,4 @@
-"""Made-up files for the documents-in safety tests (from the D17-3 draft): a typed bill, pictures, and broken or hostile PDFs."""
+"""Made-up files for the documents-in safety tests: a typed bill, pictures, and broken or hostile PDFs."""
 from __future__ import annotations
 
 import os

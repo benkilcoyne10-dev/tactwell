@@ -103,7 +103,7 @@ class Mood:
 
         if self.fresh is not None and getattr(self.fresh, "available", False) \
                 and not getattr(self.fresh, "muted", lambda: False)():
-            # only a date that just passed: one long gone was "past its date" in every line for days (Dec 11)
+            # only a date that just passed: one long gone would be "past its date" in every line for days
             overdue = [i for i in self.fresh.open_items() if i.get("overdue") and (i.get("days_left") or 0) >= -1]
             if overdue:
                 candidates.append((0.5, "focused", f"“{overdue[0]['title']}” is past its date"))

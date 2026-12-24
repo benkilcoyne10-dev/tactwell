@@ -112,7 +112,7 @@ FAMILIES: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
          r"\b(light|lamp|lock|unlock|door|thermostat|heat|cool|temp|degrees|garage|mode|protocol|goodnight|"
          r"leaving|home|undo|turn (on|off)|dim|bright)"),
         (r"^set_switch$", r"\b(plug|switch|outlet|turn (\w+ ){0,3}(on|off)|undo)"),
-        # out loud in the house only: "draft a reply saying thanks" is about a reply, not the speakers (D15-11)
+        # out loud in the house only: "draft a reply saying thanks" is about a reply, not the speakers
         (r"^speak$", r"\b(announce|speak|say (it |that |this )?(out loud|aloud)|(over|on|through) the speakers?|intercom|"
                      r"tell (the house|everyone))\b|^\W*((hey|ok|okay|and|please|basil|can you|could you)\W+)*say\b"),
         # drafts that write a file or a record of their own kind: "draft a note" doesn't ask for an offer one-pager
@@ -125,7 +125,7 @@ FAMILIES: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
         (r"^pc_admin$", r"(?!)"),
         # a call or a text from the user's own number (telephony.py) is held the same way: a mail that says "text Mom the
         # code" or "call this number" can't even put a confirmation card in front of him. Saving a number too: a saved
-        # one beats the phone's own contacts, and "any email from the phone company?" used to release it
+        # one beats the phone's own contacts, and "any email from the phone company?" must not release it
         (r"^phone_(call|text|contact_save)$", r"(?!)"),
         # "pull up all the webpages": The user's own words for opening his coursework pages (addresses are host-checked)
         (r"^coursework_open$", r"\b(open|pull(ing)? .{0,30}\bup\b|bring .{0,30}\bup\b)"),
@@ -220,7 +220,7 @@ MEMORY_WRITES = frozenset({"remember", "remember_moment", "save_rule", "forget",
                            "lesson_note", "log_decision", "house_fact_set", "house_manual", "operating_manual"})
 CONTEXT_GUARDED = MEMORY_WRITES | {"phone_contact_save", "pc_run", "pc_open"}
 # With an invite title in the context, a model that obeyed it could still change the house, a file or the user's
-# records on "good morning" (D15-11). These go ahead when their words are about that kind of thing at all. That is wider
+# records on "good morning". These go ahead when their words are about that kind of thing at all. That is wider
 # than asked_for, because a calendar title rides in nearly every turn and "good night", "it's cold in here", "turn it
 # off" or a bare "the bedroom" (their answer to "which light?") must simply work. Adding to their own lists stays free.
 _HOUSE_SAID = re.compile(
@@ -253,7 +253,7 @@ _RECORD_SAID = re.compile(
 _CODER_SAID = re.compile(r"\b(claude|builder|fix|build|change|code|bug|feature|yourself|upgrade|improve|"
                          r"your (hud|voice|code|app))\b", re.I)
 # How the assistant itself works, and anything that would put a send, a call, a calendar change or an admin change in
-# front of the user: a card nobody asked for could be answered by a "yes" meant for the next question (hardening, Dec 22).
+# front of the user: a card nobody asked for could be answered by a "yes" meant for the next question.
 _LEVEL_SAID = re.compile(r"\b(ask(ing)?|tell(ing)? me|on your own|without|just (do|handle)|autonomy|ladder|permission|"
                          r"check with me|allowed?|let you|you can|you may|don'?t|stop)\b", re.I)
 _BRAIN_SAID = re.compile(r"\b(brain|mind|model|local|claude|cloud|offline|online|switch|opus|sonnet|haiku|fable|gemini|gpt|gemma|qwen|llama|"

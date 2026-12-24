@@ -1,4 +1,4 @@
-"""D27-7: "hall" is the hallway and "bath" the bathroom; a room name inside a longer word is never a match."""
+""""Hall" is the hallway and "bath" the bathroom; a room name inside a longer word is never a match."""
 import pytest
 
 from basil.events import EventBus

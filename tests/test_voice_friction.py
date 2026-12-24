@@ -178,7 +178,7 @@ async def test_an_answer_to_basils_own_question_is_never_checked() -> None:
 
 
 async def test_a_follow_up_meant_for_basil_is_answered_and_a_failed_check_drops_it() -> None:
-    """Dec 7: with DNS out, a failed check counted every follow-up as the user's and room talk got answered. Now a
+    """With DNS out, a failed check counted every follow-up as the user's and room talk got answered. Now a
     failed check fails closed (unless it's right after a sure wake)."""
     for verdict, answered in (("basil", True), (RuntimeError("the API is down"), False)):
         now = [1000.0]

@@ -1,7 +1,7 @@
-"""Replay of the 13 times Basil said the user's phone was away (Nov 29 to Dec 10, 2026), each one with motion at home
+"""Replay of 13 times a phone looked away, each one with motion at home
 while it said so. The phone's sightings, the motion sensors and the door sensors come from Home Assistant's history,
 as minutes from the moment the phone dropped (tests/data_presence_spells.json). Five were real trips out the door;
-the rest were a phone asleep on the house Wi-Fi with the user moving about. Presence now gets every one right: a trip
+the rest were a phone asleep on the house Wi-Fi with the user moving about. Presence gets every one right: a trip
 reads away once he's gone and home at his first step back in; the rest never read away."""
 from __future__ import annotations
 
@@ -99,7 +99,7 @@ async def test_each_logged_spell_comes_out_right(spell, bus, clock, db, monkeypa
         assert spans and spans[0][0] <= 30  # out the door: away within half an hour, not missed
     elif spell["doors_from"] is None:
         # The logged alarm is gone: no away while he was home. Any later one is its own trip, a door then quiet
-        # (Dec 3 at +34 min, Dec 4 at +323, Dec 6 at +917: out the door and back through it 30 to 100 min later).
+        # (at +34, +323 and +917 min: out the door and back through it 30 to 100 min later).
         assert all([d for d in doors if 0 < d < went] for went, *_ in spans)
 
 

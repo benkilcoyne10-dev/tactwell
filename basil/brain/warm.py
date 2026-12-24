@@ -1,12 +1,12 @@
-"""Warm-start planner for Ollama, from Claude Duet package D14-5. Standard library only.
+"""Warm-start planner for Ollama. Standard library only.
 
 plan(event, state) is pure: it returns the load and unload steps to take. LocalEngine.warm_on_wake carries them
 out against Ollama:
   load   = POST /api/generate {"model", "keep_alive"} with no prompt (Ollama loads the model and returns)
   unload = POST /api/generate {"model", "keep_alive": 0}
 
-Changes from the package: tiers 2-4 keep the voice model loaded for good (-1), as Tactwell's fast model has been
-since Dec 7 (a reload is the slow part on a laptop); state may carry "sizes" (GB per tag, from Ollama's own list);
+Tiers 2-4 keep the voice model loaded for good (-1), since a reload is the slow part on a laptop;
+state may carry "sizes" (GB per tag, from Ollama's own list);
 the HTTP client is LocalEngine's.
 
 Events:

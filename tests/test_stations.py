@@ -96,7 +96,7 @@ def test_the_station_that_heard_the_wake_louder_answers() -> None:
 
 
 def test_the_station_that_heard_the_wake_more_clearly_answers_not_the_louder_one() -> None:
-    """Dec 7 research (round 3): raw loudness favours a hotter mic, or one beside the TV. With both stations sending
+    """Raw loudness favours a hotter mic, or one beside the TV. With both stations sending
     their room's background, the one whose "hey basil" stood further above it answers."""
     mono = _Clock()
     arb = StationArbiter(time_fn=mono)

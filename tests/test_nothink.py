@@ -5,7 +5,7 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(os.path.dirname(HERE), "basil", "voice")  # Claude Duet D13-4
+ROOT = os.path.join(os.path.dirname(HERE), "basil", "voice")
 
 from basil.voice import nothink  # noqa: E402
 from basil.voice.nothink import NoThink, strip  # noqa: E402

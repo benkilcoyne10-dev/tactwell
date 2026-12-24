@@ -100,7 +100,7 @@ export default function DayRing({ events, sunrise, sunset, demo = false, unread 
         </div>
       </div>
       {sunrise && sunset && (() => {
-        // the daylight line that used to be a bar under the hero
+        // the daylight line
         const r = Date.parse(sunrise), s = Date.parse(sunset), t = now.getTime();
         const left = Math.round((s - t) / 60000);
         const mid = t >= r && t <= s ? `${dur(left)} of daylight left` : t < r ? `sunrise at ${fmt(r)}` : "after sunset";

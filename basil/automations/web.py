@@ -1,4 +1,4 @@
-"""The Automations card's routes (D16-7 milestone 3). Added by ``install(app, basil)`` only when BASIL_AUTOMATIONS=on
+"""The Automations card's routes. Added by ``install(app, basil)`` only when BASIL_AUTOMATIONS=on
 and the app made its automations engine. A command or skill Basil started on this PC can't make, change, try or switch on a rule.
 
 ``GET    /api/automations``                 the rules, the last runs and whether the town is set for sun times

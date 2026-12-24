@@ -68,7 +68,7 @@ def is_acknowledgement(text: str) -> bool:
     return re.sub(r"\s+", " ", norm) in _ACK
 
 
-# "snooze that for an hour": the alert just said (Dec 8, alert manager). An alarm's snooze isn't this, and
+# "snooze that for an hour": the alert just said. An alarm's snooze isn't this, and
 # "snooze garage alerts for an hour" names an area: that's the snooze_alerts tool (basil/autonomy/snooze.py).
 _SNOOZE = re.compile(r"^(?:hey )?(?:basil )?snooze(?: (?:it|that|this|them|those|the alerts?|alerts?|that alert|this alert))?"
                      r"(?: for (?P<n>an?|one|two|three|four|five|six|\d{1,3}) ?(?P<unit>hours?|hrs?|minutes?|mins?))?"

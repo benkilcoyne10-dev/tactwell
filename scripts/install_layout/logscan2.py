@@ -1,4 +1,4 @@
-"""D12-2: the D11-28 log scanner, pointed at an install folder instead of a log folder. Read only.
+"""The log scanner, pointed at an install folder instead of a log folder. Read only.
 
     python logscan2.py --install INSTALL_FOLDER          scan every place logs can be (LAYOUT.md)
     python logscan2.py --install INSTALL_FOLDER --all    also card and ID numbers, IP and hardware addresses
@@ -10,7 +10,7 @@ app.failed, app.discard or app.new. All of these that exist are scanned, so priv
 place the old scanner was never pointed at.
 
 Exit 0 clean, 1 private data found, 2 bad arguments or no logs found. The matched text is never printed.
-Standard library only. logscan.py, redact2.py and redact68.py are the D11-28 files, unchanged.
+Standard library only. Uses logscan.py, redact2.py and redact68.py.
 """
 import argparse
 import json

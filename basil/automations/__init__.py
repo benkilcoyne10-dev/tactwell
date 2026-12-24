@@ -1,4 +1,4 @@
-"""Automations in plain words (D16-7): rules the user writes as a sentence, read back, tried against the last 14
+"""Automations in plain words: rules the user writes as a sentence, read back, tried against the last 14
 days and only then switched on. Off unless BASIL_AUTOMATIONS=on. See AUTOMATIONS.md."""
 from __future__ import annotations
 

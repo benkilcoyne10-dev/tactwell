@@ -1,7 +1,7 @@
 """Repeat guard: Basil never says the same unasked thing a third time when nothing moved.
 
-Dec 11: "Fresh start 14 of 33 done, next: ..." rode every welcome-home line for days, and old DMV and ride
-questions kept coming back weeks after the user had their license and car. In their words: a broken record. So every line
+A line like "Fresh start 14 of 33 done, next: ..." on every welcome home, or a question about something the user
+finished weeks ago, is a broken record. So every line
 Basil says on his own (notices, the welcome-home readout, the briefing's items) asks here first:
 
 * **repeat**: the same line was already said unasked twice in the last 7 days, its state hasn't changed and the user

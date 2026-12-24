@@ -1,13 +1,13 @@
-"""Fuzz the D12-1 health importers (Apple Health XML, WHOOP CSV, Garmin JSON). Standard library only.
+"""Fuzz the health importers (Apple Health XML, WHOOP CSV, Garmin JSON). Standard library only.
 
-    python fuzz_import.py run --target all --n 1500 --seed 1          fuzz importers/orig (the D12-1 fixed copies)
-    python fuzz_import.py run --target all --n 1500 --seed 1 --fixed  fuzz importers/fixed (this package's fixes)
+    python fuzz_import.py run --target all --n 1500 --seed 1          fuzz importers/orig (the original copies)
+    python fuzz_import.py run --target all --n 1500 --seed 1 --fixed  fuzz importers/fixed (the fixed copies)
     python fuzz_import.py run --target whoop --save                   add new crashes to crash_corpus.py
     python fuzz_import.py replay [--fixed]                            run every saved crash again
 
 Each input is one seed file from seeds.py (written to a temp folder) with mutations: characters flipped, cut or repeated, lines repeated
 or dropped, and numbers, dates and offsets swapped for odd values. It is written to a temp folder and read
-by the importer, then normalized the way D12-1 does.
+by the importer, then normalized the way the app does.
 
 What counts as a crash (the rules every importer promises):
   - any exception other than the importer's own error class (ExportError or LayoutError)

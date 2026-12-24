@@ -5,7 +5,7 @@ must never ship.
 
 Fails on: .env files, keys and tokens, databases, health exports, personal paths, caches, unsafe entry names
 (absolute, "..", duplicates) and encrypted entries it can't look inside. Secrets and personal data are found by
-the release scan (package 106, hardened in 109), which never prints the values it finds.
+the release scan, which never prints the values it finds.
 Exit 0 clean, 1 something must come out, 2 the zip can't be read.
 """
 import argparse

@@ -1,4 +1,4 @@
-"""Tool pruning for the local mind (Dec 14, Tactwell 0.2 build plan, item 2): every registered tool is in reach of a
+"""Tool pruning for the local mind: every registered tool is in reach of a
 local model, but a turn's prompt carries only the few that fit what was asked, written short.
 
 The whole toolbelt is about 300 schemas and 37,000 tokens, more than a small model's context and far more than it

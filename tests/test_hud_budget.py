@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 HUD = Path(__file__).resolve().parents[1] / "hud"
-ENTRY_BUDGET = 475_000  # bytes, minified: 492 KB before the Nov 28 split, 473 KB after, 463 KB once Us left it; raise only on purpose
+ENTRY_BUDGET = 475_000  # bytes, minified; raise only on purpose
 # HUD 2.0: Needs you and the habits dock moved into their own lazy chunk (TodayMore.tsx) as well
 LAZY = ("WeekendCard", "MoveInCard", "ChainCard", "KeyDatesHorizon", "NeedsYou", "Dock")
 

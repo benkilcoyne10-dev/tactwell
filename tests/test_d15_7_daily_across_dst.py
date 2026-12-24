@@ -1,4 +1,4 @@
-"""D15-7: with no time zone set, a daily 9 PM reminder still fires at 9 PM after a daylight saving change."""
+"""With no time zone set, a daily 9 PM reminder still fires at 9 PM after a daylight saving change."""
 from __future__ import annotations
 
 import os

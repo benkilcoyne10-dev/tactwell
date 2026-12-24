@@ -7,7 +7,7 @@ import { isTextEntry, nearBottom } from "../src/phoneInput.ts";
 import { notInFlight } from "../src/outbox.ts";
 
 // The Tactwell phone round: Android Back, the keyboard, sending once, the offline page and the routine
-// tiles. These run without a phone; the Pixel smoke sheet in package 31 is where each is checked for real.
+// tiles. These run without a phone, so each still needs a check on a real one.
 const ROOT = join(import.meta.dirname, "..");
 const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
 

@@ -1,5 +1,5 @@
 """A TV, a song or a second person in a voice transcript: their words get no action, a doubt gets one short question,
-and a clear request gets none (0.2.0 exam: the local model switched lights for the other voice)."""
+and a clear request gets none (a local model left to itself switches lights for the other voice)."""
 from __future__ import annotations
 
 import asyncio

@@ -1,4 +1,4 @@
-"""The uninstall .cmd hands back the script's exit code (it used to end "& pause & exit /b", which said 0 to a caller
+"""The uninstall .cmd hands back the script's exit code (ending on "& pause & exit /b" would say 0 to a caller
 even when uninstall.ps1 refused), and still pauses so a double-click shows the message. Run for real on Windows."""
 import shutil
 import subprocess

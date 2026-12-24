@@ -1,7 +1,7 @@
-"""Times as speech-to-text writes them, and the fast path before any model (Dec 7, fix list item 4).
+"""Times as speech-to-text writes them, and the fast path before any model.
 
-Dec 7: "330 pm" came back from Basil as "What's 3:30 for?". Speech to text writes times as "330 pm", "3.30",
-"3 30 p.m."; nothing read those as 3:30 PM. Now every time is tidied to "3:30 PM" before anything reads it. If Basil
+Speech to text writes times as "330 pm", "3.30",
+"3 30 p.m."; every time is tidied to "3:30 PM" before anything reads it. If Basil
 just asked something, a bare time is the answer and goes to the model as "3:30 PM". A bare time said out of the blue
 is an alarm, set at once with no model call, and "undo" takes it back.
 """
@@ -130,9 +130,9 @@ async def test_everyday_commands_never_reach_a_model(settings, clock) -> None:  
         await app.stop()
 
 
-# Dec 8 (JARVIS research round 1, "execute immediately with a 1-tap undo"): right after a bare-time alarm, the
-# natural take-backs ("never mind", "no, cancel that", "that's wrong") cancel that alarm. Before, "never mind" was a
-# stop word: it cancelled pending confirmations and left the alarm set.
+# right after a bare-time alarm, the
+# natural take-backs ("never mind", "no, cancel that", "that's wrong") cancel that alarm. As a plain stop word,
+# "never mind" would cancel pending confirmations and leave the alarm set.
 @pytest.mark.parametrize("take_back", ["never mind", "no cancel that", "cancel", "that's wrong", "no", "undo"])
 async def test_right_after_a_bare_time_alarm_a_take_back_cancels_it(settings, clock, take_back) -> None:  # type: ignore[no-untyped-def]
     app, claude = await _app(settings, clock)

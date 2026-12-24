@@ -1,13 +1,13 @@
-"""D12-3: the local stack end to end, against a fake Ollama that makes small-model mistakes.
+"""The local stack end to end, against a fake Ollama that makes small-model mistakes.
 
-Each D10-9 eval case goes through, in order:
-  D10-8 router      picks the model for the computer's memory tier
-  D11-4 prompts     builds the messages for that model's class (JSON mode or Ollama tool calling)
-  fake Ollama       answers, sometimes with a fault (fakeollama.py)
-  D11-5 repair      reads JSON-mode answers (and, in the fixed stack, tool calls written as text)
-  D11-4 tool guard  checks tool names and arguments; a bad call gets the guard's retry note
-  D11-6 fallback    after a failure: retry, a smaller job or model, or ask the user (cloud stays off)
-  D10-9 scoring     right tool and arguments, or the right question back, and no invented facts
+Each eval case goes through, in order:
+  router      picks the model for the computer's memory tier
+  prompts     builds the messages for that model's class (JSON mode or Ollama tool calling)
+  fake Ollama answers, sometimes with a fault (fakeollama.py)
+  repair      reads JSON-mode answers (and, in the fixed stack, tool calls written as text)
+  tool guard  checks tool names and arguments; a bad call gets the guard's retry note
+  fallback    after a failure: retry, a smaller job or model, or ask the user (cloud stays off)
+  scoring     right tool and arguments, or the right question back, and no invented facts
 
     python e2e.py                 orig and fixed stacks, all tiers, table to stdout
     python e2e.py --stack orig    one stack
@@ -70,7 +70,7 @@ class Stack:
 
 # ---- reading one answer ---------------------------------------------------------------------------------------
 def read_as_shipped(st, cls, msg, tools):
-    """The wiring the D11-4 and D11-5 READMEs describe: JSON-mode answers go through the repair; Ollama tool
+    """The shipped wiring: JSON-mode answers go through the repair; Ollama tool
     calls go straight to the guard. Returns (failure or None, message, note)."""
     if cls["mode"] == "json":
         res = st.json_repair.repair(msg.get("content", ""), tools=tools)

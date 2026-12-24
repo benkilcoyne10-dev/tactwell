@@ -1,4 +1,4 @@
-"""A reminder time the user never said is refused on the local path (Dec 8 model test: "remind me to call the clerk")."""
+"""A reminder time the user never said is refused on the local path ("remind me to call the clerk")."""
 from __future__ import annotations
 
 import pytest

@@ -1,4 +1,4 @@
-"""The automations engine (D16-7): keeps the user's rules, runs the ones that are on, and writes down why each
+"""The automations engine: keeps the user's rules, runs the ones that are on, and writes down why each
 run happened or didn't.
 
 - Triggers: ``device.changed`` and ``presence.changed`` from the bus; a minute loop for time, sunrise and sunset

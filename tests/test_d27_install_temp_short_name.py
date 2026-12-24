@@ -1,4 +1,4 @@
-"""D27-8: the temp-folder check also catches %TEMP% in its short 8.3 form.
+"""The temp-folder check also catches %TEMP% in its short 8.3 form.
 
 With a space or a long user name, %TEMP% is often C:\\Users\\USERNA~1\\AppData\\Local\\Temp, and GetFullPath
 doesn't expand that, so a folder opened from a zip in Temp passed the check. PowerShell can't run here: this

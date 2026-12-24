@@ -39,7 +39,7 @@ Q_KEY, LESSON_KEY, JOURNAL_KEY, LAST_KEY = ("curiosity_questions", "basil_lesson
                                             "curiosity_last_reflection")
 MAX_OPEN_QUESTIONS, MAX_LESSONS, MAX_JOURNAL = 10, 15, 180
 MAX_ADDS, MAX_UPDATES = 14, 12
-STALE_S = 5 * 86400  # an open question nobody answered in 5 days is skipped (Dec 11: ten were open from late Nov)
+STALE_S = 5 * 86400  # an open question nobody answered in 5 days is skipped, so old ones don't pile up
 LEARNED_BRANCH = "What Basil learned"
 
 _STR = {"type": "string"}

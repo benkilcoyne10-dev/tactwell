@@ -23,8 +23,7 @@ def read(*parts):
         return f.read()
 
 
-# Merged with D12-21: importers/fixed holds D12-21's copies and importers/orig holds D12-1's fixed copies.
-# The Round 11 originals and their 41-disagreement "before" test were dropped with them.
+# importers/fixed holds the fixed copies and importers/orig the originals.
 class Agree(unittest.TestCase):
     def test_fixed_importers_agree_with_the_truth_utc_whoop(self):
         self.assertEqual(xcheck.run("fixed", "utc"), [])

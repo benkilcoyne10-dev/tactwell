@@ -9,7 +9,7 @@ HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 from basil.autonomy.permissions import guard, policy  # noqa: E402
 from basil.autonomy.permissions.policy import DEFAULTS, check, decide, load_settings, merged, warnings  # noqa: E402
 
-# The merge changed only these import lines; undo them before comparing with D14-16's copies.
+# The app's copies differ from the reference copies only in these import lines; undo them before comparing.
 RELATIVE = {"safety.py": ("try:\n    from . import guard\nexcept ImportError:  # run as a script from this folder\n    import guard\n", "import guard\n")}
 
 

@@ -1,4 +1,4 @@
-"""D15-6: a voice answer still being worked out when Basil stops is cancelled, and its streamer lets go of the bus."""
+"""A voice answer still being worked out when Basil stops is cancelled, and its streamer lets go of the bus."""
 from __future__ import annotations
 
 import asyncio

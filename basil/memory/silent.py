@@ -1,7 +1,7 @@
 """Silent learning: Basil learns from what the user does, never by asking them.
 
-The owner, Dec 11: "I don't want a feature or more work for me. I want some sort of intelligent learning happening within
-him." So nothing here shows on a screen, asks a question or says a line. Three loops:
+Learning must not make work for the user, so nothing here shows on a screen, asks a question or says a line. Three
+loops:
 
 1. Outcomes. Every unasked notice that goes out through the Notifier (the user's own reminders and safety alerts are
    exempt, as in ``repeats.EXEMPT``) is logged with its topic. Two hours later its outcome is read from what

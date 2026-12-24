@@ -3,7 +3,7 @@
     run(chat_fn, cases=CASES, tools=TOOLS) -> report dict
     chat_fn(messages, tools) -> reply text (any model, any server)
 
-Replies are read with the D13-3 parser (toolparse.py, copied unchanged). A call counts only if the
+Replies are read with the app's parser (toolparse.py, copied unchanged). A call counts only if the
 parser accepts it: whole, known tool, valid arguments. Scores per case:
   tool   : the set of tool names called equals the expected set
   args   : every expected call matched exactly (strings compared trimmed and case-blind, numbers by value)
@@ -17,7 +17,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import toolparse  # noqa: E402  (D13-3, copied unchanged)
+import toolparse  # noqa: E402
 from cases import CASES  # noqa: E402
 
 with open(os.path.join(HERE, "tools.json"), encoding="utf-8") as _f:

@@ -197,16 +197,16 @@ class LocalMicListener:
 
     def _basil_talking(self, seconds: float = 0.0) -> bool:
         """This stretch of audio (the last ``seconds``) overlaps Basil's own voice from this PC's speaker (the main speaker): the mic (the speakerphone, which can't cancel a speaker it isn't driving) hears it, and in the follow-up
-        window it would pass for the user talking. Checked only at the end of a clip, it let his reply through
-        (a clip ends 0.7 s after the talking does) and he answered himself three times."""
+        window it would pass for the user talking. Checked over the whole clip, not only at its end: a clip ends 0.7 s
+        after the talking does, and Basil would answer himself."""
         speakers = getattr(self.pipeline, "speakers", None)
         now = time.monotonic()
         until = getattr(speakers, "busy_until", 0.0)
         if isinstance(until, (int, float)) and now - seconds < until + self.ECHO_TAIL_S:
             return True
         # Basil on the speakerphone itself, whose echo cancelling keeps him out of its own mic: only a sound that ended while
-        # he was still talking is his. Everything that overlapped his "Yes?" was dropped, so a question
-        # started a beat early never reached him.
+        # he was still talking is his. Dropping everything that overlaps his "Yes?" would lose a question
+        # started a beat early.
         conv = getattr(speakers, "conv_until", 0.0)
         since = getattr(speakers, "conv_since", 0.0)
         if not isinstance(since, (int, float)):
@@ -319,8 +319,8 @@ must not cut him off mid-answer)."""
     _woke_called_at = -1e9
 
     def _woke(self) -> None:
-        """``on_wake`` once per wake: Vosk reports one phrase on several chunks, and each report used to warm the
-        voice and the local model again (wake refractory audit, Dec 15)."""
+        """``on_wake`` once per wake: Vosk reports one phrase on several chunks, and each report would warm the
+        voice and the local model again."""
         now = time.monotonic()
         if self.on_wake is None or now - self._woke_called_at < self.WAKE_AGAIN_S:
             return
@@ -449,7 +449,7 @@ must not cut him off mid-answer)."""
         seconds = len(utterance) / self.rate
         began = time.monotonic() - seconds
         lead = self._woke_at - began - self.WAKE_LEAD_S
-        end = self._woke_at - began + self.WAKE_TAIL_S  # ...and the song that runs on after the question (15:01)
+        end = self._woke_at - began + self.WAKE_TAIL_S  # ...and the song that runs on after the question
         if lead < 0.3 and end > seconds - 0.5:
             return utterance
         lead, end = max(0.0, lead if lead >= 0.3 else 0.0), min(seconds, end)
@@ -575,8 +575,8 @@ must not cut him off mid-answer)."""
 
     def _basil_asked(self) -> bool:
         """Basil is waiting for the user's answer: the question after a bare "Hey Basil.", after his "Yes?", or after a reply
-        of his that asked something, inside its window. Just any talk after an answer isn't that (the music stays): Nov
-        29, someone else talking right after Basil answered dipped the song for 8 s."""
+        of his that asked something, inside its window. Just any talk after an answer isn't that (the music stays):
+        someone else talking right after Basil answered must not dip the song."""
         if self._awaiting:
             return True
         now = getattr(self.pipeline, "_time", time.time)()
@@ -687,8 +687,8 @@ must not cut him off mid-answer)."""
             # when the newest chunks are quiet (so the music never went down for the user's finished wakes)
             loudest = max((float(np.sqrt(np.mean(np.square(c)))) for c in self._lookback), default=max(recent))
             voice = loudest >= max(2.5 * floor, getattr(self.vad, "start_rms", 0.02))
-            # Vosk finished "hey basil" at a speaking voice: from 14:53 to 15:17, through 25 minutes of loud rap, every one
-            # of those was the user; the songs only ever set off guesses
+            # Vosk finishing "hey basil" at a speaking voice is the user, even through loud music;
+            # songs only ever set off guesses
             self._woke_sure = self._woke_sure or (sure and voice)
             if sure and voice and self._over_basil() and not self._says_his_name():
                 # Vosk finished "hey basil", at a speaking voice, while Basil talks on the speakerphone: he stops now. Parakeet
@@ -739,9 +739,9 @@ must not cut him off mid-answer)."""
             if self._basil_talking(seconds):
                 over = self._talked_over(seconds)
                 if over:
-                    # The user (or someone) talked over Basil on the speakerphone: no longer thrown away as "his own voice"
-                    # (26 s of the user's words were). His "hey basil" in it must be in Parakeet's words;
-                    # without it, the words must read as meant for Basil (the follow-up check: his mom, Sam, a
+                    # The user (or someone) talked over Basil on the speakerphone: not thrown away as "his own voice".
+                    # His "hey basil" in it must be in Parakeet's words;
+                    # without it, the words must read as meant for Basil (the follow-up check: another person or a
                     # song are not). Only then does Basil stop and answer.
                     log.info("pc mic: %.1f s of sound (level %.3f) over Basil (%s): checking it was for him",
                              seconds, loudest, over)
@@ -1027,9 +1027,8 @@ must not cut him off mid-answer)."""
                     self._tell("Something went wrong with what the desk mic just heard, so I didn't answer it.")
 
     # Windows takes the microphone away from a session that leaves the screen (a sign-in that opens a session of its
-    # own, switching user, Remote Desktop) and PortAudio never says so: the callbacks just stop. The user's password
-    # sign-in moved his session off this PC's screen at 07:26 for 90 s, and the speakerphone never sent another sound until
-    # Basil restarted at 07:32. A mic that's gone this quiet is reopened once the session is back on a screen.
+    # own, switching user, Remote Desktop) and PortAudio never says so: the callbacks just stop, and the microphone
+    # stays silent until it is opened again. A mic that's gone this quiet is reopened once the session is back on a screen.
     STALL_S = 3.0  # no callback this long: the stream is dead (a quiet room still sends silence every 100 ms)
     WATCH_EVERY_S = 1.0
     REOPEN_AFTER_S = (3.0, 10.0, 30.0)  # the wait after each try at reopening; the last one repeats

@@ -1,4 +1,4 @@
-"""Check a privacy data map, CHECK.md or PRIVACY-DATA-MAP.md against D12-2's layout.json.
+"""Check a privacy data map, CHECK.md or PRIVACY-DATA-MAP.md against the install layout.json.
 
     python layout_check.py MAP_OR_MD [...]
 

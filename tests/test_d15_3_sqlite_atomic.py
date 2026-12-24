@@ -1,6 +1,6 @@
-"""D15-3: deletes that span tables land whole or not at all, and a write killed halfway never damages the database.
+"""Deletes that span tables land whole or not at all, and a write killed halfway never damages the database.
 
-A failure partway through (here a test trigger stands in for a crash, a full disk or a locked file) used to leave
+A failure partway through (here a test trigger stands in for a crash, a full disk or a locked file) must not leave
 half a delete behind: a person's notes gone but the person kept, a client gone but their forms and testimonials
 left with no owner, health days gone but the body log kept.
 """

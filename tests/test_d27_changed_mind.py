@@ -1,4 +1,4 @@
-"""D27-6 step 2: a changed mind between two real names teaches nothing."""
+"""A changed mind between two real names teaches nothing."""
 import json
 
 import pytest

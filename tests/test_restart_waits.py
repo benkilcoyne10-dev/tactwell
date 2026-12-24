@@ -1,4 +1,4 @@
-"""Dec 14, 10:13: a planned restart ended Basil in the middle of answering the user's typed question, and the reply was
+"""A planned restart ended Basil in the middle of answering the user's typed question, and the reply was
 lost. Basil now says when the user is talking to him, and a planned restart waits for that to be over (ten minutes at
 most). No process is started or stopped here."""
 from __future__ import annotations

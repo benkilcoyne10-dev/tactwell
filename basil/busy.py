@@ -1,7 +1,7 @@
 """Is the user in the middle of talking to Basil? Asked before a planned restart.
 
-Dec 14, 10:13: a builder restarted Basil while he was answering the user's typed question ("GitHub scout idea 3", asked at
-10:12 from the HUD console), and the reply was lost. Every turn the user starts, typed or spoken, is counted here while it
+A planned restart must not cut off an answer in progress. Every turn the user starts, typed or spoken, is counted here
+while it
 runs; ``/api/ping`` reports it, and ``python -m basil.supervise wait-quiet`` (and ``restart``) waits on it.
 """
 from __future__ import annotations

@@ -1,9 +1,8 @@
 """A held write says what it's waiting for, in one plain line, and the wait survives a restart.
 
 After a turn reads outside content, a write the user didn't ask for in their own words is held (brain/taint.py; that gate is
-untouched here). The model is told to ask the user in one line, but the ask sat inside 2,000-character replies about
-safety checks, and the user couldn't tell what their yes would do (Dec 14: two plans took three and four messages to save;
-seven of nine GitHub idea plans were never saved at all). Now the reply always ends with the same short line, and
+untouched here). Told to ask the user in one line, a model can bury the ask in a long reply about safety checks, and
+the user can't tell what their yes would do. So the reply always ends with the same short line, and
 the held calls are kept with the reply in the history, so "yes" after a restart still has them (brain/pickup.py).
 """
 from __future__ import annotations

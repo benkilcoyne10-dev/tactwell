@@ -1,4 +1,4 @@
-""""Remind me at three" said in the day means the next 3 o'clock that makes sense, never 3 in the night (Dec 16)."""
+""""Remind me at three" said in the day means the next 3 o'clock that makes sense, never 3 in the night."""
 from __future__ import annotations
 
 from datetime import datetime

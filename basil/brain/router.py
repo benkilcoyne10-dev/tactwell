@@ -1,5 +1,4 @@
-"""The tool router: each local turn is offered the 5 to 10 tools that fit what was asked, not the whole toolbelt
-(Dec 8, JARVIS research round 1: "prune the catalog to the top 5-10 relevant tools before any LLM call").
+"""The tool router: each local turn is offered the 5 to 10 tools that fit what was asked, not the whole toolbelt.
 
 A small local model picks the right tool more often, and reads its prompt faster, with fewer schemas in front of it.
 No model and no embeddings: a word list (``CUES``: "lamp" and "dim" mean the lights, "alarm" means a reminder) plus
@@ -10,7 +9,7 @@ matches, the everyday ones (``FILL``: the house, the lights, reminders, timers) 
 The router only chooses among the tools the turn may use (``LocalEngine.turn``: offline, no cloud tools; the compact
 tier, FAST_TOOLS). It never adds one. ``BASIL_TOOL_ROUTER=0`` turns it off.
 
-Since Dec 14 an online local turn is pruned from the whole toolbelt instead (``brain/prune.py``, which reuses the
+An online local turn is pruned from the whole toolbelt instead (``brain/prune.py``, which reuses the
 cue words here). The router still serves offline turns and turns with ``BASIL_TOOL_PRUNING=0``.
 """
 from __future__ import annotations

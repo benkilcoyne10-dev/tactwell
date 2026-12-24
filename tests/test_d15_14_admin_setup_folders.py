@@ -1,4 +1,4 @@
-"""D15-14a: the admin setup never trusts a C:\\ProgramData\\BasilAdmin (or its inbox / results) that it didn't make.
+"""The admin setup never trusts a C:\\ProgramData\\BasilAdmin (or its inbox / results) that it didn't make.
 
 Any account may make folders in ProgramData. If one already holds an inbox that is a junction to another folder,
 icacls follows it: setup would give the user's account "add files" on that folder, and the helper (SYSTEM) would

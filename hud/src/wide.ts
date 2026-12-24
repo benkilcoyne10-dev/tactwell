@@ -2,7 +2,7 @@
 // curve (the edges are the hardest to read) with the conversation on one side and the rest of the day on the other.
 
 /** The width (CSS px) where the HUD switches to the wide layout: wider than any laptop, narrower than a 3440 ultrawide.
- *  Tactwell: 1900, so a 1920 x 800 desktop gets chat | Today | Home as in the handoff mockup (was 2200). */
+ *  1900, so a 1920 x 800 desktop gets chat | Today | Home. */
 export const WIDE_MIN = 1900;
 export const WIDE_QUERY = `(min-width: ${WIDE_MIN}px)`;
 

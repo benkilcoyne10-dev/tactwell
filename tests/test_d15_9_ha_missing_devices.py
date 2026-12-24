@@ -1,4 +1,4 @@
-"""D15-9: Home Assistant answers 200 and does nothing for a light or thermostat that was renamed, removed or is
+"""Home Assistant answers 200 and does nothing for a light or thermostat that was renamed, removed or is
 unavailable. Basil must say so, not report the light as switched on. Fake server on 127.0.0.1, made-up entities."""
 from __future__ import annotations
 

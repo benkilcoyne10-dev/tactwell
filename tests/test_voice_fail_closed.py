@@ -1,6 +1,6 @@
-"""The "meant for me?" check fails closed (Dec 7, fix list item 1).
+"""The "meant for me?" check fails closed.
 
-Dec 7: DNS was out for about an hour. The follow-up check couldn't reach its model, and every line of room talk in a
+DNS was out for about an hour. The follow-up check couldn't reach its model, and every line of room talk in a
 follow-up window counted as the user's ("as before"), so Basil answered talk that wasn't for him. When the check can't run
 (no brain, brain offline, the call fails or times out, or no word comes back), words without "hey basil" are dropped
 unless they answer Basil's own question or come right after a wake the mic was sure of.

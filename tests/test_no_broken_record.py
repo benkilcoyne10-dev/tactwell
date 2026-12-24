@@ -1,6 +1,6 @@
-"""Dec 11, "a broken record": Basil said "Fresh start 14 of 33 done" in every welcome-home line for days, called a
-mission "behind" after the user muted mission status, and asked about the DMV and rides weeks after they had their license
-and car. One test per guard: repeats (A), long-gone dates (B), "done everywhere" (C), mutes on every surface (D),
+"""Basil must not be a broken record: the same count in every welcome-home line, a mission called "behind" after
+mission status was muted, a question about something finished weeks ago.
+One test per guard: repeats (A), long-gone dates (B), "done everywhere" (C), mutes on every surface (D),
 chain steps that outlive their plan (E)."""
 from __future__ import annotations
 

@@ -132,7 +132,7 @@ def candidates(row: dict[str, Any], today: date, facts: dict[str, Any] | None = 
     if row.get("kind") != "rate" and target and value is not None and value < target and need:
         behind = row.get("status") in ("behind", "at_risk")
         per = pace.get("per_day")
-        # a count that went down has no daily rate worth saying ("-0.464 a day lately", Dec 12)
+        # a count that went down has no daily rate worth saying ("-0.464 a day lately")
         rate = f" vs {per:g} a day lately" if per is not None and per > 0.001 else ""
         from .missions import _need_text  # here: missions imports this module
 

@@ -33,7 +33,7 @@ from .brain import hwtier, model_router
 log = logging.getLogger(__name__)
 
 SETUP_URL = "https://ollama.com/download/OllamaSetup.exe"  # Ollama's own site; it sends on to its GitHub release
-PUBLISHER = "Ollama Inc."  # who signs ollama.exe and OllamaSetup.exe (read from the installed 0.40.22, Dec 14)
+PUBLISHER = "Ollama Inc."  # who signs ollama.exe and OllamaSetup.exe (as of 0.40.22)
 SILENT = ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")  # an Inno Setup installer: no questions, no restart
 MIN_NVIDIA = (551, 61)  # docs.ollama.com/windows: "NVIDIA 551.61 or newer Drivers"
 INSTALL_ROOM = 3  # free space wanted, in installer sizes: the download plus what it unpacks

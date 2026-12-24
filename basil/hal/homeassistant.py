@@ -574,7 +574,7 @@ class HomeAssistantHome(SmartHomeProvider):
 
     def _answering_lights(self, value: Any, room: str) -> Any:
         """The room's bulbs Home Assistant still has and can reach: a renamed, removed or unavailable bulb gets 200
-        and nothing happens, so it isn't sent, and a room with none left says so (D15-9)."""
+        and nothing happens, so it isn't sent, and a room with none left says so."""
         ids = _ids(value)
         if not self.states:
             return value
@@ -597,7 +597,7 @@ class HomeAssistantHome(SmartHomeProvider):
             data: dict[str, Any] = {"entity_id": entity}
             glow = self.map.get("light_default") or {}  # "turn the light on" with no level or colour named
             # ...only for a light that's off: Home Assistant's live state is the truth, and a plain "on" never writes
-            # the saved default over a colour or level already set (Dec 7, fix list item 10: a colour flipped back)
+            # the saved default over a colour or level already set
             lit = any(self._state(e).get("state") == "on" for e in (entity if isinstance(entity, list) else [entity]))
             if brightness is None and not color and glow and not lit:
                 data.update({k: glow[k] for k in ("brightness_pct", "color_temp_kelvin") if k in glow})

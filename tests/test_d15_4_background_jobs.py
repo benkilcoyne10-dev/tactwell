@@ -1,4 +1,4 @@
-"""D15-4: work started in the background stops with Basil instead of running on after it."""
+"""Work started in the background stops with Basil instead of running on after it."""
 from __future__ import annotations
 
 import asyncio

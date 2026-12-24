@@ -1,4 +1,4 @@
-"""The tool router (Dec 8, JARVIS research round 1): a local turn is offered the 5 to 10 tools that fit what was
+"""The tool router: a local turn is offered the 5 to 10 tools that fit what was
 asked, chosen only from the tools the turn may use, so the offline and compact-tier rules still hold."""
 from __future__ import annotations
 

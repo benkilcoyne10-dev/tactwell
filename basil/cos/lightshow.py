@@ -1,8 +1,8 @@
-"""Light shows (the owner, Dec 10 2026), ported from their two working scripts.
+"""Light shows.
 
 - Light show 1: a gentle show (about 75 s with the bulbs' own replies) on the living room bulbs (slow fades, never below 70%), ending warm.
 - Light show 2: a Christmas song from Spotify on this PC (out of the Edifier) with every bulb changing together to
-  one clear, nameable colour every 16 beats (about 7 s), on a fixed tempo. The owner's grandma plays it as a colour game ("red!"):
+  one clear, nameable colour every 16 beats (about 7 s), on a fixed tempo. It can be played as a colour game ("red!"):
   steady, no flashing, distinct colours. Basil says nothing while it runs: the voice reply is empty and the
   notifier holds anything non-urgent (urgent alerts still speak).
 
@@ -32,7 +32,7 @@ DEFAULT_SONG = "Rockin' Around The Christmas Tree Brenda Lee"
 DEFAULT_BPM = 134.0
 OTHER_BPM = 120.0  # shortcut: a song he names gets this tempo unless he says one ("at 110 bpm"); a tempo lookup if it drifts
 VOLUME = 45
-BEATS = 16  # beats each colour holds in show 2: slow enough for Grandma to name it (the owner, Dec 10: 16, not 8)
+BEATS = 16  # beats each colour holds in show 2: slow enough for anyone to name it
 # Show 2's colours: one clear name each, nothing close to another
 COLORS: dict[str, list[int]] = {"red": [255, 0, 0], "green": [0, 255, 0], "blue": [0, 60, 255],
                                 "yellow": [255, 200, 0], "purple": [150, 0, 255], "orange": [255, 90, 0],

@@ -1,4 +1,4 @@
-"""A reminder time has to come from the user (Dec 8 model test, case "remind me to call the clerk").
+"""A reminder time has to come from the user.
 
 A small local model fills in set_reminder's ``when`` even when nobody said one, and a reminder then rings at a time
 nobody chose. ``refuse`` checks ``when`` against the user's own words and answers with what to do instead.

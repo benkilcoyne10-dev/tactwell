@@ -15,13 +15,13 @@ the moment it stops.
     python -m basil install-startup            # add the shortcut
     python -m basil install-startup --remove
 
-Dec 11: the supervisor itself was gone from 10:47 (its log ends there with no "stopped" line), Basil was started
-by hand with no log, and when he went down at 4 PM nothing brought him back. So: ``ensure`` restarts a missing
+The supervisor itself can go down without a word, and then nothing would bring Basil back. So: ``ensure`` restarts a
+missing
 supervisor, every stop that wasn't asked for is kept in data/logs/crashes.log with Basil's last lines, and
 ``basil serve`` refuses to be a second copy (serve.lock).
 
-Dec 14, 10:13: a builder's restart ended Basil in the middle of answering the user's typed question, and the reply was
-lost. A planned restart now waits until no reply is in progress and the user hasn't said anything to Basil for two
+A planned restart must not cut off an answer in progress, so
+it waits until no reply is in progress and the user hasn't said anything to Basil for two
 minutes (Basil reports both on /api/ping), for ten minutes at most.
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ GIVE_UP = 5        # that many broken starts in a row and the supervisor slows d
 SLOW_S = 600       # ...to one try every ten minutes, until a run lasts
 QUIET_S = 120      # a planned restart waits until the user's last word to Basil is this old, and no reply is in progress...
 MAX_WAIT_S = 600   # ...but never longer than this
-# Windows' exit codes for the ways Basil has gone down (Dec 11, 19:26: 3221225477 after 268 s)
+# Windows' exit codes for the ways Basil can go down
 REASONS = {0xC0000005: "access violation, a crash in native code", 0xC0000409: "fail-fast, a crash in native code",
            0xC00000FD: "stack overflow", 0xC000013A: "Ctrl+C, or his console was closed",
            0xFFFFFFFF: "ended from outside (Stop-Process, Task Manager)", 3: "another copy was already running"}

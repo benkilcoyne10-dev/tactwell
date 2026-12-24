@@ -22,7 +22,7 @@ import sys
 import tempfile
 
 CURRENT = 4
-ACT_ROWS = ("timer", "scene", "light", "plug", "climate", "media", "reminder")  # as in D14-16b policy.py
+ACT_ROWS = ("timer", "scene", "light", "plug", "climate", "media", "reminder")  # as in permissions/policy.py
 
 
 class MigrationError(Exception):
@@ -63,7 +63,7 @@ def v2_to_v3(s):
 
 
 def v3_to_v4(s):
-    """The old "confirm_timers" switch moves into a "permissions" section shaped like D14-16b's settings.
+    """The old "confirm_timers" switch moves into a "permissions" section shaped like permissions/policy.py's settings.
     New files start on the minimal profile; an old "ask me before timers" choice is kept."""
     perms = s.get("permissions") if isinstance(s.get("permissions"), dict) else {}
     perms.setdefault("profile", "minimal")

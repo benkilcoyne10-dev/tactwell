@@ -1,6 +1,6 @@
-"""The clock and the house come fresh each turn, never from old turns (Dec 7, fix list item 6).
+"""The clock and the house come fresh each turn, never from old turns.
 
-Dec 7: Basil said "night mode" at 1 PM and repeated the front-door warning on unrelated asks. Every turn's context
+Basil said "night mode" at 1 PM and repeated the front-door warning on unrelated asks. Every turn's context
 (its time, its house with the door open) stayed in the history, so the model read the time of day and the open door
 off old turns. Now each turn gets one fresh clock line (time, part of day, where Basil heard it, house mode), the
 context of earlier turns is dropped from the history, and the house is there to answer from, not to bring up.

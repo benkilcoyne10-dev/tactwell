@@ -209,7 +209,7 @@ def parse_when(text: str, now: datetime) -> datetime:
     'tomorrow at 9', 'friday at 6pm', 'december 15 at 3pm', '18:00'."""
     from ..timewords import normalize_times
 
-    raw = normalize_times(text.strip())  # "330 pm" -> "3:30 PM" (Dec 7)
+    raw = normalize_times(text.strip())  # "330 pm" -> "3:30 PM"
     value = raw.lower()
     try:
         moment = datetime.fromisoformat(raw)
@@ -298,14 +298,14 @@ def parse_when(text: str, now: datetime) -> datetime:
     if moment <= now and not explicit_day:
         moment += timedelta(days=1)
         if bare and word in ("", "today") and 1 <= moment.hour <= 4:
-            moment += timedelta(hours=12)  # "at 3" said at 4 PM: tomorrow afternoon, not 3 in the night (Dec 16)
+            moment += timedelta(hours=12)  # "at 3" said at 4 PM: tomorrow afternoon, not 3 in the night
     return moment
 
 
 def _days_later(moment: datetime, days: int) -> datetime:
     """The same wall time ``days`` later. With no time zone set, the clock's time zone is a fixed offset
     (datetime.now().astimezone()), which can't follow a daylight saving change: there the PC's own rules decide,
-    or a 9 PM reminder set before the change fires at 8 or 10 PM ever after (D15-7)."""
+    or a 9 PM reminder set before the change fires at 8 or 10 PM ever after."""
     if type(moment.tzinfo) is timezone:
         return (moment.replace(tzinfo=None) + timedelta(days=days)).astimezone()
     return moment + timedelta(days=days)
@@ -720,7 +720,7 @@ def register_reminder_tools(registry: ToolRegistry, service: ReminderService, jo
         return {"cancelled": cancelled}
 
     specs = [
-        # no relative example to copy: a small model set "in 20 minutes" when no time was said (Dec 8 model run)
+        # no relative example to copy: a small model sets "in 20 minutes" when no time was said
         ("set_reminder", "Set a reminder for a time the user said. If they gave no time, don't call this: ask them "
                          "when. 'when' is their time, such as 'at 6:30 pm', 'tomorrow at 9', 'friday at 7am', "
                          "'in N minutes' or an ISO time. Optional repeat: daily, weekdays, weekends, weekly, "

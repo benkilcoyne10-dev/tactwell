@@ -1,4 +1,4 @@
-"""Tool pruning for the local mind (Dec 14, brain/prune.py): every registered tool is in reach of a local model,
+"""Tool pruning for the local mind (brain/prune.py): every registered tool is in reach of a local model,
 and a turn's prompt carries the few that fit what was asked, terse, plus a core set and ``search_tools``."""
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def test_the_right_tool_is_on_the_shortlist_nine_times_in_ten(catalog) -> None: 
 
 @pytest.mark.parametrize("prompts", [HELD_OUT, HELD_OUT_2], ids=["held_out", "held_out_2"])
 def test_wording_it_was_not_tuned_on_still_mostly_lands(catalog, prompts) -> None:  # type: ignore[no-untyped-def]
-    # measured Dec 14: 23 of 24 and 24 of 28. A floor, so a change that hurts unseen wording shows
+    # measured 23 of 24 and 24 of 28. A floor, so a change that hurts unseen wording shows
     misses = _misses(catalog, prompts)
     assert 1 - len(misses) / len(prompts) >= 0.8, misses
 

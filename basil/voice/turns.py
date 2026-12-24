@@ -122,8 +122,8 @@ class SmartTurn:
 # ------------------------------------------------------------------ Silero VAD
 class SileroVAD:
     """Is this a voice? Silero VAD (github.com/snakers4/silero-vad, MIT, ONNX, ~2 MB) on 16 kHz audio, fed the
-    energy VAD's frames. The energy VAD alone hears loudness: a song by the desk started clips and kept them open to
-    the cap (Dec 7, fix list item 9). With this, a clip starts only on a voice, and loud frames that aren't one count
+    energy VAD's frames. The energy VAD alone hears loudness: a song by the desk starts clips and keeps them open to
+    the cap. With this, a clip starts only on a voice, and loud frames that aren't one count
     as the pause that ends a turn. Set ``BASIL_SILERO_VAD_MODEL`` to silero_vad.onnx."""
 
     WINDOW = 512   # what the 16 kHz model takes
@@ -183,7 +183,7 @@ class WakeGate:
         self.path = Path(model_path)
         self.threshold = threshold
         # this many 80 ms frames in a row above the threshold: one stray frame of a near word ("basic", "hazel")
-        # isn't a wake (Dec 7, fix list item 7)
+        # isn't a wake
         self.frames = max(1, int(frames))
         self._run = 0
         self.window_s = window_s
@@ -309,7 +309,7 @@ class VoskWakeGate:
 
 def build_wake_gate(path: str, threshold: float = 0.7) -> WakeGate | VoskWakeGate | None:
     """An openWakeWord .onnx file, or a Vosk model folder (the one the Basil app ships)."""
-    try:  # loaded here, once: a damaged model used to raise on every chunk and leave the mic deaf
+    try:  # loaded here, once: a damaged model would otherwise raise on every chunk and leave the mic deaf
         if path and Path(path).is_file():
             gate = WakeGate(path, threshold)
             gate.model

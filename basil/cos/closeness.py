@@ -31,7 +31,7 @@ from ._extra import extra
 
 PRIVATE, SHARED = "private", "shared"
 # An errand: the user asked for something to be done or looked up, or answered a question. The reply is the result
-# and nothing rides on it ("put music on ..." once came back with "Good to see you, by the way."). The day's check-in,
+# and nothing rides on it (a "put music on ..." isn't answered with "Good to see you, by the way."). The day's check-in,
 # push and question wait for a turn where they're talking.
 # shortcut: a word list, so a missed errand still leaves it to the model; upgrade if the offers land on errands again.
 ERRAND = re.compile(

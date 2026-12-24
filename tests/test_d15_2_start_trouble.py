@@ -1,4 +1,4 @@
-"""D15-2: a number in .env that isn't one names the setting, so data/logs/crashes.log says what to fix."""
+"""A number in .env that isn't one names the setting, so data/logs/crashes.log says what to fix."""
 from __future__ import annotations
 
 import pytest

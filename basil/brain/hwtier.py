@@ -1,7 +1,7 @@
 """Which hardware tier this PC is, for picking local models (brain/model_router.py). Read-only.
 
-From Claude Duet's tier detector (package D14-2): ``classify`` reads the text of two read-only Windows
-queries (and nvidia-smi when it exists); ``detect`` runs them. One fix: "Intel(R) Graphics" (Core Ultra
+``classify`` reads the text of two read-only Windows
+queries (and nvidia-smi when it exists); ``detect`` runs them. "Intel(R) Graphics" (Core Ultra
 integrated graphics) counts as integrated, not as a graphics card.
 
     python -m basil.brain.hwtier      -> one JSON line: tier, reason, and the model to offer (for the installer)

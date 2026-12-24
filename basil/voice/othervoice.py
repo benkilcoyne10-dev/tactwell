@@ -1,5 +1,5 @@
-"""Whose words a voice transcript holds, read in code before anything can act on them (the 0.2.0 exam: with a TV or a
-second person in the transcript the local model switched lights for the other voice, and asked when it didn't need to).
+"""Whose words a voice transcript holds, read in code before anything can act on them (with a TV or a
+second person in the transcript, a local model acts for the other voice, and asks when it doesn't need to).
 
 ``sort`` gives one of three verdicts:
   own     the user's words to the assistant: what to act on, with the other voices' sentences cut out
@@ -180,8 +180,8 @@ def extra_ask(sentence: str, asked: bool, acted: bool) -> bool:
     return asked or (acted and bool(_OFFER.search(sentence)))
 
 
-# Inside the follow-up window no name is needed, so a TV, a radio or two people talking reach the model (Duet's
-# practice set: it acted on 57 of 68 such clips). A follow-up said to the assistant is short, one request, and opens
+# Inside the follow-up window no name is needed, so a TV, a radio or two people talking reach the model, which acts on
+# most of them. A follow-up said to the assistant is short, one request, and opens
 # like one: a request word, or one that carries on from the last turn ("And the hall too.", "Make it fifteen.").
 _FOLLOW_ON = {
     "and", "also", "now", "actually", "instead", "then", "plus", "too", "again", "what", "what's", "whats", "how",

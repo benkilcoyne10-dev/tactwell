@@ -1,8 +1,8 @@
 """An errand gets its result and nothing else; the friend lines wait for a turn where the user is talking.
 
-Replays Dec 9 to 14, scrubbed: a music command came back with "Good to see you, by the way.", and a quick check got
-the day's question, which then wasn't there for the evening chat. Also: the history now keeps when his first words
-showed, not only when the whole reply ended (plan turns ran 20 to 83 s with nothing to say how long he waited)."""
+"Good to see you, by the way." doesn't belong on a music command, and a quick check mustn't use up the day's question
+before the evening chat. Also: the history keeps when his first words showed, not only when the whole reply ended
+(a plan turn runs 20 to 83 s)."""
 from __future__ import annotations
 
 import json

@@ -1,4 +1,4 @@
-"""Earcons: a short tone instead of a spoken "okay" (Dec 8, JARVIS research round 1, Alexa's Brief Mode).
+"""Earcons: a short tone instead of a spoken "okay".
 
 A light or a plug switched by voice already shows on the HUD and in the room itself, so hearing "Lights on: living
 room." adds a second of voice and nothing new. When the reply is only that kind of switch confirmation, the speaker

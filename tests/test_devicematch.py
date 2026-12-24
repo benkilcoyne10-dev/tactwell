@@ -8,7 +8,7 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(os.path.dirname(HERE), "basil", "hal")  # Claude Duet D13-6
+ROOT = os.path.join(os.path.dirname(HERE), "basil", "hal")
 sys.path.insert(0, HERE)
 
 from basil.hal import devicematch as dm  # noqa: E402

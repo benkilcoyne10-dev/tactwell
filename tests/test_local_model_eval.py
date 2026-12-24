@@ -1,8 +1,8 @@
-"""Fixes from the Dec 8 local-model run (Qwen3-4B as tactwell-fast scored 64/66, Llama 3.2 4/33 or less).
+"""The local model path, for models such as Qwen3-4B (tactwell-fast scores 64/66) and Llama 3.2 (4/33 or less).
 
-* "remind me to call the clerk" set a reminder "in 15 minutes": the description's 'in 20 minutes' example was copied.
-  The description now says to ask, and a local model's set_reminder is refused when the user's words hold no time.
-* "how did I sleep" had no tool on the compact tier: health_summary is in FAST_TOOLS.
+* a small model copies an example out of a tool's description ("remind me to call the clerk" set "in 15 minutes"), so
+  the description says to ask, and a local model's set_reminder is refused when the user's words hold no time.
+* "how did I sleep" needs a tool on the compact tier: health_summary is in FAST_TOOLS.
 * model-filled arguments are cleaned before registry.execute: unknown keys, null values and "null" strings go,
   and numbers meant as text become text, so the strict validator doesn't refuse an otherwise right call.
 * under 16k context a model never gets the full toolbelt (Ollama would cut its prompt): compact for Qwen3, plain

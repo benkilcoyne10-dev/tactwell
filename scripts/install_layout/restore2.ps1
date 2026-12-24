@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Puts a backup made by backup2.ps1 (or the D11-29 backup.ps1) back into a fresh install.
-  D12-2: the D11-29 restore.ps1 changed to follow LAYOUT.md.
+  Puts a backup made by backup2.ps1 (or the older backup.ps1) back into a fresh install.
+  Follows LAYOUT.md.
 
 .DESCRIPTION
   Before writing anything it checks, in this order: the app is not running; the zip matches its .sha256

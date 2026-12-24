@@ -1,9 +1,8 @@
-"""Song lines in the follow-up window, and where Basil thinks the user is (Nov 29, 13:46-13:55).
+"""Song lines in the follow-up window, and where Basil thinks the user is.
 
-The user, at his desk upstairs with the desk speaker playing beside the desk mic: "It did not recognize where it was coming from and
-is now picking up lyrics". Right after his "This is a test of your voice capabilities." the follow-up check took six
-lines of the song ("Oh, everything is an eye.", "Where's the case we used to be?") and two clips with no words for
-The user answering, and Basil answered them; and Basil told him he was "coming through clearly on the living room speaker".
+With the desk speaker playing beside the desk mic, the follow-up check can take lines of the song ("Oh, everything is
+an eye.", "Where's the case we used to be?") and clips with no words for
+the user answering; and Basil must not tell someone at the desk they came through on the living room speaker.
 """
 from __future__ import annotations
 
@@ -103,7 +102,7 @@ async def test_a_wake_over_a_song_and_a_judge_that_cant_be_reached() -> None:
     pipe._last_reply["living_room"] = "It's 7:24."
     assert not await pipe.addressed("What's going on?", "living_room")  # over a song: not answered unchecked
     pipe.duck = Song(False)
-    assert not await pipe.addressed("What's going on?", "living_room")  # no song: still not answered unchecked (Dec 7)
+    assert not await pipe.addressed("What's going on?", "living_room")  # no song: still not answered unchecked
     assert await pipe.addressed("What's going on?", "living_room", lenient=True)  # right after a sure wake: answered
 
 

@@ -1,4 +1,4 @@
-"""Hardening, Dec 22: text other people wrote can't change how the assistant works, put a send in front of the user,
+"""Text other people wrote can't change how the assistant works, put a send in front of the user,
 become a lasting memory, or pull the user's private details into a reply to a stranger."""
 from __future__ import annotations
 

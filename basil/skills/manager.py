@@ -225,7 +225,7 @@ class SkillManager:
         while True:
             await asyncio.sleep(interval)
             try:
-                # the folder listing runs in a thread: a slow disk held the event loop 579 ms (Dec 11)
+                # the folder listing runs in a thread: a slow disk can hold the event loop for half a second
                 current = await asyncio.to_thread(self._file_snapshot)
                 if self.check_for_changes(current):
                     await self._emit("skills.reloaded", {"skills": self.list_dicts(False)})

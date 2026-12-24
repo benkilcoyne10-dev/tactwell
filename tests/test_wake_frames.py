@@ -1,4 +1,4 @@
-"""openWakeWord "hey basil": fire only on two frames in a row, at a stricter default threshold (Dec 7, item 7).
+"""openWakeWord "hey basil": fire only on two frames in a row, at a stricter default threshold.
 
 The research's numbers for a custom openWakeWord model: threshold 0.65-0.85 and two 80 ms frames in a row above it,
 so one stray frame of a near word ("basic", "hazel", "based on") doesn't wake Basil. The model itself is trained on

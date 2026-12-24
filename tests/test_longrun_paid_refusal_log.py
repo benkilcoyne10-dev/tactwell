@@ -1,5 +1,5 @@
-"""Long run: with paid background jobs off (a new install), the jobs that would call the model each night wrote an
-ERROR line with a traceback (staff work, the Rewind diary, the weekly review, silent learning, the scout). The
+"""Long run: with paid background jobs off (a new install), the jobs that would call the model each night (staff work,
+the Rewind diary, the weekly review, silent learning, the scout) don't write an ERROR line with a traceback. The
 switch is the user's choice, so the log gets one INFO line instead, and the HUD's error card stays clean."""
 from __future__ import annotations
 

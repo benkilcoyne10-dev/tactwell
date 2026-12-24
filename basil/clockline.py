@@ -1,7 +1,7 @@
-"""One fresh clock line for every turn (Dec 7, fix list item 6).
+"""One fresh clock line for every turn.
 
-Dec 7: Basil said "night mode" at 1 PM. Each turn's context stayed in the history with its own time, and the model
-took the time of day from old turns. Now the clock line names the time, the part of the day, where Basil heard it
+If each turn's context stayed in the history with its own time, the model would take the time of day from old turns
+("night mode" at 1 PM). So the clock line names the time, the part of the day, where Basil heard it
 and the house mode in plain words, and says it is the only clock; old turns' context is dropped (brain/engine.py).
 """
 from __future__ import annotations

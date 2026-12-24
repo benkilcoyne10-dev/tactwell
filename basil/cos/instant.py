@@ -81,7 +81,7 @@ def _norm(text: str) -> str:
     """Whitespace and the "Basil, please …" wrapper gone; the user's capitals kept ("email Dana" stays "Dana")."""
     from ..timewords import normalize_times
 
-    t = normalize_times(" ".join(str(text or "").replace("’", "'").split()))  # "330 pm" is 3:30 PM (Dec 7)
+    t = normalize_times(" ".join(str(text or "").replace("’", "'").split()))  # "330 pm" is 3:30 PM
     t = re.sub(_LEAD, "", t, flags=re.I)
     t = re.sub(_TAIL, "", t, flags=re.I).strip(" ,.!?")
     t = re.sub(r"^get me up\b", "wake me up", t, flags=re.I)
@@ -1034,7 +1034,7 @@ _LAST_MOTION = _rx(r"^when (?:was (?:there )?(?:the )?last (?:motion|movement)|w
 _LAST_DOOR = _rx(r"^when (?:did (?:the )?(?P<name>[a-z ]{2,30}?) door (?:last (?:open|close)|(?:open|close) last)"
                  r"|was (?:the )?(?P<name2>[a-z ]{2,30}?) door last (?:opened|closed|open))$")
 _EVERYWHERE = {"", "all", "all the", "every", "house", "whole house", "the house", "everywhere"}
-# "in there" and "in here" are not room names (D27-7: "turn the light on in there" said "I don't know a room called there.")
+# "in there" and "in here" are not room names ("turn the light on in there" isn't about a room called there)
 _SAID_THERE = {"there", "in there", "over there", "that room", "the same room", "same room"}
 _SAID_HERE = {"here", "in here", "this room", "right here"}
 
@@ -2178,7 +2178,7 @@ class Instant:
         return f"I'll remind you {_repeating(repeat, due)} at {_hm(due)}{start}: {row['text']}."
 
     async def alarm(self, when: str) -> str:
-        """A bare time said out of the blue ("330 pm"): an alarm, set at once, that "undo" takes back (Dec 7)."""
+        """A bare time said out of the blue ("330 pm"): an alarm, set at once, that "undo" takes back."""
         try:
             said = await self._set_alarm(when)
         except ValueError as exc:
@@ -2202,7 +2202,7 @@ class Instant:
         return f"Alarm set for {_hm(due)}{day}. Say undo to take it back."
 
     async def take_back_alarm(self) -> str:
-        """"Never mind" right after a bare-time alarm: that alarm goes (Dec 8), whatever else was done since."""
+        """"Never mind" right after a bare-time alarm: that alarm goes, whatever else was done since."""
         last = getattr(self, "last_alarm", None)
         if not last:
             return ""
@@ -2696,7 +2696,7 @@ class Instant:
                     lit = [r for r in await self.home.light_ids() if r in rooms]
                     if not lit:
                         return f"I don't know a room called {room}."
-                    # a room it doesn't know asks back, so the answer is one word (D27-7: "the attic light" ended there)
+                    # a room it doesn't know asks back, so the answer is one word ("the attic light")
                     measure.note("house", "unknown")
                     return f"I don't know a room called {room}. Which room: {readback._list(lit)}?"
                 targets = [one]
@@ -2898,7 +2898,7 @@ class Instant:
     @staticmethod
     def _room_by_short_name(said: str, rooms: dict[str, Any]) -> str | None:
         """"hall" for the hallway, "bath" for the bathroom: one word that is a room's one-word name less its "way" or
-        "room", when exactly one room fits (D27-7: "turn on the hall light" said "I don't know a room called hall.").
+        "room", when exactly one room fits ("turn on the hall light").
         A word inside a longer one ("kitchenette", "backroom") is never shortened. Else None."""
         if " " in said or len(said) < 3:
             return None
@@ -2912,7 +2912,7 @@ class Instant:
     def _room_by_light_name(self, said: str, rooms: dict[str, Any]) -> str | None:
         """"kitchen ceiling" or "bathroom mirror": a room's name and then more words for its light. The room, when
         exactly one room's name leads the words and that room has a single light, so nothing else can be meant
-        (D27-3: "kitchen ceiling light on" said "I don't know a room called kitchen ceiling."). Else None."""
+        ("kitchen ceiling light on"). Else None."""
         words = said.split()
         if len(words) < 2:
             return None

@@ -84,7 +84,7 @@ def wav(seconds: float) -> bytes:
 def real_speakers(bus: EventBus, t0: list[float]) -> tuple[object, list[str]]:
     """Basil's own speaker code set up the way this PC is: the main speaker on Bluetooth for announcements, the speakerphone for
     conversation; only the sound itself is faked (each clip "plays" for its length on the player thread). A fake
-    speaker here once hid a real bug (stop() marked "talking until now" and dropped the user's question)."""
+    speaker here would hide bugs in the real one's stop() and its talking-until time."""
     from basil.hal.simulator import SimulatedSpeakers, wav_seconds
 
     said: list[str] = []

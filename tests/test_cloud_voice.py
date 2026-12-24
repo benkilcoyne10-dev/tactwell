@@ -105,8 +105,8 @@ async def test_the_cloud_down_and_the_local_voice_says_it_without_the_tags() -> 
 
 
 async def test_offline_the_cloud_voice_isnt_even_tried() -> None:
-    """Dec 7 research (round 2): offline, each line sat through the cloud voice's timeout before the local voice
-    said it. Offline mode now goes straight to the local voice; online, the cloud voice speaks as before."""
+    """Offline mode goes straight to the local voice, or each line would sit through the cloud voice's timeout first;
+    online, the cloud voice speaks."""
     cloud, local = Fake("elevenlabs", tags=True), Fake("piper")
     cloud.cloud = True  # type: ignore[attr-defined]
     offline = [True]

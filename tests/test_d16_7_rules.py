@@ -1,4 +1,4 @@
-"""D16-7 milestone 1: automations: the rule, the validator, the plain words, sun times and the sentence parser."""
+"""Automations: the rule, the validator, the plain words, sun times and the sentence parser."""
 from __future__ import annotations
 
 from datetime import date, datetime

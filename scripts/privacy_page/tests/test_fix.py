@@ -69,7 +69,7 @@ class EveryPathIsInTheLayout(unittest.TestCase):
 
 
 class PrivacyPage(unittest.TestCase):
-    """Run the corrected privacy.py with the unchanged page.json from D12-18."""
+    """Run the corrected privacy.py with the unchanged page.json."""
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -99,7 +99,7 @@ class PrivacyPage(unittest.TestCase):
 
 
 class DeleteScript(unittest.TestCase):
-    """The unchanged D10-18 delete code, run with the old and the new map on synthetic installs."""
+    """The unchanged delete code, run with the old and the new map on synthetic installs."""
 
     def setUp(self):
         self.dm = load_module("delete_model", os.path.join(CARRIED, "delete", "delete_model.py"))
@@ -130,7 +130,7 @@ class DeleteScript(unittest.TestCase):
     def test_old_map_finds_nothing_after_safe_update(self):
         self.make(self.NEW)
         cats = self.dm.select(self.dm.load_map(OLD_MAP))
-        self.assertEqual(self.dm.plan(self.root, cats), [])        # the bug D12-2 found
+        self.assertEqual(self.dm.plan(self.root, cats), [])        # the old map finds nothing to delete
 
     def test_new_map_removes_new_layout(self):
         self.make(self.NEW)

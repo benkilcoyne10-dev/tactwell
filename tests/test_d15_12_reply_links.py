@@ -1,4 +1,4 @@
-"""D15-12: after outside text, a link, picture or mailto in the reply must be one the turn read or the user said.
+"""After outside text, a link, picture or mailto in the reply must be one the turn read or the user said.
 Other links show as their label and site, without the address, on screen as it streams and in the stored reply."""
 from __future__ import annotations
 

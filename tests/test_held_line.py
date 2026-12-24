@@ -1,7 +1,7 @@
 """A held write says what it's waiting for in one plain line, and a yes after a restart still has it.
 
-Replays Dec 14, scrubbed: "Try this" on a GitHub idea read the scout report (outside content), so saving the plan
-was held; the ask was buried in a 3,000-character reply, and the yes reached a restarted process."""
+"Try this" on a GitHub idea reads the scout report (outside content), so saving the plan
+is held; the ask must not be buried in a long reply, nor the yes lost when it reaches a restarted process."""
 from __future__ import annotations
 
 import json
@@ -111,7 +111,7 @@ def test_the_line_stays_one_line_and_short_out_loud() -> None:
 
 
 def test_the_prompt_says_how_to_act_around_a_hold_and_a_default() -> None:
-    """Dec 7, scrubbed: "If I don't hear otherwise, I'll set a reminder" was never set; the user had to ask again."""
+    """"If I don't hear otherwise, I'll set a reminder" sets nothing, so it must not stand as a promise."""
     from basil.brain.persona import build_system_prompt
 
     prompt = build_system_prompt("Sam")

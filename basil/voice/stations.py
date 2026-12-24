@@ -32,8 +32,8 @@ NOISE_MIN = 0.001
 
 
 def wake_snr(level: float, floor: float | None) -> float:
-    """How far "hey basil" stood above the room at one mic, in dB (Dec 7 research, round 3: compare voice over
-    background, not raw loudness, so a hotter mic or one beside the TV doesn't win from across the house)."""
+    """How far "hey basil" stood above the room at one mic, in dB: voice over
+    background, not raw loudness, so a hotter mic or one beside the TV doesn't win from across the house."""
     return 20 * math.log10(max(level, NOISE_MIN) / max(floor or 0.0, NOISE_MIN))
 
 

@@ -9,7 +9,7 @@ Plain templates, never a model call, so it's free and it can't make anything up.
 per day, searchable from Memory and by voice ("what did I do last Tuesday?"); the per-mission lines are kept apart
 so each mission's journal can read its own history.
 
-The user can also dictate their own entry (Dec 3): "captain's log, ..." in one breath, or "captain's log", then talk after
+The user can also dictate their own entry: "captain's log, ..." in one breath, or "captain's log", then talk after
 "Go ahead." His words are stored as he said them, in their own table, so the 10 PM write never replaces them.
 """
 from __future__ import annotations

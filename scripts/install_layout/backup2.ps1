@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Saves your user data (settings, memory, reminders, voices) into one zip, with a manifest and a checksum.
-  D12-2: the D11-29 backup.ps1 changed to follow LAYOUT.md.
+  Follows LAYOUT.md.
 
 .DESCRIPTION
   Reads backup-map2.json (next to this script) for what to save, as paths under the install folder (the

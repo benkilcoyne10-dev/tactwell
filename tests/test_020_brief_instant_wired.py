@@ -1,5 +1,5 @@
-""""What's new since the brief?" after a brief the same day, through the app's instant answers (BASIL issue 1,
-Dec 13 review): the brief's answer must reach the person, not a ValueError from the instant router."""
+""""What's new since the brief?" after a brief the same day, through the app's instant answers: the brief's answer
+must reach the person, not a ValueError from the instant router."""
 from __future__ import annotations
 
 from typing import Any

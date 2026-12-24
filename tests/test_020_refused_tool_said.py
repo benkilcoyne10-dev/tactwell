@@ -1,6 +1,6 @@
 """A tool the local model named but wasn't given is refused, and the reply says so, online as well as offline
-(BASIL issue 2, Dec 13 review: online, "You have no new email" was returned and streamed after the mail tool never
-ran; offline, a turn with a task, a reminder with no time and a refused mail tool said "no new email")."""
+(never "You have no new email" when the mail tool didn't run, also in a turn with a task, a reminder with no time and
+a refused mail tool)."""
 from __future__ import annotations
 
 import json

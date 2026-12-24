@@ -1,6 +1,6 @@
 """A database from before today still opens with every column a fresh one has.
 
-tests/fixtures/old_schema.sql is frozen: the tables as of Dec 1 2026 with every column added by an upgrade step taken
+tests/fixtures/old_schema.sql is frozen: the tables of an early release with every column added by an upgrade step taken
 back out. A column added to a CREATE TABLE with no upgrade step passes every fresh test database and fails here. Don't
 regenerate the file to make this pass; add the upgrade step."""
 from __future__ import annotations

@@ -1,6 +1,6 @@
-"""No spoken "done" without a tool result (Dec 7, fix list item 3).
+"""No spoken "done" without a tool result.
 
-Dec 7, DNS out: the local model answered a voice ask with "Opening a fresh Google Docs tab", and no tool had run. Before
+A local model can answer a voice ask with "Opening a fresh Google Docs tab" when no tool has run. Before
 anything is spoken, a reply that says it opened, sent, set, turned on, played or unlocked something, when no tool
 succeeded this turn, is held back and logged, and Basil says "I didn't do that, something went wrong." instead.
 Same check for both engines: it sits in the voice path, not in either brain.
@@ -94,7 +94,7 @@ async def test_a_claim_after_a_tool_that_worked_is_spoken() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("asked, spoken", [
-    ("turn on the kitchen lights", UNBACKED_REPLY),  # Dec 22: it read the house state and said it was done
+    ("turn on the kitchen lights", UNBACKED_REPLY),  # It read the house state and said it was done
     ("can you turn on the kitchen lights?", UNBACKED_REPLY),
     ("Is the kitchen light on? If not, turn it on.", UNBACKED_REPLY),
     ("check the house and turn on the kitchen lights", UNBACKED_REPLY),

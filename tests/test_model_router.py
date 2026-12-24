@@ -1,4 +1,4 @@
-"""basil.brain.model_router: the local model for each kind of turn, per hardware tier (Duet D14-1, research table)."""
+"""basil.brain.model_router: the local model for each kind of turn, per hardware tier."""
 from basil.brain import model_router as R
 
 QWEN = {"family": "qwen3", "params": "4.0B", "capabilities": ["completion", "tools", "thinking"]}
@@ -7,7 +7,7 @@ GEMMA3 = {"family": "gemma3", "params": "4.3B", "capabilities": ["completion", "
 GPTOSS = {"family": "gptoss", "params": "20.9B", "capabilities": ["completion", "tools", "thinking"]}
 ABLIT = {"family": "qwen35", "params": "4B", "capabilities": ["completion", "tools", "thinking"]}
 
-# this PC, Dec 11
+# the models installed on one PC
 HERE = {"qwen3:4b-instruct-2507-q4_K_M": QWEN, "tactwell-fast:latest": QWEN, "llama3.2:latest": LLAMA32,
         "gpt-oss:20b": GPTOSS, "huihui_ai/qwen3.5-abliterated:4b": ABLIT, "basil:latest": GPTOSS}
 

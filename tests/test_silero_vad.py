@@ -1,4 +1,4 @@
-"""Turn ending that hears a voice, not just loudness (Dec 7, fix list item 9).
+"""Turn ending that hears a voice, not just loudness.
 
 The energy VAD starts and ends an utterance on loudness alone, so a song by the desk started clips and kept them open
 to the 15 s cap. With Silero VAD (an optional 2 MB ONNX model, BASIL_SILERO_VAD_MODEL) a clip starts only when the

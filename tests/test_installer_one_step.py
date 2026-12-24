@@ -480,8 +480,8 @@ def test_a_wheel_that_says_unknown_has_no_license_until_checked_by_hand():
 
 
 async def test_ready_right_after_the_pc_boots(bus, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """time.monotonic() counts from boot: started at sign-in, it can be under 60 s, which the never-checked health
-    (0.0) used to read as "checked just now, not ready" for the first minute. Found in a freshly started container."""
+    """time.monotonic() counts from boot: started at sign-in or in a fresh container, it can be under 60 s, and a
+    never-checked health of 0.0 must not read as "checked just now, not ready" for the first minute."""
     import time as _time
 
     async with Inventory(["tactwell-fast:latest"]) as fake:

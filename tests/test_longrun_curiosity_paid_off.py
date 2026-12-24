@@ -1,5 +1,5 @@
-"""Long run: with paid background jobs off (a new install), the nightly reflection is skipped quietly. It used to
-raise every 5 minutes from 21:30 to midnight, each time a traceback in basil.log."""
+"""Long run: with paid background jobs off (a new install), the nightly reflection is skipped quietly, not raised
+every 5 minutes from 21:30 to midnight with a traceback in basil.log each time."""
 from __future__ import annotations
 
 from datetime import datetime

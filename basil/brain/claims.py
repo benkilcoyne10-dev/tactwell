@@ -1,6 +1,6 @@
-"""A reply that says something was done, checked against what actually ran (Dec 7, fix list item 3).
+"""A reply that says something was done, checked against what actually ran.
 
-Dec 7, with DNS out, the local model answered a voice ask with "Opening a fresh Google Docs tab", and no tool had run.
+A local model can answer "Opening a fresh Google Docs tab" when no tool has run.
 Before Basil says a reply out loud, a line that claims an action (opened, sent, set, turned on, played, unlocked...)
 needs a tool that succeeded in the same turn. Without one it isn't spoken: Basil says UNBACKED_REPLY and it's logged.
 
@@ -101,8 +101,8 @@ def only_looks(name: str) -> bool:
 
 
 def backs(name: str, asked: str = "") -> bool:
-    """May a success of this tool stand behind "done"? A look doesn't when a change was asked for: the local model read
-    the house state and said "The kitchen lights are now on." (Dec 22)."""
+    """May a success of this tool stand behind "done"? A look doesn't when a change was asked for: a local model can read
+    the house state and say "The kitchen lights are now on."."""
     return not (only_looks(name) and orders_change(asked))
 
 

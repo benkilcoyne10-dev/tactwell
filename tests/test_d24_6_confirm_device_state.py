@@ -1,4 +1,4 @@
-"""D24-6: after a device command, read the device back and say what is true; ask instead of guessing a room.
+"""After a device command, read the device back and say what is true; ask instead of guessing a room.
 
 Settings -> "Check devices after a command" (switch.confirm_device_state), off by default. A fake Home Assistant on
 127.0.0.1 with invented rooms: a lamp that answers, one whose read times out, one that stays on after "off", and a

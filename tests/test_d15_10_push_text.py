@@ -1,4 +1,4 @@
-"""D15-10: a long notice reaches the phone whole enough: cut at a word with "…", and small enough for the push
+"""A long notice reaches the phone whole enough: cut at a word with "…", and small enough for the push
 service (4 KB) even in emoji or other scripts. Made-up text only."""
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """What each speaker is for, written down once (Settings shows it).
 
-The owner, Nov 28: the Edifier D12 is for Spotify, the EMEETs do the two-way talking. Dec 2: Basil's own voice plays on the
+The Edifier D12 is for Spotify, the EMEETs do the two-way talking, and Basil's own voice plays on the
 EMEETs only. Built from the live routing switches, so the words can't say one thing while the sound does another.
 """
 from __future__ import annotations

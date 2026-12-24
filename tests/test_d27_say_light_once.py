@@ -1,4 +1,4 @@
-"""D27-6 step 1: a lesson about one word goes into later requests without saying "light" twice."""
+"""A lesson about one word goes into later requests without saying "light" twice."""
 import json
 
 from basil.db import Database

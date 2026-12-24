@@ -1,7 +1,7 @@
-"""D27-8: -DeleteEverything won't remove the real Desktop or Documents when OneDrive moved them.
+"""-DeleteEverything won't remove the real Desktop or Documents when OneDrive moved them.
 
-With OneDrive backup on, Desktop is ...\\OneDrive\\Desktop (or OneDrive - Company\\Desktop), which the old guard,
-built from %USERPROFILE%\\Desktop, didn't cover. PowerShell can't run here: this reads the scripts.
+With OneDrive backup on, Desktop is ...\\OneDrive\\Desktop (or OneDrive - Company\\Desktop), which a guard built from
+%USERPROFILE%\\Desktop alone doesn't cover. PowerShell can't run here: this reads the scripts.
 """
 from __future__ import annotations
 

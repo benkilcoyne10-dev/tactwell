@@ -1,4 +1,4 @@
-"""The Basil <> Claude bridge (the owner, Dec 1 2026).
+"""The Basil <> Claude bridge.
 
 The user's Claude chat knows things Basil can't see (their Gmail sweeps, D2L, the VA, past chats). The two talk through
 one workspace file, ``bridge/basil-claude-bridge.md``, and plain email:

@@ -1,4 +1,4 @@
-"""Tests for the voice-turn failure map (Claude Duet D12-4, basil/voice/voicefail.py)."""
+"""Tests for the voice-turn failure map."""
 import itertools
 import random
 import unittest

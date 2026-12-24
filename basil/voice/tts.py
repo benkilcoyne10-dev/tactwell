@@ -187,7 +187,7 @@ class ElevenLabsTTS:
     RATE = 24000
     URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice}/stream?output_format=pcm_24000"
     TIMEOUT_S = 12.0  # then Kokoro says it instead: a slow answer is worse than a flat one
-    QUIET_S = 600.0  # after this long unused, the next call is slow again (about 7 s for a voice's first, Nov 29)
+    QUIET_S = 600.0  # after this long unused, the next call is slow again (about 7 s for a voice's first)
 
     def __init__(self, api_key: str, voice_id: str, model: str = "eleven_v4_turbo",
                  session: aiohttp.ClientSession | None = None, url: str | None = None,
@@ -490,8 +490,8 @@ class SpeechEngine:
         self.last_error: str | None = None
         self.speed = 1.0  # how fast Basil talks (1.2 = 20% faster), set by the app from the user's setting
         self.pronounce: Any = None  # () -> {term: respelling}: the user's glossary, so "SGB" is said their way
-        # () -> bool: offline mode (the line watch). Offline a cloud voice isn't tried at all: each line sat through
-        # its timeout (or the DNS wait) before the local voice said it (Dec 7 research, round 2)
+        # () -> bool: offline mode (the line watch). Offline a cloud voice isn't tried at all: each line would sit through
+        # its timeout (or the DNS wait) before the local voice said it
         self.offline_fn: Any = None
         self._net_down_until = 0.0  # monotonic; a dead network cost its whole timeout before every sentence
         # () -> bool: the month's credits are running short (voice/allowance.CreditSaver): confirmations stay local
